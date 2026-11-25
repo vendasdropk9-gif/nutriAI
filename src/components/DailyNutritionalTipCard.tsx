@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   Lightbulb, RefreshCw, Volume2, Sparkles, Database, 
-  ArrowRight, Flame, ShieldCheck, ChevronRight, Apple, Zap, Droplet
+  ArrowRight, Flame, ShieldCheck, ChevronRight, Apple, Zap, Droplet, Bell
 } from 'lucide-react';
 import { UserProfile } from '../types';
 import { playSfx, vibrate } from '../lib/sensory';
@@ -14,6 +14,7 @@ import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
 interface DailyNutritionalTipProps {
   profile?: UserProfile | null;
   onNavigate?: (tabId: string) => void;
+  onOpenReminderModal?: () => void;
   className?: string;
 }
 
@@ -36,7 +37,7 @@ interface NutritionalTipData {
   source: 'firestore_cache' | 'firestore_live' | 'profile_derived';
 }
 
-export function DailyNutritionalTipCard({ profile, onNavigate, className = '' }: DailyNutritionalTipProps) {
+export function DailyNutritionalTipCard({ profile, onNavigate, onOpenReminderModal, className = '' }: DailyNutritionalTipProps) {
   const [tipData, setTipData] = useState<NutritionalTipData | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [isSpeaking, setIsSpeaking] = useState<boolean>(false);
@@ -289,7 +290,31 @@ export function DailyNutritionalTipCard({ profile, onNavigate, className = '' }:
         </div>
 
         {/* Action Controls */}
-        <div className="flex items-center gap-2 self-end sm:self-auto">
+        <div className="flex items-center gap-2 self-end sm:self-auto flex-wrap justify-end">
+          {onOpenReminderModal && (
+            <button
+              type="button"
+              onClick={() => {
+                playSfx('tap');
+                vibrate(12);
+                onOpenReminderModal();
+              }}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shadow-sm active:scale-95 border ${
+                profile?.nutritionalTipSchedule?.enabled
+                  ? 'bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border-amber-500/40'
+                  : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700'
+              }`}
+              title="Agendar lembrete diário da Dica Nutricional"
+            >
+              <Bell className={`w-3.5 h-3.5 ${profile?.nutritionalTipSchedule?.enabled ? 'text-amber-400' : 'text-slate-400'}`} />
+              <span>
+                {profile?.nutritionalTipSchedule?.enabled && profile?.nutritionalTipSchedule?.time
+                  ? `Lembrete ${profile.nutritionalTipSchedule.time}`
+                  : 'Agendar Lembrete'}
+              </span>
+            </button>
+          )}
+
           {/* Malu Voice ID Button */}
           <button
             type="button"

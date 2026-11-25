@@ -9,6 +9,7 @@ import {
   WaterPushPhase,
   WaterPushScheduleConfig,
   WaterPushScheduleSlot,
+  NutritionalTipScheduleConfig,
 } from '../types';
 import { safeGet, safeSet } from './storage';
 import { playSfx, vibrate } from './sensory';
@@ -99,6 +100,7 @@ export interface NotificationSchedulePayload {
   challenges: ScheduledChallengePayload[];
   waterSchedule?: ScheduledWaterPayload[];
   waterPushConfig?: WaterPushScheduleConfig;
+  nutritionalTipSchedule?: NutritionalTipScheduleConfig;
 }
 
 /**
@@ -264,6 +266,8 @@ export function buildSchedulePayload(profile: UserProfile | null): NotificationS
     targetMl: slot.targetMl,
   }));
 
+  const nutritionalTipSchedule = resolveNutritionalTipScheduleConfig(profile);
+
   return {
     mealAlertsEnabled,
     mealPrepAlertsEnabled: true,
@@ -274,6 +278,7 @@ export function buildSchedulePayload(profile: UserProfile | null): NotificationS
     challenges,
     waterSchedule,
     waterPushConfig: waterComputed.config,
+    nutritionalTipSchedule,
   };
 }
 
@@ -600,6 +605,113 @@ export async function logOfflineWorkoutToSW(workoutData: any): Promise<boolean> 
   } catch (err) {
     console.warn('[PushScheduler] Falha ao registrar treino offline no SW:', err);
   }
+  return false;
+}
+
+/**
+ * Resolve a configuração de lembrete diário de Dica Nutricional do usuário
+ */
+export function resolveNutritionalTipScheduleConfig(
+  profile: UserProfile | null
+): NutritionalTipScheduleConfig {
+  const defaultConfig: NutritionalTipScheduleConfig = {
+    enabled: false,
+    time: '09:00',
+    pushEnabled: true,
+    customNote: '',
+  };
+
+  if (profile?.nutritionalTipSchedule) {
+    return {
+      ...defaultConfig,
+      ...profile.nutritionalTipSchedule,
+      time: profile.nutritionalTipSchedule.time || '09:00',
+    };
+  }
+
+  try {
+    const saved = safeGet('nutri-daily-tip-schedule');
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if (parsed && typeof parsed === 'object') {
+        return {
+          ...defaultConfig,
+          ...parsed,
+          time: parsed.time || '09:00',
+        };
+      }
+    }
+  } catch {
+    // Ignore malformed localStorage cache
+  }
+
+  return defaultConfig;
+}
+
+/**
+ * Dispara notificação push nativa da Dica Nutricional Diária
+ */
+export async function triggerNutritionalTipPushNotification(
+  title: string = '💡 Dica Nutricional do Dia NutriAI',
+  body: string = 'Confira sua recomendação personalizada de macronutrientes para otimizar seus resultados hoje!',
+  tagSuffix?: string
+): Promise<boolean> {
+  if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
+    try {
+      const perm = await Notification.requestPermission();
+      if (perm !== 'granted') return false;
+    } catch {
+      return false;
+    }
+  } else if (typeof Notification !== 'undefined' && Notification.permission !== 'granted') {
+    return false;
+  }
+
+  playSfx('notification');
+  vibrate([100, 60, 120]);
+
+  const tag = `daily-nutritional-tip-${tagSuffix || Date.now()}`;
+
+  if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+    try {
+      const registration = await navigator.serviceWorker.ready;
+      if (registration && registration.showNotification) {
+        await registration.showNotification(title, {
+          body,
+          icon: '/pwa-192x192.png',
+          badge: '/icon-192.png',
+          vibrate: [140, 70, 140],
+          tag,
+          renotify: true,
+          data: {
+            url: '/?tab=assistant360',
+            type: 'daily_nutritional_tip',
+          },
+          actions: [
+            { action: 'open_tip', title: 'Ver Dica Nutricional 💡' },
+            { action: 'dismiss', title: 'Fechar' },
+          ],
+        } as any);
+        return true;
+      }
+    } catch (swErr) {
+      console.warn('[PushScheduler] Fallback de dica nutricional fora do Service Worker:', swErr);
+    }
+  }
+
+  if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+    try {
+      new Notification(title, {
+        body,
+        icon: '/pwa-192x192.png',
+        tag,
+      });
+      return true;
+    } catch (e) {
+      console.warn('[PushScheduler] Fallback Notification de dica nutricional falhou:', e);
+    }
+  }
+
   return false;
 }
 

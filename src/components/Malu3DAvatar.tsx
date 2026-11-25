@@ -1,15 +1,249 @@
 import React, { useRef, useMemo, useState, useEffect } from 'react';
-import { Canvas, useFrame } from '@react-three/fiber';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls, ContactShadows, Float } from '@react-three/drei';
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { Sparkles, Volume2, Mic, Heart, Smile, Brain, Flame, RefreshCw, MessageSquare } from 'lucide-react';
 import avatarGlobalStore, { useAvatarGlobalState, MaluEmotionType } from '../lib/avatarGlobalState';
 import { speak } from '../lib/speech';
 import { playSfx, vibrate } from '../lib/sensory';
 import { ErrorBoundary } from './ErrorBoundary';
 
+export interface MaluSkinMicroTextures {
+  normalMap: THREE.CanvasTexture;
+  roughnessMap: THREE.CanvasTexture;
+  toneMap: THREE.CanvasTexture;
+  dispose: () => void;
+}
+
+export interface MaluSkinUniforms {
+  uTime: { value: number };
+  uSpeakingGlow: { value: number };
+  uEmotionWarmth: { value: number };
+  uSubsurfaceColor: { value: THREE.Color };
+  uPointerTilt: { value: THREE.Vector2 };
+}
+
+export const MALU_SKIN_SSS_SHADER_SNIPPET = /* glsl */ `
+  // Dynamic pre-integrated subsurface wrap scattering & vital glow
+  vec3 skinNormalView = normalize(vNormal);
+  vec3 sssKeyDir = normalize(vec3(0.48, 0.72, 0.76));
+  float sssNdotL = dot(skinNormalView, sssKeyDir);
+  float sssWrap = smoothstep(-0.38, 0.42, sssNdotL) * (1.0 - smoothstep(0.18, 0.78, sssNdotL));
+  float sssBack = pow(clamp(1.0 - max(0.0, dot(skinNormalView, normalize(vViewPosition))), 0.0, 1.0), 2.4);
+  float vitalityWave = 0.94 + 0.06 * sin(uTime * 1.6);
+  float warmthBoost = (0.16 + uEmotionWarmth * 0.09 + uSpeakingGlow * 0.10) * vitalityWave;
+  vec3 pointerLightDir = normalize(vec3(uPointerTilt.x * 0.65, uPointerTilt.y * 0.55 + 0.25, 0.85));
+  float pointerWarmth = pow(max(0.0, dot(skinNormalView, pointerLightDir)), 2.2) * 0.055;
+  gl_FragColor.rgb += uSubsurfaceColor * (sssWrap * warmthBoost + sssBack * 0.085 + pointerWarmth);
+`;
+
+export function resolveMaluSkinTonePalette(skinTone?: string): { base: string; subsurface: string } {
+  const s = (skinTone || '').toLowerCase().trim();
+  if (s.startsWith('#')) {
+    try {
+      const c = new THREE.Color(s);
+      const sub = new THREE.Color(
+        Math.min(1.0, c.r * 1.18 + 0.16),
+        Math.max(0.05, c.g * 0.42 + 0.04),
+        Math.max(0.04, c.b * 0.30 + 0.03)
+      );
+      return { base: s, subsurface: `#${sub.getHexString()}` };
+    } catch {
+      // Fallback to default warm balanced skin palette below
+    }
+  }
+  if (s.includes('clara') || s.includes('claro') || s.includes('fair') || s.includes('light') || s.includes('porcelana')) {
+    return { base: '#f4d3be', subsurface: '#ee7b68' };
+  }
+  if (s.includes('parda') || s.includes('bronze') || s.includes('atlet') || s.includes('tan') || s.includes('moren') || s.includes('médio') || s.includes('medio') || s.includes('dourad')) {
+    return { base: '#d99e76', subsurface: '#c44b31' };
+  }
+  if (s.includes('escura') || s.includes('dark') || s.includes('negra') || s.includes('negro') || s.includes('ébano') || s.includes('ebano')) {
+    return { base: '#6e3f2b', subsurface: '#8d2f1e' };
+  }
+  return { base: '#ecc1a1', subsurface: '#e06c53' };
+}
+
+export function createMaluSkinMicroTextures(): MaluSkinMicroTextures | null {
+  if (typeof document === 'undefined') return null;
+  try {
+    const size = 256;
+    const normCanvas = document.createElement('canvas');
+    normCanvas.width = size;
+    normCanvas.height = size;
+    const normCtx = normCanvas.getContext('2d');
+
+    const roughCanvas = document.createElement('canvas');
+    roughCanvas.width = size;
+    roughCanvas.height = size;
+    const roughCtx = roughCanvas.getContext('2d');
+
+    const toneCanvas = document.createElement('canvas');
+    toneCanvas.width = size;
+    toneCanvas.height = size;
+    const toneCtx = toneCanvas.getContext('2d');
+
+    if (!normCtx || !roughCtx || !toneCtx) return null;
+
+    const normImg = normCtx.createImageData(size, size);
+    const roughImg = roughCtx.createImageData(size, size);
+    const toneImg = toneCtx.createImageData(size, size);
+
+    const nData = normImg.data;
+    const rData = roughImg.data;
+    const tData = toneImg.data;
+
+    const heightField = new Float32Array(size * size);
+    for (let y = 0; y < size; y++) {
+      const fy = y / size;
+      for (let x = 0; x < size; x++) {
+        const fx = x / size;
+        // Multi-harmonic isotropic dermal micro-pores & satin velvet grain (tileable 2*PI*k)
+        const p1 = Math.sin(fx * 50.2655) * Math.cos(fy * 50.2655) * 0.42;
+        const p2 = Math.sin(fx * 100.531 + fy * 75.3982) * 0.28;
+        const p3 = Math.cos(fx * 150.796 - fy * 125.664) * 0.16;
+        heightField[y * size + x] = p1 + p2 + p3;
+      }
+    }
+
+    const strength = 5.2;
+    for (let y = 0; y < size; y++) {
+      const yPrev = (y - 1 + size) % size;
+      const yNext = (y + 1) % size;
+      const fy = y / size;
+      for (let x = 0; x < size; x++) {
+        const xPrev = (x - 1 + size) % size;
+        const xNext = (x + 1) % size;
+        const fx = x / size;
+        const idx = (y * size + x) * 4;
+
+        const dhdx = (heightField[y * size + xNext] - heightField[y * size + xPrev]) * 0.5;
+        const dhdy = (heightField[yNext * size + x] - heightField[yPrev * size + x]) * 0.5;
+        nData[idx] = Math.max(0, Math.min(255, Math.round(128 - dhdx * strength * 128)));
+        nData[idx + 1] = Math.max(0, Math.min(255, Math.round(128 - dhdy * strength * 128)));
+        nData[idx + 2] = 250;
+        nData[idx + 3] = 255;
+
+        const roughVal = Math.max(82, Math.min(148, Math.round(106 + Math.max(0, -heightField[y * size + x]) * 24)));
+        rData[idx] = roughVal;
+        rData[idx + 1] = roughVal;
+        rData[idx + 2] = roughVal;
+        rData[idx + 3] = 255;
+
+        // Soft organic warmth variation near neutral white (multiplied cleanly by material.color)
+        const softGlow = Math.sin(fx * 6.28318) * Math.sin(fy * 6.28318) * 6;
+        tData[idx] = Math.max(236, Math.min(255, Math.round(252 + softGlow * 0.4)));
+        tData[idx + 1] = Math.max(228, Math.min(255, Math.round(245 + softGlow * 0.25)));
+        tData[idx + 2] = Math.max(222, Math.min(255, Math.round(240 - softGlow * 0.2)));
+        tData[idx + 3] = 255;
+      }
+    }
+
+    normCtx.putImageData(normImg, 0, 0);
+    roughCtx.putImageData(roughImg, 0, 0);
+    toneCtx.putImageData(toneImg, 0, 0);
+
+    const normalMap = new THREE.CanvasTexture(normCanvas);
+    normalMap.wrapS = THREE.RepeatWrapping;
+    normalMap.wrapT = THREE.RepeatWrapping;
+    normalMap.repeat.set(4, 4);
+    normalMap.needsUpdate = true;
+
+    const roughnessMap = new THREE.CanvasTexture(roughCanvas);
+    roughnessMap.wrapS = THREE.RepeatWrapping;
+    roughnessMap.wrapT = THREE.RepeatWrapping;
+    roughnessMap.repeat.set(4, 4);
+    roughnessMap.needsUpdate = true;
+
+    const toneMap = new THREE.CanvasTexture(toneCanvas);
+    toneMap.colorSpace = THREE.SRGBColorSpace;
+    toneMap.wrapS = THREE.RepeatWrapping;
+    toneMap.wrapT = THREE.RepeatWrapping;
+    toneMap.repeat.set(2, 2);
+    toneMap.needsUpdate = true;
+
+    return {
+      normalMap,
+      roughnessMap,
+      toneMap,
+      dispose: () => {
+        normalMap.dispose();
+        roughnessMap.dispose();
+        toneMap.dispose();
+      },
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function createMaluLivingSkinMaterial(
+  textures: MaluSkinMicroTextures | null,
+  skinTone?: string
+): THREE.MeshPhysicalMaterial {
+  const palette = resolveMaluSkinTonePalette(skinTone);
+  const skinUniforms: MaluSkinUniforms = {
+    uTime: { value: 0 },
+    uSpeakingGlow: { value: 0 },
+    uEmotionWarmth: { value: 0.65 },
+    uSubsurfaceColor: { value: new THREE.Color(palette.subsurface) },
+    uPointerTilt: { value: new THREE.Vector2(0, 0) },
+  };
+
+  const material = new THREE.MeshPhysicalMaterial({
+    color: palette.base,
+    map: textures?.toneMap ?? null,
+    roughness: 0.37,
+    roughnessMap: textures?.roughnessMap ?? null,
+    metalness: 0.0,
+    normalMap: textures?.normalMap ?? null,
+    normalScale: new THREE.Vector2(0.09, 0.09),
+    clearcoat: 0.24,
+    clearcoatRoughness: 0.28,
+    clearcoatNormalMap: textures?.normalMap ?? null,
+    clearcoatNormalScale: new THREE.Vector2(0.05, 0.05),
+    sheen: 0.78,
+    sheenColor: new THREE.Color(palette.subsurface),
+    sheenRoughness: 0.40,
+    specularIntensity: 0.74,
+  });
+
+  material.userData.skinUniforms = skinUniforms;
+  material.userData.shaderSnippet = MALU_SKIN_SSS_SHADER_SNIPPET;
+
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uTime = skinUniforms.uTime;
+    shader.uniforms.uSpeakingGlow = skinUniforms.uSpeakingGlow;
+    shader.uniforms.uEmotionWarmth = skinUniforms.uEmotionWarmth;
+    shader.uniforms.uSubsurfaceColor = skinUniforms.uSubsurfaceColor;
+    shader.uniforms.uPointerTilt = skinUniforms.uPointerTilt;
+
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        uniform float uTime;
+        uniform float uSpeakingGlow;
+        uniform float uEmotionWarmth;
+        uniform vec3 uSubsurfaceColor;
+        uniform vec2 uPointerTilt;`
+      )
+      .replace(
+        '#include <dithering_fragment>',
+        `${MALU_SKIN_SSS_SHADER_SNIPPET}
+        #include <dithering_fragment>`
+      );
+  };
+  material.customProgramCacheKey = () => 'malu-living-skin-sss-v1';
+
+  return material;
+}
+
 interface Malu3DAvatarProps {
-  size?: 'sm' | 'md' | 'lg' | 'hero';
+  size?: 'sm' | 'md' | 'lg' | 'hero' | 'fill';
+  variant?: 'card' | 'circle';
+  skinTone?: string;
   showControls?: boolean;
   interactiveGaze?: boolean;
   onTalkClick?: () => void;
@@ -21,12 +255,22 @@ interface Malu3DAvatarProps {
  */
 function MaluHair({ hairColor = '#1e1b18', accentGlow = '#10b981' }: { hairColor?: string; accentGlow?: string }) {
   const hairMat = useMemo(() => {
-    return new THREE.MeshStandardMaterial({
+    return new THREE.MeshPhysicalMaterial({
       color: hairColor,
-      roughness: 0.55,
-      metalness: 0.15,
+      roughness: 0.38,
+      metalness: 0.08,
+      clearcoat: 0.36,
+      clearcoatRoughness: 0.28,
+      sheen: 0.62,
+      sheenColor: new THREE.Color('#475569'),
     });
   }, [hairColor]);
+
+  useEffect(() => {
+    return () => {
+      hairMat.dispose();
+    };
+  }, [hairMat]);
 
   const bandMat = useMemo(() => {
     return new THREE.MeshStandardMaterial({
@@ -37,6 +281,12 @@ function MaluHair({ hairColor = '#1e1b18', accentGlow = '#10b981' }: { hairColor
       metalness: 0.4,
     });
   }, []);
+
+  useEffect(() => {
+    return () => {
+      bandMat.dispose();
+    };
+  }, [bandMat]);
 
   return (
     <group position={[0, 0.08, -0.01]}>
@@ -74,12 +324,18 @@ function MaluHair({ hairColor = '#1e1b18', accentGlow = '#10b981' }: { hairColor
 /**
  * Athletic Collar & Bust with NutriAI Emerald/Gold Accents
  */
-function MaluTorsoCollar({ accentColor = '#10b981' }: { accentColor?: string }) {
+function MaluTorsoCollar({
+  accentColor = '#10b981',
+  sharedSkinMat,
+}: {
+  accentColor?: string;
+  sharedSkinMat?: THREE.Material;
+}) {
   const suitMat = useMemo(() => {
     return new THREE.MeshStandardMaterial({
       color: '#0f172a', // Deep slate athletic compression fabric
-      roughness: 0.6,
-      metalness: 0.1,
+      roughness: 0.58,
+      metalness: 0.12,
     });
   }, []);
 
@@ -93,13 +349,26 @@ function MaluTorsoCollar({ accentColor = '#10b981' }: { accentColor?: string }) 
     });
   }, [accentColor]);
 
-  const skinMat = useMemo(() => {
-    return new THREE.MeshStandardMaterial({
-      color: '#e5b897',
-      roughness: 0.42,
-      metalness: 0.05,
+  const fallbackSkinMat = useMemo(() => {
+    return new THREE.MeshPhysicalMaterial({
+      color: '#ecc1a1',
+      roughness: 0.37,
+      metalness: 0.0,
+      clearcoat: 0.22,
+      sheen: 0.72,
+      sheenColor: new THREE.Color('#e06c53'),
     });
   }, []);
+
+  useEffect(() => {
+    return () => {
+      suitMat.dispose();
+      trimMat.dispose();
+      fallbackSkinMat.dispose();
+    };
+  }, [suitMat, trimMat, fallbackSkinMat]);
+
+  const skinMat = sharedSkinMat || fallbackSkinMat;
 
   return (
     <group position={[0, -0.22, 0]}>
@@ -195,7 +464,8 @@ function MaluFaceRig({
   mouthOpen = 0,
   mouthSpread = 0.2,
   audioVolume = 0,
-  interactiveGaze = true
+  interactiveGaze = true,
+  skinTone,
 }: {
   emotion: MaluEmotionType;
   isSpeaking: boolean;
@@ -203,6 +473,7 @@ function MaluFaceRig({
   mouthSpread: number;
   audioVolume: number;
   interactiveGaze?: boolean;
+  skinTone?: string;
 }) {
   const headGroupRef = useRef<THREE.Group>(null);
   const faceMeshRef = useRef<THREE.Mesh>(null);
@@ -243,22 +514,34 @@ function MaluFaceRig({
   const idleGazeYRef = useRef(0);
   const saccadeTimerRef = useRef(2.0);
 
-  // PBR Materials
-  const skinMat = useMemo(() => {
-    return new THREE.MeshStandardMaterial({
-      color: '#ebb998', // Warm natural Fitzpatrick Type III athletic skin
-      roughness: 0.44,
-      metalness: 0.02,
-    });
-  }, []);
+  // Procedural dermal micro-textures & Living Skin PBR+Shader material
+  const skinMicroTextures = useMemo(() => createMaluSkinMicroTextures(), []);
+  const skinMat = useMemo(
+    () => createMaluLivingSkinMaterial(skinMicroTextures, skinTone),
+    [skinMicroTextures, skinTone]
+  );
+
+  useEffect(() => {
+    return () => {
+      skinMat.dispose();
+    };
+  }, [skinMat]);
+
+  useEffect(() => {
+    return () => {
+      skinMicroTextures?.dispose();
+    };
+  }, [skinMicroTextures]);
 
   const blushMat = useMemo(() => {
-    return new THREE.MeshStandardMaterial({
-      color: '#e58080',
-      roughness: 0.5,
+    return new THREE.MeshPhysicalMaterial({
+      color: '#e57c7c',
+      roughness: 0.45,
       metalness: 0.0,
+      sheen: 0.5,
+      sheenColor: new THREE.Color('#fca5a5'),
       transparent: true,
-      opacity: 0.35,
+      opacity: 0.22,
     });
   }, []);
 
@@ -327,10 +610,14 @@ function MaluFaceRig({
   }, []);
 
   const lipMat = useMemo(() => {
-    return new THREE.MeshStandardMaterial({
-      color: '#c85a50', // Warm natural rose/coral lip tint
-      roughness: 0.32,
-      metalness: 0.06,
+    return new THREE.MeshPhysicalMaterial({
+      color: '#cc645a', // Warm hydrated natural rose/coral lip tint
+      roughness: 0.24,
+      metalness: 0.02,
+      clearcoat: 0.52,
+      clearcoatRoughness: 0.18,
+      sheen: 0.45,
+      sheenColor: new THREE.Color('#fda4af'),
     });
   }, []);
 
@@ -348,6 +635,36 @@ function MaluFaceRig({
     });
   }, []);
 
+  useEffect(() => {
+    return () => {
+      blushMat.dispose();
+      scleraMat.dispose();
+      irisMat.dispose();
+      limbalRingMat.dispose();
+      eyelashMat.dispose();
+      earringMat.dispose();
+      pupilMat.dispose();
+      pupilGleamMat.dispose();
+      browMat.dispose();
+      lipMat.dispose();
+      oralCavityMat.dispose();
+      teethMat.dispose();
+    };
+  }, [
+    blushMat,
+    scleraMat,
+    irisMat,
+    limbalRingMat,
+    eyelashMat,
+    earringMat,
+    pupilMat,
+    pupilGleamMat,
+    browMat,
+    lipMat,
+    oralCavityMat,
+    teethMat,
+  ]);
+
   // Trigger affirmative nod gesture on motivating speech or emotion switch
   useEffect(() => {
     if (emotion === 'motivating' || emotion === 'focada' || emotion === 'happy' || emotion === 'alegre') {
@@ -358,6 +675,37 @@ function MaluFaceRig({
   useFrame((state, delta) => {
     const time = state.clock.getElapsedTime();
     const pointer = state.pointer;
+
+    // Update dynamic living skin shader uniforms for silky real-time emotion & speech vitality
+    const skinUniforms = skinMat.userData?.skinUniforms as MaluSkinUniforms | undefined;
+    if (skinUniforms) {
+      skinUniforms.uTime.value = time;
+      const targetSpeakingGlow = isSpeaking ? Math.min(1.0, 0.4 + audioVolume * 0.9) : 0.0;
+      skinUniforms.uSpeakingGlow.value = THREE.MathUtils.damp(
+        skinUniforms.uSpeakingGlow.value,
+        targetSpeakingGlow,
+        8.0,
+        delta
+      );
+      const targetWarmth =
+        emotion === 'alegre' || emotion === 'happy'
+          ? 0.95
+          : emotion === 'focada' || emotion === 'motivating'
+          ? 0.85
+          : emotion === 'calma'
+          ? 0.55
+          : 0.45;
+      skinUniforms.uEmotionWarmth.value = THREE.MathUtils.damp(
+        skinUniforms.uEmotionWarmth.value,
+        targetWarmth,
+        4.0,
+        delta
+      );
+      skinUniforms.uPointerTilt.value.set(
+        THREE.MathUtils.damp(skinUniforms.uPointerTilt.value.x, interactiveGaze ? pointer.x : 0, 5.0, delta),
+        THREE.MathUtils.damp(skinUniforms.uPointerTilt.value.y, interactiveGaze ? pointer.y : 0, 5.0, delta)
+      );
+    }
 
     // --- 1. IDLE ANIMATION STATE MACHINE (Runs when not actively speaking) ---
     if (!isSpeaking) {
@@ -788,29 +1136,63 @@ function MaluFaceRig({
       {/* 6. Hair System */}
       <MaluHair />
 
-      {/* 7. Neck & Torso Collar */}
-      <MaluTorsoCollar />
+      {/* 7. Neck & Torso Collar sharing seamless living skin shader */}
+      <MaluTorsoCollar sharedSkinMat={skinMat} />
     </group>
   );
 }
 
 /**
+ * Disposable studio PMREM environment reflection for realistic living skin & specular eye depth
+ */
+function MaluStudioEnvironment() {
+  const { gl, scene } = useThree();
+  useEffect(() => {
+    let envTarget: THREE.WebGLRenderTarget | null = null;
+    try {
+      const pmrem = new THREE.PMREMGenerator(gl);
+      const roomEnv = new RoomEnvironment();
+      envTarget = pmrem.fromScene(roomEnv, 0.04);
+      scene.environment = envTarget.texture;
+      if ('environmentIntensity' in scene) {
+        (scene as any).environmentIntensity = 0.52;
+      }
+      roomEnv.dispose();
+      pmrem.dispose();
+    } catch {
+      // Ignore in headless/non-WebGL environments
+    }
+    return () => {
+      if (envTarget) {
+        if (scene.environment === envTarget.texture) {
+          scene.environment = null;
+        }
+        envTarget.dispose();
+      }
+    };
+  }, [gl, scene]);
+  return null;
+}
+
+/**
  * Main 3D Canvas Stage for Malu Avatar
  */
-function MaluScene({ interactiveGaze = true }: { interactiveGaze?: boolean }) {
+function MaluScene({ interactiveGaze = true, skinTone }: { interactiveGaze?: boolean; skinTone?: string }) {
   const globalState = useAvatarGlobalState();
   const { maluEmotion, maluLipSync } = globalState;
 
   return (
     <>
-      {/* 3-Point Studio Lighting Rig */}
-      <ambientLight intensity={0.95} />
-      <directionalLight position={[2.5, 3.5, 3]} intensity={1.4} castShadow shadow-mapSize={512} />
-      <directionalLight position={[-2.5, 1.5, 2]} intensity={0.8} color="#e0f2fe" />
-      <directionalLight position={[0, 2, -3]} intensity={1.1} color="#10b981" />
+      <MaluStudioEnvironment />
+
+      {/* Soft Studio 3-Point Living Skin Lighting Rig */}
+      <hemisphereLight args={['#f0f9ff', '#1e293b', 0.65]} />
+      <directionalLight position={[2.2, 3.2, 3.2]} intensity={1.35} color="#fff7ed" castShadow shadow-mapSize={512} />
+      <directionalLight position={[-2.6, 1.8, 2.2]} intensity={0.78} color="#dbeafe" />
+      <directionalLight position={[0, 2.2, -3.0]} intensity={0.95} color="#34d399" />
 
       {/* Interactive Floating Micro-Bounce */}
-      <Float speed={1.8} rotationIntensity={0.2} floatIntensity={0.3}>
+      <Float speed={1.8} rotationIntensity={0.18} floatIntensity={0.26}>
         <MaluFaceRig
           emotion={maluEmotion || 'neutral'}
           isSpeaking={maluLipSync.isSpeaking}
@@ -818,6 +1200,7 @@ function MaluScene({ interactiveGaze = true }: { interactiveGaze?: boolean }) {
           mouthSpread={maluLipSync.mouthSpread}
           audioVolume={maluLipSync.audioVolume}
           interactiveGaze={interactiveGaze}
+          skinTone={skinTone}
         />
 
         {/* Sound Wave & Emotional Resonance Halo */}
@@ -845,6 +1228,8 @@ function MaluScene({ interactiveGaze = true }: { interactiveGaze?: boolean }) {
 
 export function Malu3DAvatar({
   size = 'hero',
+  variant = 'card',
+  skinTone,
   showControls = true,
   interactiveGaze = true,
   onTalkClick,
@@ -852,12 +1237,22 @@ export function Malu3DAvatar({
 }: Malu3DAvatarProps) {
   const globalState = useAvatarGlobalState();
   const { maluEmotion, maluLipSync } = globalState;
+  const [webglSupported] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    try {
+      const c = document.createElement('canvas');
+      return Boolean(c.getContext('webgl2') || c.getContext('webgl') || c.getContext('experimental-webgl'));
+    } catch {
+      return false;
+    }
+  });
 
   const sizeClasses = {
     sm: 'w-24 h-24 sm:w-28 sm:h-28',
     md: 'w-36 h-36 sm:w-44 sm:h-44',
     lg: 'w-48 h-48 sm:w-56 sm:h-56',
-    hero: 'w-48 h-48 sm:w-60 sm:h-60 md:w-64 md:h-64'
+    hero: 'w-48 h-48 sm:w-60 sm:h-60 md:w-64 md:h-64',
+    fill: 'w-full h-full'
   }[size];
 
   const emotionBadgeMeta = useMemo(() => {
@@ -902,20 +1297,37 @@ export function Malu3DAvatar({
     });
   };
 
+  const isCircle = variant === 'circle';
+  const stageShapeClasses = isCircle
+    ? 'rounded-full bg-[#0B0F14] overflow-hidden'
+    : 'rounded-3xl overflow-hidden p-1 bg-gradient-to-br from-[#10B981]/20 via-[#151B23]/90 to-[#D4AF37]/15 border border-emerald-500/40 shadow-[0_0_35px_rgba(16,185,129,0.25)]';
+
   return (
     <ErrorBoundary fallback={<div className={`${sizeClasses} rounded-full bg-slate-900 border border-emerald-500/30 flex items-center justify-center text-emerald-400`}><Sparkles className="w-8 h-8" /></div>}>
       <div className={`flex flex-col items-center justify-center relative ${className}`}>
         {/* 3D Canvas Box */}
-        <div className={`relative ${sizeClasses} rounded-3xl overflow-hidden p-1 bg-gradient-to-br from-[#10B981]/20 via-[#151B23]/90 to-[#D4AF37]/15 border border-emerald-500/40 shadow-[0_0_35px_rgba(16,185,129,0.25)] group`}>
-          
-          {/* Real-time WebGL Canvas */}
-          <Canvas
-            camera={{ position: [0, 0.05, 0.65], fov: 38 }}
-            gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
-            className="w-full h-full cursor-grab active:cursor-grabbing"
-          >
-            <MaluScene interactiveGaze={interactiveGaze} />
-          </Canvas>
+        <div className={`relative ${sizeClasses} ${stageShapeClasses} group`}>
+          {webglSupported ? (
+            <Canvas
+              camera={{ position: [0, 0.04, 0.62], fov: 38 }}
+              gl={{
+                antialias: true,
+                alpha: true,
+                powerPreference: 'high-performance',
+                toneMapping: THREE.ACESFilmicToneMapping,
+                toneMappingExposure: 1.06,
+              }}
+              className="w-full h-full cursor-grab active:cursor-grabbing"
+            >
+              <MaluScene interactiveGaze={interactiveGaze} skinTone={skinTone} />
+            </Canvas>
+          ) : (
+            <img
+              src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80"
+              alt="NutriAI Assistant"
+              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+            />
+          )}
 
           {/* Real-time Speaking Pulsing Indicator */}
           {maluLipSync.isSpeaking && (
@@ -926,7 +1338,7 @@ export function Malu3DAvatar({
           )}
 
           {/* Quick Talk Button Overlay */}
-          {onTalkClick && (
+          {onTalkClick && !isCircle && (
             <button
               type="button"
               data-malu-voice-id="Aoede"

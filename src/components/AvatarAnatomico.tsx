@@ -3,6 +3,7 @@ import { useSpring } from 'react-spring';
 import { Canvas, useFrame, useThree, extend } from '@react-three/fiber';
 import { ContactShadows, PerspectiveCamera, OrbitControls, useGLTF, Html } from '@react-three/drei';
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { GLTFLoader, DRACOLoader } from 'three-stdlib';
 import {
   createSculptedHeadGeometry,
@@ -961,42 +962,32 @@ const muscleHighlightVertexShader = `
   uniform float uTime;
   uniform float uContraction;
   uniform float uIsPrimary;
+  uniform float uIsHighlighted;
   uniform float uExercisePace;
   uniform float uMuscleDefinition;
   uniform float uStretching;
-  // Procedural displacement map (procedural noise)
-  float getDisplacementMap(vec2 uv) {
-    float n = sin(uv.x * 50.0) * cos(uv.y * 50.0);
-    return n * 0.02; // Strength
-  }
 
   void main() {
     vUv = uv;
     vNormal = normalize(normalMatrix * normal);
 
-    // Hypertrophic volume expansion displacement along vertex normal during contraction & pace pulse
+    // Smooth hypertrophic volume expansion strictly on actively contracting muscles
     vec3 displaced = position;
-    
-    // Procedural Displacement map application
-    float dispStrength = getDisplacementMap(vUv); 
-    
+    float activeMask = step(0.5, uIsHighlighted);
+
     float effectivePace = max(0.1, uExercisePace);
     float pulseSpeed = (uIsPrimary > 0.5 ? 4.2 : 2.6) * effectivePace;
-    float microPulse = sin(uTime * pulseSpeed) * (uIsPrimary > 0.5 ? 0.0035 : 0.0018) * min(effectivePace, 2.0);
-    float defMultiplier = max(0.1, uMuscleDefinition);
-    float swell = ((uIsPrimary > 0.5 ? 0.022 : 0.010) * uContraction + microPulse) * defMultiplier;
-    
-    // Stretching sequence (5s cycle)
-    float stretchingCycle = sin(uTime * 1.2566) * 0.5 + 0.5; // 2 * PI / 5s = 1.2566
+    float microPulse = sin(uTime * pulseSpeed) * (uIsPrimary > 0.5 ? 0.0025 : 0.0012) * min(effectivePace, 2.0);
+    float defMultiplier = clamp(uMuscleDefinition, 0.25, 1.5);
+    float swell = (((uIsPrimary > 0.5 ? 0.016 : 0.008) * uContraction) + microPulse) * defMultiplier * activeMask;
+
+    // Smooth stretching sequence (5s cycle) without high-frequency UV spikes
+    float stretchingCycle = sin(uTime * 1.2566) * 0.5 + 0.5;
     float stretchScale = uStretching * stretchingCycle;
-    
-    // Thorax expansion (simulated by expanding normals and scaling slightly)
     float thoraxZone = smoothstep(0.3, 0.5, vUv.y) * (1.0 - smoothstep(0.7, 0.9, vUv.y));
-    float muscleStretch = stretchScale * 0.012; // Base volumetric deformation for any selected muscle
-    float stretchExpansion = (stretchScale * 0.035 * thoraxZone) + muscleStretch;
+    float stretchExpansion = ((stretchScale * 0.020 * thoraxZone) + (stretchScale * 0.008)) * activeMask;
 
-    displaced += normal * (swell + dispStrength + stretchExpansion);
-
+    displaced += normal * (swell + stretchExpansion);
 
     vec4 worldPos = modelMatrix * vec4(displaced, 1.0);
     vWorldPosition = worldPos.xyz;
@@ -1014,93 +1005,79 @@ const muscleHighlightFragmentShader = `
   varying vec2 vUv;
 
   uniform float uTime;
-  uniform float uExercisePace;           // Dynamic exercise pace / tempo multiplier (e.g. 0.5, 1.0, 1.5, 2.0)
-  uniform vec3 uHighlightColorPrimary;   // Dynamic primary highlight color (e.g. from exercise catalog)
-  uniform vec3 uHighlightColorSecondary; // Dynamic secondary highlight color (e.g. from exercise catalog)
+  uniform float uExercisePace;           // Dynamic exercise pace / tempo multiplier
+  uniform vec3 uHighlightColorPrimary;   // Dynamic primary highlight color
+  uniform vec3 uHighlightColorSecondary; // Dynamic secondary highlight color
   uniform vec3 uColorCore;               // Crimson red (#ff0033) for primary, ruby (#e11d48) for secondary
   uniform vec3 uColorGlow;               // Vibrant cyber orange (#ff6a00) for rim / glow
   uniform vec3 uColorWarm;               // Fiery orange-red (#ff2200)
   uniform float uIsPrimary;              // 1.0 = primary, 0.0 = secondary
   uniform float uCameraView;             // 0 = front, 1 = side, 2 = detail, 3 = back
   uniform float uIntensity;              // Base glow multiplier
-  uniform float uContraction;            // 0.0 to 1.0 (synchronized with kinematic cycle)
+  uniform float uContraction;            // 0.0 to 1.0
   uniform float uSweatIntensity;         // Sweat intensity: 0.0 (dry) to 1.0 (very sweaty)
-  uniform float uMuscleDefinition;       // Muscle definition intensity multiplier (0.0 to 2.0, default 1.0)
-  uniform float uSkinTexture;            // Skin texture micro-roughness multiplier (0.0 to 1.0, default 0.5)
+  uniform float uMuscleDefinition;       // Muscle definition intensity multiplier
+  uniform float uSkinTexture;            // Skin texture micro-roughness multiplier (0.0 to 1.0)
   uniform float uFatigueLevel;           // Fatigue level (0.0 to 1.0)
-  uniform float uLODFactor;              // LOD factor for detail scaling (1.0 = high, 0.5 = low)
+  uniform float uLODFactor;              // LOD factor for detail scaling
   uniform float uXRayMode;               // X-Ray mode: 0.0 (off) to 1.0 (on)
-  uniform float uIsHighlighted;          // 1.0 = active highlight/pulse, 0.0 = resting athletic human skin & sculpted muscle
-  uniform vec3 uSkinBaseColor;           // Athletic living skin tone
-  uniform vec3 uSkinSubsurfaceColor;     // Subcutaneous warm scattering tone (#9e3824)
+  uniform float uIsHighlighted;          // 1.0 = active highlight/pulse, 0.0 = smooth living human skin
+  uniform vec3 uSkinBaseColor;           // Athletic living skin tone (linear space)
+  uniform vec3 uSkinSubsurfaceColor;     // Subcutaneous warm scattering tone (linear space)
 
-  // =========================================================================
-  // NORMAL MAPPING: Procedural Micro-Anatomical Muscle Fiber Heightfield
-  // Evaluates longitudinal fascicles, transverse sarcomere striations, and dynamic tension
-  // =========================================================================
-  float getMuscleFiberHeight(vec3 worldPos, vec2 uv, float time, float contraction, float isPrimary, float pace, float muscleDef) {
-    float def = max(0.1, muscleDef);
-    float freq = (isPrimary > 0.5 ? 58.0 : 42.0) * (0.80 + 0.6 * def);
-    
-    // Longitudinal fascicle muscle fiber cords with multi-octave harmonic separation
-    float fiber1 = sin(worldPos.y * freq + worldPos.x * 16.0 + worldPos.z * 12.0);
-    float fiber2 = cos(worldPos.y * (freq * 1.85) - worldPos.x * 9.0 + worldPos.z * 8.0) * 0.55;
-    
-    // Secondary micro-bundle striations and vascular tension
-    float bundleSep = sin(worldPos.x * 24.0 * def) * cos(worldPos.z * 24.0 * def) * 0.35;
-    
-    // Transverse sarcomere striations flexing dynamically under tension
-    float striations = sin(worldPos.y * (140.0 * def) + sin(worldPos.x * 32.0) * 1.5) * 0.32 * def;
-    
-    // Dynamic metabolic tension wave traveling along fibers aligned with pace tempo
-    float tension = sin(worldPos.y * 26.0 - time * (5.0 * max(0.2, pace))) * 0.25;
-    
-    // Hypertrophic swelling scales bump relief during peak contraction
-    float contractionRelief = 0.85 + contraction * 0.75;
-    return (fiber1 * 0.55 + fiber2 * 0.38 + bundleSep * 0.25 + striations * 0.28 + tension * 0.20) * contractionRelief * def;
+  // Band-limited procedural micro-anatomical muscle fiber heightfield (used strictly on active highlighted muscles)
+  float getMuscleFiberHeight(vec3 worldPos, float time, float contraction, float isPrimary, float pace, float muscleDef) {
+    float def = clamp(muscleDef, 0.25, 1.5);
+    float freq = (isPrimary > 0.5 ? 34.0 : 26.0) * (0.85 + 0.35 * def);
+
+    float fiber1 = sin(worldPos.y * freq + worldPos.x * 11.0 + worldPos.z * 9.0);
+    float fiber2 = cos(worldPos.y * (freq * 1.45) - worldPos.x * 7.0 + worldPos.z * 6.0) * 0.40;
+    float bundleSep = sin(worldPos.x * 16.0 * def) * cos(worldPos.z * 16.0 * def) * 0.22;
+    float tension = sin(worldPos.y * 18.0 - time * (4.2 * max(0.2, pace))) * 0.18;
+
+    float contractionRelief = 0.78 + contraction * 0.45;
+    return (fiber1 * 0.55 + fiber2 * 0.30 + bundleSep * 0.20 + tension * 0.15) * contractionRelief * def;
   }
 
-  // Subcutaneous Vascular Network (hyperemic veins)
+  // Subcutaneous Vascular Network (subtle hyperemic veins on primary contracting muscles)
   float getVascularity(vec3 worldPos, float contraction, float isPrimary, float muscleDef) {
     if (isPrimary < 0.5) return 0.0;
-    float def = max(0.1, muscleDef);
-    float vein1 = sin(worldPos.y * 26.0 + sin(worldPos.x * 32.0 + worldPos.z * 18.0) * 2.8);
-    float veinWidth1 = smoothstep(0.96 - 0.06 * def, 0.99, vein1);
-    
-    float vein2 = cos(worldPos.y * 42.0 - cos(worldPos.z * 28.0) * 2.1);
-    float veinWidth2 = smoothstep(0.97 - 0.05 * def, 0.99, vein2) * 0.75;
-    
-    return (veinWidth1 + veinWidth2) * (0.6 + 0.6 * contraction) * min(2.5, def);
+    float def = clamp(muscleDef, 0.25, 1.5);
+    float vein1 = sin(worldPos.y * 22.0 + sin(worldPos.x * 24.0 + worldPos.z * 16.0) * 2.2);
+    float veinWidth1 = smoothstep(0.955 - 0.03 * def, 0.992, vein1);
+    float vein2 = cos(worldPos.y * 34.0 - cos(worldPos.z * 22.0) * 1.8);
+    float veinWidth2 = smoothstep(0.965 - 0.025 * def, 0.992, vein2) * 0.65;
+    return (veinWidth1 + veinWidth2) * (0.5 + 0.5 * contraction);
   }
 
-  // Smooth physiological micro-dermal cellular pore heightfield without aliasing hash noise
-  float getPoreTexture(vec2 uv, float texIntensity, float lod) {
+  // Anti-aliased micro-dermal cellular grain (fwidth-damped to prevent 2x2 pixel striping or moire)
+  float getSmoothDermalGrain(vec2 uv, float texIntensity, float lod) {
     if (texIntensity < 0.01) return 0.0;
-    float freq = 280.0 * lod;
+    float uvSpread = length(fwidth(uv));
+    float filterFade = 1.0 - smoothstep(0.008, 0.045, uvSpread);
+    float freq = 96.0 * max(0.5, lod);
     float p1 = sin(uv.x * freq) * cos(uv.y * freq);
-    float p2 = sin(uv.x * (freq * 1.85) + uv.y * (freq * 1.45)) * 0.45;
-    float p3 = cos(uv.x * (freq * 3.4) - uv.y * (freq * 2.9)) * 0.25;
-    float poreField = (p1 + p2 + p3) * 0.55;
-    return poreField * texIntensity * 0.014;
+    float p2 = cos(uv.x * (freq * 1.6) + uv.y * (freq * 1.35)) * 0.45;
+    return (p1 + p2) * 0.5 * texIntensity * 0.0028 * filterFade;
   }
 
-  // Mikkelsen / Screen-Space Cotangent Frame Normal Perturbation
-  vec3 getPerturbedNormal(vec3 eyePos, vec3 surfNorm, float height, float bumpStrength, vec2 uv, float texIntensity, float lod) {
+  // Smooth cotangent-frame normal perturbation
+  vec3 getPerturbedNormal(vec3 eyePos, vec3 surfNorm, float height, float bumpStrength) {
     vec3 dpdx = dFdx(eyePos);
     vec3 dpdy = dFdy(eyePos);
-    
-    float totalHeight = height + getPoreTexture(uv, texIntensity, lod);
-    
-    float dhdx = dFdx(totalHeight);
-    float dhdy = dFdy(totalHeight);
+    float dhdx = dFdx(height);
+    float dhdy = dFdy(height);
 
     vec3 r1 = cross(dpdy, surfNorm);
     vec3 r2 = cross(surfNorm, dpdx);
-
     float det = dot(dpdx, r1);
     if (abs(det) < 0.000001) return surfNorm;
 
     vec3 grad = (r1 * dhdx + r2 * dhdy) / det;
+    float maxPerturb = length(grad * bumpStrength);
+    if (maxPerturb > 0.35) {
+      grad *= (0.35 / maxPerturb);
+    }
     return normalize(surfNorm - grad * bumpStrength);
   }
 
@@ -1109,154 +1086,154 @@ const muscleHighlightFragmentShader = `
     vec3 viewDir = normalize(vViewPosition);
     vec3 eyePos = -vViewPosition;
 
-    float effectiveDef = max(0.05, uMuscleDefinition);
+    float activeBlend = smoothstep(0.15, 0.85, uIsHighlighted);
+    float effectiveDef = clamp(uMuscleDefinition, 0.25, 1.5);
     float effectiveTex = clamp(uSkinTexture, 0.0, 1.0);
-    
-    vec3 fatigueColorShift = vec3(0.25, -0.12, -0.12) * uFatigueLevel;
 
-    float fiberHeight = getMuscleFiberHeight(vWorldPosition, vUv, uTime, uContraction, uIsPrimary, uExercisePace, effectiveDef);
-    float bumpScale = (uIsHighlighted > 0.5 ? (uIsPrimary > 0.5 ? 0.045 : 0.032) : 0.024) * effectiveDef * (1.0 + uContraction * 0.55);
-    
-    vec3 normal = getPerturbedNormal(eyePos, geomNormal, fiberHeight, bumpScale, vUv, effectiveTex, uLODFactor);
+    // 1. Micro-dermal pore finish for resting living skin (smooth, zero muscle stripe aliasing)
+    float dermalHeight = getSmoothDermalGrain(vUv, effectiveTex, uLODFactor);
+    vec3 smoothSkinNormal = getPerturbedNormal(eyePos, geomNormal, dermalHeight, 0.35);
 
-    // MULTI-SOURCE NORMAL-MAPPED LIGHTING CALCULATIONS
-    vec3 L_key = normalize(vec3(0.55, 0.90, 0.85));
-    vec3 L_fill = normalize(vec3(-0.65, 0.20, 0.50));
-    
+    // 2. Highlighted muscle fiber relief (only when muscle is targeted/activated)
+    float fiberHeight = activeBlend > 0.01
+      ? getMuscleFiberHeight(vWorldPosition, uTime, uContraction, uIsPrimary, uExercisePace, effectiveDef)
+      : 0.0;
+    float bumpScale = (uIsPrimary > 0.5 ? 0.022 : 0.015) * effectiveDef * (1.0 + uContraction * 0.35);
+    vec3 activeMuscleNormal = activeBlend > 0.01
+      ? getPerturbedNormal(eyePos, smoothSkinNormal, fiberHeight, bumpScale)
+      : smoothSkinNormal;
+
+    vec3 normal = normalize(mix(smoothSkinNormal, activeMuscleNormal, activeBlend));
+
+    // Studio multi-source lighting aligned with Canvas hemisphere + directional key/fill/rim rig
+    vec3 L_key = normalize(vec3(0.50, 0.80, 0.70));
+    vec3 L_fill = normalize(vec3(-0.65, 0.40, 0.50));
+    vec3 L_rimL = normalize(vec3(-0.70, 0.45, -0.55));
+    vec3 L_rimR = normalize(vec3(0.70, 0.45, -0.55));
+
     float NdotL_key = dot(normal, L_key);
-    // Biological light penetration wrap: light penetrates translucent epidermis into subsurface dermis
-    float wrapKey = max(0.0, (NdotL_key + 0.38) / 1.38);
-    float diffKey = pow(wrapKey, 1.12 + (1.0 - effectiveTex) * 0.20);
-    float diffFill = max(0.0, dot(normal, L_fill) * 0.5 + 0.5) * 0.46;
-    
-    // Subsurface scattering terminator flush: warm arterial hemoglobin bleed at day/night shadow boundaries
-    float terminatorGlow = smoothstep(-0.30, 0.25, NdotL_key) * (1.0 - smoothstep(0.05, 0.58, NdotL_key));
-    float sssTerminator = terminatorGlow * 0.65;
-    // Backlight transmission / translucent thin cartilage and rim scattering
-    float sssBack = pow(max(0.0, dot(-normal, L_key) * 0.5 + 0.5), 2.2) * 0.55;
+    float wrapKey = clamp((NdotL_key + 0.32) / 1.32, 0.0, 1.0);
+    float diffKey = pow(wrapKey, 1.08);
+    float diffFill = clamp(dot(normal, L_fill) * 0.5 + 0.5, 0.0, 1.0) * 0.34;
+    float hemiMix = clamp(normal.y * 0.5 + 0.5, 0.0, 1.0);
+    vec3 hemiLight = mix(vec3(0.11, 0.14, 0.20), vec3(0.32, 0.36, 0.42), hemiMix);
+
+    // Subtle biological hemoglobin subsurface warmth strictly localized at the light terminator
+    float terminatorGlow = smoothstep(-0.22, 0.18, NdotL_key) * (1.0 - smoothstep(0.08, 0.52, NdotL_key));
+    float sssTerminator = terminatorGlow * 0.18;
+    float sssBack = pow(clamp(dot(-normal, L_key) * 0.5 + 0.5, 0.0, 1.0), 3.0) * 0.08;
     float sss = sssTerminator + sssBack;
-    
+
     vec3 H_key = normalize(L_key + viewDir);
     float NdotH = max(0.0, dot(normal, H_key));
-    
-    // Dual-lobe specular reflections: broad organic epidermal reflection + tight lipid moisture gleam
-    float specBroad = pow(NdotH, 14.0) * (0.28 + 0.18 * effectiveTex);
-    float specPowerSharp = 45.0 + effectiveTex * 95.0;
-    float specSharp = pow(NdotH, specPowerSharp) * (0.65 + 0.35 * effectiveTex);
-    
-    float poreRoughness = clamp(getPoreTexture(vUv, effectiveTex, uLODFactor) * 8.0, 0.0, 0.25);
-    float sweatSheen = 1.0 + uSweatIntensity * 1.8;
-    float specularGleam = (specBroad + specSharp) * (1.0 - poreRoughness) * sweatSheen;
+
+    float specBroad = pow(NdotH, 16.0) * (0.10 + 0.08 * effectiveTex);
+    float specSharp = pow(NdotH, 48.0 + effectiveTex * 40.0) * (0.14 + 0.10 * effectiveTex);
+    float sweatSheen = 1.0 + uSweatIntensity * 1.4;
+    float specularGleam = (specBroad + specSharp) * sweatSheen;
 
     float NdotV = max(0.0, dot(normal, viewDir));
-    float fresnel = pow(1.0 - NdotV, 2.4 + (1.0 - effectiveTex) * 0.5);
+    float fresnel = pow(1.0 - NdotV, 3.0);
 
-    // Anatomical muscle cavity ambient occlusion (deepens muscle separation lines with vascular warmth)
-    float cavity = smoothstep(-1.0 / max(0.2, effectiveDef), 0.72, fiberHeight);
-    float microAO = clamp(0.72 + 0.28 * cavity, 0.58, 1.0);
-
-    // RESTING ATHLETIC HUMAN SKIN & SCULPTED MUSCLE SHADING
+    // =========================================================================
+    // SMOOTH ATHLETIC LIVING SKIN SHADING (cohesive with MeshPhysicalMaterial)
+    // =========================================================================
     vec3 baseSkin = uSkinBaseColor;
     vec3 subSkin = uSkinSubsurfaceColor;
+    vec3 warmShadowSkin = mix(baseSkin * 0.36, subSkin * 0.52, 0.28);
 
-    vec3 creviceTone = mix(subSkin * 0.85, baseSkin * 0.52, cavity);
-    vec3 litSkinTone = mix(creviceTone, baseSkin, diffKey * 0.88 + diffFill * 0.38);
-    litSkinTone += subSkin * (sss * 0.88);
-    
-    vec3 skinRimGleam = mix(baseSkin * 1.35, vec3(1.0, 0.95, 0.90), 0.45);
-    litSkinTone += skinRimGleam * (fresnel * 0.36);
-    
-    vec3 skinSpecularColor = mix(vec3(1.0, 0.97, 0.94), subSkin * 1.15, 0.12);
-    litSkinTone += skinSpecularColor * (specularGleam * 0.42);
-    litSkinTone *= microAO;
+    vec3 litSkinTone = mix(warmShadowSkin, baseSkin * 1.06, diffKey * 0.78 + diffFill * 0.34);
+    litSkinTone += baseSkin * hemiLight * 0.62;
+    litSkinTone += subSkin * (sss * 0.28);
+
+    // Subtle cool & warm studio rim separation on skin contours
+    float rimLeft = pow(max(0.0, dot(normal, L_rimL)), 2.2) * fresnel;
+    float rimRight = pow(max(0.0, dot(normal, L_rimR)), 2.2) * fresnel;
+    litSkinTone += vec3(0.45, 0.74, 0.96) * (rimLeft * 0.16);
+    litSkinTone += vec3(0.96, 0.78, 0.58) * (rimRight * 0.12);
+
+    vec3 skinSpecularColor = mix(vec3(1.0, 0.96, 0.92), baseSkin * 1.2, 0.20);
+    litSkinTone += skinSpecularColor * (specularGleam * 0.26);
+
+    // Subtle fatigue warmth tint on exhausted muscles
+    litSkinTone = mix(litSkinTone, litSkinTone * vec3(1.06, 0.94, 0.92), clamp(uFatigueLevel, 0.0, 1.0) * 0.45);
 
     // =========================================================================
-    // CAMERA VIEW-SPECIFIC PROJECTION MODULATION
+    // ACTIVE MUSCLE HIGHLIGHT SHADING (Only where uIsHighlighted > 0)
     // =========================================================================
+    float cavity = smoothstep(-0.85, 0.75, fiberHeight);
+
     float viewFactor = 1.0;
     if (uCameraView < 0.5) {
-      viewFactor = 0.92 + 0.38 * max(0.0, normal.z);
+      viewFactor = 0.92 + 0.32 * max(0.0, normal.z);
     } else if (uCameraView < 1.5) {
-      viewFactor = 0.92 + 0.52 * abs(normal.x);
+      viewFactor = 0.92 + 0.42 * abs(normal.x);
     } else if (uCameraView < 2.5) {
-      viewFactor = 1.35 + 0.45 * (1.0 - NdotV) + fiberHeight * 0.12;
+      viewFactor = 1.22 + 0.35 * (1.0 - NdotV) + fiberHeight * 0.08;
     } else {
-      viewFactor = 0.92 + 0.38 * max(0.0, -normal.z);
+      viewFactor = 0.92 + 0.32 * max(0.0, -normal.z);
     }
 
-    // =========================================================================
-    // PERIODIC 'PULSE' ANIMATION (Primary & Secondary synchronized with Exercise Pace)
-    // =========================================================================
     float effectivePace = max(0.1, uExercisePace);
     float pulseFrequency = (uIsPrimary > 0.5 ? 4.2 : 2.6) * effectivePace;
-
-    float rawWave = sin(uTime * pulseFrequency);
-    float periodicWave = rawWave * 0.5 + 0.5;
-
+    float periodicWave = sin(uTime * pulseFrequency) * 0.5 + 0.5;
     float pulseShape = pow(periodicWave, uIsPrimary > 0.5 ? 2.2 : 1.4);
+    float paceIntensityFactor = clamp(0.65 + effectivePace * 0.45, 0.45, 2.0);
+    float pulseAmplitude = (uIsPrimary > 0.5 ? 0.36 : 0.20) * paceIntensityFactor;
+    float pulse = 0.88 + pulseShape * pulseAmplitude + uContraction * (0.32 * paceIntensityFactor);
 
-    float paceIntensityFactor = clamp(0.65 + effectivePace * 0.45, 0.45, 2.25);
-    float pulseAmplitude = (uIsPrimary > 0.5 ? 0.42 : 0.24) * paceIntensityFactor;
-
-    float pulse = 0.88 + pulseShape * pulseAmplitude + uContraction * (0.38 * paceIntensityFactor);
-
-    // =========================================================================
-    // ACTIVE HIGHLIGHT SHADING (When muscle is actively flexed or highlighted)
-    // =========================================================================
     vec3 targetHighlight = mix(uHighlightColorSecondary, uHighlightColorPrimary, step(0.5, uIsPrimary));
-
-    vec3 deepCreviceColor = mix(vec3(0.42, 0.02, 0.07), uColorCore, 0.65);
-    vec3 illuminatedRidgeColor = mix(uColorGlow, uColorWarm, 0.50);
+    vec3 deepCreviceColor = mix(vec3(0.32, 0.03, 0.06), uColorCore, 0.55);
+    vec3 illuminatedRidgeColor = mix(uColorGlow, uColorWarm, 0.48);
     illuminatedRidgeColor = mix(illuminatedRidgeColor, targetHighlight, 0.65);
 
-    vec3 baseCore = mix(deepCreviceColor, targetHighlight, cavity * 0.75);
-    vec3 baseTone = mix(baseCore, illuminatedRidgeColor, (diffKey + diffFill + sss * 0.5) * 0.55);
+    vec3 baseCore = mix(deepCreviceColor, targetHighlight, cavity * 0.78);
+    vec3 baseTone = mix(baseCore, illuminatedRidgeColor, (diffKey + diffFill + sss * 0.4) * 0.50);
 
-    vec3 activeColor = baseTone * (0.75 + 0.35 * diffKey);
-    activeColor += illuminatedRidgeColor * (sss * 0.60 * pulse);
+    vec3 activeColor = baseTone * (0.76 + 0.32 * diffKey);
+    activeColor += illuminatedRidgeColor * (sss * 0.45 * pulse);
+    activeColor += illuminatedRidgeColor * (fresnel * (0.48 + pulseShape * 0.28) * pulse);
+    activeColor += targetHighlight * (NdotV * (0.24 + pulseShape * 0.22) * pulse);
 
-    activeColor += illuminatedRidgeColor * (fresnel * (0.55 + pulseShape * 0.35) * pulse);
-    activeColor += targetHighlight * (NdotV * (0.28 + pulseShape * 0.28) * pulse);
-
-    float pulseSpecularBoost = 1.0 + pulseShape * 0.85 * paceIntensityFactor + uContraction * 0.50;
-    float sweatSpecularBoost = 1.0 + uSweatIntensity * 1.5;
+    float pulseSpecularBoost = 1.0 + pulseShape * 0.75 * paceIntensityFactor + uContraction * 0.42;
     vec3 specularColor = mix(vec3(1.0, 0.88, 0.75), vec3(1.0, 0.95, 0.90), step(0.5, uIsPrimary));
-    activeColor += specularColor * (specularGleam * 0.55 * pulseSpecularBoost * sweatSpecularBoost);
+    activeColor += specularColor * (specularGleam * 0.52 * pulseSpecularBoost);
 
     if (uIsPrimary > 0.5) {
-      activeColor += uHighlightColorPrimary * (pulseShape * 0.28 * paceIntensityFactor * effectiveDef);
+      activeColor += uHighlightColorPrimary * (pulseShape * 0.22 * paceIntensityFactor);
     } else {
-      activeColor += uHighlightColorSecondary * (pulseShape * 0.18 * paceIntensityFactor * effectiveDef);
+      activeColor += uHighlightColorSecondary * (pulseShape * 0.14 * paceIntensityFactor);
     }
 
     float vascularLine = getVascularity(vWorldPosition, uContraction, uIsPrimary, effectiveDef);
     if (vascularLine > 0.01) {
       vec3 veinGlowColor = mix(uHighlightColorPrimary, vec3(0.0, 0.95, 1.0), 0.35);
-      activeColor += veinGlowColor * (vascularLine * 0.55 * (0.8 + pulseShape * 0.5));
+      activeColor += veinGlowColor * (vascularLine * 0.45 * (0.8 + pulseShape * 0.4));
     }
 
     if (uCameraView > 1.5 && uCameraView < 2.5) {
-      activeColor *= 1.25;
+      activeColor *= 1.18;
     }
 
     if (uIsPrimary < 0.5) {
-      activeColor = mix(activeColor, uHighlightColorSecondary, 0.22);
+      activeColor = mix(activeColor, uHighlightColorSecondary, 0.18);
     }
 
     vec3 cyanHalo = vec3(0.0, 0.92, 1.0);
     float rimFactor = pow(1.0 - NdotV, 3.4);
-    activeColor += cyanHalo * (rimFactor * 0.50);
+    activeColor += cyanHalo * (rimFactor * 0.38);
 
-    // Smooth blend between resting living athletic skin and active muscle bio-luminescent pulse
-    vec3 finalColor = mix(litSkinTone, activeColor * uIntensity * viewFactor, uIsHighlighted);
+    vec3 finalColor = mix(litSkinTone, activeColor * uIntensity * viewFactor, activeBlend);
 
-    // X-Ray Mode: Apply transparency and cyber cyan internal glow
+    // X-Ray Mode
     float alpha = 1.0 - uXRayMode * 0.7;
     if (uXRayMode > 0.5) {
       finalColor = mix(finalColor, vec3(0.1, 0.4, 0.6), 0.5);
     }
 
     gl_FragColor = vec4(finalColor, alpha);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
   }
 `;
 
@@ -1341,7 +1318,7 @@ export class MuscleHighlightShaderMaterial extends THREE.ShaderMaterial {
       ? typeof options.skinColor === 'string'
         ? new THREE.Color(options.skinColor)
         : options.skinColor
-      : new THREE.Color('#cca080');
+      : new THREE.Color('#d29469');
 
     super({
       uniforms: {
@@ -2245,7 +2222,7 @@ function AnatomicalMuscleNode({
   }, [forceHighlight, highlightOverride, muscleTag, primaryMuscles, secondaryMuscles, effectiveHighlightMode]);
 
   const isHighlighted = isPrimary || isSecondary;
-  const skinColor = context.skinColor || '#cca080';
+  const skinColor = context.skinColor || '#d29469';
 
   // Material selection based on highlight state
   const solidMuscleMat = useMemo(() => {
@@ -2289,6 +2266,7 @@ function AnatomicalMuscleNode({
 
     solidMuscleMat.setIsPrimary(isPrimary);
     solidMuscleMat.setIsHighlighted(isHighlighted);
+    solidMuscleMat.setSkinColor(skinColor);
     solidMuscleMat.updateTimeAndContraction(time, cycle, currentPace, effectiveDef, effectiveTex);
     solidMuscleMat.uniforms.uFatigueLevel.value = effectiveFatigue;
     solidMuscleMat.uniforms.uXRayMode.value = xRayMode ? 1.0 : 0.0;
@@ -3795,21 +3773,115 @@ function AnatomicalAvatarModel({
   const skinColor = useMemo(() => resolveSkinColor(profile?.skinTone), [profile?.skinTone]);
   const subColor = useMemo(() => resolveSkinSubsurfaceColor(skinColor), [skinColor]);
 
+  // Subtle procedural dermal micro-pore normal/roughness maps for non-highlighted skin landmarks
+  const dermalMicroMaps = useMemo(() => {
+    if (typeof document === 'undefined') return null;
+    try {
+      const size = 256;
+      const normCanvas = document.createElement('canvas');
+      normCanvas.width = size;
+      normCanvas.height = size;
+      const normCtx = normCanvas.getContext('2d');
+
+      const roughCanvas = document.createElement('canvas');
+      roughCanvas.width = size;
+      roughCanvas.height = size;
+      const roughCtx = roughCanvas.getContext('2d');
+
+      if (!normCtx || !roughCtx) return null;
+
+      const normImg = normCtx.createImageData(size, size);
+      const roughImg = roughCtx.createImageData(size, size);
+      const nData = normImg.data;
+      const rData = roughImg.data;
+
+      const heightField = new Float32Array(size * size);
+      for (let y = 0; y < size; y++) {
+        const fy = y / size;
+        for (let x = 0; x < size; x++) {
+          const fx = x / size;
+          const p1 = Math.sin(fx * 62.8318) * Math.cos(fy * 62.8318) * 0.45;
+          const p2 = Math.sin(fx * 125.6637 + fy * 94.2478) * 0.30;
+          heightField[y * size + x] = p1 + p2;
+        }
+      }
+
+      const strength = 6.5;
+      for (let y = 0; y < size; y++) {
+        const yPrev = (y - 1 + size) % size;
+        const yNext = (y + 1) % size;
+        for (let x = 0; x < size; x++) {
+          const xPrev = (x - 1 + size) % size;
+          const xNext = (x + 1) % size;
+          const idx = (y * size + x) * 4;
+
+          const dhdx = (heightField[y * size + xNext] - heightField[y * size + xPrev]) * 0.5;
+          const dhdy = (heightField[yNext * size + x] - heightField[yPrev * size + x]) * 0.5;
+          nData[idx] = Math.max(0, Math.min(255, Math.round(128 - dhdx * strength * 128)));
+          nData[idx + 1] = Math.max(0, Math.min(255, Math.round(128 - dhdy * strength * 128)));
+          nData[idx + 2] = 248;
+          nData[idx + 3] = 255;
+
+          const rVal = Math.max(85, Math.min(165, Math.round(118 + Math.max(0, -heightField[y * size + x]) * 26)));
+          rData[idx] = rVal;
+          rData[idx + 1] = rVal;
+          rData[idx + 2] = rVal;
+          rData[idx + 3] = 255;
+        }
+      }
+
+      normCtx.putImageData(normImg, 0, 0);
+      roughCtx.putImageData(roughImg, 0, 0);
+
+      const normalMap = new THREE.CanvasTexture(normCanvas);
+      normalMap.wrapS = THREE.RepeatWrapping;
+      normalMap.wrapT = THREE.RepeatWrapping;
+      normalMap.repeat.set(8, 8);
+      normalMap.needsUpdate = true;
+
+      const roughnessMap = new THREE.CanvasTexture(roughCanvas);
+      roughnessMap.wrapS = THREE.RepeatWrapping;
+      roughnessMap.wrapT = THREE.RepeatWrapping;
+      roughnessMap.repeat.set(8, 8);
+      roughnessMap.needsUpdate = true;
+
+      return { normalMap, roughnessMap };
+    } catch {
+      return null;
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      dermalMicroMaps?.normalMap.dispose();
+      dermalMicroMaps?.roughnessMap.dispose();
+    };
+  }, [dermalMicroMaps]);
+
   // Athletic studio living skin material for skeletal, cranial, and non-muscular landmarks
   const inactiveMat = useMemo(() => new THREE.MeshPhysicalMaterial({
     color: skinColor,
-    roughness: Math.max(0.32, 0.44 - (skinTexture ?? 0.5) * 0.12),
+    roughness: Math.max(0.36, 0.48 - (skinTexture ?? 0.5) * 0.10),
     metalness: 0.0,
-    clearcoat: 0.28,
-    clearcoatRoughness: 0.24,
-    sheen: 0.82,
+    normalMap: dermalMicroMaps?.normalMap ?? null,
+    normalScale: new THREE.Vector2(0.14, 0.14),
+    roughnessMap: dermalMicroMaps?.roughnessMap ?? null,
+    clearcoat: 0.18,
+    clearcoatRoughness: 0.34,
+    sheen: 0.65,
     sheenColor: subColor,
-    sheenRoughness: 0.35,
-    specularIntensity: 0.95,
+    sheenRoughness: 0.45,
+    specularIntensity: 0.65,
     side: THREE.DoubleSide,
     transparent: xRayMode ?? false,
     opacity: (xRayMode ?? false) ? 0.35 : 1.0,
-  }), [skinColor, subColor, skinTexture, xRayMode]);
+  }), [skinColor, subColor, skinTexture, xRayMode, dermalMicroMaps]);
+
+  useEffect(() => {
+    return () => {
+      inactiveMat.dispose();
+    };
+  }, [inactiveMat]);
 
   // Athletic fitness training gloves with refined cyber grip
   const mechanicalGloveMat = useMemo(() => new THREE.MeshStandardMaterial({
@@ -4892,6 +4964,35 @@ function MuscleFocusCarousel({
   );
 }
 
+function AvatarStudioEnvironment() {
+  const { gl, scene } = useThree();
+  useEffect(() => {
+    let envTarget: THREE.WebGLRenderTarget | null = null;
+    try {
+      const pmrem = new THREE.PMREMGenerator(gl);
+      const roomEnv = new RoomEnvironment();
+      envTarget = pmrem.fromScene(roomEnv, 0.04);
+      scene.environment = envTarget.texture;
+      if ('environmentIntensity' in scene) {
+        (scene as any).environmentIntensity = 0.48;
+      }
+      roomEnv.dispose();
+      pmrem.dispose();
+    } catch {
+      // Ignore in headless/non-PMREM contexts
+    }
+    return () => {
+      if (envTarget) {
+        if (scene.environment === envTarget.texture) {
+          scene.environment = null;
+        }
+        envTarget.dispose();
+      }
+    };
+  }, [gl, scene]);
+  return null;
+}
+
 // ============================================================================
 // CLASS IMPLEMENTATION: AvatarAnatomico
 // Implements AvatarAnatomicoRef and uses React Three Fiber Canvas with
@@ -5817,6 +5918,7 @@ export class AvatarAnatomico
                 });
               }}
             >
+              <AvatarStudioEnvironment />
               <PerspectiveCamera makeDefault fov={38} position={[0, 0.85, 3.4]} />
               <CameraRig
                 cameraView={cameraView}
@@ -5863,7 +5965,7 @@ export class AvatarAnatomico
               )}
 
               {/* Studio Athletic Lighting: Sculpting warm key, cool fill, and edge rim illumination */}
-              <hemisphereLight args={['#38bdf8', '#0f172a', 0.45]} />
+              <hemisphereLight args={['#e0f2fe', '#1e293b', 0.62]} />
 
               {/* Key Warm Sunlight / Studio Spotlight from Front-Right */}
               <directionalLight

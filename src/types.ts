@@ -223,11 +223,21 @@ export interface UserProfile {
 
   hydrationInterval?: string | number;
   waterPushSchedule?: WaterPushScheduleConfig;
+  nutritionalTipSchedule?: NutritionalTipScheduleConfig;
   anatomicalMarkers?: AnatomicalMarker[];
   fitnessLevel?: string;
   experienceLevel?: string;
   themePreference?: 'light' | 'dark' | 'auto';
   macroTargets?: MacroTargets;
+}
+
+export interface NutritionalTipScheduleConfig {
+  enabled: boolean;
+  time: string; // "HH:MM"
+  pushEnabled: boolean;
+  customNote?: string;
+  lastTriggeredDate?: string; // "YYYY-MM-DD"
+  updatedAt?: string;
 }
 
 export type AnatomicalMarkerIcon = 'star' | 'alert' | 'drop' | 'target' | 'heart' | 'flame' | 'dumbbell' | 'sparkles' | 'pin';

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef, Suspense } from 'react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, Cell } from 'recharts';
 import { motion, AnimatePresence } from 'motion/react';
 import { useLanguage } from '../contexts/LanguageContext';
@@ -35,6 +35,15 @@ import avatarGlobalStore, { useAvatarGlobalState, MaluEmotionType } from '../lib
 import { useNutritionGoals } from '../hooks/useNutritionGoals';
 import { PantryInsightsCard } from './PantryInsightsCard';
 import { WeeklyWaterIntakeBarChart } from './WeeklyWaterIntakeBarChart';
+import { NutritionalTipReminderModal } from './NutritionalTipReminderModal';
+import {
+  resolveNutritionalTipScheduleConfig,
+  triggerNutritionalTipPushNotification,
+} from '../lib/pushScheduler';
+
+const Malu3DAvatar = React.lazy(() =>
+  import('./Malu3DAvatar').then((m) => ({ default: m.Malu3DAvatar }))
+);
 
 
 const staggerContainerVariants = {
@@ -75,6 +84,7 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
   const { language, t } = useLanguage();
   const [activeTip, setActiveTip] = useState(0);
   const [isMaluSpeaking, setIsMaluSpeaking] = useState(false);
+  const avatarPointerStartRef = useRef<{ x: number; y: number } | null>(null);
 
   const handleCookRecipe = (recipe: any) => {
     onNavigate('generator');
@@ -102,6 +112,49 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
     return () => clearInterval(interval);
   }, [proactiveTips.length]);
 
+  // Scheduled Daily Nutritional Tip Reminder Checker
+  useEffect(() => {
+    const checkDueTipReminder = () => {
+      const cfg = resolveNutritionalTipScheduleConfig(profile);
+      if (!cfg.enabled || !cfg.time) return;
+
+      const now = new Date();
+      const todayStr = now.toISOString().split('T')[0];
+      const currentHHMM = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
+      if (cfg.lastTriggeredDate === todayStr || currentHHMM !== cfg.time) {
+        return;
+      }
+
+      const noteText = cfg.customNote ? ` (${cfg.customNote})` : '';
+      const title = '💡 Sua Dica Nutricional do Dia Chegou!';
+      const body = `Lembrete diário das ${cfg.time}${noteText}: confira sua sugestão personalizada de macronutrientes no Assistant 360.`;
+
+      addNotification?.({
+        title,
+        message: body,
+        type: 'info',
+      });
+
+      if (cfg.pushEnabled) {
+        triggerNutritionalTipPushNotification(title, body, todayStr);
+      }
+
+      const nextCfg = {
+        ...cfg,
+        lastTriggeredDate: todayStr,
+        updatedAt: now.toISOString(),
+      };
+      onUpdateProfile?.((prev) =>
+        prev ? { ...prev, nutritionalTipSchedule: nextCfg } : prev
+      );
+    };
+
+    checkDueTipReminder();
+    const timer = setInterval(checkDueTipReminder, 30000);
+    return () => clearInterval(timer);
+  }, [profile, addNotification, onUpdateProfile]);
+
   const globalAvatar = useAvatarGlobalState();
   const currentMaluEmotion = globalAvatar.maluEmotion;
 
@@ -115,6 +168,7 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
 
   const [isVoiceActive, setIsVoiceActive] = useState(false);
   const [isShortcutsOpen, setIsShortcutsOpen] = useState(false);
+  const [isTipReminderModalOpen, setIsTipReminderModalOpen] = useState(false);
   const [lastTranscript, setLastTranscript] = useState('');
   const recognitionRef = useRef<any>(null);
 
@@ -566,9 +620,24 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
           {/* Avatar Section */}
           <div className="flex flex-col sm:flex-row items-center justify-center gap-6 text-center sm:text-left w-full">
             <div className="flex flex-col items-center gap-2 shrink-0">
-              <div className="relative group cursor-pointer shrink-0" onClick={() => onNavigate('coach')}>
+              <div
+                className="relative group cursor-pointer shrink-0"
+                onPointerDown={(e) => {
+                  avatarPointerStartRef.current = { x: e.clientX, y: e.clientY };
+                }}
+                onClick={(e) => {
+                  const start = avatarPointerStartRef.current;
+                  avatarPointerStartRef.current = null;
+                  if (start) {
+                    const dist = Math.hypot(e.clientX - start.x, e.clientY - start.y);
+                    if (dist > 6) return;
+                  }
+                  onNavigate('coach');
+                }}
+                title="Conversar com a Malu 3D"
+              >
                 {/* Breathing Glow Outer Ring */}
-                <div className={`absolute inset-0 rounded-full blur-md transition-all duration-1000 ${
+                <div className={`absolute inset-0 rounded-full blur-md transition-all duration-1000 pointer-events-none ${
                   isPremium 
                     ? 'bg-gradient-to-tr from-[#D8B14A] to-[#16C784] opacity-60 animate-idle-breathe' 
                     : 'bg-emerald-500/40 opacity-50 animate-idle-breathe'
@@ -581,13 +650,26 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
                     : 'bg-gradient-to-tr from-[#16C784] to-[#10B981] shadow-[0_0_25px_rgba(22,199,132,0.3)]'
                 }`}>
                   <div className="w-full h-full rounded-full bg-[#0B0F14] overflow-hidden flex items-center justify-center relative">
-                    <img 
-                      src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80" 
-                      alt="NutriAI Assistant" 
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                    />
+                    <Suspense
+                      fallback={
+                        <img
+                          src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80"
+                          alt="NutriAI Assistant"
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                        />
+                      }
+                    >
+                      <Malu3DAvatar
+                        size="fill"
+                        variant="circle"
+                        showControls={false}
+                        interactiveGaze={true}
+                        skinTone={profile?.skinTone}
+                        className="w-full h-full"
+                      />
+                    </Suspense>
                     {/* Status Indicator */}
-                    <span className="absolute bottom-2 right-2 w-4 h-4 rounded-full bg-[#16C784] border-2 border-[#0B0F14] shadow-md animate-pulse" />
+                    <span className="absolute bottom-2 right-2 w-4 h-4 rounded-full bg-[#16C784] border-2 border-[#0B0F14] shadow-md animate-pulse pointer-events-none" />
                   </div>
                 </div>
               </div>
@@ -800,6 +882,20 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
           >
             <HelpCircle className="w-4 h-4 text-emerald-400" />
             <span>{t('voice_shortcuts_btn', 'Atalhos')}</span>
+          </motion.button>
+
+          <motion.button
+            whileHover={{ scale: 1.04 }}
+            whileTap={{ scale: 0.96 }}
+            onClick={() => {
+              playSfx('tap');
+              vibrate(15);
+              setIsTipReminderModalOpen(true);
+            }}
+            className="px-3.5 sm:px-4 py-2.5 sm:py-3 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 font-display font-bold text-xs sm:text-sm flex items-center justify-center gap-2 border border-amber-500/40 shadow-md transition cursor-pointer"
+          >
+            <Bell className="w-4 h-4 text-amber-400" />
+            <span>{t('tip_reminder_btn', 'Lembrete Dica')}</span>
           </motion.button>
 
           <motion.button
@@ -1290,6 +1386,7 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
           <DailyNutritionalTipCard
             profile={profile}
             onNavigate={onNavigate}
+            onOpenReminderModal={() => setIsTipReminderModalOpen(true)}
           />
         </motion.div>
 
@@ -1632,6 +1729,15 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
         isOpen={isShortcutsOpen}
         onClose={() => setIsShortcutsOpen(false)}
         activeTab={activeTab}
+      />
+
+      {/* Daily Nutritional Tip Reminder Modal */}
+      <NutritionalTipReminderModal
+        isOpen={isTipReminderModalOpen}
+        onClose={() => setIsTipReminderModalOpen(false)}
+        profile={profile}
+        onUpdateProfile={onUpdateProfile}
+        addNotification={addNotification}
       />
 
     </motion.div>
