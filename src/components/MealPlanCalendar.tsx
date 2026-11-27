@@ -7,14 +7,16 @@ import {
   Flame, Dumbbell, Leaf, Zap, Utensils, Check, TrendingDown, 
   Folder, ShoppingCart, CheckCircle2, AlertCircle, ArrowRight, 
   RefreshCw, CheckSquare, Square, ChevronDown, ChevronUp, Mic, MicOff,
-  Calendar, CalendarCheck, CalendarDays, GripVertical, ArrowLeftRight, Move
+  Calendar, CalendarCheck, CalendarDays, GripVertical, ArrowLeftRight, Move, Bell
 } from 'lucide-react';
 import { RecipeCard } from './RecipeCard';
 import { CategoryFilter, filterRecipesByCategory, getRecipeCategoryCounts, RecipeCategoryTag } from './CategoryFilter';
 import { RecipeCollectionsView } from './RecipeCollectionsView';
 import { SmartMealPlannerModal } from './SmartMealPlannerModal';
 import { AiMacroBalanceEngineModal } from './AiMacroBalanceEngineModal';
+import { MealRemindersControlPanel } from './MealRemindersControlPanel';
 import { generateMealSuggestions } from '../lib/gemini';
+import { resolveMealRemindersConfig, resolveMealRemindersGlobalEnabled } from '../lib/pushScheduler';
 import { motion, AnimatePresence } from 'motion/react';
 
 
@@ -57,7 +59,8 @@ export function MealPlanView({
   onUpdatePlan,
   onLogIntake,
   profile,
-  onGeneratingChange
+  onGeneratingChange,
+  onUpdateProfile
 }: {
   mealPlan: MealPlan;
   savedRecipes: Recipe[];
@@ -65,6 +68,7 @@ export function MealPlanView({
   onLogIntake: (log: IntakeLog) => void;
   profile?: UserProfile | null;
   onGeneratingChange?: (generating: boolean) => void;
+  onUpdateProfile?: (updater: ((prev: UserProfile | null) => UserProfile | null) | UserProfile) => void;
 }) {
   const { t } = useTranslation();
 
@@ -78,6 +82,34 @@ export function MealPlanView({
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const [isSmartPlannerOpen, setIsSmartPlannerOpen] = useState(false);
   const [isAiMacroBalanceOpen, setIsAiMacroBalanceOpen] = useState(false);
+  const [isRemindersPanelExpanded, setIsRemindersPanelExpanded] = useState(true);
+  const remindersPanelRef = useRef<HTMLDivElement | null>(null);
+  const [mealReminderSummary, setMealReminderSummary] = useState(() => ({
+    globalEnabled: resolveMealRemindersGlobalEnabled(profile ?? null),
+    config: resolveMealRemindersConfig(profile ?? null),
+  }));
+
+  useEffect(() => {
+    setMealReminderSummary({
+      globalEnabled: resolveMealRemindersGlobalEnabled(profile ?? null),
+      config: resolveMealRemindersConfig(profile ?? null),
+    });
+  }, [
+    profile?.mealRemindersEnabled,
+    profile?.mealNotificationTimes,
+    profile?.mealRemindersConfig,
+  ]);
+
+  useEffect(() => {
+    const syncSummary = () => {
+      setMealReminderSummary({
+        globalEnabled: resolveMealRemindersGlobalEnabled(profile ?? null),
+        config: resolveMealRemindersConfig(profile ?? null),
+      });
+    };
+    window.addEventListener('nutri:meal-reminders-updated', syncSummary);
+    return () => window.removeEventListener('nutri:meal-reminders-updated', syncSummary);
+  }, [profile]);
 
   // Drag & Drop Functionality States
   const [draggedMeal, setDraggedMeal] = useState<{
@@ -1209,6 +1241,20 @@ export function MealPlanView({
                 <span>Google Calendar 📅</span>
               </button>
               <button
+                type="button"
+                data-testid="mealplan-open-reminders-btn"
+                onClick={() => {
+                  playSfx('tap');
+                  setIsRemindersPanelExpanded(true);
+                  remindersPanelRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+                }}
+                className="bg-amber-50 dark:bg-amber-900/40 hover:bg-amber-100 dark:hover:bg-amber-800/60 text-amber-800 dark:text-amber-300 font-semibold px-4 py-2.5 rounded-full transition-colors flex items-center justify-center gap-2 text-sm border border-amber-500/20 shadow-sm cursor-pointer"
+                title="Personalizar lembretes e horários de notificação para cada refeição"
+              >
+                <Bell className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                <span>Lembretes</span>
+              </button>
+              <button
                 onClick={() => {
                   playSfx('tap');
                   vibrate(15);
@@ -1555,15 +1601,55 @@ export function MealPlanView({
             )}
           </div>
 
+          {/* Painel de Controle de Lembretes por Refeição */}
+          <div ref={remindersPanelRef}>
+            <MealRemindersControlPanel
+              profile={profile}
+              mealPlan={mealPlan}
+              selectedDay={selectedDay}
+              onUpdateProfile={onUpdateProfile}
+              isExpanded={isRemindersPanelExpanded}
+              onToggleExpand={() => setIsRemindersPanelExpanded((prev) => !prev)}
+            />
+          </div>
+
           {MEALS.map((mealType) => {
             const recipe = dayPlan[mealType.id as keyof typeof dayPlan];
-            
+            const slotKey = (mealType.id === 'snack' ? 'afternoonSnack' : mealType.id) as
+              | 'breakfast'
+              | 'lunch'
+              | 'afternoonSnack'
+              | 'dinner';
+            const slotReminder = mealReminderSummary.config[slotKey];
+            const isReminderActive = mealReminderSummary.globalEnabled && slotReminder?.enabled;
+
             return (
               <div key={mealType.id} className="bg-white/40 dark:bg-slate-800/40 backdrop-blur-xl rounded-[32px] clay-card p-6 md:p-8 border border-white/60 dark:border-slate-700/50 shadow-xl">
-                <div className="flex items-center justify-between mb-6">
-                  <h3 className="font-serif text-2xl font-medium text-slate-800 dark:text-slate-100">
-                    {t(mealType.label)}
-                  </h3>
+                <div className="flex items-center justify-between mb-6 gap-3">
+                  <div>
+                    <h3 className="font-serif text-2xl font-medium text-slate-800 dark:text-slate-100">
+                      {t(mealType.label)}
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsRemindersPanelExpanded(true);
+                        remindersPanelRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+                      }}
+                      className="text-xs text-slate-500 dark:text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 flex items-center gap-1.5 mt-1 tabular-nums cursor-pointer"
+                    >
+                      <Bell className="w-3.5 h-3.5" />
+                      <span>
+                        {isReminderActive
+                          ? `Lembrete às ${slotReminder.time} · ${
+                              slotReminder.leadMinutes > 0
+                                ? `${slotReminder.leadMinutes} min antes`
+                                : 'no horário exato'
+                            }`
+                          : 'Lembrete pausado · configurar horário'}
+                      </span>
+                    </button>
+                  </div>
                   {recipe && (
                     <button
                       onClick={() => onUpdatePlan(selectedDay, mealType.id, null)}

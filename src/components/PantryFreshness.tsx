@@ -25,7 +25,8 @@ import {
   calculatePantryDaysRemaining, 
   sendPantryExpirationNotification, 
   checkPantrySpoilage,
-  getPantrySpoilageLeadDays
+  getPantrySpoilageLeadDays,
+  recordPantryWasteEvent
 } from '../hooks/usePantrySpoilageChecker';
 import { requestNotificationPermission, getNotificationPermission } from '../lib/pushScheduler';
 
@@ -281,6 +282,10 @@ export const PantryFreshness: React.FC<PantryFreshnessProps> = ({
   const handleDeleteItem = async (itemId: string) => {
     playSfx('pop');
     vibrate(15);
+    const deletedItem = items.find(i => i.id === itemId);
+    if (deletedItem && (deletedItem.daysRemaining <= 0 || deletedItem.status === 'vencido')) {
+      recordPantryWasteEvent(deletedItem, 'discarded');
+    }
     const updated = items.filter(i => i.id !== itemId);
     setItems(updated);
     localStorage.setItem('nutri_pantry_items', JSON.stringify(updated));

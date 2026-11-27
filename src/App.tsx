@@ -1025,6 +1025,7 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
                     onLogIntake={handleLogIntake}
                     profile={profile}
                     onGeneratingChange={setIsRecipesGenerating}
+                    onUpdateProfile={updateProfile}
                   />
                 )}
                 {activeTab === 'coach' && (

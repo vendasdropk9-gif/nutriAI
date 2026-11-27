@@ -5,16 +5,18 @@ import {
   Upload, Search, Filter, RefreshCw, Layers, ShieldAlert,
   ArrowRight, Utensils, Check, HelpCircle, Package, ArrowDownUp, Scale,
   PackagePlus, FolderInput, ClipboardPaste, ShoppingCart, RefreshCcw, Plus, X,
-  MoveRight, CheckCheck, ListPlus, Mic, MicOff, Volume2, Bell, Sliders, Settings2
+  MoveRight, CheckCheck, ListPlus, Mic, MicOff, Volume2, Bell, Sliders, Settings2, BarChart3,
+  Thermometer, Droplets, ShieldCheck, Send
 } from 'lucide-react';
 import { Html5QrcodeScanner } from 'html5-qrcode';
-import { analyzeBarcodeProduct, generatePantryExpiringRecipes } from '../lib/gemini';
+import { analyzeBarcodeProduct, generatePantryExpiringRecipes, suggestPantryItemStorageTechniques } from '../lib/gemini';
 import { speak } from '../lib/speech';
-import { PantryItem, PantryRecipeSuggestion, UserProfile, Recipe } from '../types';
+import { PantryItem, PantryRecipeSuggestion, PantryStorageOptimizationSuggestion, UserProfile, Recipe } from '../types';
 import { AiCookingAdvisor } from './AiCookingAdvisor';
 import { FoodWasteCalculator } from './FoodWasteCalculator';
 import { PantryFreshness } from './PantryFreshness';
 import { PantryInsightsWidget } from './PantryInsightsWidget';
+import { WasteAnalysisView } from './WasteAnalysisView';
 import { auth, db, doc, setDoc, getDoc, collection, getDocs, deleteDoc } from '../lib/firebase';
 import { useTranslation } from '../contexts/LanguageContext';
 import { safeGet, safeSet } from '../lib/storage';
@@ -23,8 +25,12 @@ import {
   getPantrySpoilageLeadDays, 
   setPantrySpoilageLeadDays, 
   checkPantrySpoilage,
-  sendPantryExpirationNotification 
+  sendPantryExpirationNotification,
+  recordPantryWasteEvent,
+  computeTopWastedCategories,
+  getPantryWasteHistory
 } from '../hooks/usePantrySpoilageChecker';
+import { requestNotificationPermission } from '../lib/pushScheduler';
 
 interface PantryScannerProps {
   profile?: UserProfile | null;
@@ -161,7 +167,7 @@ const SUGGESTED_ITEMS = [
 
 export const PantryScanner: React.FC<PantryScannerProps> = ({ profile, onCookRecipe }) => {
   const { t } = useTranslation();
-  const [activeTab, setActiveTab] = useState<'inventory' | 'scan' | 'manual' | 'bulk' | 'scan-history' | 'recipes' | 'waste' | 'advisor' | 'freshness'>('inventory');
+  const [activeTab, setActiveTab] = useState<'inventory' | 'scan' | 'manual' | 'bulk' | 'scan-history' | 'recipes' | 'waste' | 'waste_analysis' | 'advisor' | 'freshness'>('inventory');
   const [pantryItems, setPantryItems] = useState<PantryItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [filterLocation, setFilterLocation] = useState<string>('todos');
@@ -199,10 +205,29 @@ export const PantryScanner: React.FC<PantryScannerProps> = ({ profile, onCookRec
   const [scannedProductPreview, setScannedProductPreview] = useState<any | null>(null);
   const scannerRef = useRef<Html5QrcodeScanner | null>(null);
 
+  // Batch Barcode Scanning State
+  const [isBatchBarcodeScanning, setIsBatchBarcodeScanning] = useState(false);
+  const [batchBarcodeQueue, setBatchBarcodeQueue] = useState<Array<{
+    id: string;
+    code: string;
+    name: string;
+    brand?: string;
+    category: string;
+    quantity: string;
+    expirationDate: string;
+    storageLocation: 'despensa' | 'geladeira' | 'freezer';
+  }>>([]);
+
   // Suggested Recipes State
   const [suggestedRecipes, setSuggestedRecipes] = useState<PantryRecipeSuggestion[]>([]);
   const [generatingRecipes, setGeneratingRecipes] = useState(false);
   const [consumedSuccessId, setConsumedSuccessId] = useState<string | null>(null);
+
+  // AI Storage Optimization State
+  const [selectedStorageItem, setSelectedStorageItem] = useState<PantryItem | null>(null);
+  const [storageSuggestion, setStorageSuggestion] = useState<PantryStorageOptimizationSuggestion | null>(null);
+  const [loadingStorageTipItemId, setLoadingStorageTipItemId] = useState<string | null>(null);
+  const [storageAppliedNotice, setStorageAppliedNotice] = useState<string | null>(null);
 
   // Voice Command Quick Add State
   const [showVoiceModal, setShowVoiceModal] = useState(false);
@@ -486,6 +511,73 @@ export const PantryScanner: React.FC<PantryScannerProps> = ({ profile, onCookRec
     }
   };
 
+  const handleSuggestStorageForItem = async (item: PantryItem) => {
+    playSfx('tap');
+    vibrate(20);
+    setSelectedStorageItem(item);
+    setStorageSuggestion(null);
+    setStorageAppliedNotice(null);
+    setLoadingStorageTipItemId(item.id);
+    try {
+      const suggestion = await suggestPantryItemStorageTechniques(item, profile);
+      setStorageSuggestion(suggestion);
+    } catch (err) {
+      console.warn('Erro ao obter sugestões de armazenamento com IA:', err);
+    } finally {
+      setLoadingStorageTipItemId(null);
+    }
+  };
+
+  const handleApplyStorageRecommendation = async () => {
+    if (!selectedStorageItem || !storageSuggestion) return;
+    const extraDays = Math.max(0, Number(storageSuggestion.estimatedExtendedDays || 0));
+    const parsedDate = selectedStorageItem.expirationDate
+      ? new Date(selectedStorageItem.expirationDate)
+      : new Date();
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const effectiveBase = isNaN(parsedDate.getTime()) || parsedDate < today ? today : parsedDate;
+    const nextExpDateObj = new Date(effectiveBase.getTime() + extraDays * 86400000);
+    const nextExpirationDate = nextExpDateObj.toISOString().split('T')[0];
+    const nextDaysRemaining = calculateDaysRemaining(nextExpirationDate);
+
+    const updatedItem: PantryItem = {
+      ...selectedStorageItem,
+      storageLocation: storageSuggestion.recommendedLocation,
+      expirationDate: nextExpirationDate,
+      daysRemaining: nextDaysRemaining,
+      status: getStatusFromDays(nextDaysRemaining),
+    };
+
+    const updatedList = pantryItems
+      .map((it) => (it.id === updatedItem.id ? updatedItem : it))
+      .sort((a, b) => a.daysRemaining - b.daysRemaining);
+
+    setPantryItems(updatedList);
+    setSelectedStorageItem(updatedItem);
+    localStorage.setItem('nutri_pantry_items', JSON.stringify(updatedList));
+    window.dispatchEvent(new CustomEvent('pantry:updated'));
+
+    try {
+      const user = auth.currentUser || (profile?.id ? { uid: profile.id } : null);
+      if (user) {
+        await setDoc(doc(db, `users/${user.uid}/pantryItems/${updatedItem.id}`), updatedItem, { merge: true });
+      }
+    } catch (err) {
+      console.warn('Aviso ao atualizar local de conservação no Firestore:', err);
+    }
+
+    playSfx('success');
+    vibrate(30);
+    setStorageAppliedNotice(
+      `Local atualizado para ${storageSuggestion.recommendedLocation} e validade estendida até ${new Date(nextExpirationDate).toLocaleDateString('pt-BR')}.`
+    );
+    speak(
+      `Conservação aplicada para ${updatedItem.name}: armazenado na ${storageSuggestion.recommendedLocation}.`,
+      { lang: 'pt-BR', voice: 'Aoede' }
+    );
+  };
+
   const handleAddItem = async (itemData: Omit<PantryItem, 'id' | 'daysRemaining' | 'status' | 'addedAt'>, isFromScan = false) => {
     const days = calculateDaysRemaining(itemData.expirationDate);
     const newItem: PantryItem = {
@@ -523,9 +615,15 @@ export const PantryScanner: React.FC<PantryScannerProps> = ({ profile, onCookRec
   };
 
   const handleDeleteItem = async (id: string) => {
+    const deletedItem = pantryItems.find(i => i.id === id);
+    if (deletedItem && (deletedItem.daysRemaining <= 0 || deletedItem.status === 'vencido')) {
+      recordPantryWasteEvent(deletedItem, 'discarded');
+    }
+
     const updated = pantryItems.filter(i => i.id !== id);
     setPantryItems(updated);
     localStorage.setItem('nutri_pantry_items', JSON.stringify(updated));
+    window.dispatchEvent(new CustomEvent('pantry:updated'));
 
     try {
       const user = auth.currentUser || (profile?.id ? { uid: profile.id } : null);
@@ -1092,10 +1190,18 @@ export const PantryScanner: React.FC<PantryScannerProps> = ({ profile, onCookRec
         scannerRef.current = scanner;
 
         scanner.render(
-          (decodedText) => {
-            scanner.clear();
-            setIsScanning(false);
-            lookupBarcode(decodedText);
+          async (decodedText) => {
+            const code = decodedText.trim();
+            if (!code) return;
+            if (isBatchBarcodeScanning) {
+              playSfx('success');
+              vibrate(30);
+              await lookupAndEnqueueBarcode(code);
+            } else {
+              scanner.clear();
+              setIsScanning(false);
+              lookupBarcode(code);
+            }
           },
           (error) => {
             // non-fatal scanning frame failure
@@ -1107,6 +1213,136 @@ export const PantryScanner: React.FC<PantryScannerProps> = ({ profile, onCookRec
         setIsScanning(false);
       }
     }, 200);
+  };
+
+  const lookupAndEnqueueBarcode = async (code: string) => {
+    setScanStatus(`Lote: Processando código ${code}...`);
+    try {
+      const res = await fetch(`https://world.openfoodfacts.org/api/v0/product/${code}.json`);
+      if (res.ok) {
+        const json = await res.json();
+        if (json.status === 1 && json.product) {
+          const p = json.product;
+          const prodName = p.product_name_pt || p.product_name || p.generic_name_pt || 'Alimento';
+          const brand = p.brands || '';
+          const categoryGuess = p.categories_hierarchy?.[0] || '';
+          
+          let matchedCategory = CATEGORIES[0];
+          if (/dairy|lait|leite|iogurte|queijo|queij/i.test(categoryGuess + prodName)) matchedCategory = 'Laticínios & Ovos';
+          else if (/meat|carne|frango|peixe|ave/i.test(categoryGuess + prodName)) matchedCategory = 'Proteínas & Carnes';
+          else if (/fruit|vegetable|legume|fruta|horta/i.test(categoryGuess + prodName)) matchedCategory = 'Vegetais & Frutas';
+          else if (/pasta|cereal|grain|arroz|feijao|farinha/i.test(categoryGuess + prodName)) matchedCategory = 'Grãos & Massas';
+          else if (/sauce|condiment|molho|tempero/i.test(categoryGuess + prodName)) matchedCategory = 'Temperos & Molhos';
+          else if (/beverage|drink|suco|refrigerante/i.test(categoryGuess + prodName)) matchedCategory = 'Bebidas';
+
+          const defaultDays = PRESET_EXPIRATION_DAYS[matchedCategory] || 10;
+          const defaultExpDate = new Date(Date.now() + defaultDays * 86400000).toISOString().split('T')[0];
+
+          const queueItem = {
+            id: `batch-bc-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+            code,
+            name: prodName,
+            brand,
+            category: matchedCategory,
+            quantity: p.quantity || '1 unidade',
+            expirationDate: defaultExpDate,
+            storageLocation: (matchedCategory.includes('Laticínios') || matchedCategory.includes('Proteínas')) ? 'geladeira' as const : 'despensa' as const
+          };
+
+          setBatchBarcodeQueue(prev => [queueItem, ...prev]);
+          setScanStatus(`✅ Adicionado ao lote: ${prodName} (${code})`);
+          speak(`${prodName} adicionado ao lote`, { lang: 'pt-BR', voice: 'Aoede' });
+          return;
+        }
+      }
+
+      const aiResult = await analyzeBarcodeProduct(code, profile || undefined);
+      if (aiResult && aiResult.product) {
+        const defaultExpDate = new Date(Date.now() + 14 * 86400000).toISOString().split('T')[0];
+        const queueItem = {
+          id: `batch-bc-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+          code,
+          name: aiResult.product.name,
+          brand: aiResult.product.brand || '',
+          category: aiResult.product.category || CATEGORIES[0],
+          quantity: '1 unidade',
+          expirationDate: defaultExpDate,
+          storageLocation: 'despensa' as const
+        };
+        setBatchBarcodeQueue(prev => [queueItem, ...prev]);
+        setScanStatus(`✅ Adicionado ao lote: ${aiResult.product.name}`);
+        speak(`${aiResult.product.name} adicionado ao lote`, { lang: 'pt-BR', voice: 'Aoede' });
+        return;
+      }
+    } catch (e) {
+      console.warn("Erro ao buscar código em lote:", e);
+    }
+
+    const defaultExpDate = new Date(Date.now() + 10 * 86400000).toISOString().split('T')[0];
+    const fallbackItem = {
+      id: `batch-bc-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+      code,
+      name: `Item (${code.slice(-6)})`,
+      brand: '',
+      category: 'Outros',
+      quantity: '1 unidade',
+      expirationDate: defaultExpDate,
+      storageLocation: 'despensa' as const
+    };
+    setBatchBarcodeQueue(prev => [fallbackItem, ...prev]);
+    setScanStatus(`✅ Código ${code} adicionado ao lote.`);
+  };
+
+  const handleExecuteBatchBarcodeImport = async () => {
+    if (batchBarcodeQueue.length === 0) return;
+    playSfx('crystal');
+    vibrate([40, 60, 40]);
+
+    const newPantryItems: PantryItem[] = batchBarcodeQueue.map(item => {
+      const days = calculateDaysRemaining(item.expirationDate);
+      return {
+        id: `pantry-bb-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+        name: item.name,
+        brand: item.brand,
+        quantity: item.quantity,
+        category: item.category,
+        storageLocation: item.storageLocation,
+        expirationDate: item.expirationDate,
+        daysRemaining: days,
+        status: getStatusFromDays(days),
+        barcode: item.code,
+        addedAt: new Date().toISOString()
+      };
+    });
+
+    const updated = [...pantryItems, ...newPantryItems].sort((a, b) => a.daysRemaining - b.daysRemaining);
+    setPantryItems(updated);
+    await saveItems(updated);
+
+    newPantryItems.forEach(newItem => {
+      recordScanHistory({
+        name: newItem.name,
+        quantity: newItem.quantity,
+        category: newItem.category,
+        storageLocation: newItem.storageLocation,
+        expirationDate: newItem.expirationDate,
+        scanType: 'barcode'
+      });
+    });
+
+    speak(`${newPantryItems.length} itens escaneados em lote salvos na despensa.`, { lang: 'pt-BR', voice: 'Aoede' });
+    setBatchBarcodeQueue([]);
+    setIsBatchBarcodeScanning(false);
+    stopBarcodeCamera();
+    setActiveTab('inventory');
+
+    window.dispatchEvent(new CustomEvent('app:notification', {
+      detail: {
+        title: "Leitura de Código de Barras em Lote Concluída! 📦",
+        message: `${newPantryItems.length} mantimentos adicionados com sucesso à sua despensa.`,
+        type: "success"
+      }
+    }));
   };
 
   const stopBarcodeCamera = () => {
@@ -1479,6 +1715,19 @@ export const PantryScanner: React.FC<PantryScannerProps> = ({ profile, onCookRec
           >
             <Scale className="w-3.5 h-3.5" />
             <span>Índice de Desperdício</span>
+          </button>
+
+          <button
+            id="tab-pantry-waste-analysis"
+            onClick={() => setActiveTab('waste_analysis')}
+            className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 ${
+              activeTab === 'waste_analysis'
+                ? 'bg-rose-600 text-white shadow-sm'
+                : 'text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40'
+            }`}
+          >
+            <BarChart3 className="w-3.5 h-3.5" />
+            <span>Análise de Desperdício</span>
           </button>
 
           <button
@@ -1984,23 +2233,99 @@ export const PantryScanner: React.FC<PantryScannerProps> = ({ profile, onCookRec
                           Código: {item.barcode}
                         </span>
                       )}
+
+                      {/* Freshness Timeline Progress Bar & Consumption Rate Trend */}
+                      {(() => {
+                        const totalShelfLife = Math.max(1, 14); // Standard visual timeline scale
+                        const daysRem = Number(item.daysRemaining ?? 7);
+                        const elapsedDays = Math.max(0, totalShelfLife - daysRem);
+                        const progressPct = Math.min(100, Math.max(5, Math.round((daysRem / totalShelfLife) * 100)));
+                        const isExpired = daysRem < 0;
+                        const barColor = isExpired
+                          ? 'bg-rose-600'
+                          : daysRem <= 3
+                          ? 'bg-rose-500'
+                          : daysRem <= 7
+                          ? 'bg-amber-500'
+                          : 'bg-emerald-500';
+
+                        return (
+                          <div className="mt-3 pt-2.5 border-t border-zinc-200/50 dark:border-zinc-700/40 space-y-1.5">
+                            <div className="flex items-center justify-between text-[11px] tabular-nums font-medium">
+                              <span className="text-zinc-500 dark:text-zinc-400 flex items-center gap-1">
+                                <Clock className="w-3 h-3 text-zinc-400" />
+                                <span>Linha do Tempo de Frescor</span>
+                              </span>
+                              <span className={daysRem <= 3 ? 'text-rose-600 dark:text-rose-400 font-bold' : 'text-zinc-700 dark:text-zinc-300'}>
+                                {isExpired ? 'Vencido' : `${daysRem} dias restantes`}
+                              </span>
+                            </div>
+                            <div className="h-2 w-full rounded-full bg-zinc-100 dark:bg-zinc-700/60 overflow-hidden relative">
+                              <div
+                                className={`h-full rounded-full transition-all duration-500 ${barColor}`}
+                                style={{ width: `${progressPct}%` }}
+                              />
+                            </div>
+                            <div className="flex items-center justify-between text-[10px] text-zinc-400 tabular-nums">
+                              <span>Entrada: {item.addedAt ? new Date(item.addedAt).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) : 'Recente'}</span>
+                              <span>Taxa de consumo: Média</span>
+                            </div>
+                          </div>
+                        );
+                      })()}
                     </div>
 
                     {/* Footer / Actions */}
-                    <div className="mt-3 pt-3 border-t border-zinc-200/60 dark:border-zinc-700/40 flex items-center justify-between text-xs">
-                      <span className="text-[11px] text-zinc-400 flex items-center gap-1">
-                        <Calendar className="w-3 h-3" />
+                    <div className="mt-3 pt-3 border-t border-zinc-200/60 dark:border-zinc-700/40 flex items-center justify-between gap-2 text-xs">
+                      <span className="text-[11px] text-zinc-400 flex items-center gap-1 tabular-nums">
+                        <Calendar className="w-3 h-3 shrink-0" />
                         {item.expirationDate ? new Date(item.expirationDate).toLocaleDateString('pt-BR') : 'Sem data'}
                       </span>
 
-                      <button
-                        id={`delete-pantry-item-${item.id}`}
-                        onClick={() => handleDeleteItem(item.id)}
-                        title="Remover item da despensa"
-                        className="text-zinc-400 hover:text-rose-600 dark:hover:text-rose-400 p-1 rounded-lg hover:bg-rose-50 dark:hover:bg-zinc-700 transition"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                      <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                        <button
+                          type="button"
+                          id={`pro-tips-btn-${item.id}`}
+                          data-testid={`pro-tips-btn-${item.id}`}
+                          onClick={() => handleSuggestStorageForItem(item)}
+                          disabled={loadingStorageTipItemId === item.id}
+                          title="Gerar Dicas Pro de conservação com IA (envolva em papel toalha, evite luz solar...)"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/50 hover:bg-amber-100 dark:hover:bg-amber-900/60 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60 text-[11px] font-semibold transition cursor-pointer disabled:opacity-60"
+                        >
+                          {loadingStorageTipItemId === item.id ? (
+                            <Loader2 className="w-3 h-3 animate-spin" />
+                          ) : (
+                            <Sparkles className="w-3 h-3 text-amber-500" />
+                          )}
+                          <span>Dicas Pro</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          id={`storage-tips-btn-${item.id}`}
+                          data-testid={`storage-tips-btn-${item.id}`}
+                          onClick={() => handleSuggestStorageForItem(item)}
+                          disabled={loadingStorageTipItemId === item.id}
+                          title="Sugerir temperatura, umidade e técnicas de conservação com IA"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-cyan-50 dark:bg-cyan-950/50 hover:bg-cyan-100 dark:hover:bg-cyan-900/60 text-cyan-700 dark:text-cyan-300 border border-cyan-200/80 dark:border-cyan-800/60 text-[11px] font-semibold transition cursor-pointer disabled:opacity-60"
+                        >
+                          {loadingStorageTipItemId === item.id ? (
+                            <Loader2 className="w-3 h-3 animate-spin" />
+                          ) : (
+                            <Thermometer className="w-3 h-3" />
+                          )}
+                          <span>Conservação IA</span>
+                        </button>
+
+                        <button
+                          id={`delete-pantry-item-${item.id}`}
+                          onClick={() => handleDeleteItem(item.id)}
+                          title="Remover item da despensa"
+                          className="text-zinc-400 hover:text-rose-600 dark:hover:text-rose-400 p-1 rounded-lg hover:bg-rose-50 dark:hover:bg-zinc-700 transition"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </div>
                   </div>
                 );
@@ -2020,6 +2345,98 @@ export const PantryScanner: React.FC<PantryScannerProps> = ({ profile, onCookRec
             <p className="text-xs text-zinc-500">
               Aponte a câmera para o código de barras de embalagens de alimentos (Open Food Facts + IA).
             </p>
+          </div>
+
+          {/* Batch Barcode Scanning Mode Toggle Banner */}
+          <div className="max-w-md mx-auto p-4 rounded-2xl bg-gradient-to-r from-emerald-500/10 via-teal-500/15 to-emerald-600/10 dark:from-emerald-950/40 dark:via-teal-950/30 dark:to-emerald-900/40 border border-emerald-300/60 dark:border-emerald-700/60 flex flex-col gap-3 text-xs shadow-xs">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className={`p-2 rounded-xl text-white shadow-md ${isBatchBarcodeScanning ? 'bg-emerald-600 animate-pulse' : 'bg-zinc-600'}`}>
+                  <Layers className="w-4 h-4" />
+                </div>
+                <div>
+                  <h4 className="font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-1.5">
+                    <span>Modo Lote de Códigos de Barras</span>
+                    {isBatchBarcodeScanning && (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-200">
+                        Ativo ({batchBarcodeQueue.length} itens)
+                      </span>
+                    )}
+                  </h4>
+                  <p className="text-zinc-600 dark:text-zinc-400 mt-0.5">
+                    {isBatchBarcodeScanning
+                      ? 'Escaneie vários produtos em sequência. Eles serão salvos na fila abaixo.'
+                      : 'Ative para escanear múltiplos códigos de barras sem parar a câmera.'}
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                id="toggle-batch-barcode-mode-btn"
+                onClick={() => {
+                  const nextState = !isBatchBarcodeScanning;
+                  setIsBatchBarcodeScanning(nextState);
+                  playSfx('tap');
+                  vibrate(20);
+                  if (nextState && !isScanning) {
+                    startBarcodeCamera();
+                  }
+                }}
+                className={`px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shrink-0 cursor-pointer shadow-xs ${
+                  isBatchBarcodeScanning
+                    ? 'bg-emerald-600 text-white shadow-emerald-600/20'
+                    : 'bg-white dark:bg-zinc-800 hover:bg-emerald-50 text-emerald-800 dark:text-emerald-300 border border-emerald-300/60'
+                }`}
+              >
+                {isBatchBarcodeScanning ? <Check className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
+                <span>{isBatchBarcodeScanning ? 'Modo Lote Ativo' : 'Ativar Modo Lote'}</span>
+              </button>
+            </div>
+
+            {/* If Batch Mode is active and items are queued */}
+            {isBatchBarcodeScanning && batchBarcodeQueue.length > 0 && (
+              <div className="pt-3 border-t border-emerald-200/50 dark:border-emerald-800/50 space-y-2">
+                <div className="flex items-center justify-between text-xs font-bold text-zinc-800 dark:text-zinc-200">
+                  <span>Fila de Lote ({batchBarcodeQueue.length} itens escaneados):</span>
+                  <button
+                    type="button"
+                    onClick={() => setBatchBarcodeQueue([])}
+                    className="text-rose-600 dark:text-rose-400 hover:underline text-[11px]"
+                  >
+                    Limpar Fila
+                  </button>
+                </div>
+
+                <div className="max-h-40 overflow-y-auto space-y-1.5 pr-1">
+                  {batchBarcodeQueue.map((item, idx) => (
+                    <div key={item.id || idx} className="p-2 rounded-xl bg-white dark:bg-zinc-800 border border-emerald-200 dark:border-emerald-800/60 flex items-center justify-between gap-2 text-xs">
+                      <div>
+                        <span className="font-bold text-zinc-900 dark:text-zinc-100">{item.name}</span>
+                        <span className="text-zinc-500 text-[10px] ml-1.5">({item.quantity} • {item.storageLocation})</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setBatchBarcodeQueue(prev => prev.filter(i => i.id !== item.id))}
+                        className="text-zinc-400 hover:text-rose-600 p-1"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+
+                <button
+                  type="button"
+                  id="confirm-execute-batch-barcode-queue-btn"
+                  onClick={handleExecuteBatchBarcodeImport}
+                  className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-2 transition shadow-md shadow-emerald-950/20 cursor-pointer"
+                >
+                  <CheckCheck className="w-4 h-4" />
+                  <span>Salvar Lote na Despensa ({batchBarcodeQueue.length} itens)</span>
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Camera Scanner Container */}
@@ -3191,6 +3608,17 @@ export const PantryScanner: React.FC<PantryScannerProps> = ({ profile, onCookRec
         </div>
       )}
 
+      {/* TAB: WASTE ANALYSIS */}
+      {activeTab === 'waste_analysis' && (
+        <div className="space-y-4">
+          <WasteAnalysisView
+            items={pantryItems}
+            profile={profile}
+            onItemsUpdated={loadPantryItems}
+          />
+        </div>
+      )}
+
       {/* TAB: ADVISOR (DÚVIDAS DO CHEF) */}
       {activeTab === 'advisor' && (
         <div className="space-y-4">
@@ -3400,6 +3828,180 @@ export const PantryScanner: React.FC<PantryScannerProps> = ({ profile, onCookRec
               >
                 Cancelar
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* AI STORAGE OPTIMIZATION MODAL (TEMPERATURE & HUMIDITY) */}
+      {selectedStorageItem && (
+        <div
+          id="pantry-storage-optimization-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="storage-modal-title"
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+        >
+          <div className="w-full max-w-xl bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-800 shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
+            <div className="px-5 py-4 border-b border-zinc-200 dark:border-zinc-800 flex items-start justify-between gap-3">
+              <div>
+                <div className="flex items-center gap-2 text-cyan-600 dark:text-cyan-400 text-[11px] font-bold uppercase tracking-wider">
+                  <Thermometer className="w-3.5 h-3.5" />
+                  <span>Conservação Inteligente · Temperatura & Umidade</span>
+                </div>
+                <h3 id="storage-modal-title" className="text-base font-bold text-zinc-900 dark:text-zinc-100 mt-1">
+                  {selectedStorageItem.name}
+                </h3>
+                <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5 tabular-nums">
+                  {selectedStorageItem.quantity} · {selectedStorageItem.category} · Local atual: {selectedStorageItem.storageLocation}
+                </p>
+              </div>
+              <button
+                type="button"
+                id="btn-close-storage-modal"
+                onClick={() => {
+                  setSelectedStorageItem(null);
+                  setStorageSuggestion(null);
+                  setStorageAppliedNotice(null);
+                }}
+                className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 overflow-y-auto space-y-4">
+              {loadingStorageTipItemId === selectedStorageItem.id && !storageSuggestion ? (
+                <div className="py-10 flex flex-col items-center justify-center text-center space-y-3">
+                  <Loader2 className="w-7 h-7 text-cyan-600 animate-spin" />
+                  <div className="space-y-1">
+                    <p className="text-sm font-semibold text-zinc-800 dark:text-zinc-200">
+                      Analisando padrões ideais de temperatura e umidade...
+                    </p>
+                    <p className="text-xs text-zinc-500">
+                      Calculando microclima para prolongar a vida útil de {selectedStorageItem.name}.
+                    </p>
+                  </div>
+                </div>
+              ) : storageSuggestion ? (
+                <>
+                  {/* Microclimate Metrics */}
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    <div className="p-3 rounded-xl bg-cyan-50/80 dark:bg-cyan-950/30 border border-cyan-200/80 dark:border-cyan-900/50">
+                      <div className="flex items-center gap-1.5 text-[11px] font-semibold text-cyan-700 dark:text-cyan-300 uppercase tracking-wider">
+                        <Thermometer className="w-3.5 h-3.5" />
+                        <span>Temperatura Ideal</span>
+                      </div>
+                      <p className="text-sm font-bold text-zinc-900 dark:text-zinc-100 mt-1 tabular-nums">
+                        {storageSuggestion.optimalTemperatureRange}
+                      </p>
+                    </div>
+
+                    <div className="p-3 rounded-xl bg-blue-50/80 dark:bg-blue-950/30 border border-blue-200/80 dark:border-blue-900/50">
+                      <div className="flex items-center gap-1.5 text-[11px] font-semibold text-blue-700 dark:text-blue-300 uppercase tracking-wider">
+                        <Droplets className="w-3.5 h-3.5" />
+                        <span>Umidade Relativa</span>
+                      </div>
+                      <p className="text-sm font-bold text-zinc-900 dark:text-zinc-100 mt-1 tabular-nums">
+                        {storageSuggestion.optimalHumidityRange}
+                      </p>
+                    </div>
+
+                    <div className="p-3 rounded-xl bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-900/50">
+                      <div className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 uppercase tracking-wider">
+                        <ShieldCheck className="w-3.5 h-3.5" />
+                        <span>Ganho Estimado</span>
+                      </div>
+                      <p className="text-sm font-bold text-zinc-900 dark:text-zinc-100 mt-1 tabular-nums">
+                        {storageSuggestion.recommendedLocation} · {storageSuggestion.expectedShelfLifeGain}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* AI Summary & Packaging */}
+                  <div className="p-3.5 rounded-xl bg-zinc-50 dark:bg-zinc-800/70 border border-zinc-200/80 dark:border-zinc-700/60 space-y-2">
+                    <p className="text-xs text-zinc-700 dark:text-zinc-200 leading-relaxed">
+                      {storageSuggestion.aiSummary}
+                    </p>
+                    <p className="text-xs text-zinc-600 dark:text-zinc-300">
+                      <span className="font-semibold text-zinc-900 dark:text-zinc-100">Embalagem recomendada: </span>
+                      {storageSuggestion.packagingMethod}
+                    </p>
+                  </div>
+
+                  {/* Storage Techniques */}
+                  <div className="space-y-2">
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-zinc-600 dark:text-zinc-300">
+                      Técnicas Práticas de Conservação
+                    </h4>
+                    <ol className="space-y-1.5">
+                      {storageSuggestion.storageTechniques.map((tip, idx) => (
+                        <li
+                          key={idx}
+                          className="flex items-start gap-2.5 text-xs text-zinc-700 dark:text-zinc-200 bg-white dark:bg-zinc-800/40 p-2.5 rounded-xl border border-zinc-200/70 dark:border-zinc-700/50"
+                        >
+                          <span className="w-5 h-5 rounded-md bg-cyan-100 dark:bg-cyan-950 text-cyan-800 dark:text-cyan-300 font-bold text-[11px] flex items-center justify-center shrink-0 tabular-nums">
+                            {idx + 1}
+                          </span>
+                          <span className="leading-relaxed">{tip}</span>
+                        </li>
+                      ))}
+                    </ol>
+                  </div>
+
+                  {/* Warning signs */}
+                  {storageSuggestion.warningSignsToWatch?.length > 0 && (
+                    <div className="p-3 rounded-xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200/80 dark:border-amber-900/40 space-y-1">
+                      <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300">
+                        <AlertTriangle className="w-3.5 h-3.5" />
+                        <span>Sinais de Deterioração para Observar</span>
+                      </div>
+                      <p className="text-xs text-amber-900 dark:text-amber-200">
+                        {storageSuggestion.warningSignsToWatch.join(' · ')}
+                      </p>
+                    </div>
+                  )}
+
+                  {storageAppliedNotice && (
+                    <div
+                      id="storage-applied-notice"
+                      className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs font-semibold text-emerald-800 dark:text-emerald-200 flex items-center gap-2"
+                    >
+                      <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                      <span>{storageAppliedNotice}</span>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <div className="py-6 text-center text-xs text-zinc-500">
+                  Não foi possível gerar a recomendação neste momento. Tente novamente.
+                </div>
+              )}
+            </div>
+
+            <div className="px-5 py-3.5 border-t border-zinc-200 dark:border-zinc-800 flex items-center justify-end gap-2 bg-zinc-50/60 dark:bg-zinc-900">
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedStorageItem(null);
+                  setStorageSuggestion(null);
+                  setStorageAppliedNotice(null);
+                }}
+                className="px-4 py-2 rounded-xl text-xs font-semibold text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200/70 dark:hover:bg-zinc-800 transition cursor-pointer"
+              >
+                Fechar
+              </button>
+              {storageSuggestion && (
+                <button
+                  type="button"
+                  id="btn-apply-storage-recommendation"
+                  onClick={handleApplyStorageRecommendation}
+                  className="px-4 py-2 rounded-xl text-xs font-bold bg-cyan-600 hover:bg-cyan-700 text-white transition flex items-center gap-1.5 shadow-sm cursor-pointer"
+                >
+                  <Check className="w-3.5 h-3.5" />
+                  <span>Aplicar Local e Estender Validade</span>
+                </button>
+              )}
             </div>
           </div>
         </div>

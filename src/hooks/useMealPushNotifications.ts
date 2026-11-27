@@ -45,6 +45,7 @@ export function useMealPushNotifications(
   }, [
     profile?.mealRemindersEnabled,
     profile?.mealNotificationTimes,
+    profile?.mealRemindersConfig,
     profile?.challengeRemindersEnabled,
     profile?.challengeReminderTime,
     profile?.challengeReviewTime,
@@ -143,21 +144,27 @@ export function useMealPushNotifications(
       // 1. Checar Alertas de Refeições (Prestes a Começar e Horário Exato)
       if (scheduleData.mealAlertsEnabled && Array.isArray(scheduleData.meals)) {
         for (const meal of scheduleData.meals) {
+          if (meal.enabled === false) continue;
+
           const [mHour, mMin] = meal.time.split(':').map(Number);
+          if (isNaN(mHour) || isNaN(mMin)) continue;
           const currentTotalMinutes = now.getHours() * 60 + now.getMinutes();
           const mealTotalMinutes = mHour * 60 + mMin;
           const diffMins = mealTotalMinutes - currentTotalMinutes;
+          const leadMins = meal.leadMinutes ?? 15;
+          const customNoteSuffix = meal.customMessage ? ` · ${meal.customMessage}` : '';
 
-          // A) Notificação quando a refeição planejada estiver prestes a começar (15 minutos antes)
-          if (diffMins > 0 && diffMins <= 15) {
-            const preKey = `${todayStr}-meal-about-to-start-${meal.id}`;
+          // A) Notificação quando a refeição planejada estiver prestes a começar (leadMins personalizado antes)
+          if (leadMins > 0 && diffMins > 0 && diffMins <= leadMins) {
+            const preKey = `${todayStr}-meal-about-to-start-${meal.id}-${meal.time}-${leadMins}`;
             if (!notifiedKeys.current.has(preKey)) {
               notifiedKeys.current.add(preKey);
 
               const title = `🥗 Refeição prestes a começar: ${meal.label}!`;
-              const message = meal.recipeName
+              const baseMessage = meal.recipeName
                 ? `Faltam cerca de ${diffMins} min para seu ${meal.label}. Prepare-se para saborear "${meal.recipeName}" às ${meal.time}!`
                 : `Seu ${meal.label.toLowerCase()} está agendado para às ${meal.time} (em ${diffMins} minutos). Prepare-se para sua refeição planejada!`;
+              const message = `${baseMessage}${customNoteSuffix}`;
 
               playSfx('notification');
               vibrate([100, 50, 100]);
@@ -177,14 +184,15 @@ export function useMealPushNotifications(
 
           // B) Notificação no horário exato da refeição
           if (meal.time === currentTime || diffMins === 0) {
-            const key = `${todayStr}-meal-${meal.id}`;
+            const key = `${todayStr}-meal-${meal.id}-${meal.time}`;
             if (!notifiedKeys.current.has(key)) {
               notifiedKeys.current.add(key);
 
               const title = `🍲 Hora do ${meal.label}!`;
-              const message = meal.recipeName
+              const baseMessage = meal.recipeName
                 ? `Está na hora de saborear: ${meal.recipeName}. Bom apetite!`
                 : meal.defaultTip;
+              const message = `${baseMessage}${customNoteSuffix}`;
 
               playSfx('notification');
               vibrate([100, 50, 100]);

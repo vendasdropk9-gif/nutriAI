@@ -9,7 +9,7 @@ import {
   Camera, Upload, Sparkles, Trash2, Edit2, Plus, Search, Calendar, 
   AlertTriangle, ShieldCheck, CheckSquare, Square, ShoppingBag, 
   ChevronRight, RefreshCw, Loader2, Utensils, AlertOctagon, ListFilter,
-  CheckCircle2, ArrowRight, Save, Clock, BookOpen, X, Bell, Package, ChefHat, Scale, TrendingUp
+  CheckCircle2, ArrowRight, Save, Clock, BookOpen, X, Bell, Package, ChefHat, Scale, TrendingUp, BarChart3
 } from 'lucide-react';
 import { analyzeFridgeContents, FridgeAnalysisResult } from '../lib/gemini';
 import { playSfx, vibrate } from '../lib/sensory';
@@ -20,6 +20,7 @@ import { ExpirationTracker } from './ExpirationTracker';
 import { RecipeStepTimer } from './RecipeStepTimer';
 import { PantryTimeline } from './PantryTimeline';
 import { AntiWasteSavingsChart } from './AntiWasteSavingsChart';
+import { WasteAnalysisView } from './WasteAnalysisView';
 
 export interface FridgeItem {
   id: string;
@@ -70,7 +71,7 @@ interface SmartFridgeProps { onGenerateRecipeWithIngredient?: (ingredient: strin
 export function SmartFridge({ onGenerateRecipeWithIngredient }: SmartFridgeProps) {
   const { t } = useTranslation();
   const { user } = useAuth();
-  const [activeSubTab, setActiveSubTab] = useState<'fridge' | 'scan' | 'recipes' | 'shopping' | 'pantry' | 'waste' | 'advisor' | 'expiration' | 'savings'>('fridge');
+  const [activeSubTab, setActiveSubTab] = useState<'fridge' | 'scan' | 'recipes' | 'shopping' | 'pantry' | 'waste' | 'waste_analysis' | 'advisor' | 'expiration' | 'savings'>('fridge');
   
   // Fridge items state
   const [fridgeItems, setFridgeItems] = useState<FridgeItem[]>([]);
@@ -697,6 +698,18 @@ export function SmartFridge({ onGenerateRecipeWithIngredient }: SmartFridgeProps
         >
           <TrendingUp className="w-4 h-4 text-emerald-500" />
           {t('anti_waste_savings', 'Economia Anti-Desperdício')}
+        </button>
+        <button
+          id="subtab-waste-analysis-btn"
+          onClick={() => { setActiveSubTab('waste_analysis'); playSfx('tap'); }}
+          className={`px-5 py-2.5 rounded-xl font-sans text-sm font-medium transition-all flex items-center gap-2 ${
+            activeSubTab === 'waste_analysis' 
+              ? 'bg-white dark:bg-slate-700 text-rose-600 dark:text-rose-300 shadow-md' 
+              : 'text-slate-600 dark:text-slate-300 hover:bg-slate-200/50 dark:hover:bg-slate-700/30'
+          }`}
+        >
+          <BarChart3 className="w-4 h-4 text-rose-500" />
+          {t('waste_analysis', 'Análise de Desperdício')}
         </button>
       </div>
 
@@ -1589,6 +1602,38 @@ export function SmartFridge({ onGenerateRecipeWithIngredient }: SmartFridgeProps
             className="pt-2 max-w-5xl mx-auto"
           >
             <AntiWasteSavingsChart />
+          </motion.div>
+        )}
+
+        {/* VIEW 9: WASTE ANALYSIS */}
+        {activeSubTab === 'waste_analysis' && (
+          <motion.div
+            key="waste-analysis-tab"
+            initial={{ opacity: 0, y: 15 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -15 }}
+            className="pt-2 max-w-5xl mx-auto"
+          >
+            <WasteAnalysisView
+              items={fridgeItems.map(f => {
+                const today = new Date();
+                today.setHours(0, 0, 0, 0);
+                const exp = new Date(f.expirationDate + 'T12:00:00');
+                const diffDays = Math.ceil((exp.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+                return {
+                  id: f.id,
+                  name: f.name,
+                  quantity: f.quantity,
+                  category: f.category,
+                  expirationDate: f.expirationDate,
+                  daysRemaining: diffDays,
+                  status: f.status,
+                  storageLocation: 'geladeira' as const,
+                  addedAt: f.addedAt
+                };
+              })}
+              profile={user ? { id: user.uid, name: user.displayName || 'Usuário' } as any : null}
+            />
           </motion.div>
         )}
       </AnimatePresence>

@@ -6,6 +6,9 @@
 import {
   UserProfile,
   MealNotificationTimes,
+  MealReminderSlotKey,
+  MealReminderCustomSetting,
+  MealRemindersConfigMap,
   WaterPushPhase,
   WaterPushScheduleConfig,
   WaterPushScheduleSlot,
@@ -13,6 +16,7 @@ import {
 } from '../types';
 import { safeGet, safeSet } from './storage';
 import { playSfx, vibrate } from './sensory';
+import { auth, db, doc, setDoc } from './firebase';
 import {
   computeCircadianWaterSchedule,
   resolveWaterPushConfig,
@@ -53,13 +57,66 @@ const DAYS_OF_WEEK = [
   'Sábado'
 ];
 
+export const MEAL_REMINDER_METADATA: Array<{
+  key: MealReminderSlotKey;
+  label: string;
+  planKey: 'breakfast' | 'lunch' | 'snack' | 'dinner';
+  defaultTime: string;
+  defaultTip: string;
+}> = [
+  {
+    key: 'breakfast',
+    label: 'Café da Manhã',
+    planKey: 'breakfast',
+    defaultTime: DEFAULT_MEAL_TIMES.breakfast,
+    defaultTip: 'Comece o dia com energia, fibras e boas fontes de proteína!',
+  },
+  {
+    key: 'morningSnack',
+    label: 'Lanche da Manhã',
+    planKey: 'snack',
+    defaultTime: DEFAULT_MEAL_TIMES.morningSnack,
+    defaultTip: 'Momento para uma fruta fresca, castanhas ou um iogurte natural.',
+  },
+  {
+    key: 'lunch',
+    label: 'Almoço',
+    planKey: 'lunch',
+    defaultTime: DEFAULT_MEAL_TIMES.lunch,
+    defaultTip: 'Prato colorido com vegetais, carboidratos complexos e proteínas magras.',
+  },
+  {
+    key: 'afternoonSnack',
+    label: 'Lanche da Tarde',
+    planKey: 'snack',
+    defaultTime: DEFAULT_MEAL_TIMES.afternoonSnack,
+    defaultTip: 'Evite picos de fome antes do jantar com um lanche equilibrado.',
+  },
+  {
+    key: 'dinner',
+    label: 'Jantar',
+    planKey: 'dinner',
+    defaultTime: DEFAULT_MEAL_TIMES.dinner,
+    defaultTip: 'Refeição leve e aconchegante para preparar uma noite de descanso.',
+  },
+  {
+    key: 'supper',
+    label: 'Ceia',
+    planKey: 'snack',
+    defaultTime: DEFAULT_MEAL_TIMES.supper,
+    defaultTip: 'Um chá calmante de camomila ou melissa para otimizar a regeneração.',
+  },
+];
+
 export interface ScheduledMealPayload {
   id: string;
   label: string;
   time: string;
+  enabled?: boolean;
   prepTime?: string;
   leadMinutes?: number;
   recipeName?: string;
+  customMessage?: string;
   defaultTip: string;
 }
 
@@ -149,19 +206,155 @@ export function calculatePreMealTime(timeStr: string, leadMinutes: number = 15):
 }
 
 /**
+ * Resolve se os lembretes globais de refeição estão ativados
+ */
+export function resolveMealRemindersGlobalEnabled(profile: UserProfile | null): boolean {
+  const localFlag = safeGet('nutri-meal-reminders');
+  if (profile?.mealRemindersEnabled !== undefined) {
+    return profile.mealRemindersEnabled !== false && localFlag !== 'false';
+  }
+  return localFlag !== 'false';
+}
+
+/**
+ * Resolve a configuração detalhada (horário, ativo, antecedência, nota) de cada refeição do dia
+ */
+export function resolveMealRemindersConfig(profile: UserProfile | null): MealRemindersConfigMap {
+  let storedMap: Partial<MealRemindersConfigMap> = {};
+  try {
+    const raw = safeGet('nutri-meal-reminders-config');
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        storedMap = parsed;
+      }
+    }
+  } catch {
+    // Ignore malformed localStorage cache
+  }
+
+  const resolved = {} as MealRemindersConfigMap;
+  for (const meta of MEAL_REMINDER_METADATA) {
+    const profileCfg = profile?.mealRemindersConfig?.[meta.key];
+    const localCfg = storedMap?.[meta.key];
+    const time =
+      profileCfg?.time ||
+      profile?.mealNotificationTimes?.[meta.key] ||
+      localCfg?.time ||
+      safeGet(`nutri-meal-time-${meta.key}`) ||
+      meta.defaultTime;
+
+    const enabled =
+      profileCfg?.enabled ?? localCfg?.enabled ?? true;
+
+    const leadMinutesRaw =
+      profileCfg?.leadMinutes ?? localCfg?.leadMinutes ?? 15;
+    const leadMinutes = Number.isFinite(Number(leadMinutesRaw))
+      ? Math.max(0, Math.min(120, Number(leadMinutesRaw)))
+      : 15;
+
+    const customMessage =
+      profileCfg?.customMessage ?? localCfg?.customMessage ?? '';
+
+    const entry: MealReminderCustomSetting = {
+      enabled: Boolean(enabled),
+      time,
+      leadMinutes,
+      customMessage,
+    };
+    resolved[meta.key] = entry;
+  }
+
+  return resolved;
+}
+
+/**
+ * Salva configurações personalizadas de lembretes por refeição no localStorage, perfil/Firestore e Service Worker
+ */
+export async function saveMealRemindersConfig(
+  config: MealRemindersConfigMap,
+  globalEnabled: boolean,
+  profile: UserProfile | null,
+  onUpdateProfile?: (updater: ((prev: UserProfile | null) => UserProfile | null) | UserProfile) => void
+): Promise<void> {
+  safeSet('nutri-meal-reminders', String(globalEnabled));
+  safeSet('nutri-meal-reminders-config', JSON.stringify(config));
+
+  const mealTimes: MealNotificationTimes = {};
+  for (const meta of MEAL_REMINDER_METADATA) {
+    const item = config[meta.key];
+    if (item?.time) {
+      mealTimes[meta.key] = item.time;
+      safeSet(`nutri-meal-time-${meta.key}`, item.time);
+    }
+  }
+
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(
+      new CustomEvent('nutri:meal-reminders-updated', {
+        detail: { globalEnabled, config, mealNotificationTimes: mealTimes },
+      })
+    );
+  }
+
+  const nextProfile: UserProfile | null = profile
+    ? {
+        ...profile,
+        mealRemindersEnabled: globalEnabled,
+        mealNotificationTimes: {
+          ...(profile.mealNotificationTimes || {}),
+          ...mealTimes,
+        },
+        mealRemindersConfig: config,
+      }
+    : null;
+
+  if (onUpdateProfile) {
+    try {
+      onUpdateProfile((prev) =>
+        prev
+          ? {
+              ...prev,
+              mealRemindersEnabled: globalEnabled,
+              mealNotificationTimes: {
+                ...(prev.mealNotificationTimes || {}),
+                ...mealTimes,
+              },
+              mealRemindersConfig: config,
+            }
+          : nextProfile
+      );
+    } catch {
+      // Ignore callback error
+    }
+  } else {
+    try {
+      const uid = auth?.currentUser?.uid || profile?.id;
+      if (auth?.currentUser && uid) {
+        await setDoc(
+          doc(db, 'users', uid),
+          {
+            mealRemindersEnabled: globalEnabled,
+            mealNotificationTimes: mealTimes,
+            mealRemindersConfig: config,
+          },
+          { merge: true }
+        );
+      }
+    } catch (err) {
+      console.warn('[PushScheduler] Aviso ao persistir lembretes de refeição no Firestore:', err);
+    }
+  }
+
+  await syncSchedulesToServiceWorker(nextProfile || profile);
+}
+
+/**
  * Constrói o payload completo de agendamento com base nas preferências do perfil do usuário
  */
 export function buildSchedulePayload(profile: UserProfile | null): NotificationSchedulePayload {
-  const times: Required<MealNotificationTimes> = {
-    breakfast: profile?.mealNotificationTimes?.breakfast || safeGet('nutri-meal-time-breakfast') || DEFAULT_MEAL_TIMES.breakfast,
-    morningSnack: profile?.mealNotificationTimes?.morningSnack || safeGet('nutri-meal-time-morningSnack') || DEFAULT_MEAL_TIMES.morningSnack,
-    lunch: profile?.mealNotificationTimes?.lunch || safeGet('nutri-meal-time-lunch') || DEFAULT_MEAL_TIMES.lunch,
-    afternoonSnack: profile?.mealNotificationTimes?.afternoonSnack || safeGet('nutri-meal-time-afternoonSnack') || DEFAULT_MEAL_TIMES.afternoonSnack,
-    dinner: profile?.mealNotificationTimes?.dinner || safeGet('nutri-meal-time-dinner') || DEFAULT_MEAL_TIMES.dinner,
-    supper: profile?.mealNotificationTimes?.supper || safeGet('nutri-meal-time-supper') || DEFAULT_MEAL_TIMES.supper
-  };
-
-  const mealAlertsEnabled = profile?.mealRemindersEnabled !== false && safeGet('nutri-meal-reminders') !== 'false';
+  const mealConfig = resolveMealRemindersConfig(profile);
+  const mealAlertsEnabled = resolveMealRemindersGlobalEnabled(profile);
   const challengeAlertsEnabled = profile?.challengeRemindersEnabled !== false && safeGet('nutri-challenge-reminders') !== 'false';
 
   // Obter receita planejada para hoje, se houver
@@ -169,61 +362,22 @@ export function buildSchedulePayload(profile: UserProfile | null): NotificationS
   const currentDayName = DAYS_OF_WEEK[now.getDay()];
   const todayMeals = profile?.mealPlan?.[currentDayName]?.meals;
 
-  const meals: ScheduledMealPayload[] = [
-    {
-      id: 'breakfast',
-      label: 'Café da Manhã',
-      time: times.breakfast,
-      prepTime: calculatePreMealTime(times.breakfast, 15),
-      leadMinutes: 15,
-      recipeName: todayMeals?.breakfast?.name,
-      defaultTip: 'Comece o dia com energia, fibras e boas fontes de proteína!'
-    },
-    {
-      id: 'morningSnack',
-      label: 'Lanche da Manhã',
-      time: times.morningSnack,
-      prepTime: calculatePreMealTime(times.morningSnack, 15),
-      leadMinutes: 15,
-      recipeName: (todayMeals as any)?.snack?.name,
-      defaultTip: 'Momento para uma fruta fresca, castanhas ou um iogurte natural.'
-    },
-    {
-      id: 'lunch',
-      label: 'Almoço',
-      time: times.lunch,
-      prepTime: calculatePreMealTime(times.lunch, 15),
-      leadMinutes: 15,
-      recipeName: todayMeals?.lunch?.name,
-      defaultTip: 'Prato colorido com vegetais, carboidratos complexos e proteínas magras.'
-    },
-    {
-      id: 'afternoonSnack',
-      label: 'Lanche da Tarde',
-      time: times.afternoonSnack,
-      prepTime: calculatePreMealTime(times.afternoonSnack, 15),
-      leadMinutes: 15,
-      recipeName: (todayMeals as any)?.snack?.name,
-      defaultTip: 'Evite picos de fome antes do jantar com um lanche equilibrado.'
-    },
-    {
-      id: 'dinner',
-      label: 'Jantar',
-      time: times.dinner,
-      prepTime: calculatePreMealTime(times.dinner, 15),
-      leadMinutes: 15,
-      recipeName: todayMeals?.dinner?.name,
-      defaultTip: 'Refeição leve e aconchegante para preparar uma noite de descanso.'
-    },
-    {
-      id: 'supper',
-      label: 'Ceia',
-      time: times.supper,
-      prepTime: calculatePreMealTime(times.supper, 15),
-      leadMinutes: 15,
-      defaultTip: 'Um chá calmante de camomila ou melissa para otimizar a regeneração.'
-    }
-  ];
+  const meals: ScheduledMealPayload[] = MEAL_REMINDER_METADATA.map((meta) => {
+    const cfg = mealConfig[meta.key];
+    const recipe = (todayMeals as any)?.[meta.planKey];
+    const lead = cfg?.leadMinutes ?? 15;
+    return {
+      id: meta.key,
+      label: meta.label,
+      time: cfg?.time || meta.defaultTime,
+      enabled: cfg?.enabled !== false,
+      prepTime: lead > 0 ? calculatePreMealTime(cfg?.time || meta.defaultTime, lead) : cfg?.time || meta.defaultTime,
+      leadMinutes: lead,
+      recipeName: recipe?.name || recipe?.title,
+      customMessage: cfg?.customMessage?.trim() || undefined,
+      defaultTip: meta.defaultTip,
+    };
+  });
 
   // Desafios
   const morningChallengeTime = profile?.challengeReminderTime || safeGet('nutri-challenge-time-morning') || DEFAULT_CHALLENGE_TIMES.morningReminder;
@@ -400,7 +554,8 @@ export async function triggerUpcomingMealNotification(
   mealLabel: string = 'Almoço',
   timeStr: string = '12:30',
   recipeName?: string,
-  leadMinutes: number = 15
+  leadMinutes: number = 15,
+  customMessage?: string
 ): Promise<boolean> {
   // Solicita permissão se ainda não foi decidida
   if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
@@ -413,10 +568,13 @@ export async function triggerUpcomingMealNotification(
   playSfx('notification');
   vibrate([100, 60, 150]);
 
-  const title = `🥗 Refeição prestes a começar: ${mealLabel}!`;
-  const body = recipeName
-    ? `Faltam cerca de ${leadMinutes} min para seu ${mealLabel}. Prepare-se para saborear "${recipeName}" às ${timeStr}!`
-    : `Seu ${mealLabel.toLowerCase()} está agendado para às ${timeStr}. Faltam cerca de ${leadMinutes} minutos!`;
+  const title = leadMinutes > 0
+    ? `🥗 Lembrete de ${mealLabel} (${timeStr})`
+    : `🍲 Hora do ${mealLabel}! (${timeStr})`;
+  const baseBody = recipeName
+    ? `Refeição planejada: "${recipeName}" às ${timeStr}${leadMinutes > 0 ? ` (em ${leadMinutes} min)` : ''}.`
+    : `Seu ${mealLabel.toLowerCase()} está agendado para às ${timeStr}${leadMinutes > 0 ? ` (em ${leadMinutes} minutos)` : ''}.`;
+  const body = customMessage ? `${baseBody} · ${customMessage}` : baseBody;
 
   // Tenta via Service Worker Registration (Push nativo em background)
   if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {

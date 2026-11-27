@@ -198,6 +198,7 @@ export interface UserProfile {
   notes?: Note[];
   mealRemindersEnabled?: boolean;
   mealNotificationTimes?: MealNotificationTimes;
+  mealRemindersConfig?: Partial<MealRemindersConfigMap>;
   ingestionRemindersEnabled?: boolean;
   ingestionRemindersList?: Array<{ id: string; title: string; time: string; nutrient: string; enabled: boolean; }>;
   geoHydrationEnabled?: boolean;
@@ -352,6 +353,17 @@ export interface MealNotificationTimes {
   dinner?: string;
   supper?: string;
 }
+
+export type MealReminderSlotKey = keyof MealNotificationTimes;
+
+export interface MealReminderCustomSetting {
+  enabled: boolean;
+  time: string;
+  leadMinutes: number;
+  customMessage?: string;
+}
+
+export type MealRemindersConfigMap = Record<MealReminderSlotKey, MealReminderCustomSetting>;
 
 export type WorkoutCategoryType = 'cardio' | 'forca' | 'flexibilidade';
 
@@ -866,6 +878,88 @@ export interface PantryItem {
   storageLocation: 'despensa' | 'geladeira' | 'freezer';
   addedAt: string;
   needsRestock?: boolean;
+  shelfLifeDays?: number;
+  estimatedShelfLifeDays?: number;
+  predictedExpirationDate?: string;
+  isPredictedExpiration?: boolean;
+}
+
+export interface PurchasePatternItemSummary {
+  name: string;
+  category: string;
+  storageLocation?: 'despensa' | 'geladeira' | 'freezer';
+  purchaseCount: number;
+  historicalWasteCount: number;
+  estimatedShelfLifeDays: number;
+  recentQuantity?: string;
+  lastSeenAt?: string;
+  sources: Array<'pantry' | 'scan_history' | 'shopping_list' | 'orders' | 'waste_history'>;
+}
+
+export interface NextWeekWastePredictionItem {
+  ingredientName: string;
+  category: string;
+  predictedWasteIndex: number; // 0-100
+  riskLevel: 'crítico' | 'alto' | 'moderado';
+  predictedLossReais: number;
+  predictedLossKg: number;
+  purchaseFrequencyNote: string;
+  rationale: string;
+  preventiveAction: string;
+}
+
+export interface NextWeekWasteForecastResult {
+  generatedAt: string;
+  forecastWindowLabel: string;
+  sourceMode: 'ai' | 'heuristic';
+  overallRiskScore: number;
+  summaryInsight: string;
+  predictedIngredients: NextWeekWastePredictionItem[];
+}
+
+export interface TopWastedCategoryItem {
+  category: string;
+  rank: number;
+  wastedCount: number;
+  estimatedLossReais: number;
+  estimatedLossKg: number;
+  percentageOfTotal: number;
+  riskLevel: 'crítico' | 'alto' | 'moderado' | 'baixo';
+  typicalShelfLifeDays: number;
+  mostWastedIngredient: string;
+  recommendedAction: string;
+}
+
+export interface WasteAiCategoryReport {
+  generatedAt: string;
+  totalHistoricalLossReais: number;
+  totalHistoricalLossKg: number;
+  totalHistoricalItems: number;
+  topCategories: TopWastedCategoryItem[];
+  executiveSummary: string;
+  aiKeyInsights: string[];
+  potentialMonthlySavingsReais: number;
+  tailoredCategoryStrategies: Array<{
+    category: string;
+    primaryCause: string;
+    preservationTechnique: string;
+    smartShoppingTip: string;
+    suggestedRecipes: string[];
+  }>;
+}
+
+export interface PantryStorageOptimizationSuggestion {
+  ingredientName: string;
+  recommendedLocation: 'geladeira' | 'despensa' | 'freezer';
+  optimalTemperatureRange: string;
+  optimalHumidityRange: string;
+  expectedShelfLifeGain: string;
+  estimatedExtendedDays: number;
+  packagingMethod: string;
+  storageTechniques: string[];
+  warningSignsToWatch: string[];
+  aiSummary: string;
+  sourceMode: 'ai' | 'heuristic';
 }
 
 export interface PantryRecipeSuggestion {

@@ -1,4 +1,4 @@
-import { Recipe, UserProfile, MealPlanDay, EmotionalLog, SmartSwap, DiningOutAnalysis, GoalPrediction, WorkoutSession, Exercise, MasterPlanStrategy, IntakeLog, WorkoutLog, AdaptiveInsight, WeeklyChallenge, BloodPressureLog, BodyMonitorLog, WeeklyWorkoutPlan, RecipePreparationTips, QuickDish, QuickDishGoal, CulinaryChallenge, FoodNutritionComparison, CookingAdviceResult, PantryItem, PantryRecipeSuggestion, ContextualRecipeAdvice, MealPlan, SmartShoppingSchedule, ComparativeProgressReport } from "../types";
+import { Recipe, UserProfile, MealPlanDay, EmotionalLog, SmartSwap, DiningOutAnalysis, GoalPrediction, WorkoutSession, Exercise, MasterPlanStrategy, IntakeLog, WorkoutLog, AdaptiveInsight, WeeklyChallenge, BloodPressureLog, BodyMonitorLog, WeeklyWorkoutPlan, RecipePreparationTips, QuickDish, QuickDishGoal, CulinaryChallenge, FoodNutritionComparison, CookingAdviceResult, PantryItem, PantryRecipeSuggestion, ContextualRecipeAdvice, MealPlan, SmartShoppingSchedule, ComparativeProgressReport, PurchasePatternItemSummary, NextWeekWasteForecastResult, PantryStorageOptimizationSuggestion, TopWastedCategoryItem, WasteAiCategoryReport } from "../types";
 import { generateFallbackComparison } from "../data/foodNutritionDatabase";
 import { loadLocalHealthFocusProfile } from "./healthFocusEngine";
 
@@ -1391,6 +1391,316 @@ export const analyzeWeeklyMealPlanForShopping = async (
   profile?: UserProfile | null
 ): Promise<SmartShoppingSchedule | null> => {
   return callGeminiEndpoint('analyzeWeeklyMealPlanForShopping', [mealPlan, pantryItems, profile], 25000);
+};
+
+export function buildHeuristicNextWeekWasteForecast(
+  purchasePatterns: PurchasePatternItemSummary[] = []
+): NextWeekWasteForecastResult {
+  const predictedIngredients = (purchasePatterns || [])
+    .map((pat) => {
+      const shelfLife = Math.max(1, Number(pat.estimatedShelfLifeDays) || 7);
+      const perishabilityWeight = Math.min(45, Math.round((10 / shelfLife) * 28));
+      const wasteWeight = Math.min(35, (pat.historicalWasteCount || 0) * 18);
+      const recurrenceWeight = Math.min(20, (pat.purchaseCount || 1) * 7);
+      const score = Math.max(12, Math.min(96, perishabilityWeight + wasteWeight + recurrenceWeight));
+
+      const riskLevel: 'crítico' | 'alto' | 'moderado' =
+        score >= 70 ? 'crítico' : score >= 45 ? 'alto' : 'moderado';
+      const lossKg = Number((0.25 + (pat.purchaseCount || 1) * 0.12).toFixed(2));
+      const priceMultiplier = /prote|carn|peix/i.test(pat.category)
+        ? 34
+        : /latic/i.test(pat.category)
+        ? 22
+        : 14;
+      const lossReais = Number((lossKg * priceMultiplier).toFixed(2));
+
+      return {
+        ingredientName: pat.name,
+        category: pat.category || 'Outros',
+        predictedWasteIndex: score,
+        riskLevel,
+        predictedLossReais: lossReais,
+        predictedLossKg: lossKg,
+        purchaseFrequencyNote: `${pat.purchaseCount} compra(s) / entradas · vida útil ~${shelfLife}d`,
+        rationale:
+          pat.historicalWasteCount > 0
+            ? `Padrão de compra recorrente somado a ${pat.historicalWasteCount} perda(s) registrada(s) e validade curta (~${shelfLife} dias).`
+            : `Alta perecibilidade (~${shelfLife} dias) associada à frequência recente de compra.`,
+        preventiveAction:
+          shelfLife <= 4
+            ? `Fracionar porções na compra ou congelar parte de "${pat.name}" logo após armazenar.`
+            : `Priorizar "${pat.name}" no cardápio dos próximos 3 dias antes de recomprar.`,
+      };
+    })
+    .sort((a, b) => b.predictedWasteIndex - a.predictedWasteIndex)
+    .slice(0, 5);
+
+  const overallRiskScore =
+    predictedIngredients.length > 0
+      ? Math.round(
+          predictedIngredients.reduce((acc, item) => acc + item.predictedWasteIndex, 0) /
+            predictedIngredients.length
+        )
+      : 0;
+
+  return {
+    generatedAt: new Date().toISOString(),
+    forecastWindowLabel: 'Próximos 7 dias',
+    sourceMode: 'heuristic',
+    overallRiskScore,
+    summaryInsight:
+      predictedIngredients.length > 0
+        ? `Considerando seu padrão de compras e histórico de validades, ${predictedIngredients[0].ingredientName} concentra o maior risco de desperdício para a próxima semana.`
+        : 'Adicione compras recentes, listas ou itens na despensa para gerar a previsão de desperdício da próxima semana.',
+    predictedIngredients,
+  };
+}
+
+export const predictNextWeekWaste = async (
+  purchasePatterns: PurchasePatternItemSummary[] = [],
+  wasteHistory: Array<{
+    name: string;
+    category: string;
+    wastedAt: string;
+    estimatedLossReais: number;
+    estimatedLossKg: number;
+    reason?: string;
+  }> = [],
+  activePantryItems: Partial<PantryItem>[] = [],
+  profile?: UserProfile | null
+): Promise<NextWeekWasteForecastResult> => {
+  if ((purchasePatterns || []).length === 0 && (wasteHistory || []).length === 0) {
+    return buildHeuristicNextWeekWasteForecast([]);
+  }
+
+  try {
+    const result = await callGeminiEndpoint(
+      'predictNextWeekWasteByPurchasePattern',
+      [purchasePatterns, wasteHistory, activePantryItems, profile],
+      25000
+    );
+    if (
+      result &&
+      typeof result === 'object' &&
+      Array.isArray(result.predictedIngredients)
+    ) {
+      return result as NextWeekWasteForecastResult;
+    }
+  } catch (err) {
+    console.warn('predictNextWeekWaste endpoint fallback:', err);
+  }
+
+  return buildHeuristicNextWeekWasteForecast(purchasePatterns);
+};
+
+export function buildHeuristicStorageTechniques(
+  item: Partial<PantryItem>
+): PantryStorageOptimizationSuggestion {
+  const ingredientName = String(item?.name || 'Ingrediente').trim();
+  const category = String(item?.category || 'Outros');
+  const currentLocation = (item?.storageLocation || 'geladeira') as 'geladeira' | 'despensa' | 'freezer';
+  const nameLower = ingredientName.toLowerCase();
+  const catLower = category.toLowerCase();
+
+  if (/(alface|espinafre|rúcula|rucula|couve|manjeric|coentro|salsinha|cebolinha|folha)/.test(nameLower)) {
+    return {
+      ingredientName,
+      recommendedLocation: 'geladeira',
+      optimalTemperatureRange: '1°C a 3°C (gaveta/prateleira média)',
+      optimalHumidityRange: '90% a 95% UR com papel-toalha absorvente',
+      expectedShelfLifeGain: '+4 a 6 dias de frescor',
+      estimatedExtendedDays: 5,
+      packagingMethod: 'Envolver em papel-toalha seco dentro de pote hermético ou saco microperfurado.',
+      storageTechniques: [
+        'Secar completamente as folhas antes de armazenar para eliminar água livre na superfície.',
+        'Intercalar folhas com papel-toalha para estabilizar a umidade interna do recipiente.',
+        'Manter afastado de frutas produtoras de etileno (maçã, banana e tomate).',
+      ],
+      warningSignsToWatch: ['Folhas escurecidas na base', 'Condensação excessiva no pote'],
+      aiSummary: 'Folhosos exigem temperatura entre 1°C e 3°C e alta umidade controlada sem água acumulada.',
+      sourceMode: 'heuristic',
+    };
+  }
+
+  if (/(frango|carne|bife|peixe|salm|camar|porco|suín|patinho)/.test(nameLower) || /prote|carn|peix/.test(catLower)) {
+    const recommendFreeze = (item?.daysRemaining ?? 3) <= 2 && currentLocation !== 'freezer';
+    return {
+      ingredientName,
+      recommendedLocation: recommendFreeze ? 'freezer' : 'geladeira',
+      optimalTemperatureRange: recommendFreeze ? '-18°C ou inferior' : '0°C a 2°C (prateleira inferior)',
+      optimalHumidityRange: recommendFreeze ? 'Vedação a vácuo (baixa umidade)' : '80% a 85% UR em recipiente fechado',
+      expectedShelfLifeGain: recommendFreeze ? '+30 dias congelado' : '+2 a 3 dias refrigerado',
+      estimatedExtendedDays: recommendFreeze ? 30 : 2,
+      packagingMethod: 'Porções individuais em sacos/potes herméticos removendo o máximo de ar.',
+      storageTechniques: [
+        'Manter na zona mais fria (parte traseira inferior da geladeira), evitando oscilações da porta.',
+        'Congelar em porções fracionadas caso o consumo não ocorra em 48 horas.',
+        'Descongelar exclusivamente sob refrigeração (2°C–4°C).',
+      ],
+      warningSignsToWatch: ['Odor ácido ou amoniacal', 'Alteração de cor ou superfície pegajosa'],
+      aiSummary: 'Carnes e pescados requerem temperatura próxima de 0°C–2°C para conter atividade enzimática e microbiana.',
+      sourceMode: 'heuristic',
+    };
+  }
+
+  return {
+    ingredientName,
+    recommendedLocation: currentLocation,
+    optimalTemperatureRange: currentLocation === 'despensa' ? '15°C a 20°C' : currentLocation === 'freezer' ? '-18°C' : '2°C a 5°C',
+    optimalHumidityRange: currentLocation === 'despensa' ? '45% a 55% UR' : '85% a 90% UR',
+    expectedShelfLifeGain: '+3 a 5 dias adicionais de conservação',
+    estimatedExtendedDays: 3,
+    packagingMethod: 'Pote hermético limpo e seco para estabilizar o microclima interno.',
+    storageTechniques: [
+      'Evitar armazenamento na porta da geladeira ou próximo a fontes de calor como fogão.',
+      'Controlar condensação removendo excesso de umidade antes de vedar o recipiente.',
+      'Separar itens maduros dos frescos para reduzir aceleração por gás etileno.',
+    ],
+    warningSignsToWatch: ['Umidade acumulada no recipiente', 'Alteração de textura ou aroma atípico'],
+    aiSummary: `Controlar temperatura e umidade reduz a taxa metabólica e prolonga a vida útil de ${ingredientName}.`,
+    sourceMode: 'heuristic',
+  };
+}
+
+export const suggestPantryItemStorageTechniques = async (
+  item: Partial<PantryItem>,
+  profile?: UserProfile | null
+): Promise<PantryStorageOptimizationSuggestion> => {
+  try {
+    const result = await callGeminiEndpoint(
+      'suggestIngredientStorageTechniques',
+      [item, profile],
+      20000
+    );
+    if (
+      result &&
+      typeof result === 'object' &&
+      result.optimalTemperatureRange &&
+      Array.isArray(result.storageTechniques)
+    ) {
+      return result as PantryStorageOptimizationSuggestion;
+    }
+  } catch (err) {
+    console.warn('suggestPantryItemStorageTechniques endpoint fallback:', err);
+  }
+
+  return buildHeuristicStorageTechniques(item);
+};
+
+export function buildHeuristicWasteAiReport(
+  topCategories: TopWastedCategoryItem[] = [],
+  recordsSummary?: { totalLossReais?: number; totalLossKg?: number; totalItems?: number },
+  profile?: UserProfile | null
+): WasteAiCategoryReport {
+  const top1 = topCategories[0]?.category || 'Vegetais & Frutas';
+  const top2 = topCategories[1]?.category || 'Laticínios & Ovos';
+  const totalReais = recordsSummary?.totalLossReais || topCategories.reduce((acc, c) => acc + c.estimatedLossReais, 0);
+  const totalKg = recordsSummary?.totalLossKg || topCategories.reduce((acc, c) => acc + c.estimatedLossKg, 0);
+  const totalItems = recordsSummary?.totalItems || topCategories.reduce((acc, c) => acc + c.wastedCount, 0);
+  const potentialMonthlySavingsReais = Number((totalReais * 0.55).toFixed(2));
+
+  const executiveSummary = `A análise da IA de Desperdício identificou que as categorias "${top1}" e "${top2}" concentram a maior parte dos descartes na sua rotina alimentar. O principal fator costuma ser a compra de volumes superiores à velocidade de consumo semanal associada à perda de frescor na geladeira. Com pequenas correções de armazenamento e planejamento de porções, sua economia projetada pode alcançar até R$ ${potentialMonthlySavingsReais.toFixed(2)} por mês.`;
+
+  const aiKeyInsights = [
+    `A categoria "${top1}" lidera o índice de perdas (${topCategories[0]?.wastedCount || 0} ocorrências), com maior vulnerabilidade em itens como ${topCategories[0]?.mostWastedIngredient || 'folhas, ervas e tomates'}.`,
+    `A categoria "${top2}" responde pelo maior prejuízo monetário relativo, em geral por embalagens abertas esquecidas na porta da geladeira.`,
+    `Aplicar o método PEPS (Primeiro que Entra, Primeiro que Sai) na gaveta de hortifrúti pode evitar cerca de R$ ${(totalReais * 0.35).toFixed(2)} em perdas acumuladas.`,
+    `O acionamento de notificações push com 2 a 3 dias de antecedência para validades estimadas reduz significativamente os descartes de última hora.`
+  ];
+
+  const categoryStrategiesMap: Record<string, { primaryCause: string; preservationTechnique: string; smartShoppingTip: string; suggestedRecipes: string[] }> = {
+    'Vegetais & Frutas': {
+      primaryCause: 'Excesso de umidade condensada na embalagem plástica e aceleração do amadurecimento por etileno.',
+      preservationTechnique: 'Higienizar, secar totalmente, forrar potes com papel toalha e separar bananas/maçãs de folhas verdes.',
+      smartShoppingTip: 'Compre itens em dois estágios de maturação (metade maduro para consumo imediato, metade verde).',
+      suggestedRecipes: ['Bowl Colorido com Legumes e Quinoa Real', 'Suco Verde Detox Antioxidante', 'Sopa Nutritiva de Legumes com Ervas']
+    },
+    'Laticínios & Ovos': {
+      primaryCause: 'Armazenamento indevido na porta da geladeira (onde a temperatura oscila) e contato de talheres usados.',
+      preservationTechnique: 'Guardar exclusivamente na prateleira central/fundo da geladeira (2°C a 4°C). Não usar colher molhada no iogurte.',
+      smartShoppingTip: 'Prefira embalagens fracionadas individuais ou potes com tampa rosca hermética.',
+      suggestedRecipes: ['Omelete Proteico Gourmet com Vegetais', 'Molho de Iogurte com Ervas Frescas', 'Creme de Ricota Caseiro Temperado']
+    },
+    'Proteínas & Carnes': {
+      primaryCause: 'Manter carnes frescas na geladeira por mais de 48 horas sem fracionamento prévio no congelador.',
+      preservationTechnique: 'Fracionar em porções de 150g a 200g em sacos ziploc removendo o ar e congelar a -18°C no dia da compra.',
+      smartShoppingTip: 'Planeje os dias exatos de preparo de carnes vermelhas e aves logo ao desempacotar as compras.',
+      suggestedRecipes: ['Wrap Fit Integral de Frango Desfiado', 'Iscas de Patinho Aceboladas com Pimentões', 'Hambúrguer Artesanal Magro com Aveia']
+    },
+    'Grãos & Massas': {
+      primaryCause: 'Exposição à umidade do ambiente e proliferação de carunchos em embalagens abertas sem vedação.',
+      preservationTechnique: 'Transferir grãos e massas para potes de vidro com fecho hermético e incluir uma folha de louro seca.',
+      smartShoppingTip: 'Compre a granel apenas a quantidade correspondente ao consumo mensal planejado.',
+      suggestedRecipes: ['Salada Fria de Macarrão Integral com Atum', 'Arroz de Forno Prático com Legumes', 'Mingau Proteico de Aveia com Frutas']
+    },
+    'Temperos & Molhos': {
+      primaryCause: 'Uso esporádico de potes grandes de molho de tomate ou ervas frescas desidratando no fundo da gaveta.',
+      preservationTechnique: 'Cobrir molhos abertos com um fio de azeite extravirgem ou congelar em forminhas de gelo.',
+      smartShoppingTip: 'Priorize especiarias secas em pequenas gramaturas ou vasos vivos de temperos.',
+      suggestedRecipes: ['Molho Caseiro Pomodoro com Manjericão', 'Pesto Funcional de Nozes e Folhas', 'Vinagrete Cítrico de Ervas Frescas']
+    },
+    'Bebidas': {
+      primaryCause: 'Sucos naturais e leites vegetais fermentando após 3 a 4 dias abertos.',
+      preservationTechnique: 'Manter a garrafa sempre bem tampada na área mais fria e usar cubos de gelo do suco para smoothies.',
+      smartShoppingTip: 'Calcule a média de copos consumidos por semana antes de adquirir embalagens de 1 ou 2 litros.',
+      suggestedRecipes: ['Smoothie Energético de Frutas e Sementes', 'Chá Gelado Funcional de Hibisco', 'Golden Milk Anti-inflamatório']
+    },
+    'Outros': {
+      primaryCause: 'Itens esquecidos no fundo dos armários por falta de visualização clara no dia a dia.',
+      preservationTechnique: 'Adotar organizadores transparentes e manter itens de validade mais curta sempre à frente.',
+      smartShoppingTip: 'Faça o escaneamento na despensa do NutriAI antes de sair para o supermercado.',
+      suggestedRecipes: ['Torta Salgada de Liquidificador Anti-Desperdício', 'Crepioca Recheada Multigrãos']
+    }
+  };
+
+  const tailoredCategoryStrategies = topCategories.map(cat => {
+    const strategy = categoryStrategiesMap[cat.category] || categoryStrategiesMap['Outros'];
+    return {
+      category: cat.category,
+      primaryCause: strategy.primaryCause,
+      preservationTechnique: strategy.preservationTechnique,
+      smartShoppingTip: strategy.smartShoppingTip,
+      suggestedRecipes: strategy.suggestedRecipes
+    };
+  });
+
+  return {
+    generatedAt: new Date().toISOString(),
+    totalHistoricalLossReais: Number(totalReais.toFixed(2)),
+    totalHistoricalLossKg: Number(totalKg.toFixed(2)),
+    totalHistoricalItems: totalItems,
+    topCategories,
+    executiveSummary,
+    aiKeyInsights,
+    potentialMonthlySavingsReais,
+    tailoredCategoryStrategies
+  };
+}
+
+export const generateWasteAiCategoryReport = async (
+  topCategories: TopWastedCategoryItem[] = [],
+  recordsSummary?: { totalLossReais?: number; totalLossKg?: number; totalItems?: number },
+  profile?: UserProfile | null
+): Promise<WasteAiCategoryReport> => {
+  try {
+    const result = await callGeminiEndpoint(
+      'generateWasteAiCategoryReport',
+      [topCategories, recordsSummary, profile],
+      25000
+    );
+    if (
+      result &&
+      typeof result === 'object' &&
+      Array.isArray(result.topCategories) &&
+      result.executiveSummary
+    ) {
+      return result as WasteAiCategoryReport;
+    }
+  } catch (err) {
+    console.warn('generateWasteAiCategoryReport fallback:', err);
+  }
+
+  return buildHeuristicWasteAiReport(topCategories, recordsSummary, profile);
 };
 
 

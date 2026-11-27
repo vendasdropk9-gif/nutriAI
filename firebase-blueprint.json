@@ -55,6 +55,9 @@
         "waterReminderEndHour": { "type": "number" },
         "circadianNotificationConfig": { "type": "object" },
         "waterPushSchedule": { "type": "object" },
+        "mealRemindersEnabled": { "type": "boolean" },
+        "mealNotificationTimes": { "type": "object" },
+        "mealRemindersConfig": { "type": "object" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" },
         "role": { "type": "string" }
@@ -657,6 +660,30 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["experimentId", "variants", "updatedAt"]
+    },
+    "WasteAlertReminder": {
+      "title": "Waste Alert Reminder",
+      "description": "Personalized anti-waste reminder configured from the user's pantry spoilage history",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "ingredientName": { "type": "string" },
+        "category": { "type": "string" },
+        "wastedCountRef": { "type": "number" },
+        "estimatedLossReaisRef": { "type": "number" },
+        "leadDaysBeforeExpiry": { "type": "number" },
+        "reminderTime": { "type": "string" },
+        "frequency": { "type": "string", "enum": ["daily", "weekdays", "weekly"] },
+        "pushEnabled": { "type": "boolean" },
+        "enabled": { "type": "boolean" },
+        "customMessage": { "type": "string" },
+        "sourceReason": { "type": "string", "enum": ["most_wasted", "recent_spoilage", "manual"] },
+        "lastTriggeredDate": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ingredientName", "reminderTime", "frequency", "enabled", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -811,6 +838,10 @@
     "/adABTests/{experimentId}": {
       "schema": "AdABTestExperiment",
       "description": "A/B test variant experiment metrics comparing clicks, viewable impressions, visibility ratio, CTR, and winning variant"
+    },
+    "/users/{userId}/wasteAlertReminders/{reminderId}": {
+      "schema": "WasteAlertReminder",
+      "description": "User's personalized waste alert reminders derived from spoilage history"
     }
   }
 }
