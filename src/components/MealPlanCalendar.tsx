@@ -15,6 +15,7 @@ import { RecipeCollectionsView } from './RecipeCollectionsView';
 import { SmartMealPlannerModal } from './SmartMealPlannerModal';
 import { AiMacroBalanceEngineModal } from './AiMacroBalanceEngineModal';
 import { MealRemindersControlPanel } from './MealRemindersControlPanel';
+import { WeeklyMealGeneratorModal } from './WeeklyMealGeneratorModal';
 import { generateMealSuggestions } from '../lib/gemini';
 import { resolveMealRemindersConfig, resolveMealRemindersGlobalEnabled } from '../lib/pushScheduler';
 import { motion, AnimatePresence } from 'motion/react';
@@ -57,6 +58,7 @@ export function MealPlanView({
   mealPlan,
   savedRecipes,
   onUpdatePlan,
+  onApplyWeeklyPlan,
   onLogIntake,
   profile,
   onGeneratingChange,
@@ -65,6 +67,7 @@ export function MealPlanView({
   mealPlan: MealPlan;
   savedRecipes: Recipe[];
   onUpdatePlan: (day: string, mealType: string, recipeId: string | null, recipe?: Recipe) => void;
+  onApplyWeeklyPlan?: (newPlan: MealPlan) => void;
   onLogIntake: (log: IntakeLog) => void;
   profile?: UserProfile | null;
   onGeneratingChange?: (generating: boolean) => void;
@@ -73,6 +76,7 @@ export function MealPlanView({
   const { t } = useTranslation();
 
   const [selectedDay, setSelectedDay] = useState<string>('Segunda-feira');
+  const [planViewMode, setPlanViewMode] = useState<'day' | 'week'>('day');
   const [loggingMeal, setLoggingMeal] = useState<string | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
   const [addingTo, setAddingTo] = useState<{ day: string; meal: string } | null>(null);
@@ -82,6 +86,7 @@ export function MealPlanView({
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const [isSmartPlannerOpen, setIsSmartPlannerOpen] = useState(false);
   const [isAiMacroBalanceOpen, setIsAiMacroBalanceOpen] = useState(false);
+  const [isWeeklyGeneratorOpen, setIsWeeklyGeneratorOpen] = useState(false);
   const [isRemindersPanelExpanded, setIsRemindersPanelExpanded] = useState(true);
   const remindersPanelRef = useRef<HTMLDivElement | null>(null);
   const [mealReminderSummary, setMealReminderSummary] = useState(() => ({
@@ -1122,6 +1127,24 @@ export function MealPlanView({
     setTimeout(() => setLoggingMeal(null), 2000);
   };
 
+  const handleApplyGeneratedWeeklyPlan = async (newPlan: MealPlan) => {
+    if (onApplyWeeklyPlan) {
+      onApplyWeeklyPlan(newPlan);
+    } else {
+      Object.entries(newPlan).forEach(([day, dayObj]) => {
+        if (!dayObj?.meals) return;
+        (['breakfast', 'lunch', 'dinner', 'snack'] as const).forEach((slot) => {
+          const rec = dayObj.meals[slot];
+          if (rec) {
+            onUpdatePlan(day, slot, rec.id, rec);
+          }
+        });
+      });
+    }
+    await syncMealPlanToFirestore(newPlan);
+    setPlanViewMode('week');
+  };
+
   const handleGenerateDay = async () => {
     setIsGenerating(true);
     if (onGeneratingChange) onGeneratingChange(true);
@@ -1274,6 +1297,20 @@ export function MealPlanView({
                 {t('share', 'Compartilhar')}
               </button>
               <button
+                type="button"
+                data-testid="btn-open-weekly-generator"
+                onClick={() => {
+                  playSfx('crystal');
+                  vibrate(25);
+                  setIsWeeklyGeneratorOpen(true);
+                }}
+                className="bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-white font-black px-4 py-2.5 rounded-full transition-all flex items-center justify-center gap-2 text-sm shadow-md cursor-pointer hover:scale-105 active:scale-95 border border-emerald-300/30 shrink-0"
+                title="Gerar cronograma saudável de 7 dias (Café, Almoço e Jantar) usando seus ingredientes disponíveis"
+              >
+                <CalendarDays className="w-4 h-4" />
+                <span>Gerar Semana (7 Dias)</span>
+              </button>
+              <button
                 onClick={handleGenerateDay}
                 disabled={isGenerating}
                 className="bg-emerald-100 dark:bg-emerald-900/40 hover:bg-emerald-200 dark:hover:bg-emerald-800/60 text-emerald-700 dark:text-emerald-300 font-medium px-4 py-2.5 rounded-full transition-colors flex items-center justify-center gap-2 text-sm disabled:opacity-50 cursor-pointer"
@@ -1283,6 +1320,127 @@ export function MealPlanView({
               </button>
             </div>
           </div>
+
+          {/* Toggle Dia vs Visão Semanal Completa (7 Dias) */}
+          <div className="flex flex-wrap items-center justify-between gap-3 bg-white/50 dark:bg-slate-800/40 px-4 py-3 rounded-2xl border border-white/60 dark:border-slate-700/50">
+            <div className="flex items-center gap-1.5 p-1 bg-slate-100 dark:bg-slate-900/60 rounded-xl">
+              <button
+                type="button"
+                data-testid="btn-view-mode-day"
+                onClick={() => setPlanViewMode('day')}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer border-none ${
+                  planViewMode === 'day'
+                    ? 'bg-emerald-500 text-white shadow-sm'
+                    : 'text-slate-600 dark:text-slate-300 bg-transparent hover:text-slate-900'
+                }`}
+              >
+                Dia Selecionado ({selectedDay})
+              </button>
+              <button
+                type="button"
+                data-testid="btn-view-mode-week"
+                onClick={() => setPlanViewMode('week')}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer border-none ${
+                  planViewMode === 'week'
+                    ? 'bg-emerald-500 text-white shadow-sm'
+                    : 'text-slate-600 dark:text-slate-300 bg-transparent hover:text-slate-900'
+                }`}
+              >
+                Visão Semanal (7 Dias)
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={() => window.dispatchEvent(new CustomEvent('app:navigate', { detail: 'shopping' }))}
+              className="text-xs font-bold text-emerald-700 dark:text-emerald-400 hover:underline flex items-center gap-1.5 bg-transparent border-none cursor-pointer"
+            >
+              <ShoppingCart className="w-3.5 h-3.5" />
+              <span>Ir para Lista de Compras Consolidada</span>
+            </button>
+          </div>
+
+          {planViewMode === 'week' && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4" data-testid="weekly-7day-grid">
+              {DAYS_OF_WEEK.map((dayName) => {
+                const mealsForDay = mealPlan[dayName]?.meals || {};
+                const coreSlots = [
+                  { key: 'breakfast', label: 'Café da Manhã', icon: '🌅' },
+                  { key: 'lunch', label: 'Almoço', icon: '☀️' },
+                  { key: 'dinner', label: 'Jantar', icon: '🌙' },
+                ] as const;
+                const totalKcal = coreSlots.reduce(
+                  (acc, s) => acc + (mealsForDay[s.key]?.nutrition?.calories || mealsForDay[s.key]?.calories || 0),
+                  0
+                );
+                return (
+                  <div
+                    key={dayName}
+                    className="bg-white/60 dark:bg-slate-800/60 backdrop-blur-xl rounded-[24px] p-5 border border-white/80 dark:border-slate-700/60 shadow-sm space-y-3"
+                  >
+                    <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-700/60 pb-2.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedDay(dayName);
+                          setPlanViewMode('day');
+                        }}
+                        className="font-serif text-lg font-bold text-slate-800 dark:text-white hover:text-emerald-600 bg-transparent border-none cursor-pointer p-0 text-left"
+                      >
+                        {t(dayName)}
+                      </button>
+                      <span className="text-xs font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                        {totalKcal} kcal
+                      </span>
+                    </div>
+                    <div className="space-y-2">
+                      {coreSlots.map((slot) => {
+                        const r = mealsForDay[slot.key];
+                        return (
+                          <div
+                            key={slot.key}
+                            className="p-3 rounded-xl bg-slate-50/90 dark:bg-slate-900/50 border border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2"
+                          >
+                            <div className="min-w-0">
+                              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                                {slot.icon} {slot.label}
+                              </span>
+                              <p className="text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-100 truncate">
+                                {r ? (r.name || r.title) : 'Não planejado'}
+                              </p>
+                            </div>
+                            {r ? (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setViewRecipe(r);
+                                  setViewRecipeContext({ day: dayName, mealType: slot.key, mealLabel: slot.label });
+                                }}
+                                className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 hover:underline bg-transparent border-none cursor-pointer shrink-0"
+                              >
+                                Ver
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSelectedDay(dayName);
+                                  setAddingTo({ day: dayName, meal: slot.key });
+                                  setPlanViewMode('day');
+                                }}
+                                className="text-[11px] font-bold text-slate-500 hover:text-emerald-600 bg-transparent border-none cursor-pointer shrink-0"
+                              >
+                                + Adicionar
+                              </button>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
 
 
           {/* NOVO: Acompanhamento de Calorias e Nutrientes */}
@@ -2137,7 +2295,7 @@ export function MealPlanView({
               </div>
             </div>
 
-            <RecipeCard recipe={viewRecipe} />
+            <RecipeCard recipe={viewRecipe} profile={profile} />
           </div>
         </div>
       )}
@@ -2870,6 +3028,14 @@ export function MealPlanView({
             const recipeId = crypto.randomUUID();
             onUpdatePlan(day, mealType, recipeId, { ...recipe, id: recipeId } as any);
           }}
+        />
+
+        {/* 7-Day Healthy Weekly Meal Generator Modal */}
+        <WeeklyMealGeneratorModal
+          isOpen={isWeeklyGeneratorOpen}
+          onClose={() => setIsWeeklyGeneratorOpen(false)}
+          profile={profile}
+          onApplyWeeklyPlan={handleApplyGeneratedWeeklyPlan}
         />
       </div>
   );

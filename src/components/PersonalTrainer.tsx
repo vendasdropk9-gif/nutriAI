@@ -2,7 +2,7 @@ import { playSfx, vibrate } from '../lib/sensory';
 import { playAudioUrl, stopSpeech, speak } from '../lib/speech';
 import React, { useState, useEffect, useRef, useMemo, Suspense, lazy } from 'react';
 import { useTranslation } from '../contexts/LanguageContext';
-import { Play, Pause, SkipForward, PlayCircle, Trophy, Sparkles, Volume2, Clock, Zap, Activity, Info, ChevronRight, RefreshCw, Music, VolumeX, CheckCircle2, Calendar, Dumbbell, Flame, Apple, Heart, FileText, Share2, Download, Eye, Compass, ZoomIn, Video } from 'lucide-react';
+import { Play, Pause, SkipForward, PlayCircle, Trophy, Sparkles, Volume2, Clock, Zap, Activity, Info, ChevronRight, RefreshCw, Music, VolumeX, CheckCircle2, Calendar, Dumbbell, Flame, Apple, Heart, FileText, Share2, Download, Eye, Compass, ZoomIn, Video, ShieldAlert, AlertTriangle, Timer, Bluetooth } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { UserProfile, WorkoutSession, Exercise, WeeklyWorkoutPlan, WeeklyWorkoutDay } from '../types';
 import { generateWorkout, generateWeeklyWorkoutPlan, textToSpeech, chatWithAssistant } from '../lib/gemini';
@@ -25,6 +25,10 @@ import { AiCoachTipsCard } from './AiCoachTipsCard';
 // Lazy load the high-fidelity 3D Anatomical Avatar and Smart Demonstration
 const AvatarAnatomico = lazy(() => import('./AvatarAnatomico'));
 const SmartExerciseDemonstration = lazy(() => import('./SmartExerciseDemonstration'));
+const ExerciseDemonstrationGallery = lazy(() => import('./ExerciseDemonstrationGallery').then(m => ({ default: m.ExerciseDemonstrationGallery })));
+const IntervalTrainingMode = lazy(() => import('./IntervalTrainingMode').then(m => ({ default: m.IntervalTrainingMode })));
+const WearableSyncSection = lazy(() => import('./WearableSyncSection').then(m => ({ default: m.WearableSyncSection })));
+const ConnectivityHub = lazy(() => import('./ConnectivityHub').then(m => ({ default: m.ConnectivityHub })));
 const ExerciseDetailsModal = lazy(() => import('./ExerciseDetailsModal'));
 const WorkoutCalendarComponent = lazy(() => import('./WorkoutCalendar').then(m => ({ default: m.WorkoutCalendarComponent })));
 const InteractiveAvatarStudioModal = lazy(() => import('./InteractiveAvatarStudioModal'));
@@ -33,6 +37,17 @@ interface PersonalTrainerProps {
   profile: UserProfile | null;
   onAwardPoints?: (amount: number, reason: string) => void;
   onUpdateProfile?: (profile: UserProfile) => void;
+}
+
+export const PAUSED_WORKOUT_KEY = 'nutriai_paused_workout_state';
+
+export interface PausedWorkoutState {
+  workout: WorkoutSession;
+  currentExerciseIndex: number;
+  timeLeft: number;
+  completedExercises: string[];
+  activeMode: 'training' | 'tutorial';
+  savedAt: string;
 }
 
 export const DEFAULT_WEEKLY_PLAN: WeeklyWorkoutPlan = {
@@ -231,7 +246,7 @@ export function PersonalTrainer({ profile, onAwardPoints, onUpdateProfile }: Per
   };
 
   const { t } = useTranslation();
-  const [activeSubTab, setActiveSubTab] = useState<'demo' | 'training' | 'plan' | 'calendar'>('demo');
+  const [activeSubTab, setActiveSubTab] = useState<'demo' | 'gallery' | 'interval' | 'wearable' | 'connectivity' | 'training' | 'plan' | 'calendar'>('demo');
   const [selectedDemoExerciseId, setSelectedDemoExerciseId] = useState<string>('seated-lateral-raises');
   const [weeklyPlan, setWeeklyPlan] = useState<WeeklyWorkoutPlan | null>(null);
   const [isGeneratingWeekly, setIsGeneratingWeekly] = useState(false);
@@ -241,6 +256,27 @@ export function PersonalTrainer({ profile, onAwardPoints, onUpdateProfile }: Per
   useEffect(() => {
     avatarGlobalStore.setHeartRate(hrSync.heartRate);
   }, [hrSync.heartRate]);
+
+  // Real-time heart rate monitoring against profile upper limit
+  const maxBpmLimit = profile?.maxHeartRate || (profile as any)?.targetHeartRateMax || 165;
+  const hasTriggeredAlertRef = useRef(false);
+
+  useEffect(() => {
+    if (hrSync.source !== 'none' && hrSync.heartRate > maxBpmLimit) {
+      if (!hasTriggeredAlertRef.current) {
+        hasTriggeredAlertRef.current = true;
+        setIsTimerActive(false);
+        playSfx('alert');
+        vibrate([120, 80, 120]);
+        setHeartRateAlert({ active: true, bpm: hrSync.heartRate, maxZone: maxBpmLimit });
+        speak('Alerta de frequência cardíaca! Limite superior excedido. Interrompendo demonstração para descanso e redução de intensidade.', {
+          voice: 'Aoede'
+        }).catch(() => {});
+      }
+    } else if (hrSync.heartRate < maxBpmLimit - 10) {
+      hasTriggeredAlertRef.current = false;
+    }
+  }, [hrSync.heartRate, hrSync.source, maxBpmLimit]);
 
   const [workout, setWorkout] = useState<WorkoutSession | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
@@ -265,6 +301,24 @@ export function PersonalTrainer({ profile, onAwardPoints, onUpdateProfile }: Per
   const [restSeconds, setRestSeconds] = useState(60);
   const [restTimeLeft, setRestTimeLeft] = useState(60);
   const [isRestTimerRunning, setIsRestTimerRunning] = useState(false);
+  const [heartRateAlert, setHeartRateAlert] = useState<{ active: boolean; bpm: number; maxZone: number } | null>(null);
+
+  // Paused workout state from localStorage
+  const [pausedWorkout, setPausedWorkout] = useState<PausedWorkoutState | null>(() => {
+    try {
+      const saved = localStorage.getItem(PAUSED_WORKOUT_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed && parsed.workout && typeof parsed.currentExerciseIndex === 'number') {
+          return parsed;
+        }
+      }
+    } catch (e) {
+      console.warn('Failed to parse paused workout from localStorage', e);
+    }
+    return null;
+  });
+  const [showPauseToast, setShowPauseToast] = useState(false);
 
   useEffect(() => {
     let t: any;
@@ -362,7 +416,61 @@ export function PersonalTrainer({ profile, onAwardPoints, onUpdateProfile }: Per
     }
   }, [weatherInfo, workout]);
 
+  const handlePauseWorkoutAndSave = () => {
+    if (!workout || currentExerciseIndex < 0) return;
+    setIsTimerActive(false);
+    playSfx('tap');
+    vibrate([25, 25]);
+
+    const stateToSave: PausedWorkoutState = {
+      workout,
+      currentExerciseIndex,
+      timeLeft,
+      completedExercises,
+      activeMode,
+      savedAt: new Date().toISOString()
+    };
+
+    try {
+      localStorage.setItem(PAUSED_WORKOUT_KEY, JSON.stringify(stateToSave));
+      setPausedWorkout(stateToSave);
+      setShowPauseToast(true);
+      setTimeout(() => setShowPauseToast(false), 4500);
+      playMotivationalMessage('Treino pausado e progresso salvo com segurança no seu dispositivo.');
+    } catch (err) {
+      console.error('Error saving paused workout to localStorage', err);
+    }
+  };
+
+  const handleResumePausedWorkout = () => {
+    if (!pausedWorkout) return;
+    playSfx('success');
+    vibrate(30);
+    setWorkout(pausedWorkout.workout);
+    setCurrentExerciseIndex(pausedWorkout.currentExerciseIndex);
+    setTimeLeft(pausedWorkout.timeLeft);
+    setCompletedExercises(pausedWorkout.completedExercises || []);
+    setActiveMode(pausedWorkout.activeMode || 'training');
+    setIsTimerActive(false);
+    setActiveSubTab('training');
+    const exName = pausedWorkout.workout.exercises[pausedWorkout.currentExerciseIndex]?.name || 'exercício';
+    playMotivationalMessage(`Retomando seu treino em ${exName}. Vamos continuar de onde você parou!`);
+  };
+
+  const handleDiscardPausedWorkout = () => {
+    playSfx('tap');
+    vibrate(10);
+    try {
+      localStorage.removeItem(PAUSED_WORKOUT_KEY);
+    } catch (e) {}
+    setPausedWorkout(null);
+  };
+
   const startWeeklyDayWorkout = (day: WeeklyWorkoutDay) => {
+    try {
+      localStorage.removeItem(PAUSED_WORKOUT_KEY);
+    } catch (e) {}
+    setPausedWorkout(null);
     playSfx('tap');
     
     const dynamicExercises = day.exercises.map((ex, idx) => {
@@ -488,6 +596,10 @@ export function PersonalTrainer({ profile, onAwardPoints, onUpdateProfile }: Per
     try {
       const result = await generateWorkout(profile);
       if (result) {
+        try {
+          localStorage.removeItem(PAUSED_WORKOUT_KEY);
+        } catch (e) {}
+        setPausedWorkout(null);
         setWorkout(result);
         setCurrentExerciseIndex(0);
         setCompletedExercises([]);
@@ -646,6 +758,10 @@ export function PersonalTrainer({ profile, onAwardPoints, onUpdateProfile }: Per
   };
 
   const finishWorkout = () => {
+    try {
+      localStorage.removeItem(PAUSED_WORKOUT_KEY);
+    } catch (e) {}
+    setPausedWorkout(null);
     setCurrentExerciseIndex(-2); // Special state for finished
     setIsTimerActive(false);
     avatarGlobalStore.triggerMotivationalSmile(6000);
@@ -782,6 +898,66 @@ export function PersonalTrainer({ profile, onAwardPoints, onUpdateProfile }: Per
             onClick={() => {
               playSfx('tap');
               vibrate(10);
+              setActiveSubTab('gallery');
+            }}
+            className={`px-4 sm:px-6 py-2.5 rounded-full text-xs sm:text-sm font-bold transition-all flex items-center gap-2 cursor-pointer ${
+              activeSubTab === 'gallery'
+                ? 'bg-emerald-500 text-white shadow-lg shadow-emerald-500/25 scale-[1.02]'
+                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+            }`}
+          >
+            <Zap className="w-4 h-4 text-emerald-300" />
+            <span>Galeria de Demonstração</span>
+          </button>
+          <button
+            onClick={() => {
+              playSfx('tap');
+              vibrate(10);
+              setActiveSubTab('interval');
+            }}
+            className={`px-4 sm:px-6 py-2.5 rounded-full text-xs sm:text-sm font-bold transition-all flex items-center gap-2 cursor-pointer ${
+              activeSubTab === 'interval'
+                ? 'bg-emerald-500 text-white shadow-lg shadow-emerald-500/25 scale-[1.02]'
+                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+            }`}
+          >
+            <Timer className="w-4 h-4 text-purple-300" />
+            <span>Treino Intervalado</span>
+          </button>
+          <button
+            onClick={() => {
+              playSfx('tap');
+              vibrate(10);
+              setActiveSubTab('wearable');
+            }}
+            className={`px-4 sm:px-6 py-2.5 rounded-full text-xs sm:text-sm font-bold transition-all flex items-center gap-2 cursor-pointer ${
+              activeSubTab === 'wearable'
+                ? 'bg-emerald-500 text-white shadow-lg shadow-emerald-500/25 scale-[1.02]'
+                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+            }`}
+          >
+            <Activity className="w-4 h-4 text-cyan-300" />
+            <span>Dispositivos Vestíveis</span>
+          </button>
+          <button
+            onClick={() => {
+              playSfx('tap');
+              vibrate(10);
+              setActiveSubTab('connectivity');
+            }}
+            className={`px-4 sm:px-6 py-2.5 rounded-full text-xs sm:text-sm font-bold transition-all flex items-center gap-2 cursor-pointer ${
+              activeSubTab === 'connectivity'
+                ? 'bg-emerald-500 text-white shadow-lg shadow-emerald-500/25 scale-[1.02]'
+                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+            }`}
+          >
+            <Bluetooth className="w-4 h-4 text-blue-300" />
+            <span>Central de Conectividade</span>
+          </button>
+          <button
+            onClick={() => {
+              playSfx('tap');
+              vibrate(10);
               setActiveSubTab('training');
             }}
             className={`px-4 sm:px-6 py-2.5 rounded-full text-xs sm:text-sm font-bold transition-all flex items-center gap-2 cursor-pointer ${
@@ -845,6 +1021,56 @@ export function PersonalTrainer({ profile, onAwardPoints, onUpdateProfile }: Per
           }}
           onUpdateProfile={onUpdateProfile}
         />
+      ) : activeSubTab === 'gallery' ? (
+        <Suspense fallback={<div className="text-center py-12 text-slate-400">Carregando Galeria de Demonstração...</div>}>
+          <ExerciseDemonstrationGallery
+            profile={profile}
+            onSelectExerciseToTrain={(exercise) => {
+              setWorkout({
+                id: `workout-gallery-${crypto.randomUUID()}`,
+                title: exercise.name,
+                exercises: [exercise],
+                totalCalories: 50,
+                estimatedDuration: 5
+              });
+              setCurrentExerciseIndex(0);
+              setActiveSubTab('training');
+            }}
+          />
+        </Suspense>
+      ) : activeSubTab === 'interval' ? (
+        <Suspense fallback={<div className="text-center py-12 text-slate-400">Carregando Treino Intervalado...</div>}>
+          <IntervalTrainingMode
+            profile={profile}
+            onCompleteSession={(calories) => {
+              if (onAwardPoints) onAwardPoints(100, `Treino Intervalado HIIT (${calories} kcal)`);
+            }}
+          />
+        </Suspense>
+      ) : activeSubTab === 'wearable' ? (
+        <Suspense fallback={<div className="text-center py-12 text-slate-400">Carregando Dispositivos Vestíveis...</div>}>
+          <WearableSyncSection
+            onIntensityAdjusted={(intensity) => {
+              console.log('[AI Intensity Adjusted]', intensity);
+            }}
+            onHeartRateAlert={(bpm, maxZone) => {
+              setIsTimerActive(false);
+              playSfx('alert');
+              vibrate([100, 100, 100]);
+              setHeartRateAlert({ active: true, bpm, maxZone });
+            }}
+          />
+        </Suspense>
+      ) : activeSubTab === 'connectivity' ? (
+        <Suspense fallback={<div className="text-center py-12 text-slate-400">Carregando Central de Conectividade...</div>}>
+          <ConnectivityHub
+            profile={profile}
+            onUpdateProfile={onUpdateProfile}
+            onSynced={() => {
+              if (onAwardPoints) onAwardPoints(25, 'Sincronização de Dispositivos Concluída');
+            }}
+          />
+        </Suspense>
       ) : activeSubTab === 'plan' ? (
         <div className="space-y-8 w-full">
           {/* Sync status alert banner */}
@@ -1011,7 +1237,52 @@ export function PersonalTrainer({ profile, onAwardPoints, onUpdateProfile }: Per
           onStartWorkoutDay={startWeeklyDayWorkout}
         />
       ) : (
-        <div>
+        <div className="w-full space-y-6">
+          {/* Paused Workout Resume Banner */}
+          {pausedWorkout && !workout && (
+            <motion.div
+              initial={{ opacity: 0, y: -10 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="bg-gradient-to-r from-amber-500/15 via-emerald-500/10 to-slate-900/10 dark:from-amber-950/40 dark:via-emerald-950/20 dark:to-slate-900/40 p-6 rounded-[28px] border-2 border-amber-500/40 shadow-xl max-w-2xl mx-auto space-y-4"
+            >
+              <div className="flex items-start justify-between gap-4">
+                <div className="flex items-center gap-3">
+                  <div className="w-12 h-12 rounded-2xl bg-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center border border-amber-500/30 shrink-0">
+                    <Pause className="w-6 h-6" />
+                  </div>
+                  <div>
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400 bg-amber-500/10 px-2.5 py-0.5 rounded-full border border-amber-500/20">
+                      Treino Pausado Encontrado
+                    </span>
+                    <h4 className="font-serif text-lg font-bold text-slate-800 dark:text-white mt-1">
+                      {pausedWorkout.workout.title}
+                    </h4>
+                    <p className="text-xs text-slate-600 dark:text-slate-300">
+                      Parou em: <strong className="text-slate-900 dark:text-white">{pausedWorkout.workout.exercises[pausedWorkout.currentExerciseIndex]?.name}</strong> (Série {pausedWorkout.currentExerciseIndex + 1} de {pausedWorkout.workout.exercises.length} • {pausedWorkout.timeLeft}s restantes)
+                    </p>
+                  </div>
+                </div>
+              </div>
+              <div className="flex items-center gap-3 pt-1">
+                <button
+                  type="button"
+                  onClick={handleResumePausedWorkout}
+                  className="flex-1 py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm rounded-xl shadow-lg shadow-emerald-600/25 flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-95"
+                >
+                  <Play className="w-4 h-4 fill-white" />
+                  <span>Retomar Onde Parou</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDiscardPausedWorkout}
+                  className="px-4 py-3.5 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-600 dark:text-slate-300 font-bold text-xs rounded-xl transition-all cursor-pointer"
+                >
+                  Descartar
+                </button>
+              </div>
+            </motion.div>
+          )}
+
           {!workout ? (
             <div className="bg-white/40 dark:bg-slate-800/40 backdrop-blur-xl p-8 md:p-12 rounded-[32px] clay-card md:rounded-[40px] shadow-2xl border border-white/60 dark:border-slate-700/50 text-center space-y-6 md:space-y-8 max-w-2xl mx-auto">
                 <div className="w-20 h-20 md:w-24 md:h-24 bg-emerald-100 dark:bg-emerald-900/30 rounded-full flex items-center justify-center mx-auto text-emerald-600">
@@ -1305,11 +1576,22 @@ export function PersonalTrainer({ profile, onAwardPoints, onUpdateProfile }: Per
                            {currentExerciseIndex + 1} de {workout.exercises.length}
                         </p>
                     </div>
-                    <div className="w-12 md:w-16 h-1 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden shrink-0">
-                       <div 
-                         className="h-full bg-emerald-500" 
-                         style={{ width: `${((currentExerciseIndex + 1) / workout.exercises.length) * 100}%` }} 
-                       />
+                    <div className="flex items-center gap-2.5">
+                      <button
+                        type="button"
+                        onClick={handlePauseWorkoutAndSave}
+                        className="px-2.5 py-1.5 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 dark:text-amber-400 border border-amber-500/25 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-all"
+                        title="Pausar treino e salvar progresso"
+                      >
+                        <Pause className="w-3.5 h-3.5" />
+                        <span>Pausar</span>
+                      </button>
+                      <div className="w-10 md:w-14 h-1 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden shrink-0">
+                         <div 
+                           className="h-full bg-emerald-500" 
+                           style={{ width: `${((currentExerciseIndex + 1) / workout.exercises.length) * 100}%` }} 
+                         />
+                      </div>
                     </div>
                  </div>
 
@@ -1503,7 +1785,7 @@ export function PersonalTrainer({ profile, onAwardPoints, onUpdateProfile }: Per
                              </button>
                            ) : (
                              <button
-                               onClick={() => setIsTimerActive(false)}
+                               onClick={handlePauseWorkoutAndSave}
                                className="flex-1 py-4 md:py-5 bg-amber-500 hover:bg-amber-600 text-white rounded-xl md:rounded-2xl font-bold text-base md:text-lg shadow-xl shadow-amber-500/20 transition-all flex items-center justify-center gap-2 md:gap-3 active:scale-95"
                              >
                                <Pause className="w-5 h-5 md:w-6 md:h-6 fill-current" />
@@ -1536,6 +1818,32 @@ export function PersonalTrainer({ profile, onAwardPoints, onUpdateProfile }: Per
                               <SkipForward className="w-5 h-5 md:w-6 md:h-6" />
                            </button>
                         </div>
+
+                        {/* Dedicated Pausar Treino Button */}
+                        <button
+                          type="button"
+                          onClick={handlePauseWorkoutAndSave}
+                          className="w-full py-3.5 px-4 bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 font-bold text-xs sm:text-sm rounded-xl md:rounded-2xl border border-amber-500/30 transition-all flex items-center justify-center gap-2 cursor-pointer shadow-sm active:scale-95"
+                          title="Pausar Treino e Salvar Estado"
+                        >
+                          <Pause className="w-4 h-4 text-amber-500" />
+                          <span>Pausar Treino (Salvar Estado no Navegador)</span>
+                        </button>
+
+                        {/* Toast Notification when Paused */}
+                        {showPauseToast && (
+                          <motion.div
+                            initial={{ opacity: 0, y: 5 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, y: -5 }}
+                            className="p-3.5 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-800 dark:text-amber-300 text-xs font-semibold flex items-center justify-between shadow-sm"
+                          >
+                            <div className="flex items-center gap-2">
+                              <CheckCircle2 className="w-4 h-4 text-amber-500 shrink-0" />
+                              <span>Treino pausado! Série {currentExerciseIndex + 1} e tempo salvos no localStorage.</span>
+                            </div>
+                          </motion.div>
+                        )}
                      </div>
                    </div>
                  )}
@@ -1825,6 +2133,37 @@ export function PersonalTrainer({ profile, onAwardPoints, onUpdateProfile }: Per
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* Heart Rate Alert Modal */}
+      {heartRateAlert?.active && (
+        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-300">
+          <div className="bg-slate-900 border-2 border-rose-500/80 text-white max-w-md w-full p-6 sm:p-8 rounded-3xl shadow-2xl space-y-6 text-center relative overflow-hidden">
+            <div className="absolute inset-0 bg-rose-500/10 animate-pulse pointer-events-none" />
+            <div className="w-16 h-16 rounded-full bg-rose-500/20 text-rose-400 flex items-center justify-center mx-auto border border-rose-500/40">
+              <ShieldAlert className="w-8 h-8 animate-bounce" />
+            </div>
+            <div className="space-y-2">
+              <span className="text-[10px] font-bold tracking-widest uppercase text-rose-400 bg-rose-500/10 px-3 py-1 rounded-full border border-rose-500/30">
+                Alerta de Frequência Cardíaca
+              </span>
+              <h3 className="font-serif text-2xl font-bold">Reduza a Intensidade!</h3>
+              <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                Seus batimentos atingiram <strong className="text-rose-400 font-mono text-base">{heartRateAlert.bpm} BPM</strong> (acima da meta de <strong className="text-white">{heartRateAlert.maxZone} BPM</strong>). A Malu pausou a demonstração e sugere que você respire fundo e descanse por alguns instantes.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                playSfx('tap');
+                setHeartRateAlert(null);
+              }}
+              className="w-full py-3.5 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-2xl shadow-lg shadow-rose-600/30 transition-all cursor-pointer"
+            >
+              Compreendido & Desacelerar
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

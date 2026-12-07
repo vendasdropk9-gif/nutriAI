@@ -535,22 +535,26 @@ export const WasteAnalysisView: React.FC<WasteAnalysisViewProps> = ({
               <>
                 {/* Timeframe Selector */}
                 <div className="inline-flex items-center bg-zinc-100 dark:bg-zinc-800 rounded-xl p-1 border border-zinc-200 dark:border-zinc-700">
-                  {([7, 30, 90] as TimeRangeOption[]).map((days) => (
+                  {([
+                    { days: 7, label: 'Semanal (7d)' },
+                    { days: 30, label: 'Mensal (30d)' },
+                    { days: 90, label: 'Trimestral (90d)' },
+                  ] as Array<{ days: TimeRangeOption; label: string }>).map((opt) => (
                     <button
-                      key={days}
+                      key={opt.days}
                       type="button"
-                      data-testid={`waste-range-${days}d`}
+                      data-testid={`waste-range-${opt.days}d`}
                       onClick={() => {
                         playSfx('tap');
-                        setRangeDays(days);
+                        setRangeDays(opt.days);
                       }}
                       className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
-                        rangeDays === days
+                        rangeDays === opt.days
                           ? 'bg-white dark:bg-zinc-700 text-zinc-900 dark:text-zinc-100 shadow-xs'
                           : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
                       }`}
                     >
-                      {days} dias
+                      {opt.label}
                     </button>
                   ))}
                 </div>

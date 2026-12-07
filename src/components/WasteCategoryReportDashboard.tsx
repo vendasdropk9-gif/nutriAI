@@ -18,7 +18,8 @@ import {
   Flame,
   Clock,
   Layers,
-  Utensils
+  Utensils,
+  Brain
 } from 'lucide-react';
 import { TopWastedCategoryItem, WasteAiCategoryReport, UserProfile } from '../types';
 import { generateWasteAiCategoryReport, buildHeuristicWasteAiReport } from '../lib/gemini';
@@ -293,7 +294,7 @@ ${report.aiKeyInsights.map((ins, idx) => `${idx + 1}. ${ins}`).join('\n')}
 
       {/* SELECTED CATEGORY STRATEGY DRAWER / POPUP */}
       {selectedCategory && (
-        <div className="p-4 rounded-2xl bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/60 space-y-2.5 animate-fadeIn">
+        <div className="p-4 rounded-2xl bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/60 space-y-3 animate-fadeIn">
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-2">
               <span className="p-2 rounded-xl bg-rose-600 text-white font-black text-xs">
@@ -304,7 +305,7 @@ ${report.aiKeyInsights.map((ins, idx) => `${idx + 1}. ${ins}`).join('\n')}
                   Estratégia de Conservação: {selectedCategory.category}
                 </h5>
                 <p className="text-xs text-zinc-600 dark:text-zinc-300">
-                  Item com maior frequência de perda: <strong>{selectedCategory.mostWastedIngredient}</strong> · Validade típica: <strong>{selectedCategory.typicalShelfLifeDays} dias</strong>
+                  Item crítico: <strong>{selectedCategory.mostWastedIngredient}</strong> · Validade típica: <strong>{selectedCategory.typicalShelfLifeDays} dias</strong>
                 </p>
               </div>
             </div>
@@ -322,6 +323,27 @@ ${report.aiKeyInsights.map((ins, idx) => `${idx + 1}. ${ins}`).join('\n')}
             <span className="font-bold text-rose-700 dark:text-rose-400">Técnica Recomendada: </span>
             {selectedCategory.recommendedAction}
           </p>
+
+          <div className="flex items-center justify-between pt-1">
+            <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
+              Deseja aproveitar este ingrediente antes que expire?
+            </span>
+            <button
+              type="button"
+              id="btn-suggest-quick-recipe-category"
+              onClick={() => {
+                playSfx('success');
+                vibrate(25);
+                const recipeTitle = `Receita de Aproveitamento com ${selectedCategory.mostWastedIngredient}`;
+                speak(`Sugerindo receita rápida utilizando ${selectedCategory.mostWastedIngredient} da categoria ${selectedCategory.category}.`, { voice: 'Aoede', lang: 'pt-BR' });
+                onCookRecipe?.(recipeTitle);
+              }}
+              className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white text-xs font-bold transition flex items-center gap-1.5 shadow-sm cursor-pointer"
+            >
+              <ChefHat className="w-3.5 h-3.5" />
+              <span>Sugerir Receita Rápida ({selectedCategory.mostWastedIngredient})</span>
+            </button>
+          </div>
         </div>
       )}
 

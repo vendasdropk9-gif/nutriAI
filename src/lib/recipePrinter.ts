@@ -4,6 +4,7 @@
  */
 
 import { Recipe, RecipePreparationTips } from '../types';
+import { generateRecipeQrCodeDataUrl } from './recipeQrCode';
 
 function escapeHtml(str: string | null | undefined): string {
   if (!str) return '';
@@ -487,9 +488,18 @@ export function generatePrintableRecipeContentHtml(
     ` : ''}
 
     <!-- Footer -->
-    <div class="print-footer nutri-print-footer">
-      <span>Receita gerada pelo NutriAI • Sua assistente inteligente de nutrição</span>
-      <span>www.nutriai.app • Bom apetite!</span>
+    <div class="print-footer nutri-print-footer" style="flex-direction: column; align-items: stretch; gap: 8px;">
+      <div style="display: flex; align-items: center; justify-content: space-between;">
+        <span>Receita gerada pelo NutriAI • Sua assistente inteligente de nutrição</span>
+        <span>www.nutriai.app • Bom apetite!</span>
+      </div>
+      <div style="display: flex; align-items: center; gap: 10px; background: #f8fafc; padding: 6px 10px; border-radius: 6px; border: 1px solid #e2e8f0;">
+        <img src="${generateRecipeQrCodeDataUrl(typeof window !== 'undefined' ? window.location.href : 'https://nutriai.app', 96)}" alt="QR Code" style="width: 44px; height: 44px;" />
+        <div style="font-size: 7.5pt; color: #334155; line-height: 1.3;">
+          <strong>Abra esta receita no App NutriAI</strong><br/>
+          <span style="color: #64748b;">Escaneie o QR code para acessar o modo interativo e ajuste de porções.</span>
+        </div>
+      </div>
     </div>
   </div>
   `.trim();

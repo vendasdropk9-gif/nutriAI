@@ -5,9 +5,11 @@ import {
   Check, Heart, Edit3, Search, Sparkles, FolderCheck, X, Eye, 
   Flame
 } from 'lucide-react';
-import { Recipe } from '../types';
+import { Recipe, UserProfile } from '../types';
 import { playSfx, vibrate } from '../lib/sensory';
 import { RecipeTagsChart } from './RecipeTagsChart';
+import { RecipeNutritionBreakdown } from './RecipeNutritionBreakdown';
+import { RecipePlatePortionGuide } from './RecipePlatePortionGuide';
 import { useAuth } from '../contexts/AuthContext';
 import { db } from '../lib/firebase';
 import { doc, setDoc, getDoc } from 'firebase/firestore';
@@ -31,6 +33,7 @@ export interface RecipeCollectionsViewProps {
   description?: string;
   className?: string;
   isCompact?: boolean;
+  profile?: UserProfile | null;
 }
 
 const DEFAULT_COLLECTIONS: Collection[] = [
@@ -63,6 +66,7 @@ export function RecipeCollectionsView({
   title,
   description,
   className = '',
+  profile,
 }: RecipeCollectionsViewProps) {
   const { user } = useAuth();
   
@@ -788,6 +792,31 @@ export function RecipeCollectionsView({
                   <p className="text-sm font-black text-rose-500">{inspectingRecipe.nutrition?.fat ?? inspectingRecipe.fat ?? 0}g</p>
                 </div>
               </div>
+
+              <RecipeNutritionBreakdown
+                nutrition={inspectingRecipe.nutrition}
+                caloriesFallback={inspectingRecipe.calories}
+                proteinFallback={inspectingRecipe.protein}
+                carbsFallback={inspectingRecipe.carbs}
+                fatFallback={inspectingRecipe.fat}
+                mealName={inspectingRecipe.name || (inspectingRecipe as any).title}
+                compact
+                testIdPrefix="collection-modal"
+              />
+
+              <RecipePlatePortionGuide
+                profile={profile}
+                nutrition={{
+                  calories: inspectingRecipe.nutrition?.calories ?? inspectingRecipe.calories,
+                  protein: inspectingRecipe.nutrition?.protein ?? inspectingRecipe.protein,
+                  carbs: inspectingRecipe.nutrition?.carbs ?? inspectingRecipe.carbs,
+                  fat: inspectingRecipe.nutrition?.fat ?? inspectingRecipe.fat,
+                  fiber: inspectingRecipe.nutrition?.fiber,
+                }}
+                mealName={inspectingRecipe.name || (inspectingRecipe as any).title}
+                compact
+                testIdPrefix="collection-modal"
+              />
 
               {/* Ingredients list */}
               {inspectingRecipe.ingredients && inspectingRecipe.ingredients.length > 0 && (

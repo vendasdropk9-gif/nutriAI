@@ -34,10 +34,13 @@ import {
 import { QuickDish, QuickDishGoal, UserProfile, Recipe, IntakeLog } from '../types';
 import { printRecipe } from '../lib/recipePrinter';
 import { PrintRecipe } from './PrintRecipe';
+import { ExportRecipePdfButton } from './ExportRecipePdfButton';
 import { useAuth } from '../contexts/AuthContext';
 import { db, doc, setDoc } from '../lib/firebase';
 import { speak, stopSpeech } from '../lib/speech';
 import { RecipeStepTimer } from './RecipeStepTimer';
+import { RecipeNutritionBreakdown } from './RecipeNutritionBreakdown';
+import { RecipePlatePortionGuide } from './RecipePlatePortionGuide';
 
 function parsePrepTime(prepTime: string): number {
   if (!prepTime) return 30;
@@ -1006,6 +1009,13 @@ export function QuickDishes({
                               title="Imprimir Receita Limpa"
                               id={`btn-print-overlay-${dish.id}`}
                             />
+                            <ExportRecipePdfButton
+                              recipe={dish}
+                              variant="icon"
+                              className="p-1.5 rounded-full bg-teal-500/10 hover:bg-teal-500/20 text-teal-600 dark:text-teal-400 border-transparent"
+                              id={`btn-export-pdf-overlay-${dish.id}`}
+                              testId={`quickdish-overlay-export-pdf-${dish.id}`}
+                            />
                             <button
                               onClick={() => {
                                 setActiveRecipeCardId(null);
@@ -1275,6 +1285,21 @@ export function QuickDishes({
                 </div>
               </div>
 
+              <RecipeNutritionBreakdown
+                nutrition={selectedDishForModal.nutrition}
+                mealName={selectedDishForModal.name}
+                compact
+                testIdPrefix="quickdish-modal"
+              />
+
+              <RecipePlatePortionGuide
+                profile={profile}
+                nutrition={selectedDishForModal.nutrition}
+                mealName={selectedDishForModal.name}
+                compact
+                testIdPrefix="quickdish-modal"
+              />
+
               {/* Time and Portion details */}
               <div className="flex flex-wrap gap-4 text-xs font-medium text-slate-600 dark:text-slate-300">
                 <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 px-3 py-1.5 rounded-xl">
@@ -1460,7 +1485,7 @@ export function QuickDishes({
                   </span>
                 </button>
 
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
                   {/* 1. Add to Shopping List */}
                   <button
                     onClick={() => handleAddAllToShoppingList(selectedDishForModal)}
@@ -1510,6 +1535,16 @@ export function QuickDishes({
                     title="Imprimir receita do prato para cozinhar"
                     id={`btn-print-dish-${selectedDishForModal.id}`}
                     label="Imprimir"
+                  />
+
+                  {/* 5. Export Dish PDF */}
+                  <ExportRecipePdfButton
+                    recipe={selectedDishForModal}
+                    variant="custom"
+                    className="py-3 px-3 rounded-xl bg-teal-50 hover:bg-teal-100 dark:bg-teal-950/50 dark:hover:bg-teal-900/60 text-teal-700 dark:text-teal-300 font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 border border-teal-200 dark:border-teal-800/70 transition-all active:scale-95 cursor-pointer"
+                    id={`btn-export-pdf-dish-${selectedDishForModal.id}`}
+                    testId="quickdish-modal-export-pdf-btn"
+                    label="PDF"
                   />
                 </div>
               </div>

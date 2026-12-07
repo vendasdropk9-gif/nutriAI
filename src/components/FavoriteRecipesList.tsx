@@ -2,6 +2,7 @@ import React from 'react';
 import { Heart, Clock, Utensils } from 'lucide-react';
 import { Recipe } from '../types';
 import { PrintRecipe } from './PrintRecipe';
+import { ExportRecipePdfButton } from './ExportRecipePdfButton';
 
 interface FavoriteRecipesListProps {
   recipes: Recipe[];
@@ -33,6 +34,7 @@ export function FavoriteRecipesList({ recipes, onRemoveFavorite }: FavoriteRecip
           </div>
           <div className="flex items-center gap-1">
             <PrintRecipe recipe={recipe} variant="icon" title={`Imprimir ${recipe.name}`} />
+            <ExportRecipePdfButton recipe={recipe} variant="icon" testId={`favorite-export-pdf-${recipe.id}`} />
             <button 
               onClick={() => onRemoveFavorite(recipe.id)}
               className="text-red-500 hover:text-red-600 p-2 cursor-pointer"

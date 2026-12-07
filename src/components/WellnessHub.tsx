@@ -17,6 +17,8 @@ import { SmartWellnessDashboard } from './SmartWellnessDashboard';
 import { HydrationProPanel } from './HydrationProPanel';
 import { SleepActivityAdvisor } from './SleepActivityAdvisor';
 import { WeeklyNutritionChart } from './WeeklyNutritionChart';
+import { RestModeSettingsCard } from './RestModeSettingsCard';
+import { saveLocalRestModeConfig } from '../lib/restModeScheduler';
 
 type ActivityType = 'breathing' | 'stretching' | 'meditation' | 'sleep';
 
@@ -99,9 +101,10 @@ import { UserProfile } from '../types';
 
 interface WellnessHubProps {
   profile: UserProfile | null;
+  onUpdateProfile?: (updater: React.SetStateAction<UserProfile | null>) => void;
 }
 
-export function WellnessHub({ profile }: WellnessHubProps) {
+export function WellnessHub({ profile, onUpdateProfile }: WellnessHubProps) {
   const [activeCategory, setActiveCategory] = useState<ActivityType | 'all'>('all');
   const [activeSession, setActiveSession] = useState<WellnessSession | null>(null);
   
@@ -218,6 +221,16 @@ export function WellnessHub({ profile }: WellnessHubProps) {
           
 
           <SleepActivityAdvisor />
+          <RestModeSettingsCard
+            profile={profile}
+            compact
+            onUpdateConfig={(nextConfig) => {
+              saveLocalRestModeConfig(nextConfig);
+              if (onUpdateProfile) {
+                onUpdateProfile((prev) => (prev ? { ...prev, restModeConfig: nextConfig } : prev));
+              }
+            }}
+          />
           <WeeklyNutritionChart />
 
           <div className="w-full flex overflow-x-auto gap-2 pb-2 scrollbar-hide">

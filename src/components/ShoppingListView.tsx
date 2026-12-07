@@ -1,11 +1,22 @@
-import React, { useState, useMemo, useRef } from 'react';
-import { MealPlan, SmartBudgetSubstitution } from '../types';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
+import { MealPlan, PantryItem, SmartBudgetSubstitution } from '../types';
 import { BudgetPriceMonitor } from './BudgetPriceMonitor';
 import { PantryDepletionPredictor } from './PantryDepletionPredictor';
 import { SmartShoppingScheduler } from './SmartShoppingScheduler';
+import { AnimatedShoppingCheckmark } from './AnimatedShoppingCheckmark';
+import {
+  ItemDishSuggestionsModal,
+  SelectedShoppingDishTarget,
+} from './ItemDishSuggestionsModal';
+import {
+  consolidateWeeklyMealPlanIngredients,
+  categorizeToSupermarketSection,
+  normalizeConsolidationKey,
+  SUPERMARKET_SECTIONS,
+  SHOPPING_HAVE_AT_HOME_KEY,
+} from '../lib/weeklyShoppingConsolidator';
 import { 
   CheckCircle2, 
-  Circle, 
   ShoppingBag, 
   Sparkles, 
   TrendingDown, 
@@ -39,7 +50,10 @@ import {
   BarChart3,
   History,
   FileText,
-  Download
+  Download,
+  Home,
+  PackageCheck,
+  ChefHat
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -296,25 +310,9 @@ export function getItemUnit(itemName: string): string {
   return 'unid';
 }
 
-// Helper to categorize ingredients
+// Helper to categorize ingredients into supermarket sections
 function categorizeIngredient(name: string): string {
-  const n = name.toLowerCase();
-  if (n.includes('morango') || n.includes('banana') || n.includes('laranja') || n.includes('maçã') || n.includes('melancia') || n.includes('uva') || n.includes('abacaxi') || n.includes('limão') || n.includes('fruta') || n.includes('abacate') || n.includes('mamão') || n.includes('pera') || n.includes('pêra') || n.includes('pêssego') || n.includes('kiwi') || n.includes('manga') || n.includes('melão') || n.includes('ameixa')) {
-    return 'Frutas';
-  }
-  if (n.includes('folha') || n.includes('alface') || n.includes('espinafre') || n.includes('rúcula') || n.includes('agrião') || n.includes('acelga') || n.includes('couve') || n.includes('repolho') || n.includes('salsa') || n.includes('coentro') || n.includes('cebolinha') || n.includes('hortelã') || n.includes('manjericão') || n.includes('temper')) {
-    return 'Verduras';
-  }
-  if (n.includes('brócolis') || n.includes('abóbora') || n.includes('tomate') || n.includes('cenoura') || n.includes('abobrinha') || n.includes('chuchu') || n.includes('berinjela') || n.includes('batata') || n.includes('beterraba') || n.includes('cebola') || n.includes('alho') || n.includes('pimentão') || n.includes('pepino') || n.includes('vagem') || n.includes('milho') || n.includes('legume') || n.includes('cogumelo') || n.includes('funghi')) {
-    return 'Legumes';
-  }
-  if (n.includes('ovo') || n.includes('frango') || n.includes('carne') || n.includes('peixe') || n.includes('atum') || n.includes('sardinha') || n.includes('filé') || n.includes('bife') || n.includes('peito de frango') || n.includes('peru') || n.includes('lombo') || n.includes('tofu') || n.includes('whey') || n.includes('proteína') || n.includes('salmão') || n.includes('tilápia')) {
-    return 'Proteínas';
-  }
-  if (n.includes('aveia') || n.includes('arroz') || n.includes('chia') || n.includes('quinoa') || n.includes('linhaça') || n.includes('feijão') || n.includes('grão') || n.includes('lentilha') || n.includes('grão de bico') || n.includes('granola') || n.includes('castanha') || n.includes('amêndoa') || n.includes('nozes') || n.includes('amendoim') || n.includes('cereal') || n.includes('pão integral') || n.includes('massa integral') || n.includes('fibra') || n.includes('semente')) {
-    return 'Grãos, Cereais & Sementes';
-  }
-  return 'Outros';
+  return categorizeToSupermarketSection(name);
 }
 
 // Helper to estimate prices per item for comparison
@@ -367,14 +365,14 @@ function getProductPrice(name: string, store: 'vida_verde' | 'hortifruti_premium
   }
 }
 
-// Color palette for category food distribution chart
+// Color palette for supermarket section distribution chart
 export const CATEGORY_CHART_COLORS: Record<string, string> = {
-  'Frutas': '#F59E0B',                 // Amber / Laranja
-  'Verduras': '#10B981',               // Esmeralda / Verde folha
-  'Legumes': '#84CC16',                // Lima / Verde horta
-  'Proteínas': '#F43F5E',             // Coral / Vermelho proteína
-  'Grãos, Cereais & Sementes': '#8B5CF6', // Roxo / Violeta grãos
-  'Outros': '#64748B',                 // Ardósia / Neutro
+  'Hortifrúti': '#10B981',
+  'Laticínios & Ovos': '#3B82F6',
+  'Carnes, Aves & Peixes': '#F43F5E',
+  'Grãos, Cereais & Padaria': '#8B5CF6',
+  'Mercearia & Temperos': '#F59E0B',
+  'Bebidas & Outros': '#64748B',
 };
 
 interface CustomCategoryTooltipProps {
@@ -434,27 +432,87 @@ export function ShoppingListView({ mealPlan }: ShoppingListViewProps) {
   const [activeTab, setActiveTab] = useState<'list' | 'scheduler' | 'monitor' | 'pantry_forecast' | 'compare' | 'promos'>('list');
   const [chartViewMode, setChartViewMode] = useState<'total' | 'status'>('total');
   const [checkedItems, setCheckedItems] = useLocalStorage<Record<string, boolean>>('nutri-shopping-checked', {});
-  const [customItems, setCustomItems] = useLocalStorage<{ name: string; checked: boolean }[]>('nutri-shopping-custom-items', []);
+  const [customItems, setCustomItems] = useLocalStorage<{
+    id?: string;
+    name: string;
+    quantity?: string;
+    category?: string;
+    checked: boolean;
+    addedAt?: string;
+    source?: string;
+    predictedSpoilDate?: string;
+    daysUntilSpoil?: number;
+  }[]>('nutri-shopping-custom-items', []);
   const [budgetLimit, setBudgetLimit] = useLocalStorage<number>('nutri-budget-limit', 150);
   const [substitutedItemsMap, setSubstitutedItemsMap] = useLocalStorage<Record<string, string>>('nutri-shopping-substitutions-map', {});
   const [appliedSubstitutions, setAppliedSubstitutions] = useLocalStorage<SmartBudgetSubstitution[]>('nutri-applied-substitutions', []);
+  const [haveAtHomeMap, setHaveAtHomeMap] = useLocalStorage<Record<string, boolean>>(SHOPPING_HAVE_AT_HOME_KEY, {});
+  const [homeFilterMode, setHomeFilterMode] = useState<'all' | 'to_buy' | 'have_at_home'>('all');
+  const [pantryItems, setPantryItems] = useState<PantryItem[]>(() => {
+    try {
+      const raw = safeGet('nutri_pantry_items');
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
   const [newCustomName, setNewCustomName] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [collapsedCategories, setCollapsedCategories] = useState<Record<string, boolean>>({});
   const [speakingPromoId, setSpeakingPromoId] = useState<string | null>(null);
+  const [recentlyConfirmedMap, setRecentlyConfirmedMap] = useState<Record<string, boolean>>({});
+  const [progressJustConfirmed, setProgressJustConfirmed] = useState(false);
+  const [selectedDishTarget, setSelectedDishTarget] = useState<SelectedShoppingDishTarget | null>(null);
+  const confirmTimersRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
 
-  // Sync automatically if external components (e.g. MealPlanView) add items to shopping list
-  React.useEffect(() => {
+  useEffect(() => {
+    return () => {
+      Object.values(confirmTimersRef.current).forEach((timerId) => clearTimeout(timerId));
+    };
+  }, []);
+
+  const triggerItemConfirmAnimation = (confirmKey: string) => {
+    if (confirmTimersRef.current[confirmKey]) {
+      clearTimeout(confirmTimersRef.current[confirmKey]);
+    }
+    setRecentlyConfirmedMap((prev) => ({ ...prev, [confirmKey]: true }));
+    setProgressJustConfirmed(true);
+
+    confirmTimersRef.current[confirmKey] = setTimeout(() => {
+      setRecentlyConfirmedMap((prev) => {
+        const next = { ...prev };
+        delete next[confirmKey];
+        return next;
+      });
+      delete confirmTimersRef.current[confirmKey];
+    }, 950);
+
+    if (confirmTimersRef.current.__progress) {
+      clearTimeout(confirmTimersRef.current.__progress);
+    }
+    confirmTimersRef.current.__progress = setTimeout(() => {
+      setProgressJustConfirmed(false);
+    }, 950);
+  };
+
+  // Sync automatically if external components (e.g. MealPlanView or PantryScanner) update storage
+  useEffect(() => {
     const handleUpdate = () => {
       try {
         const raw = safeGet('nutri-shopping-custom-items');
         if (raw) setCustomItems(JSON.parse(raw));
         const rawChecked = safeGet('nutri-shopping-checked');
         if (rawChecked) setCheckedItems(JSON.parse(rawChecked));
+        const rawPantry = safeGet('nutri_pantry_items');
+        if (rawPantry) setPantryItems(JSON.parse(rawPantry));
       } catch (e) {}
     };
     window.addEventListener('nutri:shopping-list-updated', handleUpdate);
-    return () => window.removeEventListener('nutri:shopping-list-updated', handleUpdate);
+    window.addEventListener('nutri:pantry-updated', handleUpdate);
+    return () => {
+      window.removeEventListener('nutri:shopping-list-updated', handleUpdate);
+      window.removeEventListener('nutri:pantry-updated', handleUpdate);
+    };
   }, [setCustomItems, setCheckedItems]);
 
   // Geolocation and suggested markets states
@@ -469,97 +527,127 @@ export function ShoppingListView({ mealPlan }: ShoppingListViewProps) {
   const [voiceError, setVoiceError] = useState<string | null>(null);
   const recognitionRef = useRef<any>(null);
 
-  // Parse mealPlan ingredients
-  const mealPlanIngredients = useMemo(() => {
-    const items = new Set<string>();
-    if (mealPlan) {
-      Object.values(mealPlan).forEach(day => {
-        if (day.meals) {
-          Object.values(day.meals).forEach(recipe => {
-            if (recipe && recipe.ingredients) {
-              recipe.ingredients.forEach(ing => {
-                // Sanitize strings a little bit (e.g. "300g de peito de frango" -> extract main food)
-                let cleaned = ing.replace(/^\d+[\w]*\s*(de)?\s*/i, '').trim();
-                cleaned = cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
-                if (cleaned.length > 2) {
-                  items.add(cleaned);
-                }
-              });
-            }
-          });
-        }
-      });
-    }
-    return Array.from(items);
-  }, [mealPlan]);
+  // Consolidate all ingredients across the weekly meal plan with aggregated quantities & supermarket sections
+  const consolidatedWeekly = useMemo(() => {
+    return consolidateWeeklyMealPlanIngredients(mealPlan, {
+      pantryItems,
+      haveAtHomeMap,
+      autoMarkPantryAsHome: false,
+      substitutedItemsMap,
+    });
+  }, [mealPlan, pantryItems, haveAtHomeMap, substitutedItemsMap]);
 
-  // Combine mealPlan ingredients and customItems (respecting smart substitutions)
+  // Combine consolidated weekly ingredients and customItems into a unified list
   const allListItems = useMemo(() => {
-    const list = mealPlanIngredients.map(name => {
-      const displayName = substitutedItemsMap[name] || name;
+    const list = consolidatedWeekly.items.map((item) => {
+      const displayName = item.name;
       return {
         name: displayName,
-        checked: !!checkedItems[displayName] || !!checkedItems[name],
-        isCustom: false
+        normalizedKey: item.normalizedKey,
+        section: item.section,
+        checked: !!checkedItems[displayName] || !!checkedItems[item.normalizedKey],
+        haveAtHome: item.haveAtHome,
+        inPantry: item.inPantry,
+        pantryMatchQuantity: item.pantryMatchQuantity,
+        occurrences: item.occurrences,
+        recipesUsed: item.recipesUsed,
+        isCustom: false,
+        source: undefined as string | undefined,
+        daysUntilSpoil: undefined as number | undefined,
+        predictedSpoilDate: undefined as string | undefined,
+        quantity: item.consolidatedQuantity,
       };
     });
 
-    const customs = customItems.map(item => ({
-      name: item.name,
-      checked: item.checked,
-      isCustom: true
-    }));
+    const customs = customItems.map((item) => {
+      const normKey = normalizeConsolidationKey(item.name);
+      return {
+        name: item.name,
+        normalizedKey: normKey,
+        section: categorizeToSupermarketSection(item.name),
+        checked: item.checked,
+        haveAtHome: !!haveAtHomeMap[normKey] || !!haveAtHomeMap[item.name],
+        inPantry: false,
+        pantryMatchQuantity: undefined as string | undefined,
+        occurrences: 1,
+        recipesUsed: [] as typeof list[number]['recipesUsed'],
+        isCustom: true,
+        source: item.source,
+        daysUntilSpoil: item.daysUntilSpoil,
+        predictedSpoilDate: item.predictedSpoilDate,
+        quantity: item.quantity,
+      };
+    });
 
-    // Deduplicate between custom and meal plan
     const finalItems = [...list];
-    customs.forEach(c => {
-      if (!finalItems.some(f => f.name.toLowerCase() === c.name.toLowerCase())) {
+    customs.forEach((c) => {
+      const existing = finalItems.find(
+        (f) => f.normalizedKey === c.normalizedKey || f.name.toLowerCase() === c.name.toLowerCase()
+      );
+      if (!existing) {
         finalItems.push(c);
       }
     });
 
     return finalItems;
-  }, [mealPlanIngredients, checkedItems, customItems, substitutedItemsMap]);
+  }, [consolidatedWeekly, checkedItems, customItems, haveAtHomeMap]);
 
-  // Group items by category
+  // Group items by supermarket section, respecting search & home filter mode
   const groupedItems = useMemo(() => {
     const groups: Record<string, typeof allListItems> = {};
-    
-    const filtered = allListItems.filter(item => 
-      item.name.toLowerCase().includes(searchQuery.toLowerCase())
-    );
 
-    filtered.forEach(item => {
-      const cat = categorizeIngredient(item.name);
-      if (!groups[cat]) {
-        groups[cat] = [];
+    const filtered = allListItems.filter((item) => {
+      const matchesSearch = item.name.toLowerCase().includes(searchQuery.toLowerCase());
+      if (!matchesSearch) return false;
+      if (homeFilterMode === 'to_buy') return !item.haveAtHome;
+      if (homeFilterMode === 'have_at_home') return item.haveAtHome;
+      return true;
+    });
+
+    filtered.forEach((item) => {
+      const sec = item.section || categorizeIngredient(item.name);
+      if (!groups[sec]) {
+        groups[sec] = [];
       }
-      groups[cat].push(item);
+      groups[sec].push(item);
     });
 
     return groups;
-  }, [allListItems, searchQuery]);
+  }, [allListItems, searchQuery, homeFilterMode]);
 
-  // Progress calculations
+  // Ordered supermarket section keys that currently have items
+  const orderedSectionKeys = useMemo(() => {
+    const orderMap = new Map<string, number>(SUPERMARKET_SECTIONS.map((s) => [s.id, s.order]));
+    return Object.keys(groupedItems).sort((a, b) => {
+      return (orderMap.get(a) ?? 99) - (orderMap.get(b) ?? 99);
+    });
+  }, [groupedItems]);
+
+  // Progress & home counts calculations
   const totalCount = allListItems.length;
-  const completedCount = allListItems.filter(i => i.checked).length;
+  const haveAtHomeCount = allListItems.filter((i) => i.haveAtHome).length;
+  const toBuyCount = totalCount - haveAtHomeCount;
+  const completedCount = allListItems.filter((i) => i.checked || i.haveAtHome).length;
   const progressPercent = totalCount === 0 ? 0 : Math.round((completedCount / totalCount) * 100);
 
-  // Simple calculation estimating the total cost of the shopping list based on average local prices for the ingredients selected
+  // Cost calculation based on average local prices, excluding items already owned at home from pending spend
   const costEstimation = useMemo(() => {
     let totalListCost = 0;
     let selectedIngredientsCost = 0;
     let pendingIngredientsCost = 0;
+    let homeSavedCost = 0;
 
     const itemPriceMap: Record<string, { price: number; unit: string }> = {};
 
-    allListItems.forEach(item => {
+    allListItems.forEach((item) => {
       const avgPrice = getAverageLocalItemPrice(item.name);
       const unit = getItemUnit(item.name);
       itemPriceMap[item.name] = { price: avgPrice, unit };
 
       totalListCost += avgPrice;
-      if (item.checked) {
+      if (item.haveAtHome) {
+        homeSavedCost += avgPrice;
+      } else if (item.checked) {
         selectedIngredientsCost += avgPrice;
       } else {
         pendingIngredientsCost += avgPrice;
@@ -567,13 +655,13 @@ export function ShoppingListView({ mealPlan }: ShoppingListViewProps) {
     });
 
     const averagePerItem = allListItems.length > 0 ? totalListCost / allListItems.length : 0;
-    const selectedCount = allListItems.filter(i => i.checked).length;
+    const selectedCount = allListItems.filter((i) => i.checked && !i.haveAtHome).length;
     const itemsCount = allListItems.length;
 
     // Category cost breakdown
     const categoryTotals: Record<string, { total: number; selected: number; count: number }> = {};
-    allListItems.forEach(item => {
-      const cat = categorizeIngredient(item.name);
+    allListItems.forEach((item) => {
+      const cat = item.section || categorizeIngredient(item.name);
       const price = itemPriceMap[item.name]?.price || 0;
       if (!categoryTotals[cat]) {
         categoryTotals[cat] = { total: 0, selected: 0, count: 0 };
@@ -589,7 +677,18 @@ export function ShoppingListView({ mealPlan }: ShoppingListViewProps) {
     const chartData = Object.entries(categoryTotals)
       .filter(([_, info]) => info.total > 0)
       .map(([cat, info]) => {
-        const shortName = cat === 'Grãos, Cereais & Sementes' ? 'Grãos' : cat;
+        const shortName =
+          cat === 'Grãos, Cereais & Padaria'
+            ? 'Grãos & Pães'
+            : cat === 'Carnes, Aves & Peixes'
+            ? 'Carnes & Peixes'
+            : cat === 'Laticínios & Ovos'
+            ? 'Laticínios'
+            : cat === 'Mercearia & Temperos'
+            ? 'Mercearia'
+            : cat === 'Bebidas & Outros'
+            ? 'Bebidas'
+            : cat;
         const total = Number(info.total.toFixed(2));
         const selected = Number(info.selected.toFixed(2));
         const pending = Number(Math.max(0, info.total - info.selected).toFixed(2));
@@ -611,6 +710,7 @@ export function ShoppingListView({ mealPlan }: ShoppingListViewProps) {
       totalListCost: Number(totalListCost.toFixed(2)),
       selectedIngredientsCost: Number(selectedIngredientsCost.toFixed(2)),
       pendingIngredientsCost: Number(pendingIngredientsCost.toFixed(2)),
+      homeSavedCost: Number(homeSavedCost.toFixed(2)),
       averagePerItem: Number(averagePerItem.toFixed(2)),
       selectedCount,
       totalCount: itemsCount,
@@ -620,10 +720,62 @@ export function ShoppingListView({ mealPlan }: ShoppingListViewProps) {
     };
   }, [allListItems]);
 
-  // Toggle item check state
-  const toggleItem = (name: string, isCustom: boolean) => {
-    vibrate(10);
-    playSfx('tap');
+  // Toggle "Já possuo em casa" state
+  const toggleHaveAtHome = (normalizedKey: string, itemName: string) => {
+    const current =
+      typeof haveAtHomeMap[normalizedKey] === 'boolean'
+        ? haveAtHomeMap[normalizedKey]
+        : !!haveAtHomeMap[itemName];
+    const nextVal = !current;
+    vibrate(nextVal ? [12, 24] : 10);
+    playSfx(nextVal ? 'success' : 'tap');
+    if (nextVal) {
+      triggerItemConfirmAnimation(normalizedKey);
+    }
+    setHaveAtHomeMap((prev) => ({
+      ...prev,
+      [normalizedKey]: nextVal,
+      [itemName]: nextVal,
+    }));
+  };
+
+  // Mark all ingredients matched in Pantry as "Já possuo em casa"
+  const handleSyncPantryAsHome = () => {
+    vibrate(15);
+    playSfx('success');
+    setHaveAtHomeMap((prev) => {
+      const next = { ...prev };
+      consolidatedWeekly.items.forEach((item) => {
+        if (item.inPantry) {
+          next[item.normalizedKey] = true;
+          next[item.name] = true;
+        }
+      });
+      return next;
+    });
+  };
+
+  // Toggle item check state with animated confirmation feedback
+  const toggleItem = (name: string, isCustom: boolean, normalizedKey?: string) => {
+    const confirmKey = normalizedKey || normalizeConsolidationKey(name);
+    const wasChecked = isCustom
+      ? !!customItems.find((item) => item.name === name)?.checked
+      : !!checkedItems[name] || !!checkedItems[confirmKey];
+    const nextChecked = !wasChecked;
+
+    vibrate(nextChecked ? [12, 24] : 10);
+    playSfx(nextChecked ? 'success' : 'tap');
+
+    if (nextChecked) {
+      triggerItemConfirmAnimation(confirmKey);
+    } else if (recentlyConfirmedMap[confirmKey]) {
+      setRecentlyConfirmedMap((prev) => {
+        const next = { ...prev };
+        delete next[confirmKey];
+        return next;
+      });
+    }
+
     if (isCustom) {
       setCustomItems(prev => prev.map(item => 
         item.name === name ? { ...item, checked: !item.checked } : item
@@ -671,6 +823,7 @@ export function ShoppingListView({ mealPlan }: ShoppingListViewProps) {
     setCustomItems([]);
     setSubstitutedItemsMap({});
     setAppliedSubstitutions([]);
+    setHaveAtHomeMap({});
   };
 
   // Smart Budget Substitutions Handlers
@@ -1369,21 +1522,51 @@ export function ShoppingListView({ mealPlan }: ShoppingListViewProps) {
             />
 
             {/* Progress Card */}
-            <div className="bg-white dark:bg-slate-900/60 rounded-[32px] p-6 shadow-sm border border-slate-100 dark:border-slate-800/80 flex flex-col sm:flex-row items-center justify-between gap-6">
+            <div
+              data-testid="shopping-progress-card"
+              className={`bg-white dark:bg-slate-900/60 rounded-[32px] p-6 shadow-sm border transition-colors duration-300 flex flex-col sm:flex-row items-center justify-between gap-6 ${
+                progressJustConfirmed
+                  ? 'border-emerald-300 dark:border-emerald-700/70'
+                  : 'border-slate-100 dark:border-slate-800/80'
+              }`}
+            >
               <div className="space-y-1 text-center sm:text-left">
-                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Seu Progresso de Compras</p>
-                <h4 className="font-serif text-2xl font-black text-slate-800 dark:text-white">
+                <div className="flex items-center justify-center sm:justify-start gap-2">
+                  <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Seu Progresso de Compras</p>
+                  {(progressJustConfirmed || progressPercent === 100) && (
+                    <motion.span
+                      key={progressPercent === 100 ? 'complete' : 'updated'}
+                      data-testid="shopping-progress-confirm-status"
+                      initial={{ opacity: 0, y: 2 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.2 }}
+                      className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-600 dark:text-emerald-400"
+                    >
+                      <Check className="w-3.5 h-3.5" />
+                      <span>{progressPercent === 100 ? 'Lista concluída!' : 'Progresso atualizado'}</span>
+                    </motion.span>
+                  )}
+                </div>
+                <h4 className="font-serif text-2xl font-black text-slate-800 dark:text-white tabular-nums">
                   {completedCount} de {totalCount} itens adquiridos
                 </h4>
               </div>
               <div className="flex items-center gap-4 w-full sm:w-auto">
                 <div className="flex-1 sm:w-40 bg-slate-100 dark:bg-slate-800 rounded-full h-3 overflow-hidden">
                   <div 
-                    className="bg-emerald-500 h-full transition-all duration-700 ease-out" 
+                    className="bg-emerald-500 h-full transition-all duration-500 ease-out" 
                     style={{ width: `${progressPercent}%` }}
                   />
                 </div>
-                <span className="font-mono font-black text-xl text-emerald-600 dark:text-emerald-400">{progressPercent}%</span>
+                <motion.span
+                  key={progressPercent}
+                  initial={progressJustConfirmed ? { scale: 1.15 } : false}
+                  animate={{ scale: 1 }}
+                  transition={{ duration: 0.25 }}
+                  className="font-mono font-black text-xl text-emerald-600 dark:text-emerald-400 tabular-nums"
+                >
+                  {progressPercent}%
+                </motion.span>
               </div>
             </div>
 
@@ -1625,6 +1808,38 @@ export function ShoppingListView({ mealPlan }: ShoppingListViewProps) {
               )}
             </div>
 
+            {/* Proactive Replenishment Alert Banner if items exist */}
+            {customItems.some((i) => i.source === 'proactive-replenishment') && (
+              <div
+                id="shopping-proactive-replenishment-badge-banner"
+                data-testid="shopping-proactive-replenishment-badge-banner"
+                className="bg-gradient-to-r from-teal-500/15 via-emerald-500/10 to-teal-600/10 dark:from-teal-950/40 dark:via-emerald-950/20 dark:to-teal-900/30 border border-teal-300 dark:border-teal-700/60 rounded-[28px] p-4.5 shadow-sm flex items-center justify-between gap-3 text-xs"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="p-2.5 rounded-xl bg-teal-600 text-white shadow-md shadow-teal-600/20 shrink-0">
+                    <Sparkles className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h5 className="font-bold text-slate-800 dark:text-white flex items-center gap-2">
+                      <span>{t('shopping_proactive_banner_title', 'Itens de Reposição Proativa')}</span>
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-100 text-teal-800 dark:bg-teal-900/60 dark:text-teal-200">
+                        {customItems.filter((i) => i.source === 'proactive-replenishment').length}{' '}
+                        {customItems.filter((i) => i.source === 'proactive-replenishment').length === 1
+                          ? 'item'
+                          : 'itens'}
+                      </span>
+                    </h5>
+                    <p className="text-slate-600 dark:text-slate-400 text-[11px] mt-0.5">
+                      {t(
+                        'shopping_proactive_banner_desc',
+                        'Quantidades calculadas automaticamente com base no histórico de consumo e itens com validade próxima na sua Despensa.'
+                      )}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
+
             {/* Custom item quick adder */}
             <div className="bg-white dark:bg-slate-900/60 rounded-[32px] p-6 border border-slate-100 dark:border-slate-800/80 shadow-sm space-y-3">
               <label className="text-xs font-bold text-slate-400 uppercase tracking-widest block">Adicionar Novo Alimento Avulso</label>
@@ -1671,110 +1886,317 @@ export function ShoppingListView({ mealPlan }: ShoppingListViewProps) {
               )}
             </div>
 
-            {/* Categorized Ingredients Folders */}
-            <div className="space-y-4">
-              {Object.keys(groupedItems).sort().map(category => {
-                const isCollapsed = collapsedCategories[category];
-                const items = groupedItems[category];
-                const checkedInCat = items.filter(i => i.checked).length;
-                
-                return (
-                  <div 
-                    key={category} 
-                    className="bg-white dark:bg-slate-900/40 rounded-[28px] border border-slate-100 dark:border-slate-800/80 overflow-hidden shadow-sm transition-all"
+            {/* Consolidated Weekly Summary & Filter Controls */}
+            <div
+              data-testid="weekly-consolidation-summary"
+              className="bg-white dark:bg-slate-900/60 rounded-[28px] p-5 border border-emerald-200/70 dark:border-emerald-900/50 shadow-sm space-y-4"
+            >
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-2xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                    <PackageCheck className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h4 className="font-serif font-bold text-slate-900 dark:text-white text-base">
+                      Lista Consolidada do Plano Semanal
+                    </h4>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      {consolidatedWeekly.totalRecipesScanned} receitas unificadas · {toBuyCount} a comprar · {haveAtHomeCount} já possui em casa
+                      {costEstimation.homeSavedCost > 0 && (
+                        <span className="text-emerald-600 dark:text-emerald-400 font-bold">
+                          {' '}· Economia de ~R$ {costEstimation.homeSavedCost.toFixed(2)}
+                        </span>
+                      )}
+                    </p>
+                  </div>
+                </div>
+
+                {consolidatedWeekly.items.some((i) => i.inPantry && !i.haveAtHome) && (
+                  <button
+                    type="button"
+                    data-testid="btn-sync-pantry-home"
+                    onClick={handleSyncPantryAsHome}
+                    className="px-3.5 py-2 rounded-xl bg-teal-50 dark:bg-teal-900/40 hover:bg-teal-100 text-teal-700 dark:text-teal-300 text-xs font-bold flex items-center gap-1.5 cursor-pointer border border-teal-300/60 dark:border-teal-700/60 shrink-0"
                   >
-                    {/* Folder Header */}
-                    <button
-                      onClick={() => toggleCategoryCollapse(category)}
-                      className="w-full px-6 py-4 flex items-center justify-between hover:bg-slate-50/50 dark:hover:bg-slate-800/20 text-left border-none outline-none cursor-pointer transition-colors"
+                    <Home className="w-3.5 h-3.5" />
+                    <span>Marcar Despensa como "Já Tenho"</span>
+                  </button>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {[
+                  { id: 'all', label: `Todos (${totalCount})` },
+                  { id: 'to_buy', label: `Faltam Comprar (${toBuyCount})` },
+                  { id: 'have_at_home', label: `Já Possuo em Casa (${haveAtHomeCount})` },
+                ].map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    data-testid={`btn-home-filter-${f.id}`}
+                    onClick={() => setHomeFilterMode(f.id as any)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer border ${
+                      homeFilterMode === f.id
+                        ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                        : 'bg-slate-50 dark:bg-slate-800/60 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-emerald-400'
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Categorized Supermarket Sections Folders */}
+            <div className="space-y-4">
+              {orderedSectionKeys.length === 0 ? (
+                <div className="text-center py-8 bg-white dark:bg-slate-900/40 rounded-[28px] border border-slate-100 dark:border-slate-800 text-sm text-slate-500 dark:text-slate-400">
+                  Nenhum ingrediente encontrado para o filtro selecionado.
+                </div>
+              ) : (
+                orderedSectionKeys.map((category) => {
+                  const isCollapsed = collapsedCategories[category];
+                  const items = groupedItems[category] || [];
+                  const sectionMeta = SUPERMARKET_SECTIONS.find((s) => s.id === category);
+                  const checkedInCat = items.filter((i) => i.checked || i.haveAtHome).length;
+
+                  return (
+                    <div
+                      key={category}
+                      data-testid={`supermarket-section-${category}`}
+                      className="bg-white dark:bg-slate-900/40 rounded-[28px] border border-slate-100 dark:border-slate-800/80 overflow-hidden shadow-sm transition-all"
                     >
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-full bg-emerald-500/10 dark:bg-emerald-500/20 flex items-center justify-center text-emerald-600 dark:text-emerald-400 font-bold">
-                          {category === 'Frutas' ? '🍎' : category === 'Verduras' ? '🥬' : category === 'Legumes' ? '🥕' : category === 'Proteínas' ? '🍗' : category === 'Grãos, Cereais & Sementes' ? '🌾' : '📦'}
-                        </div>
-                        <div>
-                          <h4 className="font-serif font-bold text-slate-800 dark:text-white text-base leading-tight">{category}</h4>
-                          <div className="flex items-center gap-2 text-[10px] text-slate-400 font-medium font-mono">
-                            <span>{checkedInCat} de {items.length} concluídos</span>
-                            <span>•</span>
-                            <span className="text-emerald-600 dark:text-emerald-400 font-bold">
-                              Est. R$ {(costEstimation.categoryTotals[category]?.total || 0).toFixed(2)}
-                            </span>
+                      {/* Folder Header */}
+                      <button
+                        onClick={() => toggleCategoryCollapse(category)}
+                        className="w-full px-6 py-4 flex items-center justify-between hover:bg-slate-50/50 dark:hover:bg-slate-800/20 text-left border-none outline-none cursor-pointer transition-colors"
+                      >
+                        <div className="flex items-center gap-3">
+                          <div className="w-10 h-10 rounded-full bg-emerald-500/10 dark:bg-emerald-500/20 flex items-center justify-center text-emerald-600 dark:text-emerald-400 font-bold">
+                            {sectionMeta?.icon || '📦'}
+                          </div>
+                          <div>
+                            <h4 className="font-serif font-bold text-slate-800 dark:text-white text-base leading-tight">
+                              {category}
+                            </h4>
+                            <div className="flex items-center gap-2 text-[10px] text-slate-400 font-medium font-mono">
+                              <span>
+                                {checkedInCat} de {items.length} resolvidos
+                              </span>
+                              <span>•</span>
+                              <span className="text-emerald-600 dark:text-emerald-400 font-bold">
+                                Est. R$ {(costEstimation.categoryTotals[category]?.total || 0).toFixed(2)}
+                              </span>
+                            </div>
                           </div>
                         </div>
-                      </div>
-                      
-                      <div className="text-slate-400">
-                        {isCollapsed ? <ChevronDown className="w-5 h-5" /> : <ChevronUp className="w-5 h-5" />}
-                      </div>
-                    </button>
 
-                    {/* Folder Items */}
-                    <AnimatePresence initial={false}>
-                      {!isCollapsed && (
-                        <motion.div
-                          initial={{ height: 0, opacity: 0 }}
-                          animate={{ height: 'auto', opacity: 1 }}
-                          exit={{ height: 0, opacity: 0 }}
-                          transition={{ duration: 0.25 }}
-                          className="border-t border-slate-100 dark:border-slate-800/60 overflow-hidden"
-                        >
-                          <ul className="divide-y divide-slate-100 dark:divide-slate-800/60">
-                            {items.map((item, idx) => {
-                              const itemPricing = costEstimation.itemPriceMap[item.name];
-                              return (
-                                <li key={idx} className="group flex items-center justify-between px-6 py-3.5 hover:bg-slate-50/20 dark:hover:bg-slate-800/10 transition-colors">
-                                  <button
-                                    onClick={() => toggleItem(item.name, item.isCustom)}
-                                    className="flex-1 flex items-center gap-3 text-left border-none outline-none bg-transparent cursor-pointer min-w-0"
+                        <div className="text-slate-400">
+                          {isCollapsed ? <ChevronDown className="w-5 h-5" /> : <ChevronUp className="w-5 h-5" />}
+                        </div>
+                      </button>
+
+                      {/* Folder Items */}
+                      <AnimatePresence initial={false}>
+                        {!isCollapsed && (
+                          <motion.div
+                            initial={{ height: 0, opacity: 0 }}
+                            animate={{ height: 'auto', opacity: 1 }}
+                            exit={{ height: 0, opacity: 0 }}
+                            transition={{ duration: 0.25 }}
+                            className="border-t border-slate-100 dark:border-slate-800/60 overflow-hidden"
+                          >
+                            <ul className="divide-y divide-slate-100 dark:divide-slate-800/60">
+                              {items.map((item, idx) => {
+                                const itemPricing = costEstimation.itemPriceMap[item.name];
+                                const isJustConfirmed = !!recentlyConfirmedMap[item.normalizedKey];
+                                return (
+                                  <li
+                                    key={`${item.normalizedKey}-${idx}`}
+                                    data-testid={`shopping-row-${item.normalizedKey}`}
+                                    className={`group flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 px-6 py-3 transition-colors duration-300 ${
+                                      isJustConfirmed && item.checked
+                                        ? 'bg-emerald-50/80 dark:bg-emerald-950/30'
+                                        : item.haveAtHome
+                                        ? 'bg-emerald-50/40 dark:bg-emerald-950/15'
+                                        : 'hover:bg-slate-50/20 dark:hover:bg-slate-800/10'
+                                    }`}
                                   >
-                                    {item.checked ? (
-                                      <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0" />
-                                    ) : (
-                                      <Circle className="w-5 h-5 text-slate-300 dark:text-slate-600 group-hover:text-emerald-400 shrink-0 transition-colors" />
-                                    )}
-                                    <span className={`text-sm font-semibold truncate transition-all ${
-                                      item.checked ? 'text-slate-400 line-through' : 'text-slate-700 dark:text-slate-200'
-                                    }`}>
-                                      {item.name}
-                                    </span>
-                                    {item.isCustom && (
-                                      <span className="px-2 py-0.5 bg-slate-100 dark:bg-slate-800 text-slate-400 text-[8px] rounded font-bold uppercase tracking-wider shrink-0">Avulso</span>
-                                    )}
-                                  </button>
-                                  
-                                  <div className="flex items-center gap-2 shrink-0 ml-3">
-                                    {itemPricing && (
-                                      <span className={`text-xs font-mono font-bold px-2 py-0.5 rounded-lg transition-all ${
-                                        item.checked 
-                                          ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 border border-emerald-200/50 dark:border-emerald-800/40' 
-                                          : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
-                                      }`}>
-                                        ~R$ {itemPricing.price.toFixed(2)}
-                                        <span className="text-[10px] text-slate-400 ml-0.5">/{itemPricing.unit}</span>
-                                      </span>
-                                    )}
+                                    <button
+                                      type="button"
+                                      data-testid={`shopping-item-toggle-${item.normalizedKey}`}
+                                      aria-pressed={item.checked}
+                                      onClick={() => toggleItem(item.name, item.isCustom, item.normalizedKey)}
+                                      className="flex-1 flex items-center gap-3 text-left border-none outline-none bg-transparent cursor-pointer min-w-0 min-h-[44px] py-1"
+                                    >
+                                      <AnimatedShoppingCheckmark
+                                        checked={item.checked}
+                                        justConfirmed={isJustConfirmed}
+                                        itemKey={item.normalizedKey}
+                                      />
+                                      <div className="min-w-0 flex-1">
+                                        <div className="flex flex-wrap items-center gap-2">
+                                          <span
+                                            className={`text-sm font-semibold truncate transition-all duration-200 ${
+                                              item.checked || item.haveAtHome
+                                                ? 'text-slate-400 line-through'
+                                                : 'text-slate-700 dark:text-slate-200'
+                                            }`}
+                                          >
+                                            {item.name}
+                                          </span>
+                                          {isJustConfirmed && item.checked && (
+                                            <motion.span
+                                              key="inline-confirmed"
+                                              data-testid={`item-confirm-feedback-${item.normalizedKey}`}
+                                              initial={{ opacity: 0, x: -4 }}
+                                              animate={{ opacity: 1, x: 0 }}
+                                              transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                                              className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 whitespace-nowrap shrink-0"
+                                            >
+                                              {t('shopping_item_confirmed', 'Confirmado')}
+                                            </motion.span>
+                                          )}
+                                          {item.quantity && (
+                                            <span
+                                              data-testid={`consolidated-qty-${item.normalizedKey}`}
+                                              className="px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-[11px] font-mono font-bold shrink-0"
+                                            >
+                                              {item.quantity}
+                                            </span>
+                                          )}
+                                          {item.occurrences > 1 && (
+                                            <span className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 px-1.5 py-0.5 rounded">
+                                              {item.occurrences}x no plano
+                                            </span>
+                                          )}
+                                          {item.inPantry && (
+                                            <span className="text-[10px] font-semibold text-teal-700 dark:text-teal-300 bg-teal-50 dark:bg-teal-950/40 px-1.5 py-0.5 rounded">
+                                              Na despensa{item.pantryMatchQuantity ? ` (${item.pantryMatchQuantity})` : ''}
+                                            </span>
+                                          )}
+                                        </div>
+                                        {item.recipesUsed && item.recipesUsed.length > 0 && (
+                                          <p className="text-[10px] text-slate-400 truncate mt-0.5">
+                                            Receitas: {Array.from(new Set(item.recipesUsed.map((r) => r.recipeName))).slice(0, 2).join(', ')}
+                                            {new Set(item.recipesUsed.map((r) => r.recipeName)).size > 2
+                                              ? ` +${new Set(item.recipesUsed.map((r) => r.recipeName)).size - 2}`
+                                              : ''}
+                                          </p>
+                                        )}
+                                      </div>
 
-                                    {item.isCustom && (
+                                      {item.source === 'proactive-replenishment' ? (
+                                        <span
+                                          data-testid="shopping-item-proactive-origin"
+                                          className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-teal-700 dark:text-teal-300 bg-teal-50 dark:bg-teal-950/50 border border-teal-200 dark:border-teal-800/60 px-2 py-0.5 rounded-md whitespace-nowrap shrink-0 tabular-nums"
+                                        >
+                                          <Sparkles className="w-3 h-3 text-teal-600 dark:text-teal-400" />
+                                          <span>{t('shopping_origin_proactive', 'Reposição Proativa (Consumo Histórico)')}</span>
+                                          {item.quantity && (
+                                            <span className="px-1 bg-teal-100/80 dark:bg-teal-900/80 rounded text-[10px] text-teal-900 dark:text-teal-100 font-bold">
+                                              {item.quantity}
+                                            </span>
+                                          )}
+                                          {typeof item.daysUntilSpoil === 'number'
+                                            ? item.daysUntilSpoil <= 0
+                                              ? ` · ${t('today_or_expired', 'Vence hoje')}`
+                                              : ` · ${item.daysUntilSpoil}d`
+                                            : ''}
+                                        </span>
+                                      ) : item.source === 'expiration-intelligence' ? (
+                                        <span
+                                          data-testid="shopping-item-exp-intel-origin"
+                                          className="text-[11px] text-amber-700 dark:text-amber-400 font-medium whitespace-nowrap shrink-0 tabular-nums"
+                                        >
+                                          · {t('shopping_origin_exp_intel', 'Reposição (Inteligência de Validade)')}
+                                          {typeof item.daysUntilSpoil === 'number'
+                                            ? item.daysUntilSpoil <= 0
+                                              ? ` · ${t('today_or_expired', 'Vence hoje')}`
+                                              : ` · ${item.daysUntilSpoil}d`
+                                            : ''}
+                                        </span>
+                                      ) : (
+                                        item.isCustom && (
+                                          <span className="px-2 py-0.5 bg-slate-100 dark:bg-slate-800 text-slate-400 text-[8px] rounded font-bold uppercase tracking-wider shrink-0">
+                                            Avulso
+                                          </span>
+                                        )
+                                      )}
+                                    </button>
+
+                                    <div className="flex items-center gap-2 shrink-0 ml-auto sm:ml-3">
                                       <button
-                                        onClick={() => handleRemoveCustom(item.name)}
-                                        className="p-1 text-slate-400 hover:text-rose-500 transition-colors cursor-pointer opacity-0 group-hover:opacity-100 focus:opacity-100 border-none bg-transparent outline-none"
-                                        title="Excluir item"
+                                        type="button"
+                                        data-testid={`btn-suggest-dishes-${item.normalizedKey}`}
+                                        onClick={() => {
+                                          vibrate(8);
+                                          playSfx('tap');
+                                          setSelectedDishTarget({
+                                            name: item.name,
+                                            normalizedKey: item.normalizedKey,
+                                            section: item.section,
+                                            quantity: item.quantity,
+                                            recipesUsed: item.recipesUsed,
+                                          });
+                                        }}
+                                        className="px-2.5 py-1.5 rounded-xl text-[11px] font-bold flex items-center gap-1 transition-colors cursor-pointer border bg-amber-50/80 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300 border-amber-200/80 dark:border-amber-800/50 hover:border-amber-400 whitespace-nowrap shrink-0 min-h-[36px]"
+                                        title="Ver sugestões de pratos com este item para evitar desperdício"
                                       >
-                                        <Trash2 className="w-4 h-4" />
+                                        <ChefHat className="w-3.5 h-3.5" />
+                                        <span>{t('shopping_item_dishes_btn', 'Pratos')}</span>
                                       </button>
-                                    )}
-                                  </div>
-                                </li>
-                              );
-                            })}
-                          </ul>
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
-                  </div>
-                );
-              })}
+
+                                      <button
+                                        type="button"
+                                        data-testid={`btn-have-at-home-${item.normalizedKey}`}
+                                        aria-pressed={item.haveAtHome}
+                                        onClick={() => toggleHaveAtHome(item.normalizedKey, item.name)}
+                                        className={`px-2.5 py-1 rounded-xl text-[11px] font-bold flex items-center gap-1 transition-all cursor-pointer border min-h-[36px] ${
+                                          item.haveAtHome
+                                            ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                                            : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-emerald-400'
+                                        }`}
+                                        title="Marcar ou desmarcar que você já possui este item em casa"
+                                      >
+                                        <Home className="w-3 h-3" />
+                                        <span>{item.haveAtHome ? 'Já tenho em casa' : 'Já tenho'}</span>
+                                      </button>
+
+                                      {itemPricing && (
+                                        <span
+                                          className={`text-xs font-mono font-bold px-2 py-0.5 rounded-lg transition-all ${
+                                            item.checked || item.haveAtHome
+                                              ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 border border-emerald-200/50 dark:border-emerald-800/40'
+                                              : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
+                                          }`}
+                                        >
+                                          ~R$ {itemPricing.price.toFixed(2)}
+                                          <span className="text-[10px] text-slate-400 ml-0.5">/{itemPricing.unit}</span>
+                                        </span>
+                                      )}
+
+                                      {item.isCustom && (
+                                        <button
+                                          onClick={() => handleRemoveCustom(item.name)}
+                                          className="p-1 text-slate-400 hover:text-rose-500 transition-colors cursor-pointer opacity-0 group-hover:opacity-100 focus:opacity-100 border-none bg-transparent outline-none"
+                                          title="Excluir item"
+                                        >
+                                          <Trash2 className="w-4 h-4" />
+                                        </button>
+                                      )}
+                                    </div>
+                                  </li>
+                                );
+                              })}
+                            </ul>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
+                    </div>
+                  );
+                })
+              )}
             </div>
 
             {/* Smart recommendation block */}
@@ -2341,6 +2763,11 @@ export function ShoppingListView({ mealPlan }: ShoppingListViewProps) {
         )}
       </div>
 
+      <ItemDishSuggestionsModal
+        item={selectedDishTarget}
+        mealPlan={mealPlan}
+        onClose={() => setSelectedDishTarget(null)}
+      />
     </div>
   );
 }

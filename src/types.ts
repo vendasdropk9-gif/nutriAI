@@ -230,6 +230,20 @@ export interface UserProfile {
   experienceLevel?: string;
   themePreference?: 'light' | 'dark' | 'auto';
   macroTargets?: MacroTargets;
+  restModeConfig?: RestModeConfig;
+}
+
+export interface RestModeConfig {
+  enabled: boolean;
+  startTime: string; // "HH:MM"
+  endTime: string; // "HH:MM"
+  brightnessPercent: number; // 35 to 100
+  forceDarkMode: boolean;
+  warmFilterEnabled: boolean;
+  warmFilterIntensity?: number; // 0 to 40
+  activeDays?: number[]; // 0 (Sunday) to 6 (Saturday)
+  pausedCycleKey?: string;
+  updatedAt?: string;
 }
 
 export interface NutritionalTipScheduleConfig {
@@ -979,6 +993,38 @@ export interface PantryRecipeSuggestion {
   instructions: string[];
   chefTip: string;
   zeroWasteScore: number;
+}
+
+export interface ExpirationIntelligenceItemPrediction {
+  itemId: string;
+  itemName: string;
+  category: string;
+  quantity: string;
+  storageLocation: 'despensa' | 'geladeira' | 'freezer';
+  listedExpirationDate: string;
+  predictedSpoilDate: string; // YYYY-MM-DD
+  predictedDaysUntilSpoil: number;
+  listedDaysRemaining: number;
+  usageVelocityLabel: string;
+  usageRatePerWeek: number;
+  spoilageRiskScore: number; // 0-100
+  spoilageRiskLevel: 'crítico' | 'alto' | 'moderado' | 'baixo';
+  predictionReason: string;
+  actionWindowLabel: string;
+}
+
+export interface ExpirationIntelligenceProactiveRecipe extends PantryRecipeSuggestion {
+  targetSpoilingIngredients: string[];
+  urgencyWindow: string;
+  estimatedSavingsReais: number;
+}
+
+export interface ExpirationIntelligenceReport {
+  generatedAt: string;
+  sourceMode: 'ai' | 'heuristic';
+  usageSummaryInsight: string;
+  itemPredictions: ExpirationIntelligenceItemPrediction[];
+  proactiveRecipes: ExpirationIntelligenceProactiveRecipe[];
 }
 
 export interface ButtonStateItem {

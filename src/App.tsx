@@ -17,7 +17,7 @@ import { saveProfileToIndexedDB, loadProfileFromIndexedDB } from './lib/profileS
 import { initPeriodicBackupScheduler } from './lib/backupService';
 import { presenceManager } from './lib/presenceService';
 import { prefetchMealImages } from './lib/mealImagePrefetcher';
-import { Utensils, CalendarDays, ShoppingBasket, User, Camera, Sparkles, Moon, Sun, GlassWater, Barcode, Brain, Trophy, Droplet, RefreshCw, ChefHat, Medal, TrendingUp, Dumbbell, Store, Crown, Map as MapIcon, Zap, MessageSquare, Globe, BookOpen, Sliders, HelpCircle, Database } from 'lucide-react';
+import { Utensils, CalendarDays, ShoppingBasket, User, Camera, Sparkles, Moon, Sun, GlassWater, Barcode, Brain, Trophy, Droplet, RefreshCw, ChefHat, Medal, TrendingUp, Dumbbell, Store, Crown, Map as MapIcon, Zap, MessageSquare, Globe, BookOpen, Sliders, HelpCircle, Database, BedDouble } from 'lucide-react';
 import { ManualBackupSchedulerModal } from './components/ManualBackupSchedulerModal';
 
 function safeLazy<T extends React.ComponentType<any>>(
@@ -113,6 +113,8 @@ import { usePantrySpoilageChecker } from './hooks/usePantrySpoilageChecker';
 import { useMealPushNotifications } from './hooks/useMealPushNotifications';
 import { useMealReminders } from './hooks/useMealReminders';
 import { useSolarCircadianNotification } from './hooks/useSolarCircadianNotification';
+import { useRestModeScheduler } from './hooks/useRestModeScheduler';
+import { saveLocalRestModeConfig } from './lib/restModeScheduler';
 import { LayoutAnimationProvider } from './components/LayoutAnimationProvider';
 
 import { bootManager } from './lib/bootManager';
@@ -519,6 +521,20 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
   useSolarCircadianNotification(profile, addNotification, updateProfile);
   usePantrySpoilageChecker(profile);
 
+  const [isRestMenuOpen, setIsRestMenuOpen] = useState(false);
+  const {
+    config: restModeConfig,
+    evaluation: restModeEval,
+    isPreviewActive: isRestPreview,
+    togglePreview: toggleRestPreview,
+    markManualDarkOverride,
+  } = useRestModeScheduler({
+    profile,
+    isDarkMode,
+    setIsDarkMode,
+    addNotification,
+  });
+
   // Pré-aquecimento em segundo plano de imagens do catálogo para suporte offline robusto
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -666,6 +682,34 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
       }
       
       return { ...prev, mealPlan: newPlan, savedRecipes: newRecipes };
+    });
+  };
+
+  const handleApplyWeeklyPlan = (generatedPlan: MealPlan) => {
+    updateProfile(prev => {
+      if (!prev) return prev;
+      const mergedPlan: MealPlan = { ...(prev.mealPlan || {}) };
+      let updatedRecipes = [...(prev.savedRecipes || [])];
+      const existingIds = new Set(updatedRecipes.map(r => r.id));
+
+      Object.entries(generatedPlan || {}).forEach(([day, dayObj]) => {
+        if (!dayObj || !dayObj.meals) return;
+        mergedPlan[day] = {
+          date: day,
+          meals: {
+            ...(mergedPlan[day]?.meals || {}),
+            ...dayObj.meals,
+          },
+        };
+        Object.values(dayObj.meals).forEach(rec => {
+          if (rec && rec.id && !existingIds.has(rec.id)) {
+            updatedRecipes.unshift(rec);
+            existingIds.add(rec.id);
+          }
+        });
+      });
+
+      return { ...prev, mealPlan: mergedPlan, savedRecipes: updatedRecipes };
     });
   };
 
@@ -898,12 +942,119 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
                 <Globe className="w-3.5 h-3.5 sm:w-5 sm:h-5" />
               </motion.button>
 
+              {/* Rest Mode (Modo Descanso) Quick Control */}
+              <div className="relative">
+                <motion.button
+                  whileHover={{ scale: 1.06 }}
+                  whileTap={{ scale: 0.94 }}
+                  type="button"
+                  id="header-rest-mode-btn"
+                  data-testid="header-rest-mode-btn"
+                  onClick={() => {
+                    playSfx('tap');
+                    vibrate(10);
+                    setIsRestMenuOpen((prev) => !prev);
+                  }}
+                  className={`relative w-8 h-8 sm:w-10 sm:h-10 rounded-full transition-all shrink-0 flex items-center justify-center cursor-pointer ${
+                    restModeEval.isEffectiveActive
+                      ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/30 ring-2 ring-indigo-400'
+                      : restModeConfig.enabled
+                      ? 'text-indigo-600 bg-indigo-50 hover:bg-indigo-100 dark:text-indigo-400 dark:bg-indigo-950/50 dark:hover:bg-indigo-900/60'
+                      : 'text-slate-600 hover:text-indigo-500 hover:bg-indigo-50 dark:text-slate-300 dark:hover:text-indigo-400 dark:hover:bg-slate-800'
+                  }`}
+                  title={t('rest_mode_header_title', 'Modo Descanso Agendado')}
+                >
+                  <BedDouble className="w-3.5 h-3.5 sm:w-5 sm:h-5" />
+                  {(restModeConfig.enabled || restModeEval.isEffectiveActive) && (
+                    <span
+                      className={`absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-white dark:border-slate-900 ${
+                        restModeEval.isEffectiveActive ? 'bg-amber-400 animate-pulse' : 'bg-indigo-500'
+                      }`}
+                    />
+                  )}
+                </motion.button>
+
+                {isRestMenuOpen && (
+                  <div
+                    data-testid="header-rest-mode-popover"
+                    className="absolute right-0 mt-2 w-72 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl p-4 z-50 space-y-3 text-left"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <BedDouble className="w-4 h-4 text-indigo-500" />
+                        <span className="text-xs font-extrabold text-slate-800 dark:text-slate-100">
+                          {t('rest_mode_title', 'Modo Descanso')}
+                        </span>
+                      </div>
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-600 dark:text-indigo-300">
+                        {restModeEval.isEffectiveActive
+                          ? `${t('rest_mode_active_short', 'Ativo')} • ${restModeEval.brightnessPercent}%`
+                          : restModeConfig.enabled
+                          ? `${restModeConfig.startTime} – ${restModeConfig.endTime}`
+                          : t('rest_mode_off_short', 'Desativado')}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-300 pt-1 border-t border-slate-100 dark:border-slate-800">
+                      <span>{t('rest_mode_auto_schedule', 'Agendamento automático')}</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = saveLocalRestModeConfig({
+                            ...restModeConfig,
+                            enabled: !restModeConfig.enabled,
+                            pausedCycleKey: undefined,
+                            updatedAt: new Date().toISOString(),
+                          });
+                          window.dispatchEvent(new CustomEvent('nutri:rest-mode-updated', { detail: next }));
+                          updateProfile((prev) => (prev ? { ...prev, restModeConfig: next } : prev));
+                        }}
+                        className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${
+                          restModeConfig.enabled ? 'bg-indigo-600' : 'bg-slate-300 dark:bg-slate-600'
+                        }`}
+                      >
+                        <span
+                          className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition ${
+                            restModeConfig.enabled ? 'translate-x-5' : 'translate-x-0'
+                          }`}
+                        />
+                      </button>
+                    </div>
+
+                    <div className="flex flex-col gap-1.5 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          toggleRestPreview();
+                        }}
+                        className="w-full px-3 py-2 rounded-xl text-xs font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 transition-colors cursor-pointer border border-indigo-200/70 dark:border-indigo-800/60"
+                      >
+                        {isRestPreview
+                          ? t('rest_mode_stop_preview', 'Encerrar Prévia')
+                          : t('rest_mode_test_now', 'Testar Modo Descanso Agora')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsRestMenuOpen(false);
+                          setActiveTab('profile');
+                        }}
+                        className="w-full px-3 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer border-none"
+                      >
+                        {t('rest_mode_configure_hours', 'Configurar Horários e Brilho')}
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+
               {/* Dark Mode Toggle Button */}
               <motion.button 
                 whileHover={{ scale: 1.06 }} 
                 whileTap={{ scale: 0.94 }}
                 onClick={() => {
                   window.localStorage.setItem('nutri-dark-mode-manual', 'true');
+                  markManualDarkOverride();
                   setIsDarkMode(!isDarkMode);
                 }}
                 className="w-8 h-8 sm:w-10 sm:h-10 rounded-full text-slate-600 hover:text-amber-500 hover:bg-amber-50 dark:text-slate-300 dark:hover:text-amber-300 dark:hover:bg-slate-800 transition-colors shrink-0 flex items-center justify-center cursor-pointer"
@@ -1021,7 +1172,8 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
                   <MealPlanView 
                     mealPlan={mealPlan} 
                     savedRecipes={savedRecipes} 
-                    onUpdatePlan={handleUpdatePlan} 
+                    onUpdatePlan={handleUpdatePlan}
+                    onApplyWeeklyPlan={handleApplyWeeklyPlan}
                     onLogIntake={handleLogIntake}
                     profile={profile}
                     onGeneratingChange={setIsRecipesGenerating}
@@ -1070,7 +1222,7 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
                   <PersonalTrainer profile={profile} onAwardPoints={awardPoints} onUpdateProfile={updateProfile} />
                 )}
                 {activeTab === 'wellness' && (
-                  <WellnessHub profile={profile} />
+                  <WellnessHub profile={profile} onUpdateProfile={updateProfile} />
                 )}
                 {activeTab === 'prediction' && (
                   <ResultPrediction 
@@ -1188,6 +1340,7 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
                         handleSaveRecipe(recipe);
                         setActiveTab('generator');
                       }}
+                      onNavigateToShopping={() => setActiveTab('shopping')}
                     />
                   </div>
                 )}
@@ -1294,6 +1447,13 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
       )}
       <OfflineIndicator />
       <OfflineSyncBanner />
+      {restModeEval.isEffectiveActive && restModeConfig.warmFilterEnabled && (
+        <div
+          data-testid="rest-mode-warm-overlay"
+          aria-hidden="true"
+          className="rest-warm-overlay fixed inset-0 z-[9990] pointer-events-none"
+        />
+      )}
       {showSplash && <SplashScreen onComplete={() => setShowSplash(false)} />}
       {renderContent()}
     </div>

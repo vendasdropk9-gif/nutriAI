@@ -1,6 +1,9 @@
-import { Recipe, UserProfile, MealPlanDay, EmotionalLog, SmartSwap, DiningOutAnalysis, GoalPrediction, WorkoutSession, Exercise, MasterPlanStrategy, IntakeLog, WorkoutLog, AdaptiveInsight, WeeklyChallenge, BloodPressureLog, BodyMonitorLog, WeeklyWorkoutPlan, RecipePreparationTips, QuickDish, QuickDishGoal, CulinaryChallenge, FoodNutritionComparison, CookingAdviceResult, PantryItem, PantryRecipeSuggestion, ContextualRecipeAdvice, MealPlan, SmartShoppingSchedule, ComparativeProgressReport, PurchasePatternItemSummary, NextWeekWasteForecastResult, PantryStorageOptimizationSuggestion, TopWastedCategoryItem, WasteAiCategoryReport } from "../types";
+import { Recipe, UserProfile, MealPlanDay, EmotionalLog, SmartSwap, DiningOutAnalysis, GoalPrediction, WorkoutSession, Exercise, MasterPlanStrategy, IntakeLog, WorkoutLog, AdaptiveInsight, WeeklyChallenge, BloodPressureLog, BodyMonitorLog, WeeklyWorkoutPlan, RecipePreparationTips, QuickDish, QuickDishGoal, CulinaryChallenge, FoodNutritionComparison, CookingAdviceResult, PantryItem, PantryRecipeSuggestion, ContextualRecipeAdvice, MealPlan, SmartShoppingSchedule, ComparativeProgressReport, PurchasePatternItemSummary, NextWeekWasteForecastResult, PantryStorageOptimizationSuggestion, TopWastedCategoryItem, WasteAiCategoryReport, ExpirationIntelligenceReport } from "../types";
 import { generateFallbackComparison } from "../data/foodNutritionDatabase";
 import { loadLocalHealthFocusProfile } from "./healthFocusEngine";
+import { buildExpirationIntelligenceReportHeuristic } from "./expirationIntelligence";
+import { buildWeeklyMealPlanFallback, WeeklyMealPlanResult } from "./weeklyMealPlanner";
+import type { PantryPackagingAnalysisResult } from "./pantryPackaging";
 
 const callGeminiEndpoint = async (functionName: string, args: any[], timeoutMs: number = 20000) => {
   const controller = new AbortController();
@@ -1702,5 +1705,102 @@ export const generateWasteAiCategoryReport = async (
 
   return buildHeuristicWasteAiReport(topCategories, recordsSummary, profile);
 };
+
+export const generateExpirationIntelligence = async (
+  items: PantryItem[],
+  options?: {
+    scanHistory?: Array<{ name: string; scannedAt: string }>;
+    focusItemName?: string;
+    profile?: UserProfile | null;
+  }
+): Promise<ExpirationIntelligenceReport> => {
+  const baseline = buildExpirationIntelligenceReportHeuristic(items, {
+    scanHistory: options?.scanHistory,
+    focusItemName: options?.focusItemName,
+    profile: options?.profile,
+  });
+
+  if (!items || items.length === 0) {
+    return baseline;
+  }
+
+  try {
+    const result = await callGeminiEndpoint(
+      'generateExpirationIntelligenceReport',
+      [baseline.itemPredictions, options?.focusItemName, options?.profile],
+      28000
+    );
+    if (
+      result &&
+      typeof result === 'object' &&
+      Array.isArray(result.proactiveRecipes) &&
+      result.proactiveRecipes.length > 0
+    ) {
+      return {
+        generatedAt: result.generatedAt || new Date().toISOString(),
+        sourceMode: 'ai',
+        usageSummaryInsight: result.usageSummaryInsight || baseline.usageSummaryInsight,
+        itemPredictions:
+          Array.isArray(result.itemPredictions) && result.itemPredictions.length > 0
+            ? result.itemPredictions
+            : baseline.itemPredictions,
+        proactiveRecipes: result.proactiveRecipes,
+      };
+    }
+  } catch (err) {
+    console.warn('generateExpirationIntelligence endpoint fallback:', err);
+  }
+
+  return baseline;
+};
+
+export const generateWeeklyMealPlan = async (
+  profile: UserProfile | null,
+  availableIngredients: string[] = [],
+  options?: {
+    dietaryOverrides?: string[];
+    goalsOverride?: string;
+    prioritizeAvailable?: boolean;
+  }
+): Promise<WeeklyMealPlanResult> => {
+  try {
+    const result = await callGeminiEndpoint(
+      'generateWeeklyMealPlan',
+      [profile, availableIngredients, options],
+      45000
+    );
+    if (result && Array.isArray(result.days) && result.days.length === 7 && result.mealPlan) {
+      return result as WeeklyMealPlanResult;
+    }
+  } catch (err) {
+    console.warn('generateWeeklyMealPlan endpoint fallback:', err);
+  }
+  return buildWeeklyMealPlanFallback(profile, availableIngredients, {
+    dietaryOverrides: options?.dietaryOverrides,
+  });
+};
+
+export type { PantryPackagingAnalysisResult };
+
+export const analyzePantryPackagingPhoto = async (
+  base64Image: string,
+  mimeType: string = 'image/jpeg',
+  profile: UserProfile | null = null
+): Promise<PantryPackagingAnalysisResult> => {
+  const result = await callGeminiEndpoint(
+    'analyzePantryPackagingPhoto',
+    [base64Image, mimeType, profile],
+    35000
+  );
+
+  if (!result || typeof result !== 'object' || !result.name) {
+    throw new Error('PACKAGING_ANALYSIS_FAILED');
+  }
+
+  return result as PantryPackagingAnalysisResult;
+};
+
+
+
 
 

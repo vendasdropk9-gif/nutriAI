@@ -17,6 +17,12 @@ import { FoodWasteCalculator } from './FoodWasteCalculator';
 import { PantryFreshness } from './PantryFreshness';
 import { PantryInsightsWidget } from './PantryInsightsWidget';
 import { WasteAnalysisView } from './WasteAnalysisView';
+import { ExpirationIntelligenceView } from './ExpirationIntelligenceView';
+import { RecentScansList } from './RecentScansList';
+import { QuickMultiAddModal } from './QuickMultiAddModal';
+import { PantryPackagingPhotoModal } from './PantryPackagingPhotoModal';
+import { ProactiveShoppingWidget } from './ProactiveShoppingWidget';
+import { resolveReAddExpirationDate } from '../lib/recentScans';
 import { auth, db, doc, setDoc, getDoc, collection, getDocs, deleteDoc } from '../lib/firebase';
 import { useTranslation } from '../contexts/LanguageContext';
 import { safeGet, safeSet } from '../lib/storage';
@@ -35,6 +41,7 @@ import { requestNotificationPermission } from '../lib/pushScheduler';
 interface PantryScannerProps {
   profile?: UserProfile | null;
   onCookRecipe?: (recipe: Recipe) => void;
+  onNavigateToShopping?: () => void;
 }
 
 export interface BulkImportItem {
@@ -56,6 +63,7 @@ export interface ScanHistoryItem {
   expirationDate: string;
   scannedAt: string;
   scanType: 'qr_code' | 'barcode' | 'receipt';
+  barcode?: string;
 }
 
 export const DEFAULT_BULK_DEMO: BulkImportItem[] = [
@@ -165,9 +173,9 @@ const SUGGESTED_ITEMS = [
   { name: 'Azeite de Oliva Extravirgem', category: 'Temperos & Molhos', defaultQty: '500ml', loc: 'despensa' as const, days: 180 }
 ];
 
-export const PantryScanner: React.FC<PantryScannerProps> = ({ profile, onCookRecipe }) => {
+export const PantryScanner: React.FC<PantryScannerProps> = ({ profile, onCookRecipe, onNavigateToShopping }) => {
   const { t } = useTranslation();
-  const [activeTab, setActiveTab] = useState<'inventory' | 'scan' | 'manual' | 'bulk' | 'scan-history' | 'recipes' | 'waste' | 'waste_analysis' | 'advisor' | 'freshness'>('inventory');
+  const [activeTab, setActiveTab] = useState<'inventory' | 'scan' | 'manual' | 'bulk' | 'scan-history' | 'recipes' | 'waste' | 'waste_analysis' | 'advisor' | 'freshness' | 'expiration_intelligence' | 'proactive_shopping'>('inventory');
   const [pantryItems, setPantryItems] = useState<PantryItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [filterLocation, setFilterLocation] = useState<string>('todos');
@@ -197,6 +205,8 @@ export const PantryScanner: React.FC<PantryScannerProps> = ({ profile, onCookRec
   const [manualCategory, setManualCategory] = useState(CATEGORIES[0]);
   const [manualLocation, setManualLocation] = useState<'despensa' | 'geladeira' | 'freezer'>('despensa');
   const [manualExpiration, setManualExpiration] = useState('');
+  const [isQuickAddModalOpen, setIsQuickAddModalOpen] = useState(false);
+  const [isPackagingPhotoModalOpen, setIsPackagingPhotoModalOpen] = useState(false);
 
   // Barcode Scanner State
   const [isScanning, setIsScanning] = useState(false);
@@ -282,27 +292,115 @@ export const PantryScanner: React.FC<PantryScannerProps> = ({ profile, onCookRec
   };
 
   const recordScanHistory = (item: Omit<ScanHistoryItem, 'id' | 'scannedAt'>) => {
-    const newItem: ScanHistoryItem = {
-      ...item,
-      id: `scan-hist-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
-      scannedAt: new Date().toISOString()
-    };
+    const nowIso = new Date().toISOString();
+    const normalizedName = item.name.trim().toLowerCase();
+
     setScanHistory(prev => {
-      const updated = [newItem, ...prev].slice(0, 20);
+      const existingIdx = prev.findIndex((existing) => {
+        const ageMs = Date.now() - new Date(existing.scannedAt).getTime();
+        if (ageMs > 2 * 60 * 1000) return false;
+        if (item.barcode && existing.barcode) {
+          return existing.barcode === item.barcode;
+        }
+        return existing.name.trim().toLowerCase() === normalizedName;
+      });
+
+      let updated: ScanHistoryItem[];
+      if (existingIdx >= 0) {
+        const matched = prev[existingIdx];
+        const refreshed: ScanHistoryItem = {
+          ...matched,
+          ...item,
+          scannedAt: nowIso
+        };
+        updated = [refreshed, ...prev.filter((_, i) => i !== existingIdx)].slice(0, 20);
+      } else {
+        const newItem: ScanHistoryItem = {
+          ...item,
+          id: `scan-hist-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+          scannedAt: nowIso
+        };
+        updated = [newItem, ...prev].slice(0, 20);
+      }
+
       localStorage.setItem('nutri_pantry_scan_history', JSON.stringify(updated));
       return updated;
     });
   };
 
-  const handleReAddHistoryItem = async (histItem: ScanHistoryItem) => {
-    await handleAddItem({
+  const handleUpdateScanHistoryQuantity = (scanId: string, nextQuantity: string) => {
+    setScanHistory(prev => {
+      const updated = prev.map(item =>
+        item.id === scanId ? { ...item, quantity: nextQuantity } : item
+      );
+      localStorage.setItem('nutri_pantry_scan_history', JSON.stringify(updated));
+      return updated;
+    });
+  };
+
+  const handleReAddHistoryItem = async (histItem: ScanHistoryItem, overrideQuantity?: string) => {
+    const quantityToUse = (overrideQuantity ?? histItem.quantity).trim() || '1 unidade';
+    const freshExpirationDate = resolveReAddExpirationDate(
+      histItem.expirationDate,
+      histItem.category,
+      PRESET_EXPIRATION_DAYS
+    );
+    const days = calculateDaysRemaining(freshExpirationDate);
+    const newItem: PantryItem = {
+      id: `pantry-item-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
       name: histItem.name,
-      quantity: histItem.quantity,
+      quantity: quantityToUse,
       category: histItem.category,
       storageLocation: histItem.storageLocation,
-      expirationDate: histItem.expirationDate
-    }, true);
-    speak(`Re-adicionado ${histItem.name} à sua ${histItem.storageLocation}!`, { lang: 'pt-BR', voice: 'Aoede' });
+      expirationDate: freshExpirationDate,
+      daysRemaining: days,
+      status: getStatusFromDays(days),
+      barcode: histItem.barcode,
+      addedAt: new Date().toISOString()
+    };
+
+    const updated = [...pantryItems, newItem].sort((a, b) => a.daysRemaining - b.daysRemaining);
+    setPantryItems(updated);
+    await saveItems(updated);
+    window.dispatchEvent(new CustomEvent('pantry:updated'));
+
+    recordScanHistory({
+      name: histItem.name,
+      quantity: quantityToUse,
+      category: histItem.category,
+      storageLocation: histItem.storageLocation,
+      expirationDate: freshExpirationDate,
+      scanType: histItem.scanType,
+      barcode: histItem.barcode
+    });
+
+    speak(`Re-adicionado ${histItem.name} (${quantityToUse}) à sua ${histItem.storageLocation}!`, { lang: 'pt-BR', voice: 'Aoede' });
+  };
+
+  const handleSyncRecentScanToPantry = async (
+    pantryItemId: string,
+    nextQuantity: string,
+    scan: ScanHistoryItem
+  ) => {
+    const cleanQty = nextQuantity.trim() || '1 unidade';
+    const updatedList = pantryItems.map(item =>
+      item.id === pantryItemId ? { ...item, quantity: cleanQty } : item
+    );
+    setPantryItems(updatedList);
+    localStorage.setItem('nutri_pantry_items', JSON.stringify(updatedList));
+    window.dispatchEvent(new CustomEvent('pantry:updated'));
+
+    try {
+      const targetItem = updatedList.find(item => item.id === pantryItemId);
+      const user = auth.currentUser || (profile?.id ? { uid: profile.id } : null);
+      if (user && targetItem) {
+        await setDoc(doc(db, `users/${user.uid}/pantryItems/${pantryItemId}`), targetItem, { merge: true });
+      }
+    } catch (e) {
+      console.warn('Aviso ao sincronizar quantidade na despensa:', e);
+    }
+
+    speak(`Quantidade de ${scan.name} ajustada para ${cleanQty} na despensa.`, { lang: 'pt-BR', voice: 'Aoede' });
   };
 
   const calculateDaysRemaining = (expDateStr: string): number => {
@@ -599,7 +697,8 @@ export const PantryScanner: React.FC<PantryScannerProps> = ({ profile, onCookRec
         category: newItem.category,
         storageLocation: newItem.storageLocation,
         expirationDate: newItem.expirationDate,
-        scanType: (newItem.barcode || '').length > 5 ? 'barcode' : 'qr_code'
+        scanType: (newItem.barcode || '').length > 5 ? 'barcode' : 'qr_code',
+        barcode: newItem.barcode
       });
     }
 
@@ -612,6 +711,50 @@ export const PantryScanner: React.FC<PantryScannerProps> = ({ profile, onCookRec
     setManualExpiration('');
     setScannedProductPreview(null);
     setActiveTab('inventory');
+  };
+
+  const handleAddPackagingPhotoItem = async (
+    itemData: Omit<PantryItem, 'id' | 'daysRemaining' | 'status' | 'addedAt'>
+  ) => {
+    await handleAddItem(itemData, true);
+    window.dispatchEvent(new CustomEvent('pantry:updated'));
+  };
+
+  const handleBatchAddItems = async (itemsData: Array<Omit<PantryItem, 'id' | 'daysRemaining' | 'status' | 'addedAt'>>) => {
+    if (!itemsData || itemsData.length === 0) return;
+
+    const timestamp = Date.now();
+    const newItems: PantryItem[] = itemsData.map((itemData, idx) => {
+      const days = calculateDaysRemaining(itemData.expirationDate);
+      return {
+        ...itemData,
+        id: `pantry-item-${timestamp}-${idx}`,
+        daysRemaining: days,
+        status: getStatusFromDays(days),
+        addedAt: new Date().toISOString()
+      };
+    });
+
+    const updated = [...pantryItems, ...newItems].sort((a, b) => a.daysRemaining - b.daysRemaining);
+    setPantryItems(updated);
+    await saveItems(updated);
+    window.dispatchEvent(new CustomEvent('pantry:updated'));
+
+    // Record each in recent scan history for quick access
+    newItems.forEach((it) => {
+      recordScanHistory({
+        name: it.name,
+        quantity: it.quantity,
+        category: it.category,
+        storageLocation: it.storageLocation,
+        expirationDate: it.expirationDate,
+        scanType: 'receipt',
+        barcode: it.barcode
+      });
+    });
+
+    playSfx('success');
+    vibrate([30, 60]);
   };
 
   const handleDeleteItem = async (id: string) => {
@@ -629,6 +772,25 @@ export const PantryScanner: React.FC<PantryScannerProps> = ({ profile, onCookRec
       const user = auth.currentUser || (profile?.id ? { uid: profile.id } : null);
       if (user) {
         await deleteDoc(doc(db, `users/${user.uid}/pantryItems/${id}`));
+      }
+    } catch (e) {}
+  };
+
+  const handleMarkItemConsumedWithoutWaste = async (item: PantryItem) => {
+    const updated = pantryItems.filter(i => i.id !== item.id);
+    setPantryItems(updated);
+    localStorage.setItem('nutri_pantry_items', JSON.stringify(updated));
+    try {
+      const prevCount = Number(localStorage.getItem('nutri_consumed_fresh_count') || '0') || 0;
+      localStorage.setItem('nutri_consumed_fresh_count', String(prevCount + 1));
+    } catch {}
+    window.dispatchEvent(new CustomEvent('pantry:updated'));
+    speak(`${item.name} marcado como consumido antes de estragar!`, { lang: 'pt-BR', voice: 'Aoede' });
+
+    try {
+      const user = auth.currentUser || (profile?.id ? { uid: profile.id } : null);
+      if (user) {
+        await deleteDoc(doc(db, `users/${user.uid}/pantryItems/${item.id}`));
       }
     } catch (e) {}
   };
@@ -1250,6 +1412,15 @@ export const PantryScanner: React.FC<PantryScannerProps> = ({ profile, onCookRec
           };
 
           setBatchBarcodeQueue(prev => [queueItem, ...prev]);
+          recordScanHistory({
+            name: queueItem.name,
+            quantity: queueItem.quantity,
+            category: queueItem.category,
+            storageLocation: queueItem.storageLocation,
+            expirationDate: queueItem.expirationDate,
+            scanType: 'barcode',
+            barcode: code
+          });
           setScanStatus(`✅ Adicionado ao lote: ${prodName} (${code})`);
           speak(`${prodName} adicionado ao lote`, { lang: 'pt-BR', voice: 'Aoede' });
           return;
@@ -1270,6 +1441,15 @@ export const PantryScanner: React.FC<PantryScannerProps> = ({ profile, onCookRec
           storageLocation: 'despensa' as const
         };
         setBatchBarcodeQueue(prev => [queueItem, ...prev]);
+        recordScanHistory({
+          name: queueItem.name,
+          quantity: queueItem.quantity,
+          category: queueItem.category,
+          storageLocation: queueItem.storageLocation,
+          expirationDate: queueItem.expirationDate,
+          scanType: 'barcode',
+          barcode: code
+        });
         setScanStatus(`✅ Adicionado ao lote: ${aiResult.product.name}`);
         speak(`${aiResult.product.name} adicionado ao lote`, { lang: 'pt-BR', voice: 'Aoede' });
         return;
@@ -1290,6 +1470,15 @@ export const PantryScanner: React.FC<PantryScannerProps> = ({ profile, onCookRec
       storageLocation: 'despensa' as const
     };
     setBatchBarcodeQueue(prev => [fallbackItem, ...prev]);
+    recordScanHistory({
+      name: fallbackItem.name,
+      quantity: fallbackItem.quantity,
+      category: fallbackItem.category,
+      storageLocation: fallbackItem.storageLocation,
+      expirationDate: fallbackItem.expirationDate,
+      scanType: 'barcode',
+      barcode: code
+    });
     setScanStatus(`✅ Código ${code} adicionado ao lote.`);
   };
 
@@ -1326,7 +1515,8 @@ export const PantryScanner: React.FC<PantryScannerProps> = ({ profile, onCookRec
         category: newItem.category,
         storageLocation: newItem.storageLocation,
         expirationDate: newItem.expirationDate,
-        scanType: 'barcode'
+        scanType: 'barcode',
+        barcode: newItem.barcode
       });
     });
 
@@ -1380,14 +1570,24 @@ export const PantryScanner: React.FC<PantryScannerProps> = ({ profile, onCookRec
           const defaultDays = PRESET_EXPIRATION_DAYS[matchedCategory] || 10;
           const defaultExpDate = new Date(Date.now() + defaultDays * 86400000).toISOString().split('T')[0];
 
-          setScannedProductPreview({
+          const scannedPreview = {
             name: prodName,
             brand,
             category: matchedCategory,
             quantity: p.quantity || '1 unidade',
             barcode: code,
             expirationDate: defaultExpDate,
-            storageLocation: (matchedCategory.includes('Laticínios') || matchedCategory.includes('Proteínas')) ? 'geladeira' : 'despensa'
+            storageLocation: (matchedCategory.includes('Laticínios') || matchedCategory.includes('Proteínas')) ? 'geladeira' as const : 'despensa' as const
+          };
+          setScannedProductPreview(scannedPreview);
+          recordScanHistory({
+            name: scannedPreview.name,
+            quantity: scannedPreview.quantity,
+            category: scannedPreview.category,
+            storageLocation: scannedPreview.storageLocation,
+            expirationDate: scannedPreview.expirationDate,
+            scanType: 'barcode',
+            barcode: code
           });
           setScanStatus(`Produto localizado: ${prodName}`);
           speak(`Código lido: ${prodName}`, { lang: 'pt-BR', voice: 'Aoede' });
@@ -1399,14 +1599,24 @@ export const PantryScanner: React.FC<PantryScannerProps> = ({ profile, onCookRec
       const aiResult = await analyzeBarcodeProduct(code, profile || undefined);
       if (aiResult && aiResult.product) {
         const defaultExpDate = new Date(Date.now() + 14 * 86400000).toISOString().split('T')[0];
-        setScannedProductPreview({
+        const aiPreview = {
           name: aiResult.product.name,
           brand: aiResult.product.brand || '',
           category: aiResult.product.category || CATEGORIES[0],
           quantity: '1 unidade',
           barcode: code,
           expirationDate: defaultExpDate,
-          storageLocation: 'despensa'
+          storageLocation: 'despensa' as const
+        };
+        setScannedProductPreview(aiPreview);
+        recordScanHistory({
+          name: aiPreview.name,
+          quantity: aiPreview.quantity,
+          category: aiPreview.category,
+          storageLocation: aiPreview.storageLocation,
+          expirationDate: aiPreview.expirationDate,
+          scanType: 'barcode',
+          barcode: code
         });
         setScanStatus(`Produto identificado: ${aiResult.product.name}`);
         return;
@@ -1417,14 +1627,24 @@ export const PantryScanner: React.FC<PantryScannerProps> = ({ profile, onCookRec
 
     // Default unknown barcode
     const defaultExpDate = new Date(Date.now() + 10 * 86400000).toISOString().split('T')[0];
-    setScannedProductPreview({
+    const fallbackPreview = {
       name: `Item (Código ${code.slice(-6)})`,
       brand: '',
       category: 'Outros',
       quantity: '1 unidade',
       barcode: code,
       expirationDate: defaultExpDate,
-      storageLocation: 'despensa'
+      storageLocation: 'despensa' as const
+    };
+    setScannedProductPreview(fallbackPreview);
+    recordScanHistory({
+      name: fallbackPreview.name,
+      quantity: fallbackPreview.quantity,
+      category: fallbackPreview.category,
+      storageLocation: fallbackPreview.storageLocation,
+      expirationDate: fallbackPreview.expirationDate,
+      scanType: 'barcode',
+      barcode: code
     });
     setScanStatus(`Código registrado. Complete os detalhes do alimento.`);
   };
@@ -1529,6 +1749,22 @@ export const PantryScanner: React.FC<PantryScannerProps> = ({ profile, onCookRec
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              id="btn-packaging-photo-ai-header"
+              data-testid="btn-open-packaging-photo-header"
+              type="button"
+              onClick={() => {
+                playSfx('tap');
+                stopBarcodeCamera();
+                setIsPackagingPhotoModalOpen(true);
+              }}
+              className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 active:scale-95 text-white font-bold text-xs border border-white/25 shadow-lg shadow-emerald-950/20 transition cursor-pointer"
+              title={t('packaging_header_btn_title', 'Tirar foto da embalagem ou código de barras para reconhecer item e validade')}
+            >
+              <Camera className="w-4 h-4 text-emerald-200" />
+              <span>{t('packaging_header_btn_label', 'Foto Embalagem / Código (IA)')}</span>
+            </button>
+
             <button
               id="btn-voice-add-pantry-header"
               data-malu-voice-id="Aoede"
@@ -1756,6 +1992,39 @@ export const PantryScanner: React.FC<PantryScannerProps> = ({ profile, onCookRec
             <span>Frescor & Validades</span>
             {urgentCount > 0 && (
               <span className="ml-1 px-1.5 py-0.2 bg-rose-500 text-white rounded-full text-[10px] font-bold animate-pulse">
+                {urgentCount}
+              </span>
+            )}
+          </button>
+
+          <button
+            id="tab-pantry-expiration-intelligence"
+            data-testid="tab-pantry-expiration-intelligence"
+            onClick={() => setActiveTab('expiration_intelligence')}
+            className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
+              activeTab === 'expiration_intelligence'
+                ? 'bg-emerald-600 text-white shadow-sm font-bold'
+                : 'text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'
+            }`}
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>{t('tab_expiration_intelligence', 'Inteligência de Validade')}</span>
+          </button>
+
+          <button
+            id="tab-pantry-proactive-shopping"
+            data-testid="tab-pantry-proactive-shopping"
+            onClick={() => setActiveTab('proactive_shopping')}
+            className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
+              activeTab === 'proactive_shopping'
+                ? 'bg-gradient-to-r from-teal-600 to-emerald-600 text-white shadow-sm font-bold'
+                : 'text-teal-700 dark:text-teal-400 hover:bg-teal-50 dark:hover:bg-teal-950/40'
+            }`}
+          >
+            <ShoppingCart className="w-3.5 h-3.5" />
+            <span>{t('tab_proactive_shopping', 'Lista Proativa')}</span>
+            {urgentCount > 0 && (
+              <span className="ml-1 px-1.5 py-0.2 bg-teal-500 text-white rounded-full text-[10px] font-bold">
                 {urgentCount}
               </span>
             )}
@@ -2134,6 +2403,61 @@ export const PantryScanner: React.FC<PantryScannerProps> = ({ profile, onCookRec
             </div>
           )}
 
+          {/* Scans Recentes (Últimos 5 itens) */}
+          <RecentScansList
+            scans={scanHistory}
+            pantryItems={pantryItems}
+            onAdjustQuantity={handleUpdateScanHistoryQuantity}
+            onReAdd={handleReAddHistoryItem}
+            onSyncPantryQuantity={handleSyncRecentScanToPantry}
+            onViewAllHistory={() => setActiveTab('scan-history')}
+            onOpenScanner={() => {
+              setActiveTab('scan');
+              startBarcodeCamera();
+            }}
+          />
+
+          {/* Proactive Replenishment Alert Card if items are nearing expiry */}
+          {urgentCount > 0 && (
+            <div
+              id="pantry-proactive-replenishment-alert-card"
+              data-testid="pantry-proactive-replenishment-alert-card"
+              className="bg-gradient-to-r from-teal-500/15 via-emerald-500/10 to-teal-600/15 dark:from-teal-950/50 dark:via-emerald-950/30 dark:to-teal-900/50 border border-teal-300 dark:border-teal-700/80 rounded-2xl p-4 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4"
+            >
+              <div className="flex items-center gap-3">
+                <div className="p-2.5 rounded-xl bg-teal-600 text-white shadow-md shadow-teal-600/20 shrink-0">
+                  <ShoppingCart className="w-5 h-5" />
+                </div>
+                <div className="space-y-0.5">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h4 className="font-bold text-sm text-zinc-900 dark:text-zinc-100">
+                      {t('proactive_shopping_alert_title', 'Lista de Compras Proativa Disponível')}
+                    </h4>
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-100 text-teal-800 dark:bg-teal-900/60 dark:text-teal-200">
+                      {urgentCount} {urgentCount === 1 ? 'item a vencer' : 'itens a vencer'}
+                    </span>
+                  </div>
+                  <p className="text-xs text-zinc-600 dark:text-zinc-400">
+                    {t('proactive_shopping_alert_desc', 'Detectamos alimentos com validade próxima. Calcule as quantidades de reposição com base no seu consumo histórico e envie direto para a lista de compras.')}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0 w-full md:w-auto justify-end">
+                <button
+                  id="btn-open-proactive-shopping-tab"
+                  data-testid="btn-open-proactive-shopping-tab"
+                  onClick={() => setActiveTab('proactive_shopping')}
+                  className="w-full md:w-auto px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold transition flex items-center justify-center gap-2 shadow-xs cursor-pointer"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>{t('view_proactive_shopping_list', 'Gerar Lista Proativa')}</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
+
           {filteredItems.length === 0 ? (
             <div className="text-center py-12 bg-zinc-50 dark:bg-zinc-800/40 rounded-2xl border border-dashed border-zinc-300 dark:border-zinc-700 p-8 space-y-3">
               <Package className="w-12 h-12 text-zinc-400 mx-auto" />
@@ -2345,6 +2669,40 @@ export const PantryScanner: React.FC<PantryScannerProps> = ({ profile, onCookRec
             <p className="text-xs text-zinc-500">
               Aponte a câmera para o código de barras de embalagens de alimentos (Open Food Facts + IA).
             </p>
+          </div>
+
+          {/* Photo Recognition CTA Card (Packaging + Printed Expiration + Barcode) */}
+          <div className="max-w-md mx-auto p-4 rounded-2xl bg-slate-50 dark:bg-zinc-800/60 border border-emerald-500/30 dark:border-emerald-700/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+            <div className="flex items-start gap-3">
+              <div className="p-2 rounded-xl bg-emerald-600 text-white shrink-0">
+                <Camera className="w-4 h-4" />
+              </div>
+              <div>
+                <h4 className="font-bold text-zinc-900 dark:text-zinc-100">
+                  {t('packaging_scan_card_title', 'Foto da Embalagem & Validade (IA)')}
+                </h4>
+                <p className="text-zinc-600 dark:text-zinc-400 mt-0.5">
+                  {t(
+                    'packaging_scan_card_desc',
+                    'Fotografe o rótulo ou código de barras para identificar o produto e a data de validade automaticamente.'
+                  )}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              id="btn-open-packaging-photo-scan-tab"
+              data-testid="btn-open-packaging-photo-scan-tab"
+              onClick={() => {
+                playSfx('tap');
+                stopBarcodeCamera();
+                setIsPackagingPhotoModalOpen(true);
+              }}
+              className="px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 shrink-0 cursor-pointer transition shadow-sm"
+            >
+              <Camera className="w-3.5 h-3.5" />
+              <span>{t('packaging_scan_card_cta', 'Tirar Foto')}</span>
+            </button>
           </div>
 
           {/* Batch Barcode Scanning Mode Toggle Banner */}
@@ -2571,6 +2929,19 @@ export const PantryScanner: React.FC<PantryScannerProps> = ({ profile, onCookRec
               </button>
             </div>
           )}
+
+          {/* Scans Recentes logo abaixo do leitor */}
+          <div className="max-w-2xl mx-auto">
+            <RecentScansList
+              scans={scanHistory}
+              pantryItems={pantryItems}
+              onAdjustQuantity={handleUpdateScanHistoryQuantity}
+              onReAdd={handleReAddHistoryItem}
+              onSyncPantryQuantity={handleSyncRecentScanToPantry}
+              onViewAllHistory={() => setActiveTab('scan-history')}
+              compact={true}
+            />
+          </div>
         </div>
       )}
 
@@ -3635,6 +4006,38 @@ export const PantryScanner: React.FC<PantryScannerProps> = ({ profile, onCookRec
           />
         </div>
       )}
+
+      {/* TAB: EXPIRATION INTELLIGENCE (PREVISÃO POR PADRÃO DE USO & RECEITAS PROATIVAS) */}
+      {activeTab === 'expiration_intelligence' && (
+        <div className="space-y-4">
+          <ExpirationIntelligenceView
+            items={pantryItems}
+            scanHistory={scanHistory}
+            profile={profile}
+            onCookRecipe={onCookRecipe}
+            onConsumeRecipeIngredients={handleMarkAsConsumed}
+            onMarkItemConsumed={handleMarkItemConsumedWithoutWaste}
+            onOpenStorageTips={handleSuggestStorageForItem}
+            onOpenScanTab={() => {
+              setActiveTab('scan');
+              startBarcodeCamera();
+            }}
+            onOpenManualTab={() => setActiveTab('manual')}
+          />
+        </div>
+      )}
+
+      {/* TAB: PROACTIVE SHOPPING (REPOSIÇÃO INTELIGENTE POR CONSUMO HISTÓRICO) */}
+      {activeTab === 'proactive_shopping' && (
+        <div className="space-y-4">
+          <ProactiveShoppingWidget
+            pantryItems={pantryItems}
+            profile={profile}
+            leadDaysThreshold={leadDays}
+            onNavigateToShopping={onNavigateToShopping}
+          />
+        </div>
+      )}
       {/* =================================================================== */}
       {/* MODAL: QUICK ADD BY VOICE COMMAND                                  */}
       {/* =================================================================== */}
@@ -4006,6 +4409,43 @@ export const PantryScanner: React.FC<PantryScannerProps> = ({ profile, onCookRec
           </div>
         </div>
       )}
+
+      {/* Floating Action Button (FAB) - Adição Rápida */}
+      <button
+        type="button"
+        id="fab-quick-add"
+        data-testid="fab-quick-add"
+        onClick={() => {
+          playSfx('pop');
+          vibrate(20);
+          setIsQuickAddModalOpen(true);
+        }}
+        className="fixed bottom-6 right-6 sm:bottom-8 sm:right-8 z-40 px-4 py-3 sm:px-5 sm:py-3.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow-xl shadow-emerald-950/25 border border-emerald-400/30 flex items-center gap-2.5 transition-all duration-200 hover:scale-105 active:scale-95 cursor-pointer group"
+        aria-label="Adição Rápida de Ingredientes"
+        title="Adição Rápida: Cadastre múltiplos ingredientes de uma vez"
+      >
+        <span className="p-1 rounded-xl bg-white/20 group-hover:bg-white/30 transition-colors">
+          <PackagePlus className="w-5 h-5 text-white" />
+        </span>
+        <span className="font-bold text-xs sm:text-sm tracking-wide shadow-xs">
+          Adição Rápida
+        </span>
+      </button>
+
+      {/* Modal de Adição Rápida de Múltiplos Ingredientes */}
+      <QuickMultiAddModal
+        isOpen={isQuickAddModalOpen}
+        onClose={() => setIsQuickAddModalOpen(false)}
+        onAddBatch={handleBatchAddItems}
+      />
+
+      {/* Modal de Foto da Embalagem / Código de Barras com IA */}
+      <PantryPackagingPhotoModal
+        isOpen={isPackagingPhotoModalOpen}
+        onClose={() => setIsPackagingPhotoModalOpen(false)}
+        profile={profile}
+        onAddRecognizedItem={handleAddPackagingPhotoItem}
+      />
     </div>
   );
 };

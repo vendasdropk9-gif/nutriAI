@@ -39,6 +39,12 @@ body {
   transition: background-color 0.3s ease, color 0.3s ease, filter 0.5s ease;
 }
 
+.rest-warm-overlay {
+  background-color: rgba(255, 145, 36, var(--rest-warm-opacity, 0));
+  mix-blend-mode: multiply;
+  transition: background-color 0.6s ease, opacity 0.6s ease;
+}
+
 @keyframes scan {
   0% { top: 0%; }
   50% { top: 100%; }

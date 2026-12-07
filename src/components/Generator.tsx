@@ -14,6 +14,7 @@ import { speak, stopSpeech } from '../lib/speech';
 import { useLocalStorage } from '../hooks/useLocalStorage';
 import { useLanguage } from '../contexts/LanguageContext';
 import { PrintRecipe } from './PrintRecipe';
+import { ExportRecipePdfButton } from './ExportRecipePdfButton';
 import { RewardingCheck } from './RewardingCheck';
 
 interface GeneratorProps {
@@ -805,6 +806,12 @@ export function Generator({ onSaveRecipe, profile, onAwardPoints, onGeneratingCh
               </button>
 
               <PrintRecipe recipe={generatedRecipe} variant="secondary" />
+              <ExportRecipePdfButton
+                recipe={generatedRecipe}
+                variant="secondary"
+                id="btn-generator-export-pdf"
+                testId="generator-export-pdf-btn"
+              />
             </div>
           </div>
 
@@ -956,7 +963,7 @@ export function Generator({ onSaveRecipe, profile, onAwardPoints, onGeneratingCh
             </AnimatePresence>
           </div>
 
-          <RecipeCard recipe={generatedRecipe} />
+          <RecipeCard recipe={generatedRecipe} profile={profile} />
           
           <div className="mt-8 clay-card p-6 flex flex-col items-center justify-center space-y-4">
             <h4 className="font-serif text-xl text-slate-800 dark:text-slate-100">O que achou dessa sugestão?</h4>

@@ -10,8 +10,13 @@ import {
   OperationType,
   handleFirestoreError,
 } from '../lib/firebase';
-import { UserProfile, PantryItem, PurchasePatternItemSummary, TopWastedCategoryItem, WasteAiCategoryReport } from '../types';
+import { UserProfile, PantryItem, PurchasePatternItemSummary, TopWastedCategoryItem, WasteAiCategoryReport, ExpirationIntelligenceItemPrediction } from '../types';
 import { playSfx, vibrate } from '../lib/sensory';
+import {
+  getAutoShoppingLeadDays,
+  getAutoShoppingReplenishEnabled,
+  syncExpiringPredictionsToShoppingList,
+} from '../lib/expirationShoppingBridge';
 
 export const DEFAULT_PANTRY_SPOILAGE_DAYS_THRESHOLD = 3;
 export const PREDICTED_EXPIRATION_PUSH_LEAD_DAYS = 2;
@@ -1701,6 +1706,39 @@ export async function checkPantrySpoilage(
 
     if (unnotifiedPredictedItems.length > 0) {
       markPredictedPushKeysAsNotified(unnotifiedPredictedItems);
+    }
+  }
+
+  // Bridge nearing-expiry items automatically to Shopping List when enabled
+  if (getAutoShoppingReplenishEnabled()) {
+    const shoppingLeadDays = getAutoShoppingLeadDays();
+    const nearingForShopping: ExpirationIntelligenceItemPrediction[] = enrichedItems
+      .filter((item) => item.daysRemaining <= shoppingLeadDays)
+      .map((item) => ({
+        itemId: item.id,
+        itemName: item.name,
+        category: item.category,
+        quantity: item.quantity,
+        storageLocation: item.storageLocation,
+        listedExpirationDate: item.expirationDate,
+        predictedSpoilDate: item.predictedExpirationDate || item.expirationDate,
+        predictedDaysUntilSpoil: item.daysRemaining,
+        listedDaysRemaining: item.daysRemaining,
+        usageVelocityLabel: item.isPredictedExpiration ? 'Estimativa de giro' : 'Prazo da embalagem',
+        usageRatePerWeek: 0.7,
+        spoilageRiskScore: item.daysRemaining <= 2 ? 90 : 70,
+        spoilageRiskLevel: item.daysRemaining <= 2 ? 'crítico' : 'alto',
+        predictionReason: 'Reposição preventiva baseada em proximidade de vencimento.',
+        actionWindowLabel: item.daysRemaining <= 0 ? 'Vencido / Hoje' : `Usar em ${item.daysRemaining}d`,
+      }));
+
+    if (nearingForShopping.length > 0) {
+      await syncExpiringPredictionsToShoppingList(nearingForShopping, {
+        leadDays: shoppingLeadDays,
+        autoOnly: true,
+        userId,
+        emitNotification: false,
+      });
     }
   }
 

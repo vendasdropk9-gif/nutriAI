@@ -3,7 +3,16 @@ import { GoogleGenAI, Type, Schema, Modality } from "@google/genai";
 import * as https from "https";
 import { analyzeShoppingListBudget } from "./priceMonitor";
 import { formatHealthFocusPromptContext } from "./healthFocusEngine";
-import { Recipe, UserProfile, MealPlanDay, EmotionalLog, SmartSwap, DiningOutAnalysis, GoalPrediction, WorkoutSession, Exercise, MasterPlanStrategy, IntakeLog, WorkoutLog, AdaptiveInsight, WeeklyChallenge, BloodPressureLog, BodyMonitorLog, WeeklyWorkoutPlan, WeeklyWorkoutDay, RecipePreparationTips, QuickDish, QuickDishGoal, CulinaryChallenge, CulinaryChallengeRecipe, CulinaryChallengeTip, CulinaryChallengeDailyMission, FoodNutritionComparison, FoodNutrientProfile, CookingAdviceResult, PantryItem, PantryRecipeSuggestion, ContextualRecipeAdvice, MealPlan, SmartShoppingSchedule, ComparativeProgressReport, PurchasePatternItemSummary, NextWeekWasteForecastResult, PantryStorageOptimizationSuggestion } from "../types";
+import { Recipe, UserProfile, MealPlanDay, EmotionalLog, SmartSwap, DiningOutAnalysis, GoalPrediction, WorkoutSession, Exercise, MasterPlanStrategy, IntakeLog, WorkoutLog, AdaptiveInsight, WeeklyChallenge, BloodPressureLog, BodyMonitorLog, WeeklyWorkoutPlan, WeeklyWorkoutDay, RecipePreparationTips, QuickDish, QuickDishGoal, CulinaryChallenge, CulinaryChallengeRecipe, CulinaryChallengeTip, CulinaryChallengeDailyMission, FoodNutritionComparison, FoodNutrientProfile, CookingAdviceResult, PantryItem, PantryRecipeSuggestion, ContextualRecipeAdvice, MealPlan, SmartShoppingSchedule, ComparativeProgressReport, PurchasePatternItemSummary, NextWeekWasteForecastResult, PantryStorageOptimizationSuggestion, ExpirationIntelligenceItemPrediction, ExpirationIntelligenceProactiveRecipe, ExpirationIntelligenceReport } from "../types";
+import { buildWeeklyMealPlanFallback, extractDietaryConstraints, isRecipeAllowedForUser, WEEKLY_DAYS, WeeklyMealPlanResult, WeeklyDaySchedule } from "./weeklyMealPlanner";
+import {
+  PANTRY_PACKAGING_CATEGORIES,
+  PANTRY_CATEGORY_SHELF_LIFE_DAYS,
+  PantryPackagingAnalysisResult,
+  normalizeExpirationDateInput,
+  normalizePantryCategory,
+  inferStorageLocation,
+} from "./pantryPackaging";
 
 // Safe btoa and atob for server environment (Node.js)
 const safeBtoa = (str: string): string => {
@@ -8088,7 +8097,8 @@ export const generateWasteAiCategoryReport = async (
   };
 
   try {
-    const ai = getAiInstance();
+    const ai = getGenAI();
+    if (!ai) return fallback;
     const systemInstruction = `Você é a IA de Desperdício do NutriAI, especialista em engenharia de alimentos, conservação doméstica e economia circular.
 Gere um relatório visual e analítico de alto impacto em Português do Brasil identificando as 5 categorias de alimentos mais desperdiçadas pelo usuário com base no histórico de consumo e descarte.
 Seja preciso, empático, encorajador e forneça estratégias práticas e comprovadas para zerar o desperdício nessas 5 categorias.`;
@@ -8147,6 +8157,524 @@ Perfil do usuário: ${profile?.goals || 'Alimentação saudável e sem desperdí
     return fallback;
   }
 };
+
+export const generateExpirationIntelligenceReport = async (
+  baselinePredictions: ExpirationIntelligenceItemPrediction[] = [],
+  focusItemName?: string,
+  profile?: UserProfile | null
+): Promise<Partial<ExpirationIntelligenceReport> | null> => {
+  if (!baselinePredictions || baselinePredictions.length === 0) {
+    return null;
+  }
+
+  const ai = getGenAI();
+  if (!ai) {
+    return null;
+  }
+
+  const systemInstruction = `Você é o Especialista em Inteligência de Validade do NutriAI.
+Analise os alimentos da despensa do usuário juntamente com seus padrões de uso (velocidade de consumo, histórico de refeições, tempo parado na despensa e histórico de descartes) e gere:
+1. Um insight resumido objetivo em Português do Brasil explicando quais itens correm maior risco de estragar pelo ritmo de uso atual.
+2. Ajustes inteligentes de explicação por item (máximo 8 itens prioritários) reforçando o motivo prático do risco de deterioração.
+3. De 2 a 3 receitas proativas realistas, saborosas e saudáveis que utilizem ESPECIFICAMENTE os ingredientes previstos para estragar antes do consumo, indicando a janela ideal de preparo e economia estimada.
+Respeite rigorosamente restrições e alergias alimentares do perfil do usuário.`;
+
+  const schema: Schema = {
+    type: Type.OBJECT,
+    properties: {
+      usageSummaryInsight: {
+        type: Type.STRING,
+        description: 'Resumo de 1-2 frases explicando o risco de deterioração com base nos padrões de uso.'
+      },
+      itemInsights: {
+        type: Type.ARRAY,
+        items: {
+          type: Type.OBJECT,
+          properties: {
+            itemId: { type: Type.STRING },
+            predictedDaysUntilSpoil: { type: Type.INTEGER },
+            spoilageRiskLevel: { type: Type.STRING, enum: ['crítico', 'alto', 'moderado', 'baixo'] },
+            predictionReason: { type: Type.STRING },
+            usageVelocityLabel: { type: Type.STRING }
+          },
+          required: ['itemId', 'predictedDaysUntilSpoil', 'spoilageRiskLevel', 'predictionReason', 'usageVelocityLabel']
+        }
+      },
+      proactiveRecipes: {
+        type: Type.ARRAY,
+        items: {
+          type: Type.OBJECT,
+          properties: {
+            id: { type: Type.STRING },
+            title: { type: Type.STRING },
+            description: { type: Type.STRING },
+            prepTime: { type: Type.STRING },
+            difficulty: { type: Type.STRING, enum: ['Fácil', 'Médio', 'Difícil'] },
+            targetSpoilingIngredients: { type: Type.ARRAY, items: { type: Type.STRING } },
+            otherPantryIngredientsUsed: { type: Type.ARRAY, items: { type: Type.STRING } },
+            staplesNeeded: { type: Type.ARRAY, items: { type: Type.STRING } },
+            urgencyWindow: { type: Type.STRING },
+            estimatedSavingsReais: { type: Type.NUMBER },
+            calories: { type: Type.INTEGER },
+            protein: { type: Type.INTEGER },
+            carbs: { type: Type.INTEGER },
+            fat: { type: Type.INTEGER },
+            ingredients: { type: Type.ARRAY, items: { type: Type.STRING } },
+            instructions: { type: Type.ARRAY, items: { type: Type.STRING } },
+            chefTip: { type: Type.STRING },
+            zeroWasteScore: { type: Type.INTEGER }
+          },
+          required: [
+            'id', 'title', 'description', 'prepTime', 'difficulty',
+            'targetSpoilingIngredients', 'urgencyWindow', 'estimatedSavingsReais',
+            'calories', 'protein', 'carbs', 'fat', 'ingredients', 'instructions', 'chefTip', 'zeroWasteScore'
+          ]
+        }
+      }
+    },
+    required: ['usageSummaryInsight', 'itemInsights', 'proactiveRecipes']
+  };
+
+  try {
+    const itemsBlock = baselinePredictions
+      .slice(0, 12)
+      .map(
+        (p) =>
+          `- id:${p.itemId} | ${p.itemName} (${p.quantity}) | cat:${p.category} | local:${p.storageLocation} | validadeNominal:${p.listedDaysRemaining}d | prevDeterioracao:${p.predictedDaysUntilSpoil}d | padraoUso:${p.usageVelocityLabel} (taxa ${p.usageRatePerWeek}/sem) | motivoBase:${p.predictionReason}`
+      )
+      .join('\n');
+
+    const focusClause = focusItemName
+      ? `\nFOCO PRIORITÁRIO: Inclua obrigatoriamente receitas usando "${focusItemName}"!`
+      : '';
+
+    const restrictionsClause =
+      profile?.restrictions && profile.restrictions.length > 0
+        ? `\nRestrições alimentares: ${safeJoin(profile.restrictions)}`
+        : '';
+
+    const allergiesClause =
+      profile?.allergies && profile.allergies.length > 0
+        ? `\nAlergias alimentares: ${safeJoin(profile.allergies)}`
+        : '';
+
+    const prompt = `Alimentos monitorados com análise de padrão de uso:\n${itemsBlock}${focusClause}${restrictionsClause}${allergiesClause}\nObjetivo nutricional: ${profile?.goals || 'Alimentação equilibrada sem desperdício'}`;
+
+    const response = await ai.models.generateContent({
+      model: 'gemini-4-hydrogen',
+      contents: prompt,
+      config: {
+        systemInstruction,
+        responseMimeType: 'application/json',
+        responseSchema: schema,
+      },
+    });
+
+    const parsed = JSON.parse(response.text || '{}');
+    if (!parsed || !Array.isArray(parsed.proactiveRecipes)) {
+      return null;
+    }
+
+    const insightMap = new Map<string, any>();
+    (parsed.itemInsights || []).forEach((ins: any) => {
+      if (ins && ins.itemId) insightMap.set(String(ins.itemId), ins);
+    });
+
+    const mergedPredictions: ExpirationIntelligenceItemPrediction[] = baselinePredictions.map((base) => {
+      const override = insightMap.get(base.itemId);
+      if (!override) return base;
+      const clampedDays = Math.max(-15, Math.min(180, Number(override.predictedDaysUntilSpoil ?? base.predictedDaysUntilSpoil)));
+      const spoilDateObj = new Date();
+      spoilDateObj.setHours(0, 0, 0, 0);
+      spoilDateObj.setDate(spoilDateObj.getDate() + clampedDays);
+      return {
+        ...base,
+        predictedDaysUntilSpoil: clampedDays,
+        predictedSpoilDate: spoilDateObj.toISOString().split('T')[0],
+        spoilageRiskLevel:
+          override.spoilageRiskLevel === 'crítico' ||
+          override.spoilageRiskLevel === 'alto' ||
+          override.spoilageRiskLevel === 'moderado' ||
+          override.spoilageRiskLevel === 'baixo'
+            ? override.spoilageRiskLevel
+            : base.spoilageRiskLevel,
+        predictionReason: String(override.predictionReason || base.predictionReason),
+        usageVelocityLabel: String(override.usageVelocityLabel || base.usageVelocityLabel),
+      };
+    });
+
+    const proactiveRecipes: ExpirationIntelligenceProactiveRecipe[] = (parsed.proactiveRecipes || [])
+      .slice(0, 3)
+      .map((rec: any, idx: number) => {
+        const targets = safeArray<string>(rec.targetSpoilingIngredients);
+        return {
+          id: String(rec.id || `exp-intel-ai-${Date.now()}-${idx}`),
+          title: String(rec.title || 'Receita Proativa Anti-Desperdício'),
+          description: String(rec.description || ''),
+          prepTime: String(rec.prepTime || '20 min'),
+          difficulty: (rec.difficulty as any) || 'Fácil',
+          targetSpoilingIngredients: targets,
+          urgentExpiringIngredientsUsed: targets,
+          otherPantryIngredientsUsed: safeArray<string>(rec.otherPantryIngredientsUsed),
+          staplesNeeded: safeArray<string>(rec.staplesNeeded || ['Azeite', 'Sal']),
+          urgencyWindow: String(rec.urgencyWindow || 'Próximos dias'),
+          estimatedSavingsReais: Number(Math.max(3, Number(rec.estimatedSavingsReais) || 12).toFixed(2)),
+          calories: Number(rec.calories) || 320,
+          protein: Number(rec.protein) || 24,
+          carbs: Number(rec.carbs) || 26,
+          fat: Number(rec.fat) || 10,
+          ingredients: safeArray<string>(rec.ingredients),
+          instructions: safeArray<string>(rec.instructions),
+          chefTip: String(rec.chefTip || ''),
+          zeroWasteScore: Math.max(80, Math.min(100, Number(rec.zeroWasteScore) || 95)),
+        };
+      });
+
+    return {
+      generatedAt: new Date().toISOString(),
+      sourceMode: 'ai',
+      usageSummaryInsight: String(parsed.usageSummaryInsight || ''),
+      itemPredictions: mergedPredictions,
+      proactiveRecipes,
+    };
+  } catch (err) {
+    console.warn('[generateExpirationIntelligenceReport] Gemini fallback:', err);
+    return null;
+  }
+};
+
+export const generateWeeklyMealPlan = async (
+  profile: UserProfile | null,
+  availableIngredients: string[] = [],
+  options?: {
+    dietaryOverrides?: string[];
+    goalsOverride?: string;
+    prioritizeAvailable?: boolean;
+  }
+): Promise<WeeklyMealPlanResult> => {
+  const fallback = buildWeeklyMealPlanFallback(profile, availableIngredients, {
+    dietaryOverrides: options?.dietaryOverrides,
+  });
+
+  const ai = getGenAI();
+  if (!ai) return fallback;
+
+  const mergedRestrictions = [
+    ...(profile?.restrictions || []),
+    ...(options?.dietaryOverrides || []),
+  ].filter(Boolean);
+  const allergies = (profile?.allergies || []).filter(Boolean);
+  const goalsText = options?.goalsOverride || profile?.goals || 'Alimentação saudável e equilibrada';
+
+  let macrosPrompt = '';
+  if (profile?.macroTargets && (profile.macroTargets.carbs > 0 || profile.macroTargets.protein > 0 || profile.macroTargets.fat > 0)) {
+    const c = profile.macroTargets.carbs;
+    const p = profile.macroTargets.protein;
+    const f = profile.macroTargets.fat;
+    const kcal = profile.macroTargets.calories || c * 4 + p * 4 + f * 9;
+    macrosPrompt = `Metas diárias de macros: ~${kcal} kcal (${p}g proteína, ${c}g carboidratos, ${f}g gorduras).`;
+  } else if (profile?.masterPlan?.dailyCalories) {
+    macrosPrompt = `Meta calórica diária aproximada: ${profile.masterPlan.dailyCalories} kcal.`;
+  }
+
+  const recipeObjectSchema: Schema = {
+    type: Type.OBJECT,
+    properties: {
+      name: { type: Type.STRING },
+      description: { type: Type.STRING },
+      prepTime: { type: Type.STRING },
+      ingredients: { type: Type.ARRAY, items: { type: Type.STRING } },
+      instructions: { type: Type.ARRAY, items: { type: Type.STRING } },
+      usedAvailableIngredients: { type: Type.ARRAY, items: { type: Type.STRING } },
+      dietaryTags: { type: Type.ARRAY, items: { type: Type.STRING } },
+      nutrition: {
+        type: Type.OBJECT,
+        properties: {
+          calories: { type: Type.NUMBER },
+          protein: { type: Type.NUMBER },
+          carbs: { type: Type.NUMBER },
+          fat: { type: Type.NUMBER },
+          fiber: { type: Type.NUMBER },
+        },
+        required: ['calories', 'protein', 'carbs', 'fat'],
+      },
+    },
+    required: ['name', 'description', 'prepTime', 'ingredients', 'instructions', 'nutrition'],
+  };
+
+  const schema: Schema = {
+    type: Type.OBJECT,
+    properties: {
+      days: {
+        type: Type.ARRAY,
+        items: {
+          type: Type.OBJECT,
+          properties: {
+            day: { type: Type.STRING },
+            breakfast: recipeObjectSchema,
+            lunch: recipeObjectSchema,
+            dinner: recipeObjectSchema,
+            summaryNote: { type: Type.STRING },
+          },
+          required: ['day', 'breakfast', 'lunch', 'dinner'],
+        },
+      },
+      dietaryNotes: { type: Type.ARRAY, items: { type: Type.STRING } },
+      utilizedIngredients: { type: Type.ARRAY, items: { type: Type.STRING } },
+    },
+    required: ['days', 'dietaryNotes', 'utilizedIngredients'],
+  };
+
+  const systemInstruction = `Você é o nutricionista chef do NutriAI.
+Crie um cronograma semanal completo de 7 dias (${WEEKLY_DAYS.join(', ')}) contendo EXATAMENTE 3 refeições saudáveis por dia: breakfast (Café da Manhã), lunch (Almoço) e dinner (Jantar).
+REGRAS INEGOCIÁVEIS:
+1. Todas as receitas devem ser saudáveis, variadas entre os dias (não repita os mesmos pratos diariamente) e usar ingredientes reais com quantidades claras (ex: "150g de peito de frango", "2 ovos", "200g de brócolis") para que possam ser consolidados em lista de compras.
+2. PRIORIZE ao máximo os ingredientes já disponíveis na despensa do usuário para reduzir desperdício e custos.
+3. RESPEITE 100% as restrições alimentares e alergias do usuário — NUNCA inclua alimentos proibidos ou alergênicos.
+4. ${getLanguagePromptDirective(profile?.language)} Responda estritamente no formato JSON especificado.`;
+
+  const prompt = `Gere o cronograma saudável de 7 dias para o usuário:
+- Objetivo: ${goalsText}
+- Restrições alimentares: ${mergedRestrictions.length > 0 ? mergedRestrictions.join(', ') : 'Nenhuma restrição informada'}
+- Alergias rigorosas a evitar: ${allergies.length > 0 ? allergies.join(', ') : 'Nenhuma alergia informada'}
+- ${macrosPrompt || 'Equilíbrio nutricional saudável (fibras, proteínas magras, gorduras boas e vegetais variados)'}
+- Ingredientes disponíveis em casa/despensa: ${availableIngredients.length > 0 ? availableIngredients.join(', ') : 'Sugira ingredientes naturais e acessíveis'}
+${formatHealthFocusPromptContext(profile)}
+
+Garanta 7 objetos em "days" correspondendo a: ${WEEKLY_DAYS.join(', ')}.`;
+
+  try {
+    const response = await ai.models.generateContent({
+      model: 'gemini-4-hydrogen',
+      contents: prompt,
+      config: {
+        systemInstruction,
+        responseMimeType: 'application/json',
+        responseSchema: schema,
+      },
+    });
+
+    const parsed = JSON.parse(response.text || '{}');
+    if (!parsed || !Array.isArray(parsed.days) || parsed.days.length === 0) {
+      return fallback;
+    }
+
+    const constraints = extractDietaryConstraints(profile, options?.dietaryOverrides || []);
+    const mealPlan: MealPlan = {};
+    const days: WeeklyDaySchedule[] = [];
+    const utilizedSet = new Set<string>(safeArray<string>(parsed.utilizedIngredients));
+
+    WEEKLY_DAYS.forEach((expectedDay, idx) => {
+      const rawDay = parsed.days[idx] || parsed.days.find((d: any) => d?.day === expectedDay) || {};
+      const fallbackDay = fallback.days[idx];
+
+      const sanitizeMeal = (rawMeal: any, fbMeal: any, slotName: string) => {
+        if (!rawMeal || !rawMeal.name || !Array.isArray(rawMeal.ingredients) || rawMeal.ingredients.length === 0) {
+          return fbMeal;
+        }
+        const allowed = isRecipeAllowedForUser(
+          { name: String(rawMeal.name), ingredients: safeArray<string>(rawMeal.ingredients) },
+          constraints
+        );
+        if (!allowed) {
+          return fbMeal;
+        }
+        const usedAvail = safeArray<string>(rawMeal.usedAvailableIngredients);
+        usedAvail.forEach((u) => utilizedSet.add(u));
+        return {
+          id: `weekly-ai-${idx + 1}-${slotName}-${Date.now()}`,
+          name: String(rawMeal.name),
+          title: String(rawMeal.name),
+          description: String(rawMeal.description || fbMeal.description),
+          prepTime: String(rawMeal.prepTime || '20 min'),
+          ingredients: safeArray<string>(rawMeal.ingredients),
+          instructions: safeArray<string>(rawMeal.instructions).length > 0 ? safeArray<string>(rawMeal.instructions) : fbMeal.instructions,
+          calories: Number(rawMeal.nutrition?.calories || fbMeal.nutrition.calories),
+          protein: Number(rawMeal.nutrition?.protein || fbMeal.nutrition.protein),
+          carbs: Number(rawMeal.nutrition?.carbs || fbMeal.nutrition.carbs),
+          fat: Number(rawMeal.nutrition?.fat || fbMeal.nutrition.fat),
+          nutrition: {
+            calories: Number(rawMeal.nutrition?.calories || fbMeal.nutrition.calories),
+            protein: Number(rawMeal.nutrition?.protein || fbMeal.nutrition.protein),
+            carbs: Number(rawMeal.nutrition?.carbs || fbMeal.nutrition.carbs),
+            fat: Number(rawMeal.nutrition?.fat || fbMeal.nutrition.fat),
+            fiber: Number(rawMeal.nutrition?.fiber ?? fbMeal.nutrition.fiber ?? 5),
+          },
+          usedAvailableIngredients: usedAvail,
+          dietaryTags: safeArray<string>(rawMeal.dietaryTags),
+          tags: safeArray<string>(rawMeal.dietaryTags),
+        };
+      };
+
+      const breakfast = sanitizeMeal(rawDay.breakfast, fallbackDay.breakfast, 'breakfast');
+      const lunch = sanitizeMeal(rawDay.lunch, fallbackDay.lunch, 'lunch');
+      const dinner = sanitizeMeal(rawDay.dinner, fallbackDay.dinner, 'dinner');
+
+      days.push({
+        day: expectedDay,
+        breakfast,
+        lunch,
+        dinner,
+        summaryNote: rawDay.summaryNote || fallbackDay.summaryNote,
+      });
+
+      mealPlan[expectedDay] = {
+        date: expectedDay,
+        meals: {
+          breakfast,
+          lunch,
+          dinner,
+        },
+      };
+    });
+
+    return {
+      generatedAt: new Date().toISOString(),
+      sourceMode: 'ai',
+      days,
+      dietaryNotes:
+        safeArray<string>(parsed.dietaryNotes).length > 0
+          ? safeArray<string>(parsed.dietaryNotes)
+          : fallback.dietaryNotes,
+      utilizedIngredients: Array.from(utilizedSet),
+      mealPlan,
+    };
+  } catch (err) {
+    console.warn('[generateWeeklyMealPlan] Fallback acionado:', err);
+    return fallback;
+  }
+};
+
+export type { PantryPackagingAnalysisResult };
+
+export const analyzePantryPackagingPhoto = async (
+  base64Image: string,
+  mimeType: string = 'image/jpeg',
+  profile?: UserProfile | null
+): Promise<PantryPackagingAnalysisResult> => {
+  const ai = getGenAI();
+  if (!ai) {
+    throw new Error('API_KEY_UNAVAILABLE');
+  }
+
+  const { cleanBase64, activeMime } = cleanImageInput(base64Image, mimeType || 'image/jpeg');
+  if (!cleanBase64) {
+    throw new Error('EMPTY_IMAGE');
+  }
+
+  const todayIso = new Date().toISOString().split('T')[0];
+
+  const schema: Schema = {
+    type: Type.OBJECT,
+    properties: {
+      identified: { type: Type.BOOLEAN },
+      name: { type: Type.STRING },
+      brand: { type: Type.STRING },
+      barcode: { type: Type.STRING },
+      quantity: { type: Type.STRING },
+      category: {
+        type: Type.STRING,
+        enum: [...PANTRY_PACKAGING_CATEGORIES],
+      },
+      storageLocation: {
+        type: Type.STRING,
+        enum: ['despensa', 'geladeira', 'freezer'],
+      },
+      expirationDate: { type: Type.STRING },
+      estimatedShelfLifeDays: { type: Type.INTEGER },
+      expirationSource: {
+        type: Type.STRING,
+        enum: ['printed', 'estimated'],
+      },
+      confidenceNote: { type: Type.STRING },
+    },
+    required: [
+      'identified',
+      'name',
+      'brand',
+      'barcode',
+      'quantity',
+      'category',
+      'storageLocation',
+      'expirationDate',
+      'estimatedShelfLifeDays',
+      'expirationSource',
+      'confidenceNote',
+    ],
+  };
+
+  const prompt = `Analise esta foto de uma embalagem de alimento, rótulo nutricional, data de validade impressa ou código de barras.
+Data de referência hoje: ${todayIso}.
+
+TAREFAS DE VISÃO COMPUTACIONAL:
+1. Identifique o nome claro do alimento/ingrediente em 'name' (em português natural, ex: "Leite Integral UHT", "Iogurte Natural", "Arroz Integral").
+2. Identifique a marca em 'brand' se visível (ou "" se não houver).
+3. Se houver um código de barras visível na imagem (EAN-13, EAN-8, UPC), transcreva todos os dígitos numéricos em 'barcode' (apenas números, ou "" se não houver).
+4. Identifique a quantidade/peso líquido impresso (ex: "1L", "500g", "12 unidades") em 'quantity' (ou "1 unidade" se não visível).
+5. Classifique estritamente em uma destas categorias: ${PANTRY_PACKAGING_CATEGORIES.join(', ')}.
+6. Indique o local ideal de armazenamento: "despensa", "geladeira" ou "freezer".
+7. Procure com atenção qualquer data de validade impressa na embalagem (ex: "VAL", "VENC", "VALIDADE", "EXP", "BEST BEFORE", "CONSUMIR ATÉ").
+   - Se encontrar uma data de validade visível, converta-a para YYYY-MM-DD em 'expirationDate' e defina 'expirationSource' como "printed".
+   - Se NÃO houver data impressa legível na foto, deixe 'expirationDate' como "" e informe em 'estimatedShelfLifeDays' a validade média segura em dias a partir de hoje, definindo 'expirationSource' como "estimated".
+8. Em 'confidenceNote', escreva 1 frase objetiva explicando o que foi detectado na imagem (ex: "Embalagem identificada com validade impressa lida diretamente do rótulo.").
+9. Se não for possível reconhecer nenhum alimento/embalagem/código na foto, defina 'identified' como false.
+10. ${getLanguagePromptDirective(profile?.language)} Responda APENAS em JSON válido.`;
+
+  const response = await ai.models.generateContent({
+    model: 'gemini-4-hydrogen',
+    contents: [
+      {
+        inlineData: {
+          data: cleanBase64,
+          mimeType: activeMime,
+        },
+      },
+      prompt,
+    ],
+    config: {
+      responseMimeType: 'application/json',
+      responseSchema: schema,
+    },
+  });
+
+  const text = response.text;
+  if (!text) {
+    throw new Error('EMPTY_MODEL_RESPONSE');
+  }
+
+  const parsed = JSON.parse(text);
+  const normalizedCategory = normalizePantryCategory(parsed.category, parsed.name);
+  const shelfLifeDays =
+    Number.isFinite(Number(parsed.estimatedShelfLifeDays)) && Number(parsed.estimatedShelfLifeDays) > 0
+      ? Math.round(Number(parsed.estimatedShelfLifeDays))
+      : PANTRY_CATEGORY_SHELF_LIFE_DAYS[normalizedCategory] || 10;
+
+  const { expirationDate, expirationSource } = normalizeExpirationDateInput(
+    parsed.expirationDate,
+    shelfLifeDays
+  );
+
+  return {
+    identified: Boolean(parsed.identified),
+    name: String(parsed.name || '').trim() || 'Produto da Embalagem',
+    brand: String(parsed.brand || '').trim(),
+    barcode: String(parsed.barcode || '').replace(/\D/g, ''),
+    quantity: String(parsed.quantity || '').trim() || '1 unidade',
+    category: normalizedCategory,
+    storageLocation: inferStorageLocation(normalizedCategory, parsed.storageLocation),
+    expirationDate,
+    estimatedShelfLifeDays: shelfLifeDays,
+    expirationSource: parsed.expirationSource === 'printed' && expirationSource === 'printed' ? 'printed' : expirationSource,
+    confidenceNote:
+      String(parsed.confidenceNote || '').trim() ||
+      (expirationSource === 'printed'
+        ? 'Item identificado com data de validade lida diretamente da embalagem.'
+        : 'Item identificado com validade média estimada pela categoria.'),
+  };
+};
+
+
+
 
 
 

@@ -9,6 +9,7 @@ import { RecipeCard } from './RecipeCard';
 import { playSfx, vibrate } from '../lib/sensory';
 import { useTranslation } from '../contexts/LanguageContext';
 import { printRecipe } from '../lib/recipePrinter';
+import { exportRecipeToPdf } from '../lib/recipePdfExporter';
 
 interface SavedRecipesSwipeListProps {
   profile: UserProfile | null;
@@ -289,7 +290,7 @@ export function SavedRecipesSwipeList({ profile, onSaveProfile }: SavedRecipesSw
                 playSfx('tap');
                 vibrate(15);
                 if (savedRecipes.length > 0) {
-                  printRecipe(savedRecipes[0]);
+                  void exportRecipeToPdf(savedRecipes[0]);
                 }
               }}
               className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-md shadow-emerald-600/20 transition-all flex items-center gap-1.5 cursor-pointer"
@@ -414,7 +415,7 @@ export function SavedRecipesSwipeList({ profile, onSaveProfile }: SavedRecipesSw
                 onClick={() => {
                   playSfx('tap');
                   vibrate(12);
-                  if (selectedRecipe) printRecipe(selectedRecipe);
+                  if (selectedRecipe) void exportRecipeToPdf(selectedRecipe);
                 }}
                 className="px-3.5 py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white backdrop-blur-md shadow-lg border border-white/20 font-bold text-xs flex items-center gap-1.5 transition-transform active:scale-95 cursor-pointer"
                 title="Exportar Receita para PDF"

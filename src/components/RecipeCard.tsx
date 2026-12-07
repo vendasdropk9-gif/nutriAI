@@ -1,12 +1,14 @@
 import { safeGet, safeSet, safeRemove } from "../lib/storage";
 import React, { useState, useEffect, useRef } from 'react';
 import { useLanguage, useTranslation } from '../contexts/LanguageContext';
-import { Recipe, RecipePreparationTips } from '../types';
+import { Recipe, RecipePreparationTips, UserProfile } from '../types';
 import { RecipeStepTimer } from './RecipeStepTimer';
 import { Clock, Flame, Zap, Info, ChevronDown, ChevronUp, LeafyGreen, Activity, Volume2, VolumeX, Square, Star, MessageSquare, Send, Sparkles, Mic, MicOff, HelpCircle, Check, X, ChevronLeft, ChevronRight, Beef, Wheat, Droplet, ChefHat, Utensils, Calendar, Trash2, Bell, Share2, Copy, Download, ExternalLink, BookOpen, Eye, CheckCircle2, ArrowUp, RotateCcw, ZoomIn, ZoomOut, CheckSquare, WifiOff, Printer, Video, Bookmark, Loader2, Link2, Headphones, Play, Pause, Sliders } from 'lucide-react';
 import { isRecipeSavedOffline, toggleRecipeOffline, saveRecipeOffline, getOfflineRecipes } from '../lib/offlineRecipes';
 import { printRecipe } from '../lib/recipePrinter';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts';
+import { RecipeNutritionBreakdown } from './RecipeNutritionBreakdown';
+import { RecipePlatePortionGuide } from './RecipePlatePortionGuide';
 import { speak, stopSpeech, speakWithWebSpeech } from '../lib/speech';
 import { playSfx, vibrate, vibrateVoiceCommandConfirmation } from '../lib/sensory';
 import { collection, query, where, getDocs, setDoc, doc, serverTimestamp } from '../lib/firebase';
@@ -18,6 +20,7 @@ import { prefetchRecipeImages } from '../lib/recipeImagePrefetcher';
 import { FoodPhotoSalesFeedback } from './FoodPhotoSalesFeedback';
 import { PrintPreviewModal } from './PrintPreviewModal';
 import { PrintRecipe } from './PrintRecipe';
+import { ExportRecipePdfButton } from './ExportRecipePdfButton';
 import { OfflineRecipesModal } from './OfflineRecipesModal';
 import { ContextualRecipeAssistantModal } from './ContextualRecipeAssistantModal';
 import { RecipeCollectionsModal } from './RecipeCollectionsModal';
@@ -112,9 +115,10 @@ const stepItemVariants: Variants = {
 
 interface RecipeCardProps {
   recipe: Recipe;
+  profile?: UserProfile | null;
 }
 
-export function RecipeCard({ recipe }: RecipeCardProps) {
+export function RecipeCard({ recipe, profile }: RecipeCardProps) {
   const { language } = useLanguage();
   const { t } = useTranslation();
   const [isNutritionExpanded, setIsNutritionExpanded] = useState(false);
@@ -2068,6 +2072,16 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
               servingsMultiplier={multiplier}
             />
 
+            {/* Export to PDF Button in Reading Mode */}
+            <ExportRecipePdfButton
+              recipe={recipe}
+              variant="custom"
+              className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${activeContrast.buttonSecondary}`}
+              id={`btn-export-pdf-reading-${recipe.id}`}
+              testId="recipe-reading-export-pdf-btn"
+              servingsMultiplier={multiplier}
+            />
+
             {/* Hands-Free Button in Reading Mode */}
             <button
               type="button"
@@ -2939,6 +2953,15 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
               recipe={recipe}
               servingsMultiplier={multiplier}
               id={`btn-print-recipe-${recipe.id}`}
+            />
+          )}
+
+          {!isSchedulingOpen && (
+            <ExportRecipePdfButton
+              recipe={recipe}
+              servingsMultiplier={multiplier}
+              id={`btn-export-pdf-recipe-${recipe.id}`}
+              testId="recipe-export-pdf-btn"
             />
           )}
 
@@ -3892,7 +3915,22 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
             </div>
           )}
 
-          <div className="mt-8 border-t border-white/40 dark:border-slate-700/50 pt-6">
+          <RecipeNutritionBreakdown
+            nutrition={nutrition}
+            mealName={recipe.name}
+            testIdPrefix="recipe-card"
+            className="mt-8"
+          />
+
+          <RecipePlatePortionGuide
+            profile={profile}
+            nutrition={nutrition}
+            mealName={recipe.name}
+            testIdPrefix="recipe-card"
+            className="mt-6"
+          />
+
+          <div className="mt-6 border-t border-white/40 dark:border-slate-700/50 pt-6">
             <button
               onClick={() => setIsNutritionExpanded(!isNutritionExpanded)}
               className="flex items-center gap-2 text-slate-500 hover:text-emerald-600 dark:text-slate-400 dark:hover:text-emerald-400 font-medium text-sm uppercase tracking-wide transition-colors"
@@ -4746,6 +4784,15 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                         className="py-3 px-4 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-2xl font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-2 border border-slate-700 active:scale-95 cursor-pointer"
                         title="Imprimir receita em folha limpa para cozinhar"
                         label="Imprimir"
+                        servingsMultiplier={multiplier}
+                      />
+
+                      <ExportRecipePdfButton
+                        recipe={recipe}
+                        variant="custom"
+                        className="py-3 px-4 bg-slate-800 hover:bg-slate-700 text-teal-300 rounded-2xl font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-2 border border-slate-700 active:scale-95 cursor-pointer"
+                        id={`btn-modal-export-pdf-${recipe.id}`}
+                        testId="recipe-modal-export-pdf-btn"
                         servingsMultiplier={multiplier}
                       />
 

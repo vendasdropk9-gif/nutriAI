@@ -9,6 +9,7 @@ import {
   printRecipe 
 } from '../lib/recipePrinter';
 import { playSfx, vibrate } from '../lib/sensory';
+import { ExportRecipePdfButton } from './ExportRecipePdfButton';
 
 interface PrintPreviewModalProps {
   isOpen: boolean;
@@ -361,6 +362,22 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({ isOpen, on
             >
               Cancelar
             </button>
+            <ExportRecipePdfButton
+              recipe={recipe}
+              variant="secondary"
+              servingsMultiplier={servingsMultiplier}
+              pdfOptions={{
+                showPhoto,
+                showNutrition,
+                showChefTip,
+                showIngredients,
+                showInstructions,
+                category: recipe.category,
+                chefTip: recipe.chefTips,
+              }}
+              testId="preview-export-pdf-btn"
+              className="flex-1 sm:flex-initial py-2.5"
+            />
             <button 
               onClick={handlePrint} 
               disabled={isPrintingNow}

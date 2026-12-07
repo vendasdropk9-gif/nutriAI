@@ -178,10 +178,14 @@ export const useSolarCircadianNotification = (
       );
 
       if (profileRef.current?.circadianNotificationConfig?.intensityAdjustmentEnabled !== false) {
-        document.documentElement.style.setProperty('--app-brightness', '1.1');
-        setTimeout(() => {
-          document.documentElement.style.setProperty('--app-brightness', '1.0');
-        }, 5000);
+        if (document.documentElement.dataset.restMode !== 'active') {
+          document.documentElement.style.setProperty('--app-brightness', '1.1');
+          setTimeout(() => {
+            if (document.documentElement.dataset.restMode !== 'active') {
+              document.documentElement.style.setProperty('--app-brightness', '1.0');
+            }
+          }, 5000);
+        }
       }
     };
 

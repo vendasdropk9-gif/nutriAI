@@ -5,7 +5,9 @@ import { LanguageSwitcher } from './LanguageSwitcher';
 import { HealthIntegrationSettings } from './HealthIntegrationSettings';
 import { AvatarGallery } from './AvatarGallery';
 import { getAvatarById, AvatarCatalogItem } from '../data/avatarCatalog';
-import { UserProfile, MacroPreset } from '../types';
+import { UserProfile, MacroPreset, RestModeConfig } from '../types';
+import { RestModeSettingsCard } from './RestModeSettingsCard';
+import { resolveRestModeConfig } from '../lib/restModeScheduler';
 import { 
   Check, LogOut, Cloud, Bell, BellOff, Fingerprint, ScanFace, 
   ShieldCheck, Trash2, Sparkles, Volume2, Camera, Upload, 
@@ -284,6 +286,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
   const [backupDestination, setBackupDestination] = useState<string>(profile?.backupDestination || '');
   const [sleepGoalHours, setSleepGoalHours] = useState<number>(profile?.sleepGoalHours || 8);
   const [sleepReminderEnabled, setSleepReminderEnabled] = useState<boolean>(!!profile?.sleepReminderEnabled);
+  const [restModeConfig, setRestModeConfig] = useState<RestModeConfig>(() => resolveRestModeConfig(profile));
 
   useEffect(() => {
     if (profile?.role) {
@@ -1320,6 +1323,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
       },
       sleepGoalHours: sleepGoalHours,
       sleepReminderEnabled: sleepReminderEnabled,
+      restModeConfig: restModeConfig,
     };
     
     onSaveProfile(processedProfile);
@@ -3601,6 +3605,16 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                 </button>
               </div>
             </div>
+
+            <RestModeSettingsCard
+              profile={profile ? { ...profile, restModeConfig } : null}
+              onUpdateConfig={(nextRestConfig) => {
+                setRestModeConfig(nextRestConfig);
+                if (profile) {
+                  onSaveProfile({ ...profile, restModeConfig: nextRestConfig });
+                }
+              }}
+            />
           </div>
 
           {/* Accessibility & High Contrast Card */}
@@ -3631,13 +3645,31 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                     if (profile) {
                       onSaveProfile({ ...profile, themePreference: newTheme });
                     }
+                    if (newTheme === 'dark') {
+                      safeSet('nutri-dark-mode', 'true');
+                      safeSet('nutri-dark-mode-manual', 'true');
+                      safeSet('nutri-theme-preference', 'dark');
+                      document.documentElement.classList.add('dark');
+                      showInAppToast('Modo Escuro Ativado', 'Tema escuro forçado com sucesso.', 'check');
+                    } else if (newTheme === 'light') {
+                      safeSet('nutri-dark-mode', 'false');
+                      safeSet('nutri-dark-mode-manual', 'true');
+                      safeSet('nutri-theme-preference', 'light');
+                      document.documentElement.classList.remove('dark');
+                      showInAppToast('Modo Claro Ativado', 'Tema claro forçado com sucesso.', 'check');
+                    } else {
+                      safeRemove('nutri-dark-mode-manual');
+                      safeSet('nutri-theme-preference', 'auto');
+                      showInAppToast('Tema Automático', 'Modo automático baseado no sol reativado.', 'bell');
+                    }
                     playSfx('tap');
+                    vibrate(15);
                   }}
                   className="px-4 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer outline-none focus:ring-2 focus:ring-emerald-500"
                 >
                   <option value="auto">Automático (Baseado no Sol)</option>
-                  <option value="light">Claro</option>
-                  <option value="dark">Escuro</option>
+                  <option value="light">Claro (Forçado)</option>
+                  <option value="dark">Escuro (Forçado)</option>
                 </select>
               </div>
 
