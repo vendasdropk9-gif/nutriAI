@@ -157,6 +157,24 @@ body {
   height: 0 !important;
 }
 
+.nav-thin-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(16, 185, 129, 0.45) transparent;
+}
+.nav-thin-scrollbar::-webkit-scrollbar {
+  height: 3px;
+}
+.nav-thin-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.nav-thin-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(16, 185, 129, 0.45);
+  border-radius: 9999px;
+}
+.nav-thin-scrollbar:hover::-webkit-scrollbar-thumb {
+  background: rgba(16, 185, 129, 0.8);
+}
+
 /* Luxury Card & Button Utilities */
 @utility card-premium {
   background: #FFFFFF;

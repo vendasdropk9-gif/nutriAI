@@ -1,10 +1,10 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   CalendarDays, ChefHat, Camera, Dumbbell, ImageIcon, Trophy, Grid, X, 
   Utensils, ShoppingBasket, User, GlassWater, Barcode, Brain, RefreshCw, 
   TrendingUp, Store, Crown, Map as MapIcon, Zap, Activity, Building2, Heart, BookOpen, Leaf,
-  ShieldAlert, Scale, Apple, Sprout, Package, Database, Sparkles
+  ShieldAlert, Scale, Apple, Sprout, Sparkles, Package, ChevronLeft, ChevronRight
 } from 'lucide-react';
 import { playSfx, vibrate } from '../lib/sensory';
 
@@ -69,6 +69,140 @@ const ALL_MODULES_LIST = [
 
 export function DraggableNav({ activeTab, onTabChange, onOpenMore }: DraggableNavProps) {
   const [showMoreModal, setShowMoreModal] = useState(false);
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(false);
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const dragStateRef = useRef<{ isDown: boolean; startX: number; scrollLeft: number; didDrag: boolean }>({
+    isDown: false,
+    startX: 0,
+    scrollLeft: 0,
+    didDrag: false,
+  });
+
+  const updateScrollIndicators = useCallback(() => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    const { scrollLeft, scrollWidth, clientWidth } = el;
+    const maxScroll = Math.max(0, scrollWidth - clientWidth);
+    setCanScrollLeft(scrollLeft > 4);
+    setCanScrollRight(maxScroll - scrollLeft > 4);
+  }, []);
+
+  // Observe container resize & initial mount to reflect horizontal overflow accurately
+  useEffect(() => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+
+    updateScrollIndicators();
+    const rafId = typeof requestAnimationFrame === 'function'
+      ? requestAnimationFrame(updateScrollIndicators)
+      : 0;
+
+    let resizeObserver: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      resizeObserver = new ResizeObserver(() => {
+        updateScrollIndicators();
+      });
+      resizeObserver.observe(el);
+      if (el.firstElementChild) {
+        resizeObserver.observe(el.firstElementChild);
+      }
+    }
+
+    window.addEventListener('resize', updateScrollIndicators);
+    return () => {
+      if (rafId && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(rafId);
+      }
+      if (resizeObserver) {
+        resizeObserver.disconnect();
+      }
+      window.removeEventListener('resize', updateScrollIndicators);
+    };
+  }, [updateScrollIndicators]);
+
+  // Support mouse-wheel vertical delta to scroll horizontally when overflowing
+  useEffect(() => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+
+    const handleWheel = (e: WheelEvent) => {
+      if (el.scrollWidth <= el.clientWidth + 1) return;
+      const delta = Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+      if (delta === 0) return;
+
+      const atLeft = el.scrollLeft <= 0 && delta < 0;
+      const atRight = el.scrollLeft >= el.scrollWidth - el.clientWidth - 1 && delta > 0;
+      if (!atLeft && !atRight) {
+        e.preventDefault();
+        el.scrollLeft += delta;
+        updateScrollIndicators();
+      }
+    };
+
+    el.addEventListener('wheel', handleWheel, { passive: false });
+    return () => el.removeEventListener('wheel', handleWheel);
+  }, [updateScrollIndicators]);
+
+  // Automatically scroll active tab into view when activeTab changes
+  useEffect(() => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    const activeBtn = Array.from(el.querySelectorAll<HTMLElement>('[data-id]')).find(
+      (node) => node.dataset.id === activeTab
+    );
+    if (activeBtn && typeof activeBtn.scrollIntoView === 'function') {
+      activeBtn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+      const timer = setTimeout(updateScrollIndicators, 320);
+      return () => clearTimeout(timer);
+    }
+  }, [activeTab, updateScrollIndicators]);
+
+  const scrollByDirection = (direction: 'left' | 'right') => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    const step = Math.max(160, Math.round(el.clientWidth * 0.55));
+    const delta = direction === 'left' ? -step : step;
+    if (typeof el.scrollBy === 'function') {
+      el.scrollBy({ left: delta, behavior: 'smooth' });
+    } else {
+      el.scrollLeft += delta;
+    }
+    playSfx('tap');
+    setTimeout(updateScrollIndicators, 280);
+  };
+
+  const handleMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+    const el = scrollContainerRef.current;
+    if (!el || e.button !== 0) return;
+    dragStateRef.current = {
+      isDown: true,
+      startX: e.pageX,
+      scrollLeft: el.scrollLeft,
+      didDrag: false,
+    };
+  };
+
+  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    const state = dragStateRef.current;
+    const el = scrollContainerRef.current;
+    if (!state.isDown || !el) return;
+    const dx = e.pageX - state.startX;
+    if (Math.abs(dx) > 5) {
+      state.didDrag = true;
+    }
+    if (state.didDrag) {
+      el.scrollLeft = state.scrollLeft - dx;
+      updateScrollIndicators();
+    }
+  };
+
+  const handleMouseUpOrLeave = () => {
+    dragStateRef.current.isDown = false;
+    setTimeout(() => {
+      dragStateRef.current.didDrag = false;
+    }, 0);
+  };
 
   const handleMoreClick = () => {
     playSfx('tap');
@@ -88,50 +222,102 @@ export function DraggableNav({ activeTab, onTabChange, onOpenMore }: DraggableNa
       <nav
         id="main-draggable-nav"
         aria-label="Barra de Navegação Principal"
-        className="w-full relative h-14 md:h-16 flex items-center justify-center bg-white/90 dark:bg-[#0E1520]/95 backdrop-blur-xl border-b border-slate-200/70 dark:border-[#1E293B] shadow-sm shrink-0 transition-all duration-300 overflow-hidden select-none"
+        className="w-full relative h-14 md:h-16 flex items-center bg-white/90 dark:bg-[#0E1520]/95 backdrop-blur-xl border-b border-slate-200/70 dark:border-[#1E293B] shadow-sm shrink-0 transition-all duration-300 overflow-hidden select-none"
       >
-        <div
-          className="relative flex items-center justify-center gap-2 sm:gap-3 h-full px-4 overflow-x-auto overflow-y-hidden scrollbar-none no-scrollbar w-full max-w-5xl mx-auto"
-        >
-          {PRIMARY_NAV_ITEMS.map((item) => {
-            const isMore = item.id === 'more_drawer';
-            const isActive = !isMore && activeTab === item.id;
-
-            return (
-              <motion.button
-                key={item.id}
-                data-id={item.id}
-                id={`nav-item-${item.id}`}
-                onClick={() => {
-                  if (isMore) {
-                    handleMoreClick();
-                  } else {
-                    onTabChange(item.id);
-                    playSfx('tap');
-                    vibrate(12);
-                  }
-                }}
-                whileHover={{ scale: 1.04 }}
-                whileTap={{ scale: 0.95 }}
-                className={`
-                  group flex items-center justify-center gap-2 px-3.5 sm:px-5 py-2 rounded-full text-xs sm:text-sm font-semibold transition-all duration-300 whitespace-nowrap shrink-0 cursor-pointer select-none text-center
-                  ${isActive
-                    ? 'bg-gradient-to-r from-emerald-500 via-teal-500 to-emerald-600 text-white font-bold shadow-md ring-1 ring-emerald-300/40 scale-[1.02]'
-                    : isMore
-                      ? 'bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 font-bold'
-                      : 'bg-slate-100/80 dark:bg-slate-900/60 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/80 dark:hover:bg-[#1E293B] border border-slate-200/60 dark:border-slate-800/80'
-                  }
-                `}
+        <div className="relative w-full max-w-5xl mx-auto h-full flex items-center">
+          {/* Left Fade Gradient + Subtle Scroll Arrow */}
+          {canScrollLeft && (
+            <>
+              <div
+                aria-hidden="true"
+                data-testid="nav-fade-left"
+                className="pointer-events-none absolute left-0 top-0 bottom-0 w-10 sm:w-12 bg-gradient-to-r from-white via-white/90 to-transparent dark:from-[#0E1520] dark:via-[#0E1520]/90 dark:to-transparent z-10"
+              />
+              <button
+                type="button"
+                aria-label="Rolar navegação para a esquerda"
+                onClick={() => scrollByDirection('left')}
+                className="absolute left-1 z-20 w-7 h-7 rounded-full flex items-center justify-center bg-white/95 dark:bg-slate-800/95 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 shadow-sm hover:text-emerald-600 dark:hover:text-emerald-400 active:scale-90 transition cursor-pointer"
               >
-                <span className={`inline-flex items-center justify-center transition-all duration-300 group-hover:scale-110 ${
-                  isActive || isMore ? 'text-current scale-110' : 'text-slate-500 dark:text-slate-400 group-hover:text-emerald-600 dark:group-hover:text-emerald-400'
-                }`}>
-                  {item.icon}
-                </span>
-                <span className="tracking-wide">{item.label}</span>
-              </motion.button>
-            );
-          })}
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+            </>
+          )}
+
+          {/* Horizontal Scrollable Container (starts at scrollLeft=0 without flex clipping) */}
+          <div
+            ref={scrollContainerRef}
+            data-testid="nav-scroll-container"
+            onScroll={updateScrollIndicators}
+            onMouseDown={handleMouseDown}
+            onMouseMove={handleMouseMove}
+            onMouseUp={handleMouseUpOrLeave}
+            onMouseLeave={handleMouseUpOrLeave}
+            className="w-full h-full overflow-x-auto overflow-y-hidden flex items-center touch-pan-x scroll-smooth nav-thin-scrollbar cursor-grab active:cursor-grabbing"
+          >
+            <div className="flex items-center justify-center gap-2 sm:gap-3 w-max min-w-full px-4 sm:px-5 mx-auto">
+              {PRIMARY_NAV_ITEMS.map((item) => {
+                const isMore = item.id === 'more_drawer';
+                const isActive = !isMore && activeTab === item.id;
+
+                return (
+                  <motion.button
+                    key={item.id}
+                    type="button"
+                    data-id={item.id}
+                    id={`nav-item-${item.id}`}
+                    onClick={() => {
+                      if (dragStateRef.current.didDrag) return;
+                      if (isMore) {
+                        handleMoreClick();
+                      } else {
+                        onTabChange(item.id);
+                        playSfx('tap');
+                        vibrate(12);
+                      }
+                    }}
+                    whileHover={{ scale: 1.04 }}
+                    whileTap={{ scale: 0.95 }}
+                    className={`
+                      group flex items-center justify-center gap-2 px-3.5 sm:px-5 py-2 rounded-full text-xs sm:text-sm font-semibold transition-all duration-300 whitespace-nowrap shrink-0 cursor-pointer select-none text-center
+                      ${isActive
+                        ? 'bg-gradient-to-r from-emerald-500 via-teal-500 to-emerald-600 text-white font-bold shadow-md ring-1 ring-emerald-300/40 scale-[1.02]'
+                        : isMore
+                          ? 'bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 font-bold'
+                          : 'bg-slate-100/80 dark:bg-slate-900/60 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/80 dark:hover:bg-[#1E293B] border border-slate-200/60 dark:border-slate-800/80'
+                      }
+                    `}
+                  >
+                    <span className={`inline-flex items-center justify-center transition-all duration-300 group-hover:scale-110 ${
+                      isActive || isMore ? 'text-current scale-110' : 'text-slate-500 dark:text-slate-400 group-hover:text-emerald-600 dark:group-hover:text-emerald-400'
+                    }`}>
+                      {item.icon}
+                    </span>
+                    <span className="tracking-wide">{item.label}</span>
+                  </motion.button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Right Fade Gradient + Subtle Scroll Arrow */}
+          {canScrollRight && (
+            <>
+              <div
+                aria-hidden="true"
+                data-testid="nav-fade-right"
+                className="pointer-events-none absolute right-0 top-0 bottom-0 w-10 sm:w-12 bg-gradient-to-l from-white via-white/90 to-transparent dark:from-[#0E1520] dark:via-[#0E1520]/90 dark:to-transparent z-10"
+              />
+              <button
+                type="button"
+                aria-label="Rolar navegação para a direita"
+                onClick={() => scrollByDirection('right')}
+                className="absolute right-1 z-20 w-7 h-7 rounded-full flex items-center justify-center bg-white/95 dark:bg-slate-800/95 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 shadow-sm hover:text-emerald-600 dark:hover:text-emerald-400 active:scale-90 transition cursor-pointer"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </>
+          )}
         </div>
       </nav>
 
