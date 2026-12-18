@@ -1150,9 +1150,9 @@ function SceneLighting({
 }
 
 export function Profile3DAvatar({
-  points = 1250,
-  streak = 7,
-  level = 4,
+  points = 0,
+  streak = 0,
+  level = 1,
   avatarId = 'cyberfit-biomechanic',
   userSkinTone,
   onAwardPoints,
@@ -1207,6 +1207,8 @@ export function Profile3DAvatar({
   useEffect(() => {
     if (points > localPoints) {
       triggerCelebration(`+${points - localPoints} Pontos!`);
+      setLocalPoints(points);
+    } else if (points !== localPoints) {
       setLocalPoints(points);
     }
   }, [points]);

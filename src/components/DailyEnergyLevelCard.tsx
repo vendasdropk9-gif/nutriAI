@@ -39,9 +39,24 @@ export function DailyEnergyLevelCard({ profile, onUpdateProfile, onNavigate }: D
     return logs.filter(l => l.date?.startsWith(todayStr));
   }, [profile?.bodyMonitorLogs, todayStr]);
 
-  // Calculate Daily Energy Score (0 to 100) and Level (Alta ⚡, Moderada 🟡, Baixa 🌙)
+  // Calculate Daily Energy Score (0 to 100) and Level (0 / Sem registros when empty)
   const energyMetrics = useMemo(() => {
-    let score = 75; // Default healthy baseline score
+    const hasLogs = todayEmotionalLogs.length > 0 || todayBodyLogs.length > 0;
+    if (!hasLogs) {
+      return {
+        hasLogs: false,
+        score: 0,
+        levelLabel: 'Sem registros',
+        colorClass: 'from-slate-500 to-slate-600',
+        textClass: 'text-slate-400',
+        borderClass: 'border-slate-500/30',
+        bgBadge: 'bg-slate-500/15 text-slate-300',
+        icon: <Battery className="w-5 h-5 text-slate-400" />,
+        desc: 'Nenhum registro de energia hoje ainda. Faça um check-in abaixo para acompanhar seu ritmo diário.'
+      };
+    }
+
+    let score = 0;
 
     if (todayEmotionalLogs.length > 0) {
       let logScoreSum = 0;
@@ -65,7 +80,9 @@ export function DailyEnergyLevelCard({ profile, onUpdateProfile, onNavigate }: D
       const lastBody = todayBodyLogs[todayBodyLogs.length - 1];
       if (lastBody.fatigueLevel !== undefined) {
         const bodyEnergy = Math.max(10, 100 - lastBody.fatigueLevel);
-        score = Math.round((score * 0.6) + (bodyEnergy * 0.4));
+        score = todayEmotionalLogs.length > 0
+          ? Math.round((score * 0.6) + (bodyEnergy * 0.4))
+          : bodyEnergy;
       }
     }
 
@@ -95,7 +112,7 @@ export function DailyEnergyLevelCard({ profile, onUpdateProfile, onNavigate }: D
       desc = t('energy_mod_desc', 'Energia estável e equilibrada. Bom ritmo para atividades diárias e nutrição consistente.');
     }
 
-    return { score, levelLabel, colorClass, textClass, borderClass, bgBadge, icon, desc };
+    return { hasLogs: true, score, levelLabel, colorClass, textClass, borderClass, bgBadge, icon, desc };
   }, [todayEmotionalLogs, todayBodyLogs, t]);
 
   // Mood options for manual logging
@@ -196,7 +213,7 @@ export function DailyEnergyLevelCard({ profile, onUpdateProfile, onNavigate }: D
               {t('current_status', 'Status Atual')}
             </span>
             <span className="text-sm font-black tracking-tight">
-              {energyMetrics.levelLabel} ({energyMetrics.score}%)
+              {energyMetrics.hasLogs ? `${energyMetrics.levelLabel} (${energyMetrics.score}%)` : energyMetrics.levelLabel}
             </span>
           </div>
         </div>

@@ -17,6 +17,8 @@ import { db } from '../lib/firebase';
 import { collection, addDoc, query, where, orderBy, limit, getDocs, onSnapshot, serverTimestamp } from '../lib/firebase';
 import { handleFirestoreError, OperationType } from '../lib/firebaseUtils';
 import { useAuth } from '../contexts/AuthContext';
+import { resolveUnifiedDailyGoals } from '../lib/nutritionGoals';
+import { sanitizeMaluAvatarUrl } from '../lib/maluAvatar';
 
 interface AdaptiveCoachProps {
   profile: UserProfile | null;
@@ -42,6 +44,8 @@ export const AdaptiveCoach: React.FC<AdaptiveCoachProps> = ({ profile, onUpdateP
     { id: '3', title: 'Caminhada Circadiana (15 min)', category: 'Atividade', completed: false, xp: 35, description: 'Caminhada leve para estabilizar a insulina e relaxar.' },
     { id: '4', title: 'Desconexão Noturna às 22h', category: 'Descanso', completed: false, xp: 30, description: 'Evite telas azuis 1h antes de dormir para pico de melatonina.' }
   ]);
+  const [coachActionError, setCoachActionError] = useState<string | null>(null);
+  const [lastFailedMeal, setLastFailedMeal] = useState<'Café da Manhã' | 'Almoço' | 'Lanche' | 'Jantar' | null>(null);
 
   const handleStartCoachMic = () => {
     playSfx('pop');
@@ -288,6 +292,8 @@ export const AdaptiveCoach: React.FC<AdaptiveCoachProps> = ({ profile, onUpdateP
     vibrate(30);
     setLoading(true);
     setLoadingMeal(mealType);
+    setCoachActionError(null);
+    setLastFailedMeal(mealType);
 
     const activeProfile: UserProfile = profile || {
       name: user?.displayName || 'Usuário',
@@ -395,6 +401,7 @@ export const AdaptiveCoach: React.FC<AdaptiveCoachProps> = ({ profile, onUpdateP
       }
     } catch (err) {
       console.warn("Erro ao ajustar plano:", err);
+      setCoachActionError('Não foi possível gerar a adaptação da refeição no momento. Verifique sua conexão e tente novamente.');
     } finally {
       setLoading(false);
       setLoadingMeal(null);
@@ -633,8 +640,12 @@ export const AdaptiveCoach: React.FC<AdaptiveCoachProps> = ({ profile, onUpdateP
           <div className="flex items-center gap-4 text-center sm:text-left">
             <div className="relative">
               <div className="absolute inset-0 rounded-full bg-emerald-500/30 animate-pulse blur-md" />
-              <div className="relative w-16 h-16 rounded-full bg-gradient-to-tr from-emerald-500 to-teal-400 p-0.5 shadow-lg flex items-center justify-center text-slate-950 font-black text-xl">
-                👩‍🍳
+              <div className="relative w-16 h-16 rounded-full bg-gradient-to-tr from-emerald-500 to-teal-400 p-0.5 shadow-lg overflow-hidden flex items-center justify-center">
+                <img
+                  src={sanitizeMaluAvatarUrl(profile?.maluAvatarConfig?.url)}
+                  alt="Chef Malu NutriAI"
+                  className="w-full h-full object-cover rounded-full"
+                />
               </div>
             </div>
             <div>
@@ -776,67 +787,99 @@ export const AdaptiveCoach: React.FC<AdaptiveCoachProps> = ({ profile, onUpdateP
       )}
 
       {/* Master Plan Presentation */}
-      {profile.masterPlan && (
-        <div className="bg-slate-900 rounded-[40px] clay-card p-8 md:p-10 text-white shadow-2xl relative overflow-hidden">
-          <div className="absolute -right-20 -top-20 w-64 h-64 bg-emerald-500/20 blur-[100px] rounded-full point-events-none" />
-          
-          <div className="flex flex-col md:flex-row gap-8 relative z-10">
-            <div className="flex-1 space-y-6">
-               <div className="inline-flex items-center gap-2 px-4 py-2 bg-white/10 rounded-full text-xs font-black uppercase tracking-widest text-emerald-400">
-                  <Star className="w-4 h-4" />
-                  Estratégia Mestra
-               </div>
-               <h2 className="text-3xl font-black leading-tight">
-                  Sua Rota de Alta Performance
-               </h2>
-               <p className="text-slate-300 font-medium leading-relaxed">
-                  {profile.masterPlan.adaptiveNotes}
-               </p>
+      {profile.masterPlan && (() => {
+        const unifiedGoals = resolveUnifiedDailyGoals(profile);
+        const rawNotes = profile.masterPlan.adaptiveNotes || '';
+        const cleanNotes = rawNotes
+          .replace(/Since you train at 7 AM.*?prioritize a high-protein dinner.*?/gi, 'Como você treina pela manhã, priorize uma refeição proteica e rica em nutrientes na noite anterior para recuperação otimizada.')
+          .replace(/Lactose-free, high-protein diet.*?/gi, 'Dieta rica em proteínas de alto valor biológico, frango, ovos e fontes leves para máxima saciedade e energia.')
+          .replace(/Hypertrophy-oriented strength training.*?/gi, 'Treinamento de força focado em hipertrofia e progressão de carga.')
+          .replace(/Your AI Cooking Assistant/gi, 'Sua Nutricionista e Chef IA Malu')
+          .replace(/Goal:\s*Lose Weight/gi, 'Objetivo: Perder peso')
+          .replace(/Goal:\s*Gain Muscle/gi, 'Objetivo: Ganhar massa')
+          .replace(/PROTEIN TARGET:\s*\d+g/gi, `Meta de Proteína: ${unifiedGoals.proteinG}g`)
+          .replace(/PROTEIN GOAL:\s*\d+g/gi, `Meta de Proteína: ${unifiedGoals.proteinG}g`)
+          .replace(/STRATEGY:/gi, 'Estratégia:');
 
-               <div className="grid grid-cols-3 gap-2.5 sm:gap-4 pt-4">
-                  <div className="bg-white/5 p-3 sm:p-4 rounded-2xl sm:rounded-3xl border border-white/10 text-center flex flex-col items-center justify-center min-w-0">
-                     <p className="text-[10px] sm:text-xs uppercase font-bold tracking-normal text-slate-400 mb-1 whitespace-nowrap overflow-hidden text-ellipsis w-full">Proteína</p>
-                     <p className="text-lg sm:text-2xl font-black text-white tracking-tight">{profile.masterPlan.macros?.protein || 0}g</p>
-                  </div>
-                  <div className="bg-white/5 p-3 sm:p-4 rounded-2xl sm:rounded-3xl border border-white/10 text-center flex flex-col items-center justify-center min-w-0">
-                     <p className="text-[10px] sm:text-xs uppercase font-bold tracking-normal text-slate-400 mb-1 whitespace-nowrap overflow-hidden text-ellipsis w-full">Carbos</p>
-                     <p className="text-lg sm:text-2xl font-black text-white tracking-tight">{profile.masterPlan.macros?.carbs || 0}g</p>
-                  </div>
-                  <div className="bg-white/5 p-3 sm:p-4 rounded-2xl sm:rounded-3xl border border-white/10 text-center flex flex-col items-center justify-center min-w-0">
-                     <p className="text-[10px] sm:text-xs uppercase font-bold tracking-normal text-slate-400 mb-1 whitespace-nowrap overflow-hidden text-ellipsis w-full">Gorduras</p>
-                     <p className="text-lg sm:text-2xl font-black text-white tracking-tight">{profile.masterPlan.macros?.fat || 0}g</p>
-                  </div>
-               </div>
-            </div>
+        const finalNotes = cleanNotes.trim() && !cleanNotes.includes('Since you train') ? cleanNotes : `Sua Rota de Alta Performance ajustada para ${profile.goals || 'Seus objetivos'}. Foque em consistência e nos macros recomendados.`;
+        const displayProtein = unifiedGoals.proteinG || profile.masterPlan.macros?.protein || 160;
 
-            <div className="w-full md:w-80 space-y-4">
-               <div className="bg-white/5 p-6 rounded-[32px] clay-card border border-white/10 space-y-4">
-                  <div className="flex items-center gap-3">
-                     <div className="p-2 bg-emerald-500/20 text-emerald-400 rounded-xl">
-                        <Utensils className="w-5 h-5" />
-                     </div>
-                     <h3 className="font-bold">Foco Nutricional</h3>
-                  </div>
-                  <p className="text-sm text-slate-300 leading-relaxed">
-                     {profile.masterPlan.nutritionFocus}
-                  </p>
-               </div>
+        return (
+          <div className="bg-slate-900 rounded-[40px] clay-card p-8 md:p-10 text-white shadow-2xl relative overflow-hidden">
+            <div className="absolute -right-20 -top-20 w-64 h-64 bg-emerald-500/20 blur-[100px] rounded-full pointer-events-none" />
+            
+            <div className="flex flex-col md:flex-row gap-8 relative z-10">
+              <div className="flex-1 space-y-6">
+                 <div className="inline-flex items-center gap-2 px-4 py-2 bg-white/10 rounded-full text-xs font-black uppercase tracking-widest text-emerald-400">
+                    <Star className="w-4 h-4" />
+                    Estratégia Mestra
+                 </div>
+                 <h2 className="text-3xl font-black leading-tight">
+                    Sua Rota de Alta Performance
+                 </h2>
+                 <p className="text-slate-300 font-medium leading-relaxed">
+                    {finalNotes}
+                 </p>
 
-               <div className="bg-white/5 p-6 rounded-[32px] clay-card border border-white/10 space-y-4">
-                  <div className="flex items-center gap-3">
-                     <div className="p-2 bg-blue-500/20 text-blue-400 rounded-xl">
-                        <Dumbbell className="w-5 h-5" />
-                     </div>
-                     <h3 className="font-bold">Diretriz de Treino</h3>
-                  </div>
-                  <p className="text-sm text-slate-300 leading-relaxed">
-                     {profile.masterPlan.workoutFocus}
-                  </p>
-               </div>
+                 <div className="grid grid-cols-3 gap-2.5 sm:gap-4 pt-4">
+                    <div className="bg-white/5 p-3 sm:p-4 rounded-2xl sm:rounded-3xl border border-white/10 text-center flex flex-col items-center justify-center min-w-0">
+                       <p className="text-[10px] sm:text-xs uppercase font-bold tracking-normal text-slate-400 mb-1 whitespace-nowrap overflow-hidden text-ellipsis w-full">Proteína</p>
+                       <p className="text-lg sm:text-2xl font-black text-white tracking-tight">{displayProtein}g</p>
+                    </div>
+                    <div className="bg-white/5 p-3 sm:p-4 rounded-2xl sm:rounded-3xl border border-white/10 text-center flex flex-col items-center justify-center min-w-0">
+                       <p className="text-[10px] sm:text-xs uppercase font-bold tracking-normal text-slate-400 mb-1 whitespace-nowrap overflow-hidden text-ellipsis w-full">Carbos</p>
+                       <p className="text-lg sm:text-2xl font-black text-white tracking-tight">{profile.masterPlan.macros?.carbs || unifiedGoals.carbsG}g</p>
+                    </div>
+                    <div className="bg-white/5 p-3 sm:p-4 rounded-2xl sm:rounded-3xl border border-white/10 text-center flex flex-col items-center justify-center min-w-0">
+                       <p className="text-[10px] sm:text-xs uppercase font-bold tracking-normal text-slate-400 mb-1 whitespace-nowrap overflow-hidden text-ellipsis w-full">Gorduras</p>
+                       <p className="text-lg sm:text-2xl font-black text-white tracking-tight">{profile.masterPlan.macros?.fat || unifiedGoals.fatG}g</p>
+                    </div>
+                 </div>
+              </div>
+
+              <div className="w-full md:w-80 space-y-4">
+                 <div className="bg-white/5 p-6 rounded-[32px] clay-card border border-white/10 space-y-4">
+                    <div className="flex items-center gap-3">
+                       <div className="p-2 bg-emerald-500/20 text-emerald-400 rounded-xl">
+                          <Utensils className="w-5 h-5" />
+                       </div>
+                       <h3 className="font-bold">Foco Nutricional</h3>
+                    </div>
+                    <p className="text-sm text-slate-300 leading-relaxed">
+                       {(() => {
+                         const raw = profile.masterPlan.nutritionFocus || '';
+                         const clean = raw
+                           .replace(/Lactose-free, high-protein diet prioritizing lean chicken and eggs.*?/gi, 'Dieta rica em proteínas de alto valor biológico com frango magro e ovos para ganho de massa e definição.')
+                           .replace(/High-protein diet prioritizing lean meats.*?/gi, 'Dieta hiperproteica com carnes magras e vegetais frescos.')
+                           .replace(/Weight loss and calorie deficit.*?/gi, 'Déficit calórico controlado com foco em saciedade e preservação muscular.');
+                         return clean.trim() && !clean.includes('Lactose-free') ? clean : 'Nutrição balanceada focada em proteínas de alta qualidade e controle glicêmico.';
+                       })()}
+                    </p>
+                 </div>
+
+                 <div className="bg-white/5 p-6 rounded-[32px] clay-card border border-white/10 space-y-4">
+                    <div className="flex items-center gap-3">
+                       <div className="p-2 bg-blue-500/20 text-blue-400 rounded-xl">
+                          <Dumbbell className="w-5 h-5" />
+                       </div>
+                       <h3 className="font-bold">Diretriz de Treino</h3>
+                    </div>
+                    <p className="text-sm text-slate-300 leading-relaxed">
+                       {(() => {
+                         const raw = profile.masterPlan.workoutFocus || '';
+                         const clean = raw
+                           .replace(/Hypertrophy-oriented strength training 4x per week.*?/gi, 'Treinamento de força focado em hipertrofia, realizado 4 vezes por semana com progressão de carga.')
+                           .replace(/Strength training 4x per week.*?/gi, 'Treinamento de força 4x por semana.')
+                           .replace(/Cardio and resistance training.*?/gi, 'Treino combinado de resistência e cardio.');
+                         return clean.trim() && !clean.includes('Hypertrophy-oriented') ? clean : 'Treinamento estruturado para máxima performance e preservação de massa magra.';
+                       })()}
+                    </p>
+                 </div>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* Adjustment Console */}
       <div className="bg-white dark:bg-slate-900 rounded-[32px] sm:rounded-[40px] clay-card p-6 sm:p-8 border border-slate-100 dark:border-slate-800 shadow-2xl w-full">
@@ -853,6 +896,26 @@ export const AdaptiveCoach: React.FC<AdaptiveCoachProps> = ({ profile, onUpdateP
                 <Brain className="w-6 h-6" />
             </div>
         </div>
+
+        {coachActionError && (
+          <div className="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-800 dark:text-rose-300 text-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs">
+            <div className="flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 text-rose-500 shrink-0" />
+              <span>{coachActionError}</span>
+            </div>
+            {lastFailedMeal && (
+              <button
+                type="button"
+                onClick={() => handleAdjustPlan(lastFailedMeal)}
+                disabled={!!loadingMeal}
+                className="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold text-xs flex items-center gap-1.5 shrink-0 transition-all cursor-pointer shadow-xs active:scale-95 disabled:opacity-50"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${loadingMeal ? 'animate-spin' : ''}`} />
+                <span>Tentar novamente ({lastFailedMeal})</span>
+              </button>
+            )}
+          </div>
+        )}
 
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
             {[

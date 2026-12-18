@@ -254,7 +254,12 @@ export function saveRestModeRuntimeState(state: RestModeRuntimeState | null): vo
 export function applyRestModeVisualEffects(evaluation: RestModeEvaluation): void {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
-  root.style.setProperty('--app-brightness', evaluation.brightnessCssValue);
-  root.style.setProperty('--rest-warm-opacity', evaluation.warmOpacityCssValue);
   root.dataset.restMode = evaluation.isEffectiveActive ? 'active' : 'inactive';
+  root.style.setProperty('--rest-warm-opacity', evaluation.warmOpacityCssValue);
+
+  if (evaluation.isEffectiveActive) {
+    root.style.setProperty('--app-brightness', evaluation.brightnessCssValue);
+  } else if (root.dataset.sleepWinddown !== 'active') {
+    root.style.setProperty('--app-brightness', evaluation.brightnessCssValue);
+  }
 }

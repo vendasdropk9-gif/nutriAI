@@ -16,10 +16,8 @@ interface SubstitutionSuggestion {
   originalIngredient: string;
   reason: string;
   alternativeName: string;
-  alternativePrice: number;
-  originalEstimatedPrice: number;
-  savingsPercentage: number;
-  localAvailability: string; // e.g. "Disponível em mercados locais (Supermercados BH / Carrefour / Extra)"
+  benefitLabel: string;
+  localAvailability: string;
   culinaryTip: string;
   category: string;
 }
@@ -28,61 +26,51 @@ const COMMON_SUBSTITUTION_DATABASE: SubstitutionSuggestion[] = [
   {
     id: 'sub-1',
     originalIngredient: 'Creme de Leite Fresco',
-    reason: 'Acabando na despensa / Custo elevado (R$ 9,90)',
+    reason: 'Item escasso na despensa / Opção mais acessível',
     alternativeName: 'Creme de Leite UHT + 1 colher de Manteiga',
-    alternativePrice: 4.50,
-    originalEstimatedPrice: 9.90,
-    savingsPercentage: 55,
-    localAvailability: 'Encontrado em qualquer mercadinho ou padaria de bairro',
-    culinaryTip: 'Mesma cremosidade para molhos e massas com metade do custo.',
+    benefitLabel: 'Mais acessível e fácil de estocar',
+    localAvailability: 'Encontrado na maioria dos mercados e padarias de bairro',
+    culinaryTip: 'Garante cremosidade semelhante para molhos e massas.',
     category: 'Laticínios'
   },
   {
     id: 'sub-2',
     originalIngredient: 'Azeite de Oliva Extra Virgem',
-    reason: 'Nível crítico na despensa (< 10%)',
-    alternativeName: 'Óleo de Girassol / Soja para cocção + Azeite apenas para finalização',
-    alternativePrice: 7.90,
-    originalEstimatedPrice: 34.90,
-    savingsPercentage: 77,
-    localAvailability: 'Disponível em qualquer supermercado local',
-    culinaryTip: 'Economize o azeite nobre para saladas e use óleo neutro para grelhados.',
+    reason: 'Uso elevado no preparo diário',
+    alternativeName: 'Óleo neutro para cocção + Azeite na finalização',
+    benefitLabel: 'Preserva o sabor do azeite na finalização',
+    localAvailability: 'Disponível em supermercados locais',
+    culinaryTip: 'Reserve o azeite extra virgem para saladas e pratos frios.',
     category: 'Óleos & Temperos'
   },
   {
     id: 'sub-3',
     originalIngredient: 'Queijo Parmesão Ralado Fino (Importado)',
-    reason: 'Faltando para a receita de massa',
+    reason: 'Substituição prática do dia a dia',
     alternativeName: 'Queijo Minas Padrão Meia-Cura Ralado / Queijo Prato',
-    alternativePrice: 12.00,
-    originalEstimatedPrice: 28.00,
-    savingsPercentage: 57,
-    localAvailability: 'Feiras livres e supermercados regionais do Brasil',
-    culinaryTip: 'O queijo minas padrão ralado derrete maravilhosamente bem e custa bem menos.',
+    benefitLabel: 'Ótimo derretimento e sabor suave',
+    localAvailability: 'Feiras livres e supermercados regionais',
+    culinaryTip: 'O queijo minas padrão ralado derrete bem em massas e gratinados.',
     category: 'Laticínios'
   },
   {
     id: 'sub-4',
     originalIngredient: 'Salmão Fresco',
-    reason: 'Preço elevado na região nesta semana',
+    reason: 'Variação inteligente de proteína',
     alternativeName: 'Filé de Tilápia Fresca ou Sardinha Limpa',
-    alternativePrice: 19.90,
-    originalEstimatedPrice: 59.90,
-    savingsPercentage: 66,
+    benefitLabel: 'Proteína magra e preparo rápido',
     localAvailability: 'Peixarias locais e mercados municipais',
-    culinaryTip: 'Tilápia grelhada com limão e ervas traz excelente proteína magra e leveza.',
+    culinaryTip: 'Tilápia grelhada com limão e ervas oferece boa proteína e leveza.',
     category: 'Proteínas & Pescados'
   },
   {
     id: 'sub-5',
     originalIngredient: 'Farinha de Amêndoas',
-    reason: 'Item escasso na despensa / Alto custo',
+    reason: 'Alternativa prática para receitas fit',
     alternativeName: 'Farinha de Aveia Fina ou Biomassa de Banana Verde',
-    alternativePrice: 6.50,
-    originalEstimatedPrice: 24.90,
-    savingsPercentage: 74,
+    benefitLabel: 'Mais fibras e boa textura em bolos',
     localAvailability: 'Casas de produtos naturais e supermercados',
-    culinaryTip: 'Farinha de aveia absorve líquidos de forma semelhante em bolos fit.',
+    culinaryTip: 'A farinha de aveia ajuda na estrutura e saciedade de bolos e panquecas.',
     category: 'Grãos & Farinhas'
   }
 ];
@@ -92,17 +80,16 @@ export function SmartSubstitutionTipWidget({ profile, onNavigateToMarket, addNot
   const [activeSuggestionIndex, setActiveSuggestionIndex] = useState(0);
   const [isDismissed, setIsDismissed] = useState(false);
   const [addedItems, setAddedItems] = useState<Record<string, boolean>>({});
-  const [userLocationName, setUserLocationName] = useState('Brasil (Detectado via IP/GPS)');
+  const [userLocationName, setUserLocationName] = useState('Sugestão culinária');
 
   useEffect(() => {
-    // Detect geolocation city if available
     if (navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(
         () => {
-          setUserLocationName('Sua Região / Brasil 📍');
+          setUserLocationName('Localização detectada');
         },
         () => {
-          setUserLocationName('Brasil (Padrão Regional)');
+          setUserLocationName('Sugestão culinária');
         },
         { timeout: 5000 }
       );
@@ -136,7 +123,7 @@ export function SmartSubstitutionTipWidget({ profile, onNavigateToMarket, addNot
         cart.push({
           id: `sub-cart-${currentSub.id}`,
           name: currentSub.alternativeName,
-          price: currentSub.alternativePrice,
+          price: 0,
           quantity: 1,
           category: currentSub.category,
           image: 'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&q=80&w=400'
@@ -147,7 +134,7 @@ export function SmartSubstitutionTipWidget({ profile, onNavigateToMarket, addNot
       console.warn("Cart save error:", e);
     }
 
-    const notifMsg = `Substituto "${currentSub.alternativeName}" adicionado ao Marketplace com ${currentSub.savingsPercentage}% de economia!`;
+    const notifMsg = `Alternativa "${currentSub.alternativeName}" adicionada ao Marketplace.`;
     if (addNotification) {
       addNotification({
         title: "Substituição Inteligente Adicionada! 💡",
@@ -220,7 +207,7 @@ export function SmartSubstitutionTipWidget({ profile, onNavigateToMarket, addNot
                 </span>
               </div>
               <h3 className="text-xl sm:text-2xl font-serif font-bold text-white mt-1">
-                Economize substituindo ingredientes críticos
+                Troca inteligente na despensa
               </h3>
             </div>
           </div>
@@ -240,13 +227,13 @@ export function SmartSubstitutionTipWidget({ profile, onNavigateToMarket, addNot
           <div className="md:col-span-7 space-y-3">
             <div className="flex items-center gap-2">
               <span className="text-xs font-bold text-rose-300 bg-rose-500/20 px-2.5 py-1 rounded-xl border border-rose-500/30">
-                Item Crítico: {currentSub.originalIngredient}
+                Ingrediente: {currentSub.originalIngredient}
               </span>
               <span className="text-xs text-slate-300 font-medium">({currentSub.reason})</span>
             </div>
 
             <div>
-              <p className="text-[10px] font-black uppercase tracking-wider text-emerald-300">Sugestão Recomendada na sua Região</p>
+              <p className="text-[10px] font-black uppercase tracking-wider text-emerald-300">Sugestão Recomendada</p>
               <h4 className="text-lg sm:text-xl font-black text-white mt-0.5">{currentSub.alternativeName}</h4>
             </div>
 
@@ -262,12 +249,12 @@ export function SmartSubstitutionTipWidget({ profile, onNavigateToMarket, addNot
 
           <div className="md:col-span-5 flex flex-col justify-center items-start md:items-end gap-3 p-4 rounded-xl bg-black/30 border border-white/10">
             <div className="text-left md:text-right">
-              <span className="text-[10px] uppercase font-bold text-slate-400">Economia Estimada</span>
-              <div className="flex items-baseline gap-2 md:justify-end">
-                <span className="text-2xl sm:text-3xl font-black text-emerald-400">{currentSub.savingsPercentage}% OFF</span>
-              </div>
+              <span className="text-[10px] uppercase font-bold text-slate-400">Benefício da Troca</span>
+              <p className="text-sm sm:text-base font-black text-emerald-300 mt-1">
+                {currentSub.benefitLabel}
+              </p>
               <p className="text-xs text-slate-300 mt-0.5">
-                R$ {currentSub.alternativePrice.toFixed(2)} <span className="line-through text-slate-500">R$ {currentSub.originalEstimatedPrice.toFixed(2)}</span>
+                Categoria: {currentSub.category}
               </p>
             </div>
 

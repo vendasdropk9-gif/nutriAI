@@ -36,23 +36,33 @@ export interface RecipeCollectionsViewProps {
   profile?: UserProfile | null;
 }
 
-const DEFAULT_COLLECTIONS: Collection[] = [
-  { id: 'c1', name: 'Weekly Meal Prep', icon: '🥗', description: 'Preparo semanal de marmitas e porções planejadas', recipeIds: [] },
-  { id: 'c2', name: 'Post-Workout', icon: '💪', description: 'Refeições ricas em proteína para recuperação muscular', recipeIds: [] },
-  { id: 'c3', name: 'Desserts', icon: '🍨', description: 'Sobremesas e doces saudáveis sem açúcar refinado', recipeIds: [] },
-  { id: 'c4', name: 'Café da Manhã', icon: '🌅', description: 'Opções energéticas para começar o dia', recipeIds: [] },
-  { id: 'c5', name: 'Rápido & Prático', icon: '⚡', description: 'Receitas express prontas em até 15 minutos', recipeIds: [] },
-];
+const LEGACY_COLLECTION_IDS = new Set(['c1', 'c2', 'c3', 'c4', 'c5']);
+
+const isUntouchedLegacySeed = (cols: Collection[]): boolean => {
+  return (
+    cols.length > 0 &&
+    cols.length <= 5 &&
+    cols.every(
+      (c) =>
+        c &&
+        LEGACY_COLLECTION_IDS.has(c.id) &&
+        (!Array.isArray(c.recipeIds) || c.recipeIds.length === 0)
+    )
+  );
+};
+
+const getCollectionsStorageKey = (uid?: string | null): string =>
+  uid ? `nutriai_recipe_collections_${uid}` : 'nutriai_recipe_collections_anon';
 
 const SUGGESTED_FOLDERS = [
-  { name: 'Weekly Meal Prep', icon: '🥗' },
-  { name: 'Post-Workout', icon: '💪' },
-  { name: 'Desserts', icon: '🍨' },
-  { name: 'High Protein', icon: '🥩' },
+  { name: 'Marmitas da Semana', icon: '🥗' },
+  { name: 'Pós-Treino', icon: '💪' },
+  { name: 'Sobremesas Fit', icon: '🍨' },
+  { name: 'Alto Teor Proteico', icon: '🥩' },
   { name: 'Low Carb', icon: '🥑' },
   { name: 'Snacks Saudáveis', icon: '🍓' },
   { name: 'Jantar Leve', icon: '🍲' },
-  { name: 'Marmitas Fit', icon: '🍱' },
+  { name: 'Café da Manhã', icon: '🌅' },
 ];
 
 const EMOJI_PALETTE = ['🥗', '💪', '🍨', '⚡', '🥑', '🥞', '🍲', '🍓', '🥪', '🍱', '🥣', '🍳', '🥩', '🥦', '🍕', '🧁', '🍎', '🍵'];
@@ -69,6 +79,7 @@ export function RecipeCollectionsView({
   profile,
 }: RecipeCollectionsViewProps) {
   const { user } = useAuth();
+  const storageKey = getCollectionsStorageKey(user?.uid);
   
   // Normalized recipe list from any prop variant
   const allRecipes: Recipe[] = useMemo(() => {
@@ -76,19 +87,23 @@ export function RecipeCollectionsView({
     return rawList.filter((r): r is Recipe => Boolean(r && (r.id || (r as any).name)));
   }, [recipes, savedRecipes, favoriteRecipes]);
 
-  // Collections state initialized from localStorage
-  const [collections, setCollections] = useState<Collection[]>(() => {
+  const loadLocalCollections = (key: string): Collection[] => {
     try {
-      const saved = localStorage.getItem('nutriai_recipe_collections');
+      const saved = localStorage.getItem(key);
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed) && !isUntouchedLegacySeed(parsed)) {
+          return parsed;
+        }
       }
     } catch (err) {
       console.warn('Erro ao carregar coleções locais:', err);
     }
-    return DEFAULT_COLLECTIONS;
-  });
+    return [];
+  };
+
+  // Collections state starts empty for new accounts and is strictly isolated per UID
+  const [collections, setCollections] = useState<Collection[]>(() => loadLocalCollections(storageKey));
 
   const [activeCollectionId, setActiveCollectionId] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -105,25 +120,45 @@ export function RecipeCollectionsView({
   // Inspection modal
   const [inspectingRecipe, setInspectingRecipe] = useState<Recipe | null>(null);
 
-  // Sync to localStorage
+  // Clean up untouched legacy global seed if present
   useEffect(() => {
     try {
-      localStorage.setItem('nutriai_recipe_collections', JSON.stringify(collections));
+      const legacy = localStorage.getItem('nutriai_recipe_collections');
+      if (legacy) {
+        const parsed = JSON.parse(legacy);
+        if (Array.isArray(parsed) && isUntouchedLegacySeed(parsed)) {
+          localStorage.removeItem('nutriai_recipe_collections');
+        }
+      }
+    } catch {}
+  }, []);
+
+  // Reload collections cleanly whenever authenticated UID changes
+  useEffect(() => {
+    setActiveCollectionId('all');
+    setCollections(loadLocalCollections(storageKey));
+  }, [storageKey]);
+
+  // Sync to UID-scoped localStorage
+  useEffect(() => {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(collections));
     } catch (err) {
       console.warn('Erro ao salvar coleções locais:', err);
     }
-  }, [collections]);
+  }, [collections, storageKey]);
 
   // Sync with Firestore when user is authenticated
   useEffect(() => {
     if (!user?.uid) return;
+    let cancelled = false;
     const loadFirestoreCollections = async () => {
       try {
         const docRef = doc(db, 'users', user.uid, 'settings', 'recipe_collections');
         const snap = await getDoc(docRef);
-        if (snap.exists()) {
+        if (!cancelled && snap.exists()) {
           const data = snap.data();
-          if (Array.isArray(data?.collections) && data.collections.length > 0) {
+          if (Array.isArray(data?.collections) && !isUntouchedLegacySeed(data.collections)) {
             setCollections(data.collections);
           }
         }
@@ -132,6 +167,9 @@ export function RecipeCollectionsView({
       }
     };
     loadFirestoreCollections();
+    return () => {
+      cancelled = true;
+    };
   }, [user?.uid]);
 
   const saveToFirestore = async (updated: Collection[]) => {
@@ -258,7 +296,7 @@ export function RecipeCollectionsView({
             {title || 'Coleções de Receitas'}
           </h3>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-            {description || 'Crie pastas personalizadas como Weekly Meal Prep, Post-Workout e Desserts para organizar suas receitas salvas.'}
+            {description || 'Crie pastas personalizadas como Marmitas da Semana, Pós-Treino e Sobremesas Fit para organizar suas receitas salvas.'}
           </p>
         </div>
 
@@ -347,7 +385,7 @@ export function RecipeCollectionsView({
                   <span className="text-xl">{newCollectionIcon}</span>
                   <input
                     type="text"
-                    placeholder="Nome da pasta (ex: Weekly Meal Prep, Post-Workout...)"
+                    placeholder="Nome da pasta (ex: Marmitas da Semana, Pós-Treino...)"
                     value={newCollectionName}
                     onChange={(e) => setNewCollectionName(e.target.value)}
                     className="flex-1 bg-transparent text-slate-900 dark:text-white text-xs sm:text-sm outline-none"
@@ -520,11 +558,17 @@ export function RecipeCollectionsView({
               {activeCollection?.icon || '📁'}
             </div>
             <h4 className="text-sm font-bold text-slate-700 dark:text-slate-300">
-              {searchQuery ? 'Nenhuma receita encontrada para a busca.' : 'Nenhuma receita nesta pasta ainda.'}
+              {searchQuery
+                ? 'Nenhuma receita encontrada para a busca.'
+                : allRecipes.length === 0
+                ? 'Nenhuma receita salva ainda.'
+                : 'Nenhuma receita nesta pasta ainda.'}
             </h4>
             <p className="text-xs text-slate-400 max-w-sm mx-auto">
-              {searchQuery 
-                ? 'Tente buscar por outro termo ou limpe a busca.' 
+              {searchQuery
+                ? 'Tente buscar por outro termo ou limpe a busca.'
+                : allRecipes.length === 0
+                ? 'Salve receitas ao gerar novos pratos ou montar seu cardápio para vê-las aqui.'
                 : 'Abra qualquer receita e clique em "Pastas" para adicioná-la a esta coleção.'}
             </p>
             {activeCollectionId !== 'all' && (

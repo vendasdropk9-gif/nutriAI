@@ -505,6 +505,13 @@ export function ShoppingListView({ mealPlan }: ShoppingListViewProps) {
         if (rawChecked) setCheckedItems(JSON.parse(rawChecked));
         const rawPantry = safeGet('nutri_pantry_items');
         if (rawPantry) setPantryItems(JSON.parse(rawPantry));
+        const rawHaveAtHome = safeGet(SHOPPING_HAVE_AT_HOME_KEY);
+        if (rawHaveAtHome) {
+          const parsedHave = JSON.parse(rawHaveAtHome);
+          setHaveAtHomeMap((prev) =>
+            JSON.stringify(prev) === JSON.stringify(parsedHave) ? prev : parsedHave
+          );
+        }
       } catch (e) {}
     };
     window.addEventListener('nutri:shopping-list-updated', handleUpdate);
@@ -513,7 +520,7 @@ export function ShoppingListView({ mealPlan }: ShoppingListViewProps) {
       window.removeEventListener('nutri:shopping-list-updated', handleUpdate);
       window.removeEventListener('nutri:pantry-updated', handleUpdate);
     };
-  }, [setCustomItems, setCheckedItems]);
+  }, [setCustomItems, setCheckedItems, setHaveAtHomeMap]);
 
   // Geolocation and suggested markets states
   const [userCoords, setUserCoords] = useState<[number, number]>(DEFAULT_CENTER);
@@ -1944,6 +1951,17 @@ export function ShoppingListView({ mealPlan }: ShoppingListViewProps) {
                     {f.label}
                   </button>
                 ))}
+                {haveAtHomeCount > 0 && homeFilterMode !== 'to_buy' && (
+                  <button
+                    type="button"
+                    data-testid="btn-hide-stock-from-list"
+                    onClick={() => setHomeFilterMode('to_buy')}
+                    className="px-3 py-1.5 rounded-xl text-xs font-bold bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/60 hover:bg-rose-100 cursor-pointer flex items-center gap-1"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Ocultar Itens em Estoque ({haveAtHomeCount})</span>
+                  </button>
+                )}
               </div>
             </div>
 

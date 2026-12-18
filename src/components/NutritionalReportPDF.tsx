@@ -9,6 +9,17 @@ import { UserProfile } from '../types';
 import { playSfx, vibrate } from '../lib/sensory';
 import { HealthReportExportModal } from './HealthReportExportModal';
 import { safeGet } from '../lib/storage';
+import { isOnboardingCompleted, resolveUnifiedDailyGoals } from '../lib/nutritionGoals';
+
+const parseSafeJsonArray = (raw: string | null): any[] => {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+};
 
 interface NutritionalReportPDFProps {
   profile: UserProfile | null;
@@ -21,13 +32,27 @@ export function NutritionalReportPDF({ profile, isOpen = true, onClose }: Nutrit
   const [isExportingCsv, setIsExportingCsv] = useState(false);
   const [showAdvancedModal, setShowAdvancedModal] = useState(false);
 
+  const hasSavedCalorieGoal = Boolean(
+    (profile?.dailyGoals?.kcal && profile.dailyGoals.kcal > 0) ||
+    (profile?.macroTargets?.calories && profile.macroTargets.calories > 0) ||
+    (profile?.masterPlan?.dailyCalories && profile.masterPlan.dailyCalories > 0) ||
+    isOnboardingCompleted(profile)
+  );
+  const unifiedGoals = hasSavedCalorieGoal ? resolveUnifiedDailyGoals(profile) : null;
+  const dailyCalories = unifiedGoals ? Math.round(unifiedGoals.kcal) : null;
+
   const name = profile?.name || 'Usuário NutriAI';
-  const age = profile?.age || 30;
-  const gender = profile?.gender === 'female' ? 'Feminino' : profile?.gender === 'male' ? 'Masculino' : 'Outro';
-  const weight = profile?.weight || 70;
-  const height = profile?.height || 170;
-  const goal = profile?.goals || 'Manutenção da Saúde & Nutrição Equilibrada';
-  const dailyCalories = 2000;
+  const age = profile?.age && Number(profile.age) > 0 ? Number(profile.age) : null;
+  const gender = profile?.gender === 'female' ? 'Feminino' : profile?.gender === 'male' ? 'Masculino' : 'Não informado';
+  const weight = profile?.weight && Number(profile.weight) > 0 ? Number(profile.weight) : null;
+  const height = profile?.height && Number(profile.height) > 0 ? Number(profile.height) : null;
+  const imcStr = weight && height ? (weight / ((height / 100) ** 2)).toFixed(1) : '—';
+  const goal = profile?.goals?.trim() || 'Não definido';
+  const waterGoalLiters = unifiedGoals
+    ? (unifiedGoals.waterMl / 1000).toFixed(1)
+    : weight
+    ? ((weight * 35) / 1000).toFixed(1)
+    : null;
   const allergies = profile?.allergies && profile.allergies.length > 0 ? profile.allergies.join(', ') : 'Nenhuma alergia cadastrada';
   const restrictions = profile?.restrictions && profile.restrictions.length > 0 ? profile.restrictions.join(', ') : 'Sem restrições severas';
 
@@ -41,22 +66,27 @@ export function NutritionalReportPDF({ profile, isOpen = true, onClose }: Nutrit
       // Collect data
       const bpRaw = profile?.bloodPressureLogs || [];
       const localBp = safeGet('nutri_blood_pressure_logs') || safeGet('nutri-blood-pressure-logs');
-      const bpLogs = bpRaw.length > 0 ? bpRaw : (localBp ? JSON.parse(localBp) : []);
+      const bpLogs = bpRaw.length > 0 ? bpRaw : parseSafeJsonArray(localBp);
 
-      const localGlucose = safeGet('nutri-glucose-logs') || safeGet('nutri_glucose_logs') || safeGet('glucose_logs');
-      const glucoseLogs = localGlucose ? JSON.parse(localGlucose) : [
-        { id: 'g1', value: 92, date: new Date().toISOString(), context: 'fasting', notes: 'Jejum matinal' }
-      ];
-
-      const localPhotos = safeGet('nutri-photo-evolution');
-      const photoLogs = localPhotos ? JSON.parse(localPhotos) : [];
+      const glucoseLogs = parseSafeJsonArray(safeGet('nutri-glucose-logs-v2'));
+      const photoLogs = parseSafeJsonArray(safeGet('nutri-photo-evolution'));
 
       const escape = (val: any) => `"${String(val ?? '').replace(/"/g, '""')}"`;
       const rows: string[] = [];
 
       rows.push(['RELATÓRIO CLÍNICO INTEGRAL - NUTRIAI'].map(escape).join(';'));
-      rows.push(['Paciente:', name, 'Idade:', `${age} anos`, 'Peso:', `${weight} kg`, 'Altura:', `${height} cm`, 'IMC:', (weight / ((height/100)**2)).toFixed(1)].map(escape).join(';'));
-      rows.push(['Objetivo:', goal, 'Data de Emissão:', new Date().toLocaleDateString('pt-BR')].map(escape).join(';'));
+      rows.push([
+        'Paciente:', name,
+        'Idade:', age ? `${age} anos` : 'Não informada',
+        'Peso:', weight ? `${weight} kg` : 'Não informado',
+        'Altura:', height ? `${height} cm` : 'Não informada',
+        'IMC:', imcStr
+      ].map(escape).join(';'));
+      rows.push([
+        'Objetivo:', goal,
+        'Meta Calórica:', dailyCalories !== null ? `${dailyCalories} kcal / dia` : 'Meta não definida',
+        'Data de Emissão:', new Date().toLocaleDateString('pt-BR')
+      ].map(escape).join(';'));
       rows.push('');
 
       // Blood Pressure
@@ -66,8 +96,9 @@ export function NutritionalReportPDF({ profile, isOpen = true, onClose }: Nutrit
         rows.push(['Sem registros de pressão', '', '', '', '', ''].map(escape).join(';'));
       } else {
         bpLogs.forEach((l: any) => {
-          const sys = l.systolic || 120;
-          const dia = l.diastolic || 80;
+          const sys = l.systolic;
+          const dia = l.diastolic;
+          if (!sys || !dia) return;
           const status = sys >= 140 || dia >= 90 ? 'Pressão Elevada' : sys >= 120 || dia >= 80 ? 'Atenção' : 'Normal';
           rows.push([l.date || '', sys, dia, l.bpm || '-', status, l.notes || ''].map(escape).join(';'));
         });
@@ -77,18 +108,23 @@ export function NutritionalReportPDF({ profile, isOpen = true, onClose }: Nutrit
       // Glucose
       rows.push(['--- REGISTROS DE GLICEMIA CAPILAR ---'].map(escape).join(';'));
       rows.push(['Data/Hora', 'Glicemia (mg/dL)', 'Contexto', 'Status', 'Observações'].map(escape).join(';'));
-      glucoseLogs.forEach((g: any) => {
-        const val = g.value || 90;
-        const status = val < 70 ? 'Hipoglicemia' : val <= 99 ? 'Normal (Jejum)' : val <= 140 ? 'Pós-prandial Adequado' : 'Atenção Elevada';
-        rows.push([g.date || '', val, g.context || 'Rotina', status, g.notes || ''].map(escape).join(';'));
-      });
+      if (glucoseLogs.length === 0) {
+        rows.push(['Sem registro ainda', '', '', '', ''].map(escape).join(';'));
+      } else {
+        glucoseLogs.forEach((g: any) => {
+          const val = g.value;
+          if (!val) return;
+          const status = val < 70 ? 'Hipoglicemia' : val <= 99 ? 'Normal (Jejum)' : val <= 140 ? 'Pós-prandial Adequado' : 'Atenção Elevada';
+          rows.push([g.date || '', val, g.context || 'Rotina', status, g.notes || ''].map(escape).join(';'));
+        });
+      }
       rows.push('');
 
       // Habits
       rows.push(['--- HÁBITOS DE VIDA & ROTINA ---'].map(escape).join(';'));
       rows.push(['Categoria', 'Detalhes / Métrica'].map(escape).join(';'));
-      rows.push(['Hidratação Diária Estimada', `${(weight * 35 / 1000).toFixed(1)} Litros / dia`].map(escape).join(';'));
-      rows.push(['Qualidade do Sono', 'Padrão regular monitorado'].map(escape).join(';'));
+      rows.push(['Meta de Hidratação Diária', waterGoalLiters ? `${waterGoalLiters} Litros / dia` : 'Meta não definida'].map(escape).join(';'));
+      rows.push(['Qualidade do Sono', profile?.sleepLogs?.length ? `${profile.sleepLogs.length} registros monitorados` : 'Sem registros ainda'].map(escape).join(';'));
       rows.push(['Alergias Cadastradas', allergies].map(escape).join(';'));
       rows.push(['Restrições Alimentares', restrictions].map(escape).join(';'));
       rows.push('');
@@ -104,8 +140,9 @@ export function NutritionalReportPDF({ profile, isOpen = true, onClose }: Nutrit
       const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
+      const safeFilename = name.replace(/\s+/g, '_') || 'Usuario';
       link.setAttribute('href', url);
-      link.setAttribute('download', `NutriAI_Historico_Clinico_${name.replace(/\s+/g, '_')}_${new Date().toISOString().slice(0, 10)}.csv`);
+      link.setAttribute('download', `NutriAI_Historico_Clinico_${safeFilename}_${new Date().toISOString().slice(0, 10)}.csv`);
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
@@ -166,11 +203,11 @@ export function NutritionalReportPDF({ profile, isOpen = true, onClose }: Nutrit
       doc.setTextColor(51, 65, 85);
 
       doc.text(`• Nome: ${name}`, 18, 50);
-      doc.text(`• Idade: ${age} anos | Gênero: ${gender}`, 18, 56);
-      doc.text(`• Peso: ${weight} kg | Altura: ${height} cm | IMC: ${(weight / ((height / 100) ** 2)).toFixed(1)}`, 18, 62);
+      doc.text(`• Idade: ${age ? `${age} anos` : 'Não informada'} | Gênero: ${gender}`, 18, 56);
+      doc.text(`• Peso: ${weight ? `${weight} kg` : 'Não inf.'} | Altura: ${height ? `${height} cm` : 'Não inf.'} | IMC: ${imcStr}`, 18, 62);
 
       doc.text(`• Objetivo Principal: ${goal}`, 110, 50);
-      doc.text(`• Meta Calórica Diária: ${dailyCalories} kcal`, 110, 56);
+      doc.text(`• Meta Calórica Diária: ${dailyCalories !== null ? `${dailyCalories} kcal` : 'Meta não definida'}`, 110, 56);
       doc.text(`• Alergias/Restrições: ${allergies}`, 110, 62);
 
       // Section 2: Distribuição de Macronutrientes
@@ -186,14 +223,16 @@ export function NutritionalReportPDF({ profile, isOpen = true, onClose }: Nutrit
       doc.setFontSize(10);
       doc.setTextColor(15, 23, 42);
 
-      const protein = Math.round((dailyCalories * 0.3) / 4);
-      const carbs = Math.round((dailyCalories * 0.45) / 4);
-      const fats = Math.round((dailyCalories * 0.25) / 9);
-
-      doc.text(`• Proteínas (30%): ~${protein}g / dia (síntese muscular e saciedade)`, 18, 92);
-      doc.text(`• Carboidratos Complexos (45%): ~${carbs}g / dia (energia sustentada)`, 18, 98);
-      doc.text(`• Gorduras Saudáveis (25%): ~${fats}g / dia (suporte hormonal)`, 18, 104);
-      doc.text(`• Meta de Hidratação: ~${(weight * 35 / 1000).toFixed(1)} Litros / dia`, 18, 110);
+      if (unifiedGoals && dailyCalories !== null) {
+        doc.text(`• Proteínas: ~${unifiedGoals.proteinG}g / dia (síntese muscular e saciedade)`, 18, 92);
+        doc.text(`• Carboidratos Complexos: ~${unifiedGoals.carbsG}g / dia (energia sustentada)`, 18, 98);
+        doc.text(`• Gorduras Saudáveis: ~${unifiedGoals.fatG}g / dia (suporte hormonal)`, 18, 104);
+      } else {
+        doc.text('• Proteínas: Meta não definida (conclua a configuração do perfil)', 18, 92);
+        doc.text('• Carboidratos: Meta não definida', 18, 98);
+        doc.text('• Gorduras: Meta não definida', 18, 104);
+      }
+      doc.text(`• Meta de Hidratação: ${waterGoalLiters ? `~${waterGoalLiters} Litros / dia` : 'Meta não definida'}`, 18, 110);
 
       // Section 3: Sinais Vitais e Histórico Clínico Real
       doc.setFillColor(248, 250, 252);
@@ -219,27 +258,26 @@ export function NutritionalReportPDF({ profile, isOpen = true, onClose }: Nutrit
       // Load real latest BP and Glucose
       const bpRaw = profile?.bloodPressureLogs || [];
       const localBp = safeGet('nutri_blood_pressure_logs') || safeGet('nutri-blood-pressure-logs');
-      const bpLogs = bpRaw.length > 0 ? bpRaw : (localBp ? JSON.parse(localBp) : []);
+      const bpLogs = bpRaw.length > 0 ? bpRaw : parseSafeJsonArray(localBp);
       const latestBp = bpLogs[0];
 
-      const localGlucose = safeGet('nutri-glucose-logs') || safeGet('nutri_glucose_logs') || safeGet('glucose_logs');
-      const glucoseLogs = localGlucose ? JSON.parse(localGlucose) : [];
+      const glucoseLogs = parseSafeJsonArray(safeGet('nutri-glucose-logs-v2'));
       const latestGlucose = glucoseLogs[0];
 
       doc.text('Pressão Arterial', 18, 148);
-      doc.text(latestBp ? `${latestBp.systolic} / ${latestBp.diastolic} mmHg (${latestBp.systolic < 120 && latestBp.diastolic < 80 ? 'Normal' : 'Atenção'})` : '120 / 80 mmHg (Normal)', 75, 148);
+      doc.text(latestBp ? `${latestBp.systolic} / ${latestBp.diastolic} mmHg (${latestBp.systolic < 120 && latestBp.diastolic < 80 ? 'Normal' : 'Atenção'})` : 'Sem registro', 75, 148);
       doc.text('< 120/80 mmHg', 135, 148);
 
       doc.text('Glicemia de Jejum', 18, 154);
-      doc.text(latestGlucose ? `${latestGlucose.value} mg/dL (${latestGlucose.value <= 99 ? 'Normal' : 'Atenção'})` : '88 mg/dL (Normal)', 75, 154);
+      doc.text(latestGlucose ? `${latestGlucose.value} mg/dL (${latestGlucose.value <= 99 ? 'Normal' : 'Atenção'})` : 'Sem registro', 75, 154);
       doc.text('70 - 99 mg/dL', 135, 154);
 
+      const latestSleep = profile?.sleepLogs?.[0];
       doc.text('Qualidade do Sono', 18, 160);
-      doc.text('7.5 Horas / Noite (Restaurador)', 75, 160);
+      doc.text(latestSleep ? `${latestSleep.durationHours} Horas / Noite` : 'Sem registro', 75, 160);
       doc.text('7 - 9 Horas', 135, 160);
 
-      const localPhotos = safeGet('nutri-photo-evolution');
-      const photoCount = localPhotos ? (JSON.parse(localPhotos).length || 0) : 0;
+      const photoCount = parseSafeJsonArray(safeGet('nutri-photo-evolution')).length;
       doc.text('Fotos de Evolução', 18, 166);
       doc.text(`${photoCount} fotos registradas`, 75, 166);
       doc.text('Acompanhamento Contínuo', 135, 166);
@@ -344,15 +382,23 @@ export function NutritionalReportPDF({ profile, isOpen = true, onClose }: Nutrit
           </div>
           <div className="p-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80">
             <span className="text-[10px] text-slate-400 font-semibold block">Idade / Gênero</span>
-            <span className="font-bold text-slate-800 dark:text-slate-100 block">{age} anos ({gender})</span>
+            <span className="font-bold text-slate-800 dark:text-slate-100 block">
+              {age ? `${age} anos (${gender})` : `Não informada (${gender})`}
+            </span>
           </div>
           <div className="p-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80">
             <span className="text-[10px] text-slate-400 font-semibold block">Peso / Altura</span>
-            <span className="font-bold text-slate-800 dark:text-slate-100 block">{weight} kg / {height} cm</span>
+            <span className="font-bold text-slate-800 dark:text-slate-100 block">
+              {weight || height
+                ? `${weight ? `${weight} kg` : 'Não inf.'} / ${height ? `${height} cm` : 'Não inf.'}`
+                : 'Não informado'}
+            </span>
           </div>
           <div className="p-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80">
             <span className="text-[10px] text-slate-400 font-semibold block">Meta Calórica</span>
-            <span className="font-bold text-emerald-600 dark:text-emerald-400 block">{dailyCalories} kcal / dia</span>
+            <span className="font-bold text-emerald-600 dark:text-emerald-400 block">
+              {dailyCalories !== null ? `${dailyCalories} kcal / dia` : 'Meta não definida'}
+            </span>
           </div>
         </div>
 

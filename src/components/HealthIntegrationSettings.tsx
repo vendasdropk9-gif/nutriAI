@@ -22,6 +22,7 @@ import { UserProfile, HealthIntegrationConfig } from '../types';
 import { speak, stopSpeech } from '../lib/speech';
 import { playSfx, vibrate } from '../lib/sensory';
 import { useTranslation } from '../contexts/LanguageContext';
+import { resolveUnifiedDailyGoals } from '../lib/nutritionGoals';
 
 interface HealthIntegrationSettingsProps {
   profile: UserProfile | null;
@@ -64,35 +65,31 @@ export const HealthIntegrationSettings: React.FC<HealthIntegrationSettingsProps>
       activityCalorieFactor: 0.5,
       dailyMetrics: {
         date: new Date().toISOString().split('T')[0],
-        steps: 8420,
-        activeCalories: 385,
-        distanceKm: 5.9,
-        avgHeartRate: 74,
+        steps: 0,
+        activeCalories: 0,
+        distanceKm: 0,
+        avgHeartRate: 0,
         source: 'manual',
-        lastUpdated: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+        lastUpdated: 'Não sincronizado'
       },
-      history: [
-        { date: 'Hoje', steps: 8420, activeCalories: 385, distanceKm: 5.9, adjustedCaloriesAdded: 192, source: 'google_fit' },
-        { date: 'Ontem', steps: 10150, activeCalories: 460, distanceKm: 7.2, adjustedCaloriesAdded: 230, source: 'google_fit' },
-        { date: 'Anteontem', steps: 6890, activeCalories: 310, distanceKm: 4.8, adjustedCaloriesAdded: 155, source: 'google_fit' }
-      ]
+      history: []
     };
   }, [profile?.healthIntegrations, profile?.email]);
 
   const dailyMetrics = config.dailyMetrics || {
     date: new Date().toISOString().split('T')[0],
-    steps: 8420,
-    activeCalories: 385,
-    distanceKm: 5.9,
-    avgHeartRate: 74,
-    source: 'google_fit',
-    lastUpdated: 'Recém sincronizado'
+    steps: 0,
+    activeCalories: 0,
+    distanceKm: 0,
+    avgHeartRate: 0,
+    source: 'manual',
+    lastUpdated: 'Não sincronizado'
   };
 
   const isAnyConnected = Boolean(config.googleFit?.connected || config.appleHealth?.connected);
 
   // Calculate adjusted calories to add to meal plan
-  const baseDailyCalories = profile?.masterPlan?.dailyCalories || 2000;
+  const baseDailyCalories = resolveUnifiedDailyGoals(profile).kcal;
   const factor = config.activityCalorieFactor ?? 0.5;
   const activeCaloriesBurned = dailyMetrics.activeCalories || 0;
   const extraCaloriesAllowed = Math.round(activeCaloriesBurned * factor);
@@ -152,9 +149,10 @@ export const HealthIntegrationSettings: React.FC<HealthIntegrationSettingsProps>
         
         let updatedMasterPlan = prev.masterPlan;
         if (currentHealth.autoAdjustMealPlan && prev.masterPlan) {
+          const prevBase = resolveUnifiedDailyGoals(prev).kcal;
           updatedMasterPlan = {
             ...prev.masterPlan,
-            dailyCalories: (prev.masterPlan.dailyCalories || 2000) + extraCal,
+            dailyCalories: prevBase + extraCal,
             adaptiveNotes: `Calorias ajustadas (+${extraCal} kcal) com base em ${updatedMetrics.steps.toLocaleString('pt-BR')} passos e ${updatedMetrics.activeCalories} kcal do Google Fit.`
           };
         }
@@ -228,9 +226,10 @@ export const HealthIntegrationSettings: React.FC<HealthIntegrationSettingsProps>
         
         let updatedMasterPlan = prev.masterPlan;
         if (currentHealth.autoAdjustMealPlan && prev.masterPlan) {
+          const prevBase = resolveUnifiedDailyGoals(prev).kcal;
           updatedMasterPlan = {
             ...prev.masterPlan,
-            dailyCalories: (prev.masterPlan.dailyCalories || 2000) + extraCal,
+            dailyCalories: prevBase + extraCal,
             adaptiveNotes: `Calorias ajustadas (+${extraCal} kcal) com base em ${updatedMetrics.steps.toLocaleString('pt-BR')} passos do Apple Health.`
           };
         }

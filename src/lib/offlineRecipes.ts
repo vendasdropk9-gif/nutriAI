@@ -1,7 +1,13 @@
 import { safeGet, safeSet } from './storage';
 import { Recipe } from '../types';
+import { auth } from './firebase';
 
 export const OFFLINE_RECIPES_STORAGE_KEY = 'nutri_offline_recipes';
+
+function getScopedOfflineRecipesKey(): string {
+  const uid = auth?.currentUser?.uid;
+  return uid ? `${OFFLINE_RECIPES_STORAGE_KEY}_${uid}` : OFFLINE_RECIPES_STORAGE_KEY;
+}
 
 export interface SavedOfflineRecipe extends Recipe {
   savedAt: string;
@@ -13,7 +19,7 @@ export interface SavedOfflineRecipe extends Recipe {
  */
 export function getOfflineRecipes(): SavedOfflineRecipe[] {
   try {
-    const raw = safeGet(OFFLINE_RECIPES_STORAGE_KEY);
+    const raw = safeGet(getScopedOfflineRecipesKey());
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
@@ -61,7 +67,7 @@ export function saveRecipeOffline(recipe: Recipe): boolean {
     };
 
     filtered.unshift(offlineItem);
-    safeSet(OFFLINE_RECIPES_STORAGE_KEY, JSON.stringify(filtered));
+    safeSet(getScopedOfflineRecipesKey(), JSON.stringify(filtered));
 
     // Notifica outros componentes
     window.dispatchEvent(new CustomEvent('app:offline-recipes-updated', {
@@ -95,7 +101,7 @@ export function removeRecipeOffline(recipeId: string, recipeName?: string): bool
       return true;
     });
 
-    safeSet(OFFLINE_RECIPES_STORAGE_KEY, JSON.stringify(filtered));
+    safeSet(getScopedOfflineRecipesKey(), JSON.stringify(filtered));
 
     window.dispatchEvent(new CustomEvent('app:offline-recipes-updated', {
       detail: { recipeId, recipeName, action: 'remove', total: filtered.length }

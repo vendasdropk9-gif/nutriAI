@@ -18,15 +18,15 @@ interface WearableDevice {
 }
 
 const INITIAL_DEVICES: WearableDevice[] = [
-  { id: 'apple_health', name: 'Apple Health Kit (iPhone/Watch)', brand: 'apple', connected: true, lastSync: 'Há 5 minutos', batteryLevel: 88, iconColor: 'text-rose-500' },
-  { id: 'google_fit', name: 'Google Fit / Health Connect', brand: 'google', connected: true, lastSync: 'Há 12 minutos', batteryLevel: 92, iconColor: 'text-sky-500' },
+  { id: 'apple_health', name: 'Apple Health Kit (iPhone/Watch)', brand: 'apple', connected: false, lastSync: 'Nunca', iconColor: 'text-rose-500' },
+  { id: 'google_fit', name: 'Google Fit / Health Connect', brand: 'google', connected: false, lastSync: 'Nunca', iconColor: 'text-sky-500' },
   { id: 'fitbit', name: 'Fitbit Sense / Charge', brand: 'fitbit', connected: false, lastSync: 'Nunca', iconColor: 'text-teal-500' },
   { id: 'garmin', name: 'Garmin Connect (Forerunner/Fenix)', brand: 'garmin', connected: false, lastSync: 'Nunca', iconColor: 'text-blue-600' },
   { id: 'samsung', name: 'Samsung Health (Galaxy Watch)', brand: 'samsung', connected: false, lastSync: 'Nunca', iconColor: 'text-indigo-500' }
 ];
 
 export function WearablesSync() {
-  const [devices, setDevices] = useLocalStorage<WearableDevice[]>('nutri-wearables-devices', INITIAL_DEVICES);
+  const [devices, setDevices] = useLocalStorage<WearableDevice[]>('nutri-wearables-devices-v2', INITIAL_DEVICES);
   
   // Device Hardware Sensor & Pedometer Auto Sync Hook
   const {
@@ -44,8 +44,8 @@ export function WearablesSync() {
     setAutoSync
   } = useHealthDataSync();
 
-  const [heartRate, setHeartRate] = useLocalStorage<number>('nutri-wearable-hr', 68);
-  const [sleepHours, setSleepHours] = useLocalStorage<number>('nutri-wearable-sleep', 7.5);
+  const [heartRate] = useLocalStorage<number>('nutri-wearable-hr-v2', 0);
+  const [sleepHours] = useLocalStorage<number>('nutri-wearable-sleep-v2', 0);
   const [isManualSyncing, setIsManualSyncing] = useState(false);
 
   const toggleDevice = (id: string) => {
@@ -179,13 +179,19 @@ export function WearablesSync() {
         <div className="p-4 rounded-2xl bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/40 space-y-1">
           <div className="flex items-center justify-between text-emerald-600 dark:text-emerald-400">
             <span className="text-[11px] font-bold uppercase tracking-wider">Frequência Repouso</span>
-            <Heart className="w-4 h-4 text-rose-500 animate-pulse" />
+            <Heart className="w-4 h-4 text-rose-500" />
           </div>
           <div className="text-2xl font-black text-slate-800 dark:text-slate-100">
-            {heartRate} <span className="text-xs font-bold text-slate-400">BPM</span>
+            {heartRate > 0 ? (
+              <>
+                {heartRate} <span className="text-xs font-bold text-slate-400">BPM</span>
+              </>
+            ) : (
+              '—'
+            )}
           </div>
-          <p className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold">
-            Ritmo Cardíaco Ideal
+          <p className="text-[10px] text-slate-500 dark:text-slate-400 font-semibold">
+            {heartRate > 0 ? 'Última medição sincronizada' : 'Sem medição ainda'}
           </p>
         </div>
 
@@ -195,10 +201,16 @@ export function WearablesSync() {
             <Moon className="w-4 h-4" />
           </div>
           <div className="text-2xl font-black text-slate-800 dark:text-slate-100">
-            {sleepHours} <span className="text-xs font-bold text-slate-400">Horas</span>
+            {sleepHours > 0 ? (
+              <>
+                {sleepHours} <span className="text-xs font-bold text-slate-400">Horas</span>
+              </>
+            ) : (
+              '—'
+            )}
           </div>
-          <p className="text-[10px] text-indigo-600 dark:text-indigo-400 font-bold">
-            88% Eficiência REM
+          <p className="text-[10px] text-slate-500 dark:text-slate-400 font-semibold">
+            {sleepHours > 0 ? 'Último sono registrado' : 'Sem registro ainda'}
           </p>
         </div>
       </div>

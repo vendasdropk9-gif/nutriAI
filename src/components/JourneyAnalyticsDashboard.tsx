@@ -34,6 +34,7 @@ import {
   Legend,
   ReferenceLine
 } from 'recharts';
+import { resolveUnifiedDailyGoals } from '../lib/nutritionGoals';
 
 interface JourneyAnalyticsDashboardProps {
   profile: UserProfile | null;
@@ -62,9 +63,10 @@ export function JourneyAnalyticsDashboard({
   const [waterAmount, setWaterAmount] = useState('250');
   const [waterSource, setWaterSource] = useState<'Filtrada' | 'Mineral' | 'Torneira' | 'Alcalina' | 'Coco' | 'Outra'>('Filtrada');
 
+  const unifiedGoals = useMemo(() => resolveUnifiedDailyGoals(profile), [profile]);
   const currentWeight = profile?.weight || 70;
-  const targetWeight = profile?.targetWeight || (profile?.goals?.toLowerCase().includes('perda') || profile?.goals?.toLowerCase().includes('emagrecer') ? currentWeight - 5 : currentWeight + 3);
-  const waterGoal = profile?.waterGoal || 2200; // in ml
+  const targetWeight = profile?.targetWeight || (unifiedGoals.goalType === 'perder' ? currentWeight - 5 : currentWeight + 3);
+  const waterGoal = unifiedGoals.waterMl; // in ml
   const userHeight = profile?.height || 170; // in cm
 
   // Calculate BMI
@@ -196,7 +198,7 @@ export function JourneyAnalyticsDashboard({
       dailyMap.set(dateKey, existing);
     });
 
-    const data = dateRangeList.map((dateStr, index) => {
+    const data = dateRangeList.map((dateStr) => {
       const parts = dateStr.split('-');
       const formattedDate = `${parts[2]}/${parts[1]}`;
       const dayData = dailyMap.get(dateStr);
@@ -209,25 +211,19 @@ export function JourneyAnalyticsDashboard({
           frequency: dayData.count,
           targetGoal: waterGoal,
           reached: dayData.totalAmount >= waterGoal,
-          completion: Math.min(100, Math.round((dayData.totalAmount / waterGoal) * 100)),
+          completion: waterGoal > 0 ? Math.min(100, Math.round((dayData.totalAmount / waterGoal) * 100)) : 0,
           isLogged: true
         };
       }
 
-      // Generate a realistic baseline for prior days if empty
-      // with slight daily variations around 70-95% of goal
-      const baseVariation = 0.75 + ((index % 5) * 0.06);
-      const simulatedAmount = Math.round(waterGoal * baseVariation);
-      const simulatedFreq = Math.round(simulatedAmount / 300);
-
       return {
         date: dateStr,
         displayDate: formattedDate,
-        amount: simulatedAmount,
-        frequency: simulatedFreq,
+        amount: 0,
+        frequency: 0,
         targetGoal: waterGoal,
-        reached: simulatedAmount >= waterGoal,
-        completion: Math.min(100, Math.round((simulatedAmount / waterGoal) * 100)),
+        reached: false,
+        completion: 0,
         isLogged: false
       };
     });
@@ -260,20 +256,15 @@ export function JourneyAnalyticsDashboard({
     };
   }, [waterData, waterGoal]);
 
-  // 3. Nutritional chart data (Preserved from JourneyVisualizer)
+  // 3. Nutritional chart data (honest zeros when unlogged)
   const nutritionalData = useMemo(() => {
-    const targetCalories = profile?.masterPlan?.dailyCalories || 2000;
-    const targetProtein = profile?.masterPlan?.macros?.protein || 140;
-    const targetCarbs = profile?.masterPlan?.macros?.carbs || 210;
-    const targetFat = profile?.masterPlan?.macros?.fat || 65;
-
-    const baseWeeks = [
-      { name: "Semana 1", calories: Math.round(targetCalories * 0.94), protein: Math.round(targetProtein * 0.91), carbs: Math.round(targetCarbs * 0.96), fat: Math.round(targetFat * 0.93) },
-      { name: "Semana 2", calories: Math.round(targetCalories * 1.01), protein: Math.round(targetProtein * 1.03), carbs: Math.round(targetCarbs * 0.98), fat: Math.round(targetFat * 1.02) },
-      { name: "Semana 3", calories: Math.round(targetCalories * 0.97), protein: Math.round(targetProtein * 0.95), carbs: Math.round(targetCarbs * 0.94), fat: Math.round(targetFat * 0.97) },
-      { name: "Semana 4", calories: Math.round(targetCalories * 0.99), protein: Math.round(targetProtein * 0.98), carbs: Math.round(targetCarbs * 0.99), fat: Math.round(targetFat * 0.98) },
-      { name: "Semana 5", calories: Math.round(targetCalories * 0.95), protein: Math.round(targetProtein * 1.01), carbs: Math.round(targetCarbs * 0.91), fat: Math.round(targetFat * 0.94) },
-      { name: "Semana Atual", calories: Math.round(targetCalories * 0.98), protein: Math.round(targetProtein * 1.02), carbs: Math.round(targetCarbs * 0.95), fat: Math.round(targetFat * 0.96) },
+    const emptyWeeks = [
+      { name: "Semana 1", calories: 0, protein: 0, carbs: 0, fat: 0 },
+      { name: "Semana 2", calories: 0, protein: 0, carbs: 0, fat: 0 },
+      { name: "Semana 3", calories: 0, protein: 0, carbs: 0, fat: 0 },
+      { name: "Semana 4", calories: 0, protein: 0, carbs: 0, fat: 0 },
+      { name: "Semana 5", calories: 0, protein: 0, carbs: 0, fat: 0 },
+      { name: "Semana Atual", calories: 0, protein: 0, carbs: 0, fat: 0 },
     ];
 
     if (profile?.intakeLogs && profile.intakeLogs.length > 0) {
@@ -288,16 +279,16 @@ export function JourneyAnalyticsDashboard({
         }
       });
       const count = profile.intakeLogs.length;
-      baseWeeks[5] = {
+      emptyWeeks[5] = {
         name: "Semana Atual",
-        calories: Math.round(totalCal / count) || baseWeeks[5].calories,
-        protein: Math.round(totalP / count) || baseWeeks[5].protein,
-        carbs: Math.round(totalC / count) || baseWeeks[5].carbs,
-        fat: Math.round(totalF / count) || baseWeeks[5].fat
+        calories: Math.round(totalCal / count),
+        protein: Math.round(totalP / count),
+        carbs: Math.round(totalC / count),
+        fat: Math.round(totalF / count)
       };
     }
 
-    return baseWeeks;
+    return emptyWeeks;
   }, [profile]);
 
   // Handlers for adding logs
@@ -1055,25 +1046,25 @@ export function JourneyAnalyticsDashboard({
             <div className="bg-emerald-50/40 dark:bg-emerald-950/20 p-4 rounded-2xl border border-emerald-100/30 dark:border-emerald-800/20">
               <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Calorias Alvo</span>
               <span className="text-xl font-black text-emerald-600 dark:text-emerald-400">
-                {profile?.masterPlan?.dailyCalories || 2000} <span className="text-xs font-normal">kcal</span>
+                {unifiedGoals.kcal} <span className="text-xs font-normal">kcal</span>
               </span>
             </div>
             <div className="bg-blue-50/40 dark:bg-blue-950/20 p-4 rounded-2xl border border-blue-100/30 dark:border-blue-800/20">
               <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Proteínas Alvo</span>
               <span className="text-xl font-black text-blue-600 dark:text-blue-400">
-                {profile?.masterPlan?.macros?.protein || 140} <span className="text-xs font-normal">g</span>
+                {unifiedGoals.proteinG} <span className="text-xs font-normal">g</span>
               </span>
             </div>
             <div className="bg-amber-50/40 dark:bg-amber-950/20 p-4 rounded-2xl border border-amber-100/30 dark:border-amber-800/20">
               <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Carboidratos Alvo</span>
               <span className="text-xl font-black text-amber-600 dark:text-amber-400">
-                {profile?.masterPlan?.macros?.carbs || 210} <span className="text-xs font-normal">g</span>
+                {unifiedGoals.carbsG} <span className="text-xs font-normal">g</span>
               </span>
             </div>
             <div className="bg-pink-50/40 dark:bg-pink-950/20 p-4 rounded-2xl border border-pink-100/30 dark:border-pink-800/20">
               <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Gorduras Alvo</span>
               <span className="text-xl font-black text-pink-600 dark:text-pink-400">
-                {profile?.masterPlan?.macros?.fat || 65} <span className="text-xs font-normal">g</span>
+                {unifiedGoals.fatG} <span className="text-xs font-normal">g</span>
               </span>
             </div>
           </div>

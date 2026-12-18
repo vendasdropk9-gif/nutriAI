@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Check, Star, Zap, Crown, ShieldCheck, ArrowRight, Volume2, Info, Sparkles, TrendingUp, Lock, CheckCircle2, Ban } from 'lucide-react';
+import { Check, Star, Zap, Crown, ShieldCheck, ArrowRight, Volume2, Info, Sparkles, TrendingUp, Lock, CheckCircle2, Ban, ExternalLink, Loader2 } from 'lucide-react';
 import { speak } from '../lib/speech';
-import { CheckoutModal } from './CheckoutModal';
+import { CheckoutModal, VerifiedSubscriptionReceipt } from './CheckoutModal';
 import { PWAInstallButton } from './PWAInstallButton';
 import { UserProfile } from '../types';
 import { useTranslation } from '../contexts/LanguageContext';
@@ -123,6 +123,9 @@ export function Pricing({ profile, onUpgradeSuccess, onPremiumStatusChange }: Pr
   const [optimisticIsPremium, setOptimisticIsPremium] = useState<boolean>(profile?.isPremium === true);
   const [isUpdatingPremium, setIsUpdatingPremium] = useState(false);
   const [premiumUpdateError, setPremiumUpdateError] = useState<string | null>(null);
+  const [isOpeningPortal, setIsOpeningPortal] = useState(false);
+  const [stripePortalUrl, setStripePortalUrl] = useState<string | null>(null);
+  const [portalError, setPortalError] = useState<string | null>(null);
 
   useEffect(() => {
     setOptimisticIsPremium(profile?.isPremium === true);
@@ -179,10 +182,137 @@ export function Pricing({ profile, onUpgradeSuccess, onPremiumStatusChange }: Pr
     setShowCheckout(true);
   };
 
-  const handleCheckoutSuccess = async (planId: string, cycle: 'monthly' | 'annual') => {
+  const saveVerifiedReceiptToFirestore = async (receipt?: VerifiedSubscriptionReceipt) => {
+    const uid = auth?.currentUser?.uid || profile?.id;
+    if (!uid || !db || !receipt?.txid) return;
+
+    const safeDocId = receipt.txid.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 128);
+    if (!safeDocId) return;
+
+    const payload: Record<string, any> = {
+      txid: receipt.txid.slice(0, 128),
+      provider: 'stripe',
+      paymentMethod: receipt.paymentMethod === 'card' ? 'card' : 'pix',
+      planId: receipt.planId === 'pro' ? 'pro' : 'premium',
+      billingCycle: receipt.billingCycle === 'monthly' ? 'monthly' : 'annual',
+      status: receipt.status || 'active',
+      userId: uid,
+      updatedAt: new Date().toISOString(),
+    };
+
+    if (typeof receipt.amountBrl === 'number') payload.amountBrl = receipt.amountBrl;
+    if (receipt.currency === 'brl') payload.currency = 'brl';
+    if (receipt.stripeCustomerId) payload.stripeCustomerId = receipt.stripeCustomerId.slice(0, 128);
+    if (receipt.stripeSubscriptionId) payload.stripeSubscriptionId = receipt.stripeSubscriptionId.slice(0, 128);
+    if (receipt.stripePaymentIntentId) payload.stripePaymentIntentId = receipt.stripePaymentIntentId.slice(0, 128);
+    if (receipt.stripeSessionId) payload.stripeSessionId = receipt.stripeSessionId.slice(0, 128);
+    if (receipt.currentPeriodEnd) payload.currentPeriodEnd = receipt.currentPeriodEnd;
+
+    const subDocRef = doc(db, `users/${uid}/subscriptions`, safeDocId);
+    await setDoc(subDocRef, payload, { merge: true });
+  };
+
+  const handleCheckoutSuccess = async (
+    planId: string,
+    cycle: 'monthly' | 'annual',
+    receipt?: VerifiedSubscriptionReceipt
+  ) => {
     await updatePremiumStatusInFirestore(true, planId, cycle);
+    if (receipt) {
+      try {
+        await saveVerifiedReceiptToFirestore(receipt);
+      } catch (err) {
+        console.warn('Aviso ao gravar recibo de assinatura no Firestore:', err);
+      }
+    }
     if (onUpgradeSuccess) {
       onUpgradeSuccess(planId, cycle);
+    }
+  };
+
+  // Verify Stripe Checkout return URL (?checkout_status=success&session_id=...)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const checkoutStatus = params.get('checkout_status');
+    const sessionId = params.get('session_id');
+    if (checkoutStatus !== 'success' || !sessionId) return;
+
+    const currentUser = auth?.currentUser as any;
+    if (!currentUser || typeof currentUser.getIdToken !== 'function') return;
+
+    let cancelled = false;
+    (async () => {
+      try {
+        const token = await currentUser.getIdToken();
+        if (!token || token === 'mock-guest-token') return;
+        const res = await fetch(`/api/checkout/status/${encodeURIComponent(sessionId)}`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        const data = await res.json();
+        if (!cancelled && res.ok && data?.verified === true) {
+          await handleCheckoutSuccess(
+            data.planId || params.get('plan_id') || 'premium',
+            data.billingCycle || (params.get('cycle') === 'monthly' ? 'monthly' : 'annual'),
+            {
+              txid: data.txid || sessionId,
+              provider: 'stripe',
+              paymentMethod: 'card',
+              planId: data.planId === 'pro' ? 'pro' : 'premium',
+              billingCycle: data.billingCycle === 'monthly' ? 'monthly' : 'annual',
+              amountBrl: data.amountBrl,
+              currency: 'brl',
+              status: data.status || 'active',
+              stripeCustomerId: data.stripeCustomerId,
+              stripeSubscriptionId: data.stripeSubscriptionId,
+              stripeSessionId: sessionId,
+              currentPeriodEnd: data.currentPeriodEnd,
+            }
+          );
+          window.history.replaceState({}, '', window.location.pathname);
+        }
+      } catch (err) {
+        console.warn('Não foi possível validar o retorno do Stripe Checkout:', err);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleOpenBillingPortal = async () => {
+    setPortalError(null);
+    const currentUser = auth?.currentUser as any;
+    if (!currentUser || typeof currentUser.getIdToken !== 'function') {
+      setPortalError('Faça login para gerenciar sua assinatura no portal Stripe.');
+      return;
+    }
+
+    setIsOpeningPortal(true);
+    try {
+      const token = await currentUser.getIdToken();
+      if (!token || token === 'mock-guest-token') {
+        setPortalError('Modo visitante não possui assinatura vinculada no Stripe.');
+        return;
+      }
+      const res = await fetch('/api/checkout/portal', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.portalUrl) {
+        setPortalError(data?.error || 'Não foi possível abrir o portal de assinaturas Stripe.');
+        return;
+      }
+      setStripePortalUrl(data.portalUrl);
+    } catch {
+      setPortalError('Erro de conexão ao acessar o portal Stripe.');
+    } finally {
+      setIsOpeningPortal(false);
     }
   };
 
@@ -200,7 +330,11 @@ export function Pricing({ profile, onUpgradeSuccess, onPremiumStatusChange }: Pr
     const p = plan.price[billingCycle];
     
     if (billingCycle === 'annual') {
-      const monthlyEquivalent = (p / 12).toFixed(2);
+      const monthlyEquivalent = (p / 12).toFixed(2).replace('.', ',');
+      const monthlyPrice = plan.price.monthly;
+      const annualTotalMonthlyWithoutDiscount = monthlyPrice * 12;
+      const discountPercent = Math.round(((annualTotalMonthlyWithoutDiscount - p) / annualTotalMonthlyWithoutDiscount) * 100);
+      const formattedAnnual = p.toFixed(2).replace('.', ',');
       return (
         <div className="flex flex-col items-center justify-center text-center w-full">
           <div className="flex items-baseline gap-1 justify-center">
@@ -210,9 +344,9 @@ export function Pricing({ profile, onUpgradeSuccess, onPremiumStatusChange }: Pr
           </div>
           <div className="mt-2 flex flex-col items-center justify-center gap-1 select-none">
             <span className="text-[10px] text-[#D8B14A] bg-[#D8B14A]/10 border border-[#D8B14A]/30 px-3 py-1 rounded-full font-bold uppercase tracking-widest">
-              Economia de 60%
+              {discountPercent}% OFF (Anual)
             </span>
-            <span className="text-[11px] text-[#B5BDC9] font-medium mt-1">Faturado R$ {p}/ano</span>
+            <span className="text-[11px] text-[#B5BDC9] font-medium mt-1">Faturado R$ {formattedAnnual}/ano</span>
           </div>
         </div>
       );
@@ -221,7 +355,7 @@ export function Pricing({ profile, onUpgradeSuccess, onPremiumStatusChange }: Pr
     return (
       <div className="flex items-baseline gap-1 justify-center text-center w-full">
         <span className="text-sm font-medium text-[#B5BDC9]">R$</span>
-        <span className="text-4xl sm:text-5xl font-display font-black tracking-tight text-white">{p.toFixed(2)}</span>
+        <span className="text-4xl sm:text-5xl font-display font-black tracking-tight text-white">{p.toFixed(2).replace('.', ',')}</span>
         <span className="text-sm font-medium text-[#B5BDC9]">/mês</span>
       </div>
     );
@@ -249,10 +383,39 @@ export function Pricing({ profile, onUpgradeSuccess, onPremiumStatusChange }: Pr
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2 px-4 py-2 rounded-full bg-[#D8B14A]/15 border border-[#D8B14A]/30 text-[#D8B14A] text-xs font-bold">
-            <CheckCircle2 className="w-4 h-4" />
-            <span>Membro Ativo</span>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex items-center gap-2 px-4 py-2 rounded-full bg-[#D8B14A]/15 border border-[#D8B14A]/30 text-[#D8B14A] text-xs font-bold">
+              <CheckCircle2 className="w-4 h-4" />
+              <span>Membro Ativo</span>
+            </div>
+            {stripePortalUrl ? (
+              <a
+                href={stripePortalUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-white/10 hover:bg-white/15 border border-white/15 text-white text-xs font-bold transition-colors"
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+                <span>Abrir Portal Stripe</span>
+              </a>
+            ) : (
+              <button
+                type="button"
+                data-testid="manage-stripe-portal-btn"
+                disabled={isOpeningPortal}
+                onClick={handleOpenBillingPortal}
+                className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-white/5 hover:bg-white/10 border border-white/15 text-slate-200 text-xs font-bold transition-colors cursor-pointer disabled:opacity-50"
+              >
+                {isOpeningPortal ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ExternalLink className="w-3.5 h-3.5" />}
+                <span>Gerenciar Assinatura</span>
+              </button>
+            )}
           </div>
+          {portalError && (
+            <p className="text-xs text-rose-400 w-full sm:w-auto" role="alert">
+              {portalError}
+            </p>
+          )}
         </div>
       )}
 
@@ -366,7 +529,7 @@ export function Pricing({ profile, onUpgradeSuccess, onPremiumStatusChange }: Pr
               >
                 Anual
                 <span className="ml-1.5 text-[9px] bg-slate-950 text-[#D8B14A] px-2 py-0.5 rounded-full border border-[#D8B14A]/40">
-                  -60%
+                  Até 31% OFF
                 </span>
               </button>
             </div>
@@ -479,8 +642,8 @@ export function Pricing({ profile, onUpgradeSuccess, onPremiumStatusChange }: Pr
 
           <div className="p-5 rounded-2xl bg-[#151B23] border border-[#232C39] space-y-2">
             <TrendingUp className="w-6 h-6 text-[#D8B14A] mx-auto" />
-            <h4 className="text-xs font-bold text-white uppercase tracking-wider">Garantia de Evolução</h4>
-            <p className="text-xs text-[#B5BDC9]">Resultados garantidos e respaldados por algoritmos metabólicos.</p>
+            <h4 className="text-xs font-bold text-white uppercase tracking-wider">Metodologia Nutricional</h4>
+            <p className="text-xs text-[#B5BDC9]">Acompanhamento baseado em metas nutricionais e hábitos saudáveis.</p>
           </div>
 
           <div className="p-5 rounded-2xl bg-[#151B23] border border-[#232C39] space-y-2">

@@ -20,6 +20,37 @@ import {
   saveCachedProfileSync,
   loadCachedProfileSync,
 } from './profileStorageIDB';
+import { resolveUnifiedDailyGoals } from './nutritionGoals';
+import { calculateLevelFromPoints } from './gamificationUtils';
+import {
+  DEFAULT_MALU_AVATAR_URL,
+  sanitizeMaluAvatarConfig,
+  sanitizeUserAvatarUrl,
+} from './maluAvatar';
+
+function stripUndefinedDeep<T>(value: T): T {
+  if (value === null || value === undefined) return value;
+  if (Array.isArray(value)) {
+    return value
+      .filter((item) => item !== undefined)
+      .map((item) => stripUndefinedDeep(item)) as unknown as T;
+  }
+  if (typeof value === 'object') {
+    const proto = Object.getPrototypeOf(value);
+    // Preserve Firestore FieldValue / Date / non-plain instances
+    if (proto !== Object.prototype && proto !== null) {
+      return value;
+    }
+    const cleaned: Record<string, any> = {};
+    for (const [key, val] of Object.entries(value as Record<string, any>)) {
+      if (val !== undefined) {
+        cleaned[key] = stripUndefinedDeep(val);
+      }
+    }
+    return cleaned as T;
+  }
+  return value;
+}
 
 export function useProfileSync(
   user: User | null,
@@ -34,26 +65,27 @@ export function useProfileSync(
   useEffect(() => {
     if (!user) return;
 
-    // Check if user is in guest / demo test mode
+    // Check if user is in guest / demo mode
     if ((user as any)?.isGuest || user?.uid?.startsWith('guest-')) {
-      if (!localProfile) {
+      if (!localProfile || localProfile.email === 'teste@nutriai.app' || (localProfile.isPremium === true && !localProfile.stripeSubscriptionId)) {
         setLocalProfile({
           id: user.uid,
-          name: user.displayName || 'Usuário de Teste (Demo)',
-          firstName: 'Usuário',
-          lastName: 'de Teste',
-          email: user.email || 'teste@nutriai.app',
-          goals: 'Alimentação saudável, hipertrofia e longevidade',
+          name: user.displayName && user.displayName !== 'Usuário de Teste (Demo)' ? user.displayName : 'Visitante',
+          firstName: 'Visitante',
+          lastName: '',
+          email: user.email && user.email !== 'teste@nutriai.app' ? user.email : '',
+          goals: '',
           restrictions: [],
           allergies: [],
-          equipment: ['Halteres', 'Elásticos'],
-          plan: 'Premium',
-          isPremium: true,
-          subscriptionStatus: 'active',
+          equipment: [],
+          plan: 'Free',
+          isPremium: false,
+          subscriptionStatus: 'inactive',
           language: 'pt-BR',
           country: 'Brasil',
-          points: 750,
-          streak: 5,
+          points: 0,
+          streak: 0,
+          maluAvatarConfig: { style: 'icon', url: DEFAULT_MALU_AVATAR_URL },
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString()
         });
@@ -63,6 +95,7 @@ export function useProfileSync(
 
     // Check user ID - ensure valid document path segment
     const userId = user.uid || (user as any).id || 'current-user';
+    const sameUserLocalProfile = localProfile?.id === userId ? localProfile : null;
 
     let unsubscribeSnapshot: (() => void) | null = null;
     let unsubscribeIntakeLogs: (() => void) | null = null;
@@ -73,9 +106,9 @@ export function useProfileSync(
 
         // 1. Immediate Persistent Cache Hydration (guarantees goals & mealPlan load offline without network wait)
         const syncCached = loadCachedProfileSync(userId);
-        if (syncCached) {
+        if (syncCached && syncCached.id === userId) {
           setLocalProfile((prev) => {
-            if (!prev) return syncCached;
+            if (!prev || prev.id !== userId) return syncCached;
             const prevHasMealPlan = Boolean(prev.mealPlan && Object.keys(prev.mealPlan).length > 0);
             const cacheHasMealPlan = Boolean(syncCached.mealPlan && Object.keys(syncCached.mealPlan).length > 0);
             if (!prevHasMealPlan && cacheHasMealPlan) {
@@ -90,8 +123,8 @@ export function useProfileSync(
         } else {
           loadProfileFromIndexedDB(userId)
             .then((idbCached) => {
-              if (!idbCached) return;
-              setLocalProfile((prev) => prev || idbCached);
+              if (!idbCached || idbCached.id !== userId) return;
+              setLocalProfile((prev) => (prev && prev.id === userId ? prev : idbCached));
               setLastCachedAt(idbCached.updatedAt || new Date().toISOString());
               if (typeof navigator !== 'undefined' && navigator.onLine === false) {
                 setIsOfflineCacheActive(true);
@@ -198,6 +231,45 @@ export function useProfileSync(
               'All Profile Subcollections'
             );
 
+            const hasBiometrics = Boolean(
+              Number(data.weight) > 0 && Number(data.height) > 0 && Number(data.age) > 0
+            );
+            const hasExplicitGoals = Boolean(
+              data.dailyGoals?.kcal || data.macroTargets?.calories || data.masterPlan?.dailyCalories
+            );
+            const resolvedOnboardingCompleted =
+              data.onboardingCompleted !== undefined
+                ? Boolean(data.onboardingCompleted)
+                : sameUserLocalProfile?.onboardingCompleted ?? (hasBiometrics && hasExplicitGoals);
+
+            const unifiedResolved = resolveUnifiedDailyGoals({
+              weight: data.weight !== undefined && data.weight !== null ? Number(data.weight) : undefined,
+              height: data.height !== undefined && data.height !== null ? Number(data.height) : undefined,
+              age: data.age !== undefined && data.age !== null ? Number(data.age) : undefined,
+              activityLevel: data.activityLevel || '',
+              goals: data.goals || data.objective || sameUserLocalProfile?.goals || '',
+              goalType: data.goalType,
+              dailyGoals: data.dailyGoals,
+              macroTargets: data.macroTargets,
+              masterPlan: data.masterPlan,
+              waterGoal: data.waterGoal !== undefined && data.waterGoal !== null ? Number(data.waterGoal) : undefined,
+              fiberGoal: data.fiberGoal !== undefined && data.fiberGoal !== null ? Number(data.fiberGoal) : undefined,
+              restrictions: [],
+              allergies: [],
+              equipment: [],
+              name: ''
+            });
+
+            const resolvedPoints = data.points ? Number(data.points) : 0;
+            const resolvedLevel = data.level ? Math.max(1, Number(data.level)) : calculateLevelFromPoints(resolvedPoints);
+            const resolvedHydrationLogs = (
+              Array.isArray(data.hydrationLogs)
+                ? data.hydrationLogs
+                : hydrationLogs && hydrationLogs.length > 0
+                ? hydrationLogs
+                : []
+            ) as HydrationLog[];
+
             const remoteProfile: UserProfile = {
               id: user.uid,
               name: data.displayName || data.name || user.displayName || 'Usuário NutriAI',
@@ -205,7 +277,8 @@ export function useProfileSync(
               lastName: data.lastName || '',
               email: data.email || user.email || '',
               phone: data.phone || '',
-              photoURL: data.photoURL || user.photoURL || null,
+              photoURL: sanitizeUserAvatarUrl(data.photoURL || user.photoURL || null),
+              maluAvatarConfig: sanitizeMaluAvatarConfig(data.maluAvatarConfig || sameUserLocalProfile?.maluAvatarConfig),
               birthDate: data.birthDate || '',
               gender: data.gender || 'Não informado',
               weight: data.weight !== undefined && data.weight !== null ? Number(data.weight) : undefined,
@@ -218,32 +291,57 @@ export function useProfileSync(
               bodyType: data.bodyType || undefined,
               metabolism: data.metabolism || undefined,
               routine: data.routine || '',
-              waterGoal: data.waterGoal !== undefined && data.waterGoal !== null ? Number(data.waterGoal) : 2500,
+              waterGoal:
+                data.waterGoal !== undefined && data.waterGoal !== null
+                  ? Number(data.waterGoal)
+                  : resolvedOnboardingCompleted
+                  ? unifiedResolved.waterMl
+                  : undefined,
+              fiberGoal:
+                data.fiberGoal !== undefined && data.fiberGoal !== null
+                  ? Number(data.fiberGoal)
+                  : resolvedOnboardingCompleted
+                  ? unifiedResolved.fiberG
+                  : undefined,
               waterReminderEnabled: data.waterReminderEnabled ?? true,
               waterReminderIntervalMinutes: data.waterReminderIntervalMinutes ?? 60,
-              waterReminderStartHour: data.waterReminderStartHour ?? localProfile?.waterReminderStartHour,
-              waterReminderEndHour: data.waterReminderEndHour ?? localProfile?.waterReminderEndHour,
-              hydrationRemindersEnabled: data.hydrationRemindersEnabled ?? localProfile?.hydrationRemindersEnabled,
-              hydrationInterval: data.hydrationInterval ?? localProfile?.hydrationInterval,
-              chronotype: data.chronotype || localProfile?.chronotype,
-              circadianNotificationConfig: data.circadianNotificationConfig || localProfile?.circadianNotificationConfig,
-              waterPushSchedule: data.waterPushSchedule || localProfile?.waterPushSchedule,
+              waterReminderStartHour: data.waterReminderStartHour ?? sameUserLocalProfile?.waterReminderStartHour,
+              waterReminderEndHour: data.waterReminderEndHour ?? sameUserLocalProfile?.waterReminderEndHour,
+              hydrationRemindersEnabled: data.hydrationRemindersEnabled ?? sameUserLocalProfile?.hydrationRemindersEnabled,
+              hydrationInterval: data.hydrationInterval ?? sameUserLocalProfile?.hydrationInterval,
+              chronotype: data.chronotype || sameUserLocalProfile?.chronotype,
+              circadianNotificationConfig: data.circadianNotificationConfig || sameUserLocalProfile?.circadianNotificationConfig,
+              waterPushSchedule: data.waterPushSchedule || sameUserLocalProfile?.waterPushSchedule,
               mealRemindersEnabled: data.mealRemindersEnabled ?? true,
               mealNotificationTimes: data.mealNotificationTimes || undefined,
-              mealRemindersConfig: data.mealRemindersConfig || localProfile?.mealRemindersConfig || undefined,
+              mealRemindersConfig: data.mealRemindersConfig || sameUserLocalProfile?.mealRemindersConfig || undefined,
               challengeRemindersEnabled: data.challengeRemindersEnabled ?? true,
               challengeReminderTime: data.challengeReminderTime || '09:00',
               challengeReviewTime: data.challengeReviewTime || '19:00',
-              goals: data.goals || data.objective || localProfile?.goals || 'Alimentação saudável e longevidade',
+              goals: data.goals || data.objective || sameUserLocalProfile?.goals || '',
+              goalType: data.goalType || sameUserLocalProfile?.goalType,
+              onboardingCompleted: resolvedOnboardingCompleted,
+              dailyGoals:
+                data.dailyGoals ||
+                sameUserLocalProfile?.dailyGoals ||
+                (resolvedOnboardingCompleted
+                  ? {
+                      kcal: unifiedResolved.kcal,
+                      proteinG: unifiedResolved.proteinG,
+                      waterMl: unifiedResolved.waterMl,
+                    }
+                  : undefined),
+              macroTargets: data.macroTargets || sameUserLocalProfile?.macroTargets,
+              masterPlan: data.masterPlan || sameUserLocalProfile?.masterPlan,
               plan: data.plan || 'Free',
               isPremium: data.plan === 'Premium' || data.isPremium === true,
-              subscriptionStatus: data.subscriptionStatus || 'active',
-              interests: Array.isArray(data.interests) ? data.interests : (localProfile?.interests || []),
-              mutedAdCategories: Array.isArray(data.mutedAdCategories) ? data.mutedAdCategories : (localProfile?.mutedAdCategories || []),
-              healthFocus: data.healthFocus || localProfile?.healthFocus || undefined,
-              language: data.preferred_language || data.language || 'en-US',
-              preferred_language: data.preferred_language || data.language || 'en-US',
-              country: data.country || 'United States',
+              subscriptionStatus: data.subscriptionStatus || 'inactive',
+              interests: Array.isArray(data.interests) ? data.interests : (sameUserLocalProfile?.interests || []),
+              mutedAdCategories: Array.isArray(data.mutedAdCategories) ? data.mutedAdCategories : (sameUserLocalProfile?.mutedAdCategories || []),
+              healthFocus: data.healthFocus || sameUserLocalProfile?.healthFocus || undefined,
+              language: data.preferred_language || data.language || 'pt-BR',
+              preferred_language: data.preferred_language || data.language || 'pt-BR',
+              country: data.country || 'Brasil',
               biometricsEnabled: data.biometricsEnabled || false,
               biometricType: data.biometricType || null,
               createdAt: data.createdAt?.toDate ? data.createdAt.toDate().toISOString() : data.createdAt || new Date().toISOString(),
@@ -253,18 +351,32 @@ export function useProfileSync(
               restrictions: Array.isArray(data.restrictions) ? data.restrictions : [],
               allergies: Array.isArray(data.allergies) ? data.allergies : [],
               equipment: Array.isArray(data.equipment) ? data.equipment : [],
-              mealPlan: data.mealPlan || localProfile?.mealPlan || {},
-              points: data.points ? Number(data.points) : 0,
+              mealPlan: data.mealPlan || sameUserLocalProfile?.mealPlan || {},
+              points: resolvedPoints,
               streak: data.streak ? Number(data.streak) : 0,
+              level: resolvedLevel,
               badges: Array.isArray(data.badges) ? data.badges : [],
               pointsHistory: Array.isArray(data.pointsHistory) ? data.pointsHistory : [],
               cart: Array.isArray(data.cart) ? data.cart : [],
               favorites: Array.isArray(data.favorites) ? data.favorites : [],
-              savedRecipes: Array.isArray(data.savedRecipes) ? data.savedRecipes : (localProfile?.savedRecipes || []),
+              savedRecipes: (() => {
+                const rawList = Array.isArray(data.savedRecipes) ? data.savedRecipes : (sameUserLocalProfile?.savedRecipes || []);
+                const isUntouchedAutoSeed =
+                  Array.isArray(rawList) &&
+                  rawList.length > 0 &&
+                  rawList.length <= 4 &&
+                  rawList.every(
+                    (r: any) =>
+                      r &&
+                      typeof r.id === 'string' &&
+                      /^auto-.*-0-(breakfast|lunch|snack|dinner)$/.test(r.id)
+                  );
+                return isUntouchedAutoSeed ? [] : rawList;
+              })(),
               anatomicalMarkers: Array.isArray(data.anatomicalMarkers) ? data.anatomicalMarkers : [],
               intakeLogs: (intakeLogs && intakeLogs.length > 0 ? intakeLogs : data.intakeLogs || []) as IntakeLog[],
               progressLogs: (progressLogs && progressLogs.length > 0 ? progressLogs : data.progressLogs || []) as ProgressLog[],
-              hydrationLogs: (hydrationLogs && hydrationLogs.length > 0 ? hydrationLogs : data.hydrationLogs || []) as HydrationLog[],
+              hydrationLogs: resolvedHydrationLogs,
               workoutLogs: (workoutLogs && workoutLogs.length > 0 ? workoutLogs : data.workoutLogs || []) as WorkoutLog[],
               sleepLogs: (sleepLogs && sleepLogs.length > 0 ? sleepLogs : data.sleepLogs || []) as SleepLog[],
               emotionalLogs: (emotionalLogs && emotionalLogs.length > 0 ? emotionalLogs : data.emotionalLogs || []) as EmotionalLog[],
@@ -276,13 +388,13 @@ export function useProfileSync(
 
             // Conflict Resolution: compare local vs remote updatedAt timestamps (Last-Write-Wins)
             const remoteUpdatedAt = data.updatedAt?.toDate ? data.updatedAt.toDate().getTime() : (data.updatedAt ? new Date(data.updatedAt).getTime() : 0);
-            const localUpdatedAt = localProfile?.updatedAt ? new Date(localProfile.updatedAt).getTime() : 0;
+            const localUpdatedAt = sameUserLocalProfile?.updatedAt ? new Date(sameUserLocalProfile.updatedAt).getTime() : 0;
 
-            if (localProfile && remoteUpdatedAt > 0 && localUpdatedAt > remoteUpdatedAt + 10000) {
+            if (sameUserLocalProfile && remoteUpdatedAt > 0 && localUpdatedAt > remoteUpdatedAt + 10000) {
               console.log('[NutriAI Sync] Conflito resolvido: Perfil local possui alterações mais recentes que o Firestore. Sincronizando local para remoto.');
-              saveCachedProfileSync(localProfile, userId);
-              saveProfileToIndexedDB(localProfile, userId).catch(() => {});
-              syncToFirestore(localProfile);
+              saveCachedProfileSync(sameUserLocalProfile, userId);
+              saveProfileToIndexedDB(sameUserLocalProfile, userId).catch(() => {});
+              syncToFirestore(sameUserLocalProfile);
             } else {
               saveCachedProfileSync(remoteProfile, userId);
               saveProfileToIndexedDB(remoteProfile, userId).catch(() => {});
@@ -291,7 +403,7 @@ export function useProfileSync(
               setLocalProfile(remoteProfile);
             }
           } else {
-            // Profile does not exist in Firestore yet, create it!
+            // Profile does not exist in Firestore yet, create it strictly zeroed (preserving same-UID draft if any)
             const names = (user.displayName || '').split(' ');
             const firstName = names[0] || 'Usuário';
             const lastName = names.slice(1).join(' ') || '';
@@ -304,32 +416,46 @@ export function useProfileSync(
               displayName: user.displayName || 'Usuário NutriAI',
               email: user.email || '',
               phone: '',
-              photoURL: user.photoURL || null,
+              photoURL: sanitizeUserAvatarUrl(user.photoURL || null),
+              maluAvatarConfig: { style: 'icon' as const, url: DEFAULT_MALU_AVATAR_URL },
               birthDate: '',
               gender: 'Não informado',
-              weight: localProfile?.weight || null,
-              targetWeight: localProfile?.targetWeight || null,
-              height: localProfile?.height || null,
-              goals: localProfile?.goals || 'Alimentação saudável e longevidade',
-              waterGoal: localProfile?.waterGoal || 2500,
-              mealPlan: localProfile?.mealPlan || {},
+              weight: sameUserLocalProfile?.weight ?? null,
+              targetWeight: sameUserLocalProfile?.targetWeight ?? null,
+              height: sameUserLocalProfile?.height ?? null,
+              age: sameUserLocalProfile?.age ?? null,
+              activityLevel: sameUserLocalProfile?.activityLevel || '',
+              goals: sameUserLocalProfile?.goals || '',
+              goalType: sameUserLocalProfile?.goalType || null,
+              onboardingCompleted: sameUserLocalProfile?.onboardingCompleted ?? false,
+              dailyGoals: sameUserLocalProfile?.dailyGoals || null,
+              macroTargets: sameUserLocalProfile?.macroTargets || null,
+              masterPlan: sameUserLocalProfile?.masterPlan || null,
+              waterGoal: sameUserLocalProfile?.waterGoal ?? null,
+              hydrationLogs: sameUserLocalProfile?.hydrationLogs || [],
+              mealPlan: sameUserLocalProfile?.mealPlan || {},
               plan: 'Free',
               isPremium: false,
-              subscriptionStatus: 'active',
-              language: 'en-US',
-              country: 'United States',
+              subscriptionStatus: 'inactive',
+              language: 'pt-BR',
+              preferred_language: 'pt-BR',
+              country: 'Brasil',
               biometricsEnabled: false,
               createdAt: serverTimestamp(),
               updatedAt: serverTimestamp(),
               lastAccessAt: serverTimestamp(),
-              preferences: 'Sem preferências gravadas',
-              restrictions: localProfile?.restrictions || [],
-              allergies: localProfile?.allergies || [],
-              equipment: localProfile?.equipment || [],
-              interests: localProfile?.interests || [],
+              preferences: '',
+              restrictions: sameUserLocalProfile?.restrictions || [],
+              allergies: sameUserLocalProfile?.allergies || [],
+              equipment: sameUserLocalProfile?.equipment || [],
+              interests: sameUserLocalProfile?.interests || [],
               anatomicalMarkers: [],
-              points: 100,
-              streak: 1
+              points: sameUserLocalProfile?.points || 0,
+              streak: sameUserLocalProfile?.streak || 0,
+              level: sameUserLocalProfile?.level || 1,
+              badges: sameUserLocalProfile?.badges || [],
+              favorites: [],
+              savedRecipes: []
             };
 
             await setDoc(userDocRef, initialData);
@@ -341,11 +467,19 @@ export function useProfileSync(
               lastName: initialData.lastName,
               email: initialData.email,
               photoURL: initialData.photoURL,
+              maluAvatarConfig: initialData.maluAvatarConfig,
               weight: initialData.weight ?? undefined,
               targetWeight: initialData.targetWeight ?? undefined,
               height: initialData.height ?? undefined,
+              age: initialData.age ?? undefined,
+              activityLevel: initialData.activityLevel || undefined,
               goals: initialData.goals,
-              waterGoal: initialData.waterGoal,
+              goalType: initialData.goalType ?? undefined,
+              onboardingCompleted: initialData.onboardingCompleted,
+              dailyGoals: initialData.dailyGoals ?? undefined,
+              macroTargets: initialData.macroTargets ?? undefined,
+              masterPlan: initialData.masterPlan ?? undefined,
+              waterGoal: initialData.waterGoal ?? undefined,
               mealPlan: initialData.mealPlan,
               restrictions: initialData.restrictions || [],
               allergies: initialData.allergies || [],
@@ -354,16 +488,21 @@ export function useProfileSync(
               anatomicalMarkers: [],
               plan: 'Free',
               isPremium: false,
-              subscriptionStatus: 'active',
-              language: 'en-US',
-              country: 'United States',
+              subscriptionStatus: 'inactive',
+              language: 'pt-BR',
+              preferred_language: 'pt-BR',
+              country: 'Brasil',
               createdAt: new Date().toISOString(),
               updatedAt: new Date().toISOString(),
-              points: 100,
-              streak: 1,
+              points: initialData.points,
+              streak: initialData.streak,
+              level: initialData.level,
+              badges: initialData.badges,
+              favorites: [],
+              savedRecipes: [],
               intakeLogs: [],
               progressLogs: [],
-              hydrationLogs: [],
+              hydrationLogs: initialData.hydrationLogs || [],
               workoutLogs: [],
               sleepLogs: [],
               emotionalLogs: [],
@@ -456,7 +595,8 @@ export function useProfileSync(
         displayName: newProfile.name || 'Usuário NutriAI',
         email: newProfile.email || user.email || '',
         phone: newProfile.phone || '',
-        photoURL: newProfile.photoURL || user.photoURL || null,
+        photoURL: sanitizeUserAvatarUrl(newProfile.photoURL ?? user.photoURL ?? null),
+        maluAvatarConfig: sanitizeMaluAvatarConfig(newProfile.maluAvatarConfig),
         birthDate: newProfile.birthDate || '',
         gender: newProfile.gender || 'Não informado',
         weight: newProfile.weight !== undefined && newProfile.weight !== null ? Number(newProfile.weight) : null,
@@ -469,7 +609,13 @@ export function useProfileSync(
         bodyType: newProfile.bodyType || null,
         metabolism: newProfile.metabolism || null,
         routine: newProfile.routine || '',
-        waterGoal: newProfile.waterGoal !== undefined && newProfile.waterGoal !== null ? Number(newProfile.waterGoal) : 2500,
+        waterGoal:
+          newProfile.waterGoal !== undefined && newProfile.waterGoal !== null
+            ? Number(newProfile.waterGoal)
+            : newProfile.onboardingCompleted
+            ? resolveUnifiedDailyGoals(newProfile).waterMl
+            : null,
+        fiberGoal: newProfile.fiberGoal !== undefined && newProfile.fiberGoal !== null ? Number(newProfile.fiberGoal) : 25,
         waterReminderEnabled: newProfile.waterReminderEnabled ?? true,
         waterReminderIntervalMinutes: newProfile.waterReminderIntervalMinutes ?? 60,
         waterReminderStartHour: newProfile.waterReminderStartHour ?? null,
@@ -485,17 +631,23 @@ export function useProfileSync(
         challengeRemindersEnabled: newProfile.challengeRemindersEnabled ?? true,
         challengeReminderTime: newProfile.challengeReminderTime || '09:00',
         challengeReviewTime: newProfile.challengeReviewTime || '19:00',
-        goals: newProfile.goals || 'Alimentação saudável e longevidade',
+        goals: newProfile.goals || '',
+        goalType: newProfile.goalType || null,
+        onboardingCompleted: Boolean(newProfile.onboardingCompleted),
+        dailyGoals: newProfile.dailyGoals || null,
+        macroTargets: newProfile.macroTargets || null,
+        masterPlan: newProfile.masterPlan || null,
+        hydrationLogs: Array.isArray(newProfile.hydrationLogs) ? newProfile.hydrationLogs : [],
         mealPlan: newProfile.mealPlan || {},
         interests: newProfile.interests || [],
         mutedAdCategories: newProfile.mutedAdCategories || [],
         healthFocus: newProfile.healthFocus || null,
         plan: newProfile.plan || (newProfile.isPremium ? 'Premium' : 'Free'),
         isPremium: newProfile.plan === 'Premium' || newProfile.isPremium === true,
-        subscriptionStatus: newProfile.subscriptionStatus || 'active',
-        language: newProfile.preferred_language || newProfile.language || 'en-US',
-        preferred_language: newProfile.preferred_language || newProfile.language || 'en-US',
-        country: newProfile.country || 'United States',
+        subscriptionStatus: newProfile.subscriptionStatus || 'inactive',
+        language: newProfile.preferred_language || newProfile.language || 'pt-BR',
+        preferred_language: newProfile.preferred_language || newProfile.language || 'pt-BR',
+        country: newProfile.country || 'Brasil',
         biometricsEnabled: newProfile.biometricsEnabled || false,
         biometricType: newProfile.biometricType || null,
         updatedAt: serverTimestamp(),
@@ -507,13 +659,14 @@ export function useProfileSync(
         anatomicalMarkers: newProfile.anatomicalMarkers || [],
         points: newProfile.points || 0,
         streak: newProfile.streak || 0,
+        level: newProfile.level || calculateLevelFromPoints(newProfile.points),
         badges: newProfile.badges || [],
         cart: newProfile.cart || [],
         favorites: newProfile.favorites || [],
         savedRecipes: newProfile.savedRecipes || []
       };
 
-      await setDoc(userDocRef, payload, { merge: true });
+      await setDoc(userDocRef, stripUndefinedDeep(payload), { merge: true });
 
       // 2. Sync to Supabase (if configured)
       const { supabase, isSupabaseConfigured } = await import('./supabase');
@@ -539,10 +692,27 @@ export function useProfileSync(
         }
       }
 
-      // 3. Save subcollections to Firestore subcollections
+      // 3. Save subcollections to Firestore subcollections (including deletions when items are removed/undone)
       const saveSubcollection = async (subName: string, items: any[]) => {
-        if (!items || items.length === 0) return;
-        for (const item of items) {
+        const list = Array.isArray(items) ? items : [];
+        const activeIds = new Set(list.map((it) => it?.id).filter(Boolean));
+
+        if (subName === 'hydrationLogs') {
+          try {
+            const existingSnap = await getDocs(collection(db, 'users', user.uid, subName));
+            for (const remoteDoc of existingSnap.docs) {
+              if (!activeIds.has(remoteDoc.id)) {
+                await deleteDoc(remoteDoc.ref);
+              }
+            }
+          } catch (delErr) {
+            console.warn(`Aviso ao remover itens antigos de ${subName}:`, delErr);
+          }
+        }
+
+        if (list.length === 0) return;
+
+        for (const item of list) {
           const itemId = item.id || crypto.randomUUID();
           const itemRef = doc(db, 'users', user.uid, subName, itemId);
           const sanitizedPayload: any = {
@@ -559,7 +729,7 @@ export function useProfileSync(
             sanitizedPayload.actual = item.actual || { calories: 0, protein: 0, carbs: 0, fat: 0 };
             sanitizedPayload.adjusted = Boolean(item.adjusted);
           }
-          await setDoc(itemRef, sanitizedPayload, { merge: true });
+          await setDoc(itemRef, stripUndefinedDeep(sanitizedPayload), { merge: true });
         }
       };
 

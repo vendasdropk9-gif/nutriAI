@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <linearGradient id="nutriBg" x1="16" y1="12" x2="112" y2="116" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#10B981" />
+      <stop offset="55%" stop-color="#059669" />
+      <stop offset="100%" stop-color="#0F766E" />
+    </linearGradient>
+    <radialGradient id="nutriGlow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(42 36) rotate(50) scale(72)">
+      <stop offset="0%" stop-color="#A7F3D0" stop-opacity="0.45" />
+      <stop offset="100%" stop-color="#059669" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+  <circle cx="64" cy="64" r="64" fill="url(#nutriBg)" />
+  <circle cx="64" cy="64" r="64" fill="url(#nutriGlow)" />
+  <circle cx="64" cy="64" r="57" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="2" />
+
+  <!-- Healthy Leaf -->
+  <path
+    d="M89 35C66 35 45 48 39 71C36 81 38 89 44 94C49 90 54 83 58 75C65 62 75 51 89 44C84 56 76 69 65 79C59 84 53 88 47 91C57 96 71 93 81 83C93 71 97 52 93 38C92 36 91 35 89 35Z"
+    fill="#ECFDF5"
+    fill-opacity="0.96"
+  />
+  <path
+    d="M36 94C44 82 56 68 74 55"
+    stroke="#059669"
+    stroke-width="3.5"
+    stroke-linecap="round"
+  />
+
+  <!-- Clean Fork Accent -->
+  <g stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.92">
+    <path d="M40 34V47C40 50.866 43.134 54 47 54V54C50.866 54 54 50.866 54 47V34" />
+    <path d="M47 34V74" />
+  </g>
+</svg>

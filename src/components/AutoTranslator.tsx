@@ -40,7 +40,7 @@ export function AutoTranslator() {
 
   // Build high-performance bidirectional translation dictionary
   const translationMap = useMemo(() => {
-    const currentLang = activeLang || 'en-US';
+    const currentLang = activeLang || 'pt-BR';
     const cleanLang = currentLang.split('-')[0];
     const isPortuguese = currentLang.startsWith('pt');
 
@@ -80,7 +80,7 @@ export function AutoTranslator() {
 
     // 3. Flattened Locale bundles across all supported languages
     const ptFlat = flattenBundle(localesMap['pt-BR'] || {});
-    const targetFlat = flattenBundle(localesMap[currentLang] || localesMap[cleanLang] || localesMap['en-US'] || {});
+    const targetFlat = flattenBundle(localesMap[currentLang] || localesMap[cleanLang] || localesMap['pt-BR'] || {});
     const usFlat = flattenBundle(localesMap['en-US'] || {});
 
     for (const [, bundle] of Object.entries(localesMap)) {
@@ -103,7 +103,7 @@ export function AutoTranslator() {
   }, [activeLang]);
 
   useEffect(() => {
-    const currentLang = activeLang;
+    const currentLang = activeLang || 'pt-BR';
     const isExactPtBr = currentLang === 'pt-BR' || currentLang === 'pt';
     const isRtl = currentLang.startsWith('ar') || currentLang.startsWith('he');
 
@@ -120,6 +120,11 @@ export function AutoTranslator() {
           document.body.classList.add('ltr-layout');
         }
       }
+    }
+
+    if (isExactPtBr) {
+      // Do not rewrite Portuguese DOM nodes or run background translation timers in default pt-BR mode
+      return;
     }
 
     // Comprehensive string translation engine with segment parsing

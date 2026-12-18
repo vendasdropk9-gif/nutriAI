@@ -119,7 +119,7 @@ const TOUR_STEPS: TourStep[] = [
   {
     id: 'price-monitor',
     title: 'Monitor de Preços & Sacolões',
-    subtitle: 'Economia garantida com comparador e ofertas locais.',
+    subtitle: 'Compare preços e economize com ofertas locais.',
     description: 'Observe a seta apontando para a aba de Mercados e Preços. Acompanhe a cotação de itens da cesta básica, veja ofertas de feiras e sacolões próximos e encontre substituições mais baratas para economizar.',
     targetSelector: '#nav-item-market',
     secondaryTargetSelector: '#nav-item-comparer',

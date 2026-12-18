@@ -398,11 +398,8 @@ export function AiPerformanceView() {
                 decimals={4} 
               />
             </span>
-            <span className="block text-[11px] text-slate-400 font-mono">
-              (<AnimatedCounter value={summary?.totalEstimatedCostUsd || 0} prefix="$" decimals={4} /> USD)
-            </span>
           </div>
-          <p className="text-[10px] text-indigo-300/80 mt-2">Modelo Gemini 2.5 (1 USD = R$ {summary?.exchangeRate || 5.60})</p>
+          <p className="text-[10px] text-indigo-300/80 mt-2">Modelo Gemini 2.5 (valores estimados em R$)</p>
         </motion.div>
 
         {/* Latência Média */}
@@ -688,7 +685,6 @@ export function AiPerformanceView() {
                 <th className="p-3.5 text-center">Sucesso (%)</th>
                 <th className="p-3.5 text-center">Tempo Médio (ms)</th>
                 <th className="p-3.5 text-center">Faixa Latência (Min ~ Máx)</th>
-                <th className="p-3.5 text-right">Custo Estimado (USD)</th>
                 <th className="p-3.5 text-right">Custo Estimado (BRL)</th>
               </tr>
             </thead>
@@ -728,9 +724,6 @@ export function AiPerformanceView() {
                   <td className="p-3.5 text-center font-mono text-slate-400 text-[11px]">
                     {cat.minDuration}ms ~ {cat.maxDuration}ms
                   </td>
-                  <td className="p-3.5 text-right font-mono font-bold text-slate-300">
-                    {cat.estimatedCostUsdFormatted}
-                  </td>
                   <td className="p-3.5 text-right font-mono font-black text-indigo-300 bg-indigo-950/20">
                     {cat.estimatedCostBrlFormatted}
                   </td>
@@ -739,7 +732,7 @@ export function AiPerformanceView() {
 
               {categoryStats.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="p-8 text-center text-slate-500">
+                  <td colSpan={6} className="p-8 text-center text-slate-500">
                     Nenhuma estatística de categoria capturada ainda.
                   </td>
                 </tr>

@@ -11,6 +11,7 @@ export interface UseHeartRateSyncResult {
   connectBluetooth: () => Promise<void>;
   connectHealthPlatform: (platform: 'apple-health' | 'google-fit') => Promise<void>;
   startSimulation: (baseBpm?: number) => void;
+  connectSimulated: (baseBpm?: number) => void;
   stopSimulation: () => void;
   disconnect: () => void;
   setManualHeartRate: (bpm: number) => void;
@@ -182,6 +183,7 @@ export function useHeartRateSync(initialBpm: number = 72): UseHeartRateSyncResul
     connectBluetooth,
     connectHealthPlatform,
     startSimulation,
+    connectSimulated: startSimulation,
     stopSimulation,
     disconnect,
     setManualHeartRate,

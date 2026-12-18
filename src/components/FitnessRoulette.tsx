@@ -151,8 +151,12 @@ export function FitnessRoulette({ profile }: { profile: UserProfile | null }) {
   // Config state
   const [isMuted, setIsMuted] = useState(false);
   const [points, setPoints] = useState(() => {
-    return profile?.points || 150;
+    return profile?.points ?? 0;
   });
+
+  useEffect(() => {
+    setPoints(profile?.points ?? 0);
+  }, [profile?.points]);
   const [showHistoryDrawer, setShowHistoryDrawer] = useState(false);
   
   // Weekly spin history

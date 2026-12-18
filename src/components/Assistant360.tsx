@@ -33,13 +33,31 @@ import { NutritionTipsCarousel } from './NutritionTipsCarousel';
 import { SmartSubstitutionTipWidget } from './SmartSubstitutionTipWidget';
 import avatarGlobalStore, { useAvatarGlobalState, MaluEmotionType } from '../lib/avatarGlobalState';
 import { useNutritionGoals } from '../hooks/useNutritionGoals';
+import { resolveUnifiedDailyGoals } from '../lib/nutritionGoals';
+import { DEFAULT_MALU_AVATAR_URL, sanitizeMaluAvatarUrl } from '../lib/maluAvatar';
+import { getTodayWaterMl } from '../lib/hydrationUtils';
 import { PantryInsightsCard } from './PantryInsightsCard';
 import { WeeklyWaterIntakeBarChart } from './WeeklyWaterIntakeBarChart';
+import { SleepMonitor } from './SleepMonitor';
 import { NutritionalTipReminderModal } from './NutritionalTipReminderModal';
 import {
   resolveNutritionalTipScheduleConfig,
+  triggerMorningSleepQualityNotification,
   triggerNutritionalTipPushNotification,
+  triggerSleepWindDownNotification,
 } from '../lib/pushScheduler';
+import {
+  SLEEP_LOGS_STORAGE_KEY,
+  applySleepWindDownVisualEffects,
+  evaluateSleepWindDownState,
+  mergeSleepLogs,
+  resolveMorningSleepReminderConfig,
+  resolveSleepWindDownConfig,
+  saveMorningSleepReminderConfig,
+  saveSleepWindDownConfig,
+  shouldTriggerMorningSleepReminder,
+  shouldTriggerWindDownNotification,
+} from '../lib/sleepMonitorUtils';
 
 const Malu3DAvatar = React.lazy(() =>
   import('./Malu3DAvatar').then((m) => ({ default: m.Malu3DAvatar }))
@@ -97,13 +115,35 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
   };
 
   const proactiveTips = useMemo(() => {
+    const todayWater = getTodayWaterMl(profile);
+    const goalWater = resolveUnifiedDailyGoals(profile).waterMl;
+    const remainingWater = Math.max(0, goalWater - todayWater);
+
     return [
-      { text: t("tip_hydration", "Your hydration goal needs 600ml to be completed today."), icon: <Droplets className="w-5 h-5 text-blue-500" />, type: 'warning' },
-      { text: t("tip_protein", "Recommended post-workout protein intake: 35g."), icon: <Utensils className="w-5 h-5 text-emerald-500" />, type: 'suggestion' },
-      { text: t("tip_walk", "Light 20-min walk recommended to stabilize blood sugar."), icon: <Activity className="w-5 h-5 text-amber-500" />, type: 'suggestion' },
-      { text: t("tip_sleep", "Sleep quality last night reached 88%. Excellent physical recovery!"), icon: <Moon className="w-5 h-5 text-indigo-400" />, type: 'alert' }
+      {
+        text: remainingWater > 0
+          ? `Faltam ${remainingWater}ml para concluir sua meta diária de hidratação (${goalWater}ml).`
+          : `Parabéns! Você atingiu sua meta diária de hidratação (${goalWater}ml).`,
+        icon: <Droplets className="w-5 h-5 text-blue-500" />,
+        type: 'warning'
+      },
+      {
+        text: 'Registre suas refeições no Analisador de Prato ou Plano para acompanhar calorias e proteínas reais.',
+        icon: <Utensils className="w-5 h-5 text-emerald-500" />,
+        type: 'suggestion'
+      },
+      {
+        text: 'Uma caminhada leve de 20 minutos após as refeições ajuda a equilibrar a glicemia.',
+        icon: <Activity className="w-5 h-5 text-amber-500" />,
+        type: 'suggestion'
+      },
+      {
+        text: 'Mantenha seu registro de sono e energia atualizado para ajustar seus treinos com precisão.',
+        icon: <Moon className="w-5 h-5 text-indigo-400" />,
+        type: 'alert'
+      }
     ];
-  }, [t]);
+  }, [profile]);
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -111,6 +151,11 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
     }, 6000);
     return () => clearInterval(interval);
   }, [proactiveTips.length]);
+
+  const addNotificationRef = useRef(addNotification);
+  addNotificationRef.current = addNotification;
+  const onUpdateProfileRef = useRef(onUpdateProfile);
+  onUpdateProfileRef.current = onUpdateProfile;
 
   // Scheduled Daily Nutritional Tip Reminder Checker
   useEffect(() => {
@@ -130,7 +175,7 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
       const title = '💡 Sua Dica Nutricional do Dia Chegou!';
       const body = `Lembrete diário das ${cfg.time}${noteText}: confira sua sugestão personalizada de macronutrientes no Assistant 360.`;
 
-      addNotification?.({
+      addNotificationRef.current?.({
         title,
         message: body,
         type: 'info',
@@ -145,15 +190,96 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
         lastTriggeredDate: todayStr,
         updatedAt: now.toISOString(),
       };
-      onUpdateProfile?.((prev) =>
+      onUpdateProfileRef.current?.((prev) =>
         prev ? { ...prev, nutritionalTipSchedule: nextCfg } : prev
       );
     };
 
-    checkDueTipReminder();
-    const timer = setInterval(checkDueTipReminder, 30000);
+    const checkMorningSleepReminder = () => {
+      let localLogs: any[] = [];
+      try {
+        const raw = safeGet(SLEEP_LOGS_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) localLogs = parsed;
+        }
+      } catch {
+        localLogs = [];
+      }
+      const profileLogs = Array.isArray(profile?.sleepLogs) ? profile.sleepLogs : [];
+      const effectiveLogs = mergeSleepLogs(localLogs, profileLogs);
+      const sleepCfg = resolveMorningSleepReminderConfig(profile, effectiveLogs);
+      const check = shouldTriggerMorningSleepReminder(sleepCfg, effectiveLogs, new Date());
+
+      if (!check.shouldTrigger) return;
+
+      const title = '☀️ Bom dia! Registre a qualidade do seu sono';
+      const body = `Lembrete matinal das ${check.scheduledTime} (horário habitual de acordar: ${sleepCfg.wakeTime}): registre a qualidade e duração do seu descanso no Monitor de Sono.`;
+
+      const nextSleepCfg = saveMorningSleepReminderConfig({
+        ...sleepCfg,
+        lastTriggeredDate: check.todayKey,
+        updatedAt: new Date().toISOString(),
+      });
+
+      addNotificationRef.current?.({
+        title,
+        message: body,
+        type: 'info',
+      });
+
+      if (nextSleepCfg.pushEnabled !== false) {
+        void triggerMorningSleepQualityNotification(title, body, check.todayKey);
+      }
+
+      onUpdateProfileRef.current?.((prev) =>
+        prev
+          ? {
+              ...prev,
+              morningSleepReminder: nextSleepCfg,
+              sleepReminderEnabled: nextSleepCfg.enabled,
+            }
+          : prev
+      );
+    };
+
+    const checkSleepWindDown = () => {
+      const now = new Date();
+      const cfg = resolveSleepWindDownConfig(profile);
+      const evaluation = evaluateSleepWindDownState(cfg, now, null);
+      applySleepWindDownVisualEffects(evaluation);
+
+      if (!shouldTriggerWindDownNotification(cfg, evaluation)) return;
+
+      const activitiesText = evaluation.suggestedActivities.slice(0, 3).join(', ');
+      const title = '🌙 Preparação para Dormir';
+      const body = `Hora definida (${cfg.startTime}) atingida! Sugestões relaxantes: ${activitiesText}. O brilho da interface está reduzindo gradualmente até ${cfg.targetBrightnessPercent}%.`;
+
+      saveSleepWindDownConfig({
+        ...cfg,
+        lastNotifiedDate: evaluation.cycleDateKey,
+        updatedAt: now.toISOString(),
+      });
+
+      addNotificationRef.current?.({
+        title,
+        message: body,
+        type: 'info',
+      });
+
+      void triggerSleepWindDownNotification(title, body, evaluation.cycleDateKey);
+    };
+
+    const runScheduledChecks = () => {
+      checkDueTipReminder();
+      checkMorningSleepReminder();
+      checkSleepWindDown();
+    };
+
+    runScheduledChecks();
+    const timer = setInterval(runScheduledChecks, 30000);
     return () => clearInterval(timer);
-  }, [profile, addNotification, onUpdateProfile]);
+  }, [profile]);
 
   const globalAvatar = useAvatarGlobalState();
   const currentMaluEmotion = globalAvatar.maluEmotion;
@@ -457,24 +583,31 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
 
   const today = new Date().toISOString().split('T')[0];
 
-  // Weight & BMI
-  const currentWeight = profile?.weight || 70;
-  const heightInM = (profile?.height || 175) / 100;
-  const bmi = (currentWeight / (heightInM * heightInM)).toFixed(1);
-  
-  let bmiCategory = t('normal', 'Normal');
-  const bmiNum = parseFloat(bmi);
-  if (bmiNum < 18.5) bmiCategory = t('underweight', 'Abaixo do peso');
-  else if (bmiNum >= 25 && bmiNum < 30) bmiCategory = t('overweight', 'Sobrepeso');
-  else if (bmiNum >= 30) bmiCategory = t('obesity', 'Obesidade');
+  // Weight & BMI (honest empty state when biometrics are missing)
+  const hasWeight = Boolean(profile?.weight && profile.weight > 0);
+  const hasHeight = Boolean(profile?.height && profile.height > 0);
+  const currentWeight = hasWeight ? profile!.weight! : 0;
+  const heightInM = hasHeight ? profile!.height! / 100 : 0;
+  const bmi = hasWeight && hasHeight ? (currentWeight / (heightInM * heightInM)).toFixed(1) : '—';
 
-  // Sleep
+  let bmiCategory = t('complete_profile', 'Complete seu perfil');
+  if (hasWeight && hasHeight) {
+    const bmiNum = parseFloat(bmi);
+    bmiCategory = t('normal', 'Normal');
+    if (bmiNum < 18.5) bmiCategory = t('underweight', 'Abaixo do peso');
+    else if (bmiNum >= 25 && bmiNum < 30) bmiCategory = t('overweight', 'Sobrepeso');
+    else if (bmiNum >= 30) bmiCategory = t('obesity', 'Obesidade');
+  }
+
+  // Sleep (honest empty state when no sleep logs today)
   const sleepLogs = profile?.sleepLogs?.filter(s => s.date.startsWith(today)) || [];
-  const sleepHours = sleepLogs.length > 0 ? sleepLogs[sleepLogs.length - 1].durationHours : 7.5;
+  const hasSleepToday = sleepLogs.length > 0;
+  const sleepHours = hasSleepToday ? sleepLogs[sleepLogs.length - 1].durationHours : null;
 
-  // Mood
+  // Mood (honest empty state when no emotional logs today)
   const moodLogs = profile?.emotionalLogs?.filter(m => m.date.startsWith(today)) || [];
-  const currentMood = moodLogs.length > 0 ? moodLogs[moodLogs.length - 1].mood : t('great', 'Ótimo');
+  const hasMoodToday = moodLogs.length > 0;
+  const currentMood = hasMoodToday ? moodLogs[moodLogs.length - 1].mood : 'Sem registro';
 
   // Next workout calculation from Personal Trainer & Notification System
   const todayDayKey = useMemo(() => {
@@ -634,7 +767,7 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
                   }
                   onNavigate('coach');
                 }}
-                title="Conversar com a Malu 3D"
+                title="Conversar com a Malu"
               >
                 {/* Breathing Glow Outer Ring */}
                 <div className={`absolute inset-0 rounded-full blur-md transition-all duration-1000 pointer-events-none ${
@@ -653,7 +786,7 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
                     <Suspense
                       fallback={
                         <img
-                          src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80"
+                          src={sanitizeMaluAvatarUrl(profile?.maluAvatarConfig?.url) || DEFAULT_MALU_AVATAR_URL}
                           alt="NutriAI Assistant"
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                         />
@@ -663,7 +796,8 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
                         size="fill"
                         variant="circle"
                         showControls={false}
-                        interactiveGaze={true}
+                        interactiveGaze={false}
+                        avatarUrl={sanitizeMaluAvatarUrl(profile?.maluAvatarConfig?.url)}
                         skinTone={profile?.skinTone}
                         className="w-full h-full"
                       />
@@ -687,11 +821,11 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
               </div>
 
               <h2 className="text-3xl sm:text-4xl font-display font-bold text-white tracking-tight">
-                {t('greeting_hello', 'Hello')}, {profile?.name?.split(' ')[0] || t('user', 'User')}!
+                {t('greeting_hello', 'Olá')}, {profile?.name?.split(' ')[0] || t('user', 'Visitante')}!
               </h2>
 
               <p className="text-base text-[#B5BDC9] max-w-xl leading-relaxed font-sans">
-                "{t('today_overview_quote', 'Your metabolism is operating at an optimal level today. Remember to maintain continuous hydration.')}"
+                {t('today_overview_quote', 'Acompanhe suas metas diárias de calorias, proteínas e hidratação com base nos seus registros.')}
               </p>
 
               {/* Seletor Visual de Humor da Malu */}
@@ -702,25 +836,25 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
                     Humor Atual da Malu:
                   </span>
                   <span className="text-[11px] text-slate-400 hidden sm:inline">
-                    (responde em tempo real no avatar 3D)
+                    (responde em tempo real com voz e humor)
                   </span>
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 w-full max-w-xl">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 w-full max-w-xl">
                   {/* Alegre */}
                   <button
                     type="button"
                     onClick={() => handleSelectMaluMood('alegre')}
-                    className={`relative p-2.5 rounded-2xl border text-left transition-all duration-200 cursor-pointer flex items-center gap-2.5 ${
+                    className={`relative p-3 rounded-2xl border text-center transition-all duration-200 cursor-pointer flex flex-col items-center justify-center gap-1.5 ${
                       currentMaluEmotion === 'alegre' || currentMaluEmotion === 'happy'
                         ? 'bg-emerald-500/20 border-emerald-400 text-emerald-300 shadow-[0_0_15px_rgba(16,185,129,0.3)] ring-1 ring-emerald-400/50'
                         : 'bg-white/[0.03] border-white/10 hover:bg-white/[0.08] text-slate-300'
                     }`}
                     title="Definir humor como Alegre"
                   >
-                    <span className="text-xl">😊</span>
-                    <div className="flex flex-col min-w-0">
-                      <span className="text-xs font-bold tracking-tight text-white flex items-center gap-1">
+                    <span className="text-2xl">😊</span>
+                    <div className="flex flex-col items-center justify-center min-w-0 w-full">
+                      <span className="text-xs font-bold tracking-tight text-white flex items-center justify-center gap-1">
                         Alegre
                         {(currentMaluEmotion === 'alegre' || currentMaluEmotion === 'happy') && (
                           <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
@@ -734,16 +868,16 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
                   <button
                     type="button"
                     onClick={() => handleSelectMaluMood('focada')}
-                    className={`relative p-2.5 rounded-2xl border text-left transition-all duration-200 cursor-pointer flex items-center gap-2.5 ${
+                    className={`relative p-3 rounded-2xl border text-center transition-all duration-200 cursor-pointer flex flex-col items-center justify-center gap-1.5 ${
                       currentMaluEmotion === 'focada' || currentMaluEmotion === 'motivating'
                         ? 'bg-amber-500/20 border-amber-400 text-amber-300 shadow-[0_0_15px_rgba(245,158,11,0.3)] ring-1 ring-amber-400/50'
                         : 'bg-white/[0.03] border-white/10 hover:bg-white/[0.08] text-slate-300'
                     }`}
                     title="Definir humor como Focada"
                   >
-                    <span className="text-xl">🎯</span>
-                    <div className="flex flex-col min-w-0">
-                      <span className="text-xs font-bold tracking-tight text-white flex items-center gap-1">
+                    <span className="text-2xl">🎯</span>
+                    <div className="flex flex-col items-center justify-center min-w-0 w-full">
+                      <span className="text-xs font-bold tracking-tight text-white flex items-center justify-center gap-1">
                         Focada
                         {(currentMaluEmotion === 'focada' || currentMaluEmotion === 'motivating') && (
                           <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
@@ -757,16 +891,16 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
                   <button
                     type="button"
                     onClick={() => handleSelectMaluMood('calma')}
-                    className={`relative p-2.5 rounded-2xl border text-left transition-all duration-200 cursor-pointer flex items-center gap-2.5 ${
+                    className={`relative p-3 rounded-2xl border text-center transition-all duration-200 cursor-pointer flex flex-col items-center justify-center gap-1.5 ${
                       currentMaluEmotion === 'calma'
                         ? 'bg-teal-500/20 border-teal-400 text-teal-300 shadow-[0_0_15px_rgba(20,184,166,0.3)] ring-1 ring-teal-400/50'
                         : 'bg-white/[0.03] border-white/10 hover:bg-white/[0.08] text-slate-300'
                     }`}
                     title="Definir humor como Calma"
                   >
-                    <span className="text-xl">🌿</span>
-                    <div className="flex flex-col min-w-0">
-                      <span className="text-xs font-bold tracking-tight text-white flex items-center gap-1">
+                    <span className="text-2xl">🌿</span>
+                    <div className="flex flex-col items-center justify-center min-w-0 w-full">
+                      <span className="text-xs font-bold tracking-tight text-white flex items-center justify-center gap-1">
                         Calma
                         {currentMaluEmotion === 'calma' && (
                           <span className="w-1.5 h-1.5 rounded-full bg-teal-400 animate-pulse" />
@@ -780,16 +914,16 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
                   <button
                     type="button"
                     onClick={() => handleSelectMaluMood('pensativa')}
-                    className={`relative p-2.5 rounded-2xl border text-left transition-all duration-200 cursor-pointer flex items-center gap-2.5 ${
+                    className={`relative p-3 rounded-2xl border text-center transition-all duration-200 cursor-pointer flex flex-col items-center justify-center gap-1.5 ${
                       currentMaluEmotion === 'pensativa' || currentMaluEmotion === 'thoughtful'
                         ? 'bg-cyan-500/20 border-cyan-400 text-cyan-300 shadow-[0_0_15px_rgba(6,182,212,0.3)] ring-1 ring-cyan-400/50'
                         : 'bg-white/[0.03] border-white/10 hover:bg-white/[0.08] text-slate-300'
                     }`}
                     title="Definir humor como Pensativa"
                   >
-                    <span className="text-xl">💡</span>
-                    <div className="flex flex-col min-w-0">
-                      <span className="text-xs font-bold tracking-tight text-white flex items-center gap-1">
+                    <span className="text-2xl">💡</span>
+                    <div className="flex flex-col items-center justify-center min-w-0 w-full">
+                      <span className="text-xs font-bold tracking-tight text-white flex items-center justify-center gap-1">
                         Pensativa
                         {(currentMaluEmotion === 'pensativa' || currentMaluEmotion === 'thoughtful') && (
                           <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse" />
@@ -819,7 +953,7 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
             }`}
           >
             <MessageCircle className="w-4 h-4" />
-            <span>{t('btn_talk_malu', 'Talk to NutriAI')}</span>
+            <span>{t('btn_talk_malu', 'Falar com a Chef Malu')}</span>
           </motion.button>
         </div>
       </motion.div>
@@ -940,13 +1074,13 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
             <div className="space-y-1">
               <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-orange-500/20 text-orange-600 dark:text-orange-400 text-[11px] font-bold tracking-wide uppercase">
                 <Sparkles className="w-3 h-3" />
-                <span>{t('1 toque • fotos ia • 3 opções', '1 Tap • AI Photos • 3 Options')}</span>
+                <span>{t('1 toque • fotos ia • 3 opções', '1 Toque • Fotos IA • 3 Opções')}</span>
               </div>
               <h3 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-                {t('🍽️ pratos rápidos com ia', '🍽️ Quick Dishes with AI')}
+                {t('🍽️ pratos rápidos com ia', '🍽️ Pratos Rápidos com IA')}
               </h3>
               <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 max-w-xl">
-                {t('quick_dishes_desc', 'Choose Weight Loss, Muscle Gain, or Fit Snacks and receive 3 immediate suggestions with realistic photos and macros.')}
+                {t('quick_dishes_desc', 'Escolha Emagrecimento, Ganho de Massa ou Lanches Fit e receba 3 sugestões imediatas com fotos e macros.')}
               </p>
             </div>
           </div>
@@ -956,7 +1090,7 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
             whileTap={{ scale: 0.95 }}
             className="px-6 py-3.5 rounded-2xl bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg shadow-orange-500/30 shrink-0 group-hover:shadow-orange-500/50 transition-all"
           >
-            <span>{t('gerar pratos rápidos', 'GENERATE QUICK DISHES')}</span>
+            <span>{t('gerar pratos rápidos', 'GERAR PRATOS RÁPIDOS')}</span>
             <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
           </motion.button>
         </div>
@@ -1299,6 +1433,16 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
            />
         </motion.div>
 
+        {/* MONITOR DE SONO & TENDÊNCIA SEMANAL NO DASHBOARD */}
+        <motion.div variants={staggerCardVariants} className="w-full">
+          <SleepMonitor
+            variant="dashboard"
+            profile={profile}
+            onUpdateProfile={onUpdateProfile}
+            onOpenFullMonitor={() => onNavigate('habits')}
+          />
+        </motion.div>
+
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           {/* Calories Metric */}
@@ -1341,7 +1485,13 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
             <div>
               <span className="text-xs font-medium text-slate-400 dark:text-[#B5BDC9]">{t('metric_weight_bmi', 'Peso & Classificação')}</span>
               <div className="text-xl font-display font-bold text-slate-900 dark:text-white mt-0.5">
-                {currentWeight} <span className="text-xs font-normal text-slate-400">kg</span>
+                {hasWeight ? (
+                  <>
+                    {currentWeight} <span className="text-xs font-normal text-slate-400">kg</span>
+                  </>
+                ) : (
+                  <span className="text-base font-bold text-slate-400">—</span>
+                )}
               </div>
               <span className="text-[11px] font-semibold text-slate-500 dark:text-[#B5BDC9] block mt-0.5">
                 {bmiCategory}
@@ -1362,10 +1512,16 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
             <div>
               <span className="text-xs font-medium text-slate-400 dark:text-[#B5BDC9]">{t('metric_sleep_mood', 'Sono & Humor')}</span>
               <div className="text-xl font-display font-bold text-slate-900 dark:text-white mt-0.5">
-                {sleepHours}h <span className="text-xs font-normal text-slate-400">{t('hours_slept', 'dormidas')}</span>
+                {hasSleepToday ? (
+                  <>
+                    {sleepHours}h <span className="text-xs font-normal text-slate-400">{t('hours_slept', 'dormidas')}</span>
+                  </>
+                ) : (
+                  <span className="text-base font-bold text-slate-400">—</span>
+                )}
               </div>
-              <span className="text-[11px] font-semibold text-emerald-500 block mt-0.5">
-                {t('high_recovery', 'Recuperação Alta')}
+              <span className={`text-[11px] font-semibold block mt-0.5 ${hasSleepToday ? 'text-emerald-500' : 'text-slate-400'}`}>
+                {hasSleepToday ? t('sleep_logged_today', 'Sono registrado hoje') : 'Sem registro ainda'}
               </span>
             </div>
           </div>
@@ -1561,8 +1717,8 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
       {/* RECIPE COLLECTIONS VIEW */}
       <motion.div variants={staggerCardVariants} className="w-full">
         <RecipeCollectionsView 
-          favoriteRecipes={(profile?.favorites || []) as any} 
           savedRecipes={profile?.savedRecipes || []}
+          profile={profile}
           onRemoveFavorite={handleRemoveFavorite} 
         />
       </motion.div>

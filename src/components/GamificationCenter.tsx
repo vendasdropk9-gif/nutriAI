@@ -28,6 +28,7 @@ import {
 import confetti from 'canvas-confetti';
 import { UserProfile, WeeklyChallenge } from '../types';
 import { generateWeeklyChallenges } from '../lib/gemini';
+import { resolveUnifiedDailyGoals } from '../lib/nutritionGoals';
 import { ScratchCard } from './ScratchCard';
 import { FitnessRoulette } from './FitnessRoulette';
 import { ConfettiCelebration } from './ConfettiCelebration';
@@ -128,8 +129,8 @@ export function GamificationCenter({ profile, onUpdateProfile }: GamificationCen
   const currentPoints = profile?.points || 0;
   const currentLevel = Math.max(1, profile?.level || Math.floor(currentPoints / 500) + 1);
 
-  // User unlocked badges (defaulting to starter badges if empty)
-  const userBadges: string[] = profile?.badges || ['1', '2'];
+  // User unlocked badges (starts empty for new accounts)
+  const userBadges: string[] = profile?.badges || [];
 
   // Previous tracking to detect transitions
   const prevPointsRef = useRef<number>(currentPoints);
@@ -297,6 +298,7 @@ export function GamificationCenter({ profile, onUpdateProfile }: GamificationCen
   };
 
   // Configurable Daily Goals State
+  const unifiedGoals = resolveUnifiedDailyGoals(profile);
   const [dailyGoals, setDailyGoals] = useState<DailyConfigurableGoal[]>([
     {
       id: 'water_goal',
@@ -304,8 +306,8 @@ export function GamificationCenter({ profile, onUpdateProfile }: GamificationCen
       category: 'water',
       icon: '💧',
       unit: 'ml',
-      target: profile?.waterGoal || 2500,
-      current: 2000,
+      target: unifiedGoals.waterMl,
+      current: 0,
       stepIncrement: 250,
       completed: false,
       color: 'from-blue-500 to-cyan-500',
@@ -316,8 +318,8 @@ export function GamificationCenter({ profile, onUpdateProfile }: GamificationCen
       category: 'protein',
       icon: '🥩',
       unit: 'g',
-      target: profile?.masterPlan?.macros?.protein || 130,
-      current: 110,
+      target: unifiedGoals.proteinG,
+      current: 0,
       stepIncrement: 20,
       completed: false,
       color: 'from-rose-500 to-red-500',
@@ -329,7 +331,7 @@ export function GamificationCenter({ profile, onUpdateProfile }: GamificationCen
       icon: '🏃',
       unit: 'passos',
       target: 10000,
-      current: 9000,
+      current: profile?.healthIntegrations?.dailyMetrics?.steps || 0,
       stepIncrement: 1000,
       completed: false,
       color: 'from-emerald-500 to-teal-500',
@@ -341,7 +343,12 @@ export function GamificationCenter({ profile, onUpdateProfile }: GamificationCen
       icon: '🧘',
       unit: 'min',
       target: 45,
-      current: 30,
+      current: (() => {
+        const today = new Date().toISOString().split('T')[0];
+        return (profile?.workoutLogs || [])
+          .filter((w: any) => typeof w?.date === 'string' && w.date.startsWith(today))
+          .reduce((acc: number, w: any) => acc + (Number(w?.durationMinutes || w?.duration || 0) || 0), 0);
+      })(),
       stepIncrement: 15,
       completed: false,
       color: 'from-amber-500 to-orange-500',
@@ -514,9 +521,17 @@ export function GamificationCenter({ profile, onUpdateProfile }: GamificationCen
     setCompletedChallenges(nowCompleted);
   }, [profile?.weeklyChallenges]);
 
-  // Streak logic
+  // Streak logic (only increment/initialize streak when user has logged real activity)
   useEffect(() => {
     if (!profile) return;
+
+    const hasAnyActivity =
+      (profile.intakeLogs?.length || 0) > 0 ||
+      (profile.hydrationLogs?.length || 0) > 0 ||
+      (profile.workoutLogs?.length || 0) > 0 ||
+      (profile.points || 0) > 0;
+
+    if (!hasAnyActivity) return;
 
     const today = new Date().toISOString().split('T')[0];
     const lastActive = profile.lastActiveDate ? profile.lastActiveDate.split('T')[0] : null;
@@ -569,9 +584,9 @@ export function GamificationCenter({ profile, onUpdateProfile }: GamificationCen
     {
       id: '1',
       title: 'Hidratação de Elite',
-      description: 'Beba 2L de água por dia durante a semana',
+      description: 'Beba água conforme sua meta diária durante a semana',
       target: 7,
-      current: 4,
+      current: 0,
       type: 'water',
       rewardPoints: 100,
       completed: false,
@@ -582,10 +597,10 @@ export function GamificationCenter({ profile, onUpdateProfile }: GamificationCen
       title: 'Mestre da Proteína',
       description: 'Atinja sua meta de proteína 5 vezes',
       target: 5,
-      current: 5,
+      current: 0,
       type: 'protein',
       rewardPoints: 150,
-      completed: true,
+      completed: false,
       expiresAt: new Date(Date.now() + 86400000 * 3).toISOString()
     }
   ];
@@ -1105,7 +1120,7 @@ export function GamificationCenter({ profile, onUpdateProfile }: GamificationCen
         <div className="relative z-10">
           <h4 className="text-2xl font-black mb-2 text-slate-900 dark:text-white">Quase lá! 🚀</h4>
           <p className="text-slate-600 dark:text-slate-300 text-sm mb-6 leading-relaxed">
-            Você está no top 5% dos usuários esta semana. Continue assim para desbloquear o status <span className="font-bold underline decoration-amber-400 decoration-2">Lendário</span>.
+            Mantenha a consistência nos seus hábitos e metas diárias. Continue assim para desbloquear o status <span className="font-bold underline decoration-amber-400 decoration-2">Lendário</span>.
           </p>
           <button className="flex items-center gap-2 bg-slate-900 hover:bg-slate-800 dark:bg-white dark:text-slate-900 text-white px-6 py-3 rounded-2xl font-black text-xs uppercase tracking-widest shadow-md dark:hover:bg-slate-50 transition-all cursor-pointer">
             Ver Ranking Global

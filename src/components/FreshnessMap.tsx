@@ -367,7 +367,7 @@ export function FreshnessMap({ onBack }: { onBack: () => void }) {
                   transition={{ delay: 0.3 }}
                   className="inline-block px-3 py-1 bg-emerald-500 text-white text-[10px] md:text-xs font-black uppercase tracking-[3px] rounded-full w-max shadow-lg pointer-events-auto"
                 >
-                  {locationStatus || 'GPS Ativo'}
+                  {locationStatus || 'Região padrão'}
                 </motion.span>
                 <motion.h2 
                   className="text-xl sm:text-2xl md:text-4xl font-serif font-bold text-white leading-tight drop-shadow-md pointer-events-auto"

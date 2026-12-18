@@ -1,4 +1,5 @@
 import { UserProfile, IntakeLog } from '../types';
+import { resolveUnifiedDailyGoals } from './nutritionGoals';
 
 export interface DashboardQuickTip {
   id: string;
@@ -146,7 +147,8 @@ export function generateHistoryQuickTips(profile: UserProfile | null, lang: stri
     : undefined;
 
   const totalCaloriesToday = todayLogs.reduce((acc, curr) => acc + (curr.actual?.calories || curr.planned?.calories || 0), 0);
-  const targetCalories = profile?.masterPlan?.dailyCalories || 2000;
+  const unifiedGoals = resolveUnifiedDailyGoals(profile);
+  const targetCalories = unifiedGoals.kcal;
   const remainingCalories = Math.max(0, targetCalories - totalCaloriesToday);
 
   // -------------------------------------------------------------
@@ -415,7 +417,7 @@ export function generateHistoryQuickTips(profile: UserProfile | null, lang: stri
   // -------------------------------------------------------------
   const todayWaterLogs = profile?.hydrationLogs?.filter(l => l.date.startsWith(todayStr)) || [];
   const waterCurrent = todayWaterLogs.reduce((acc, curr) => acc + (curr.amount || 0), 0);
-  const waterTarget = profile?.waterGoal || 2500;
+  const waterTarget = unifiedGoals.waterMl;
 
   tips.push({
     id: 'hydration-dinner-timing',

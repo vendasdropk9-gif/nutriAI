@@ -23,60 +23,7 @@ export interface FamilyMemberProfile {
   isPet?: boolean;
 }
 
-const DEFAULT_FAMILY: FamilyMemberProfile[] = [
-  {
-    id: 'main_user',
-    name: 'Você (Principal)',
-    relationship: 'main',
-    age: 32,
-    weight: 72,
-    goal: 'Ganho de Massa & Saúde Global',
-    dailyCalories: 2200,
-    waterGoal: 2500,
-    allergies: ['Lactose'],
-    dietaryRestrictions: ['Sem Glúten'],
-    avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=200&h=200'
-  },
-  {
-    id: 'partner_profile',
-    name: 'Cônjuge (Ana)',
-    relationship: 'partner',
-    age: 30,
-    weight: 60,
-    goal: 'Perda de Gordura & Definição',
-    dailyCalories: 1800,
-    waterGoal: 2100,
-    allergies: [],
-    dietaryRestrictions: ['Low Carb'],
-    avatarUrl: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&q=80&w=200&h=200'
-  },
-  {
-    id: 'child_profile',
-    name: 'Lucas (Filho)',
-    relationship: 'child',
-    age: 8,
-    weight: 28,
-    goal: 'Crescimento Saudável & Nutrição Infantil',
-    dailyCalories: 1600,
-    waterGoal: 1400,
-    allergies: ['Amendoim'],
-    dietaryRestrictions: ['Pouco Açúcar'],
-    avatarUrl: 'https://images.unsplash.com/photo-1543610892-0b1f7e6d8ac1?auto=format&fit=crop&q=80&w=200&h=200'
-  },
-  {
-    id: 'pet_profile',
-    name: 'Thor (Golden Retriever)',
-    relationship: 'pet',
-    age: 3,
-    weight: 31,
-    goal: 'Dieta Natural Canina & Pelagem Brilhante',
-    dailyCalories: 950,
-    allergies: ['Frango Processado'],
-    dietaryRestrictions: ['Alimentação Natural BARF'],
-    isPet: true,
-    avatarUrl: 'https://images.unsplash.com/photo-1552053831-71594a27632d?auto=format&fit=crop&q=80&w=200&h=200'
-  }
-];
+const DEFAULT_FAMILY: FamilyMemberProfile[] = [];
 
 interface FamilyProfilesManagerProps {
   currentProfile: UserProfile | null;
@@ -84,8 +31,9 @@ interface FamilyProfilesManagerProps {
 }
 
 export function FamilyProfilesManager({ currentProfile, onSelectProfile }: FamilyProfilesManagerProps) {
-  const [members, setMembers] = useLocalStorage<FamilyMemberProfile[]>('nutri-family-members', DEFAULT_FAMILY);
-  const [activeId, setActiveId] = useLocalStorage<string>('nutri-active-family-id', 'main_user');
+  const familyScope = currentProfile?.id ? currentProfile.id : 'guest';
+  const [members, setMembers] = useLocalStorage<FamilyMemberProfile[]>(`nutri-family-members-${familyScope}`, DEFAULT_FAMILY);
+  const [activeId, setActiveId] = useLocalStorage<string>(`nutri-active-family-id-${familyScope}`, '');
   const [showAddModal, setShowAddModal] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
 
@@ -99,7 +47,31 @@ export function FamilyProfilesManager({ currentProfile, onSelectProfile }: Famil
   const [newWaterGoal, setNewWaterGoal] = useState(1500);
   const [newAllergies, setNewAllergies] = useState('');
 
-  const activeMember = members.find(m => m.id === activeId) || members[0];
+  const activeMember = members.find(m => m.id === activeId) || members[0] || null;
+
+  // Purge any legacy auto-seeded default/mock family profiles (Você (Principal), Ana, Lucas, Thor)
+  useEffect(() => {
+    const hasSeededOrMock = members.some(
+      (m) =>
+        (m.id === 'main_user' && m.name === 'Você (Principal)') ||
+        m.name.includes('Ana') ||
+        m.name.includes('Lucas') ||
+        m.name.includes('Thor')
+    );
+    if (hasSeededOrMock) {
+      const sanitized = members.filter(
+        (m) =>
+          !(m.id === 'main_user' && m.name === 'Você (Principal)') &&
+          !m.name.includes('Ana') &&
+          !m.name.includes('Lucas') &&
+          !m.name.includes('Thor')
+      );
+      setMembers(sanitized);
+      if (activeId && !sanitized.some((m) => m.id === activeId)) {
+        setActiveId(sanitized[0]?.id || '');
+      }
+    }
+  }, [members, activeId, setMembers, setActiveId]);
 
   const handleSwitchMember = (member: FamilyMemberProfile) => {
     playSfx('tap');
@@ -136,7 +108,11 @@ export function FamilyProfilesManager({ currentProfile, onSelectProfile }: Famil
         : 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&q=80&w=200&h=200'
     };
 
-    setMembers([...members, newMember]);
+    const updatedMembers = [...members, newMember];
+    setMembers(updatedMembers);
+    if (!activeId) {
+      setActiveId(newMember.id);
+    }
     setShowAddModal(false);
     setNewName('');
     setNewWaterGoal(1500);
@@ -144,16 +120,17 @@ export function FamilyProfilesManager({ currentProfile, onSelectProfile }: Famil
 
   const handleDeleteMember = (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
-    if (id === 'main_user') return; // protect primary profile
     playSfx('tap');
     vibrate(15);
-    setMembers(members.filter(m => m.id !== id));
+    const remaining = members.filter(m => m.id !== id);
+    setMembers(remaining);
     if (activeId === id) {
-      setActiveId('main_user');
+      setActiveId(remaining[0]?.id || '');
     }
   };
 
   const handleShareFamilyGoals = () => {
+    if (members.length === 0) return;
     playSfx('tap');
     vibrate(15);
     const summaryText = members.map(m => `• ${m.name}: ${m.dailyCalories} kcal/dia (${m.goal})`).join('\n');
@@ -177,7 +154,7 @@ export function FamilyProfilesManager({ currentProfile, onSelectProfile }: Famil
             <h2 className="text-lg sm:text-xl font-extrabold text-slate-800 dark:text-slate-100 flex flex-wrap items-center gap-2">
               <span>Gestão de Perfil Familiar & Pets</span>
               <span className="px-2.5 py-0.5 rounded-full bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 text-xs font-bold">
-                {members.length} Perfis Ativos
+                {members.length} {members.length === 1 ? 'Perfil Ativo' : 'Perfis Ativos'}
               </span>
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
@@ -187,13 +164,15 @@ export function FamilyProfilesManager({ currentProfile, onSelectProfile }: Famil
         </div>
 
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full lg:w-auto shrink-0">
-          <button
-            onClick={handleShareFamilyGoals}
-            className="px-4 py-2.5 rounded-full bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 text-slate-700 dark:text-slate-200 font-bold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer w-full sm:w-auto text-center"
-          >
-            {copiedLink ? <CheckCircle2 className="w-4 h-4 text-emerald-500" /> : <Share2 className="w-4 h-4 text-indigo-500" />}
-            <span>{copiedLink ? 'Copiado!' : 'Compartilhar Metas'}</span>
-          </button>
+          {members.length > 0 && (
+            <button
+              onClick={handleShareFamilyGoals}
+              className="px-4 py-2.5 rounded-full bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 text-slate-700 dark:text-slate-200 font-bold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer w-full sm:w-auto text-center"
+            >
+              {copiedLink ? <CheckCircle2 className="w-4 h-4 text-emerald-500" /> : <Share2 className="w-4 h-4 text-indigo-500" />}
+              <span>{copiedLink ? 'Copiado!' : 'Compartilhar Metas'}</span>
+            </button>
+          )}
 
           <button
             onClick={() => { setShowAddModal(true); playSfx('tap'); }}
@@ -205,45 +184,57 @@ export function FamilyProfilesManager({ currentProfile, onSelectProfile }: Famil
         </div>
       </div>
 
-      {/* Profile Cards Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
-        {members.map(member => {
-          const isActive = member.id === activeId;
-          return (
-            <div
-              key={member.id}
-              onClick={() => handleSwitchMember(member)}
-              className={`relative p-4 rounded-2xl border transition-all cursor-pointer space-y-3 ${
-                isActive
-                  ? 'bg-indigo-50/80 dark:bg-indigo-950/40 border-indigo-500 ring-2 ring-indigo-500/30 shadow-lg'
-                  : 'bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-700 hover:border-indigo-300 dark:hover:border-indigo-700'
-              }`}
-            >
-              <div className="flex items-center justify-between">
-                <div className="relative">
-                  <img
-                    src={member.avatarUrl}
-                    alt={member.name}
-                    className="w-12 h-12 rounded-full object-cover border-2 border-white dark:border-slate-800 shadow-sm"
-                  />
-                  {member.isPet ? (
-                    <span className="absolute -bottom-1 -right-1 p-1 rounded-full bg-amber-500 text-white text-[10px]">
-                      <Dog className="w-3 h-3" />
-                    </span>
-                  ) : member.relationship === 'child' ? (
-                    <span className="absolute -bottom-1 -right-1 p-1 rounded-full bg-sky-500 text-white text-[10px]">
-                      <Baby className="w-3 h-3" />
-                    </span>
-                  ) : null}
-                </div>
+      {/* Empty State or Profile Cards Grid */}
+      {members.length === 0 ? (
+        <div className="p-8 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-dashed border-slate-300 dark:border-slate-700 text-center space-y-3">
+          <Users className="w-10 h-10 text-indigo-400/70 mx-auto" />
+          <div className="space-y-1">
+            <p className="text-sm font-bold text-slate-700 dark:text-slate-200">
+              Nenhum perfil familiar cadastrado ainda
+            </p>
+            <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+              Você ainda não adicionou familiares ou pets nesta conta. Clique em &quot;Adicionar Familiar&quot; quando quiser cadastrar alguém.
+            </p>
+          </div>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
+          {members.map(member => {
+            const isActive = activeMember?.id === member.id;
+            return (
+              <div
+                key={member.id}
+                onClick={() => handleSwitchMember(member)}
+                className={`relative p-4 rounded-2xl border transition-all cursor-pointer space-y-3 ${
+                  isActive
+                    ? 'bg-indigo-50/80 dark:bg-indigo-950/40 border-indigo-500 ring-2 ring-indigo-500/30 shadow-lg'
+                    : 'bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-700 hover:border-indigo-300 dark:hover:border-indigo-700'
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <div className="relative">
+                    <img
+                      src={member.avatarUrl}
+                      alt={member.name}
+                      className="w-12 h-12 rounded-full object-cover border-2 border-white dark:border-slate-800 shadow-sm"
+                    />
+                    {member.isPet ? (
+                      <span className="absolute -bottom-1 -right-1 p-1 rounded-full bg-amber-500 text-white text-[10px]">
+                        <Dog className="w-3 h-3" />
+                      </span>
+                    ) : member.relationship === 'child' ? (
+                      <span className="absolute -bottom-1 -right-1 p-1 rounded-full bg-sky-500 text-white text-[10px]">
+                        <Baby className="w-3 h-3" />
+                      </span>
+                    ) : null}
+                  </div>
 
-                {isActive && (
-                  <span className="px-2 py-0.5 rounded-full bg-indigo-500 text-white text-[10px] font-bold flex items-center gap-1">
-                    <UserCheck className="w-3 h-3" /> Ativo
-                  </span>
-                )}
+                  {isActive && (
+                    <span className="px-2 py-0.5 rounded-full bg-indigo-500 text-white text-[10px] font-bold flex items-center gap-1">
+                      <UserCheck className="w-3 h-3" /> Ativo
+                    </span>
+                  )}
 
-                {member.id !== 'main_user' && (
                   <button
                     onClick={(e) => handleDeleteMember(member.id, e)}
                     className="p-1 rounded-full text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-all cursor-pointer"
@@ -251,74 +242,76 @@ export function FamilyProfilesManager({ currentProfile, onSelectProfile }: Famil
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
-                )}
-              </div>
-
-              <div>
-                <h3 className="font-extrabold text-sm text-slate-800 dark:text-slate-100 truncate">
-                  {member.name}
-                </h3>
-                <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
-                  {member.age} anos • {member.weight} kg
-                </span>
-              </div>
-
-              <div className="pt-2 border-t border-slate-200/60 dark:border-slate-800 text-[11px] space-y-1">
-                <div className="flex items-center justify-between gap-1 flex-wrap">
-                  <div className="flex items-center gap-1 text-indigo-600 dark:text-indigo-400 font-bold">
-                    <Flame className="w-3.5 h-3.5" />
-                    <span>{member.dailyCalories} kcal/dia</span>
-                  </div>
-                  <div className="flex items-center gap-1 text-cyan-600 dark:text-cyan-400 font-bold">
-                    <Droplets className="w-3.5 h-3.5" />
-                    <span>{member.waterGoal || Math.round(member.weight * 35)} ml/dia</span>
-                  </div>
                 </div>
-                <p className="text-slate-500 dark:text-slate-400 truncate text-[10px]">
-                  {member.goal}
-                </p>
+
+                <div>
+                  <h3 className="font-extrabold text-sm text-slate-800 dark:text-slate-100 truncate">
+                    {member.name}
+                  </h3>
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
+                    {member.age} anos • {member.weight} kg
+                  </span>
+                </div>
+
+                <div className="pt-2 border-t border-slate-200/60 dark:border-slate-800 text-[11px] space-y-1">
+                  <div className="flex items-center justify-between gap-1 flex-wrap">
+                    <div className="flex items-center gap-1 text-indigo-600 dark:text-indigo-400 font-bold">
+                      <Flame className="w-3.5 h-3.5" />
+                      <span>{member.dailyCalories} kcal/dia</span>
+                    </div>
+                    <div className="flex items-center gap-1 text-cyan-600 dark:text-cyan-400 font-bold">
+                      <Droplets className="w-3.5 h-3.5" />
+                      <span>{member.waterGoal || Math.round(member.weight * 35)} ml/dia</span>
+                    </div>
+                  </div>
+                  <p className="text-slate-500 dark:text-slate-400 truncate text-[10px]">
+                    {member.goal}
+                  </p>
+                </div>
               </div>
-            </div>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
+      )}
 
       {/* Active Member Selected Summary Banner */}
-      <div className="p-4 rounded-2xl bg-gradient-to-r from-indigo-900 to-slate-900 text-white flex flex-col sm:flex-row items-center justify-between gap-4 shadow-lg">
-        <div className="flex items-center gap-3">
-          <img
-            src={activeMember.avatarUrl}
-            alt={activeMember.name}
-            className="w-12 h-12 rounded-full object-cover border-2 border-indigo-400"
-          />
-          <div>
-            <span className="text-[10px] text-indigo-300 font-bold uppercase tracking-wider block">
-              Perfil Selecionado Atualmente
-            </span>
-            <h4 className="text-base font-extrabold text-white flex items-center gap-2">
-              <span>{activeMember.name}</span>
-              <span className="text-xs font-normal text-indigo-200">({activeMember.goal})</span>
-            </h4>
+      {activeMember && (
+        <div className="p-4 rounded-2xl bg-gradient-to-r from-indigo-900 to-slate-900 text-white flex flex-col sm:flex-row items-center justify-between gap-4 shadow-lg">
+          <div className="flex items-center gap-3">
+            <img
+              src={activeMember.avatarUrl}
+              alt={activeMember.name}
+              className="w-12 h-12 rounded-full object-cover border-2 border-indigo-400"
+            />
+            <div>
+              <span className="text-[10px] text-indigo-300 font-bold uppercase tracking-wider block">
+                Perfil Selecionado Atualmente
+              </span>
+              <h4 className="text-base font-extrabold text-white flex items-center gap-2">
+                <span>{activeMember.name}</span>
+                <span className="text-xs font-normal text-indigo-200">({activeMember.goal})</span>
+              </h4>
+            </div>
           </div>
-        </div>
 
-        <div className="flex items-center gap-4 text-xs font-semibold text-indigo-100 flex-wrap sm:flex-nowrap">
-          <div className="text-center">
-            <span className="block text-[10px] text-indigo-300">Alergias</span>
-            <span>{activeMember.allergies.length > 0 ? activeMember.allergies.join(', ') : 'Nenhuma'}</span>
-          </div>
-          <div className="h-8 w-px bg-indigo-700/60" />
-          <div className="text-center">
-            <span className="block text-[10px] text-indigo-300">Calorias Recomendadas</span>
-            <span className="text-emerald-400 font-bold">{activeMember.dailyCalories} kcal</span>
-          </div>
-          <div className="h-8 w-px bg-indigo-700/60" />
-          <div className="text-center">
-            <span className="block text-[10px] text-indigo-300">Meta de Água</span>
-            <span className="text-cyan-300 font-bold">{activeMember.waterGoal || Math.round(activeMember.weight * 35)} ml</span>
+          <div className="flex items-center gap-4 text-xs font-semibold text-indigo-100 flex-wrap sm:flex-nowrap">
+            <div className="text-center">
+              <span className="block text-[10px] text-indigo-300">Alergias</span>
+              <span>{activeMember.allergies.length > 0 ? activeMember.allergies.join(', ') : 'Nenhuma'}</span>
+            </div>
+            <div className="h-8 w-px bg-indigo-700/60" />
+            <div className="text-center">
+              <span className="block text-[10px] text-indigo-300">Calorias Recomendadas</span>
+              <span className="text-emerald-400 font-bold">{activeMember.dailyCalories} kcal</span>
+            </div>
+            <div className="h-8 w-px bg-indigo-700/60" />
+            <div className="text-center">
+              <span className="block text-[10px] text-indigo-300">Meta de Água</span>
+              <span className="text-cyan-300 font-bold">{activeMember.waterGoal || Math.round(activeMember.weight * 35)} ml</span>
+            </div>
           </div>
         </div>
-      </div>
+      )}
 
       {/* Modal Adicionar Familiar */}
       {showAddModal && (

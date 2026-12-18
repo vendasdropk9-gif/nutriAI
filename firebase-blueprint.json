@@ -41,7 +41,9 @@
         "mealPlan": { "type": "object" },
         "plan": { "type": "string", "enum": ["Free", "Premium"] },
         "isPremium": { "type": "boolean" },
-        "subscriptionStatus": { "type": "string", "enum": ["active", "inactive", "trial"] },
+        "subscriptionStatus": { "type": "string", "enum": ["active", "inactive", "trial", "trialing"] },
+        "activePlanId": { "type": "string" },
+        "billingCycle": { "type": "string", "enum": ["monthly", "annual"] },
         "adFree": { "type": "boolean" },
         "interests": { "type": "array", "items": { "type": "string" } },
         "mutedAdCategories": { "type": "array", "items": { "type": "string" } },
@@ -684,6 +686,56 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "ingredientName", "reminderTime", "frequency", "enabled", "createdAt", "updatedAt"]
+    },
+    "Subscription": {
+      "title": "Subscription Record",
+      "description": "Verified Stripe subscription or PIX pass receipt linked to the authenticated user",
+      "type": "object",
+      "properties": {
+        "txid": { "type": "string", "maxLength": 128 },
+        "provider": { "type": "string", "enum": ["stripe"] },
+        "paymentMethod": { "type": "string", "enum": ["card", "pix"] },
+        "planId": { "type": "string", "enum": ["premium", "pro"] },
+        "billingCycle": { "type": "string", "enum": ["monthly", "annual"] },
+        "amountBrl": { "type": "number" },
+        "currency": { "type": "string", "enum": ["brl"] },
+        "status": { "type": "string", "enum": ["pending", "active", "trialing", "failed", "canceled", "expired"] },
+        "stripeCustomerId": { "type": "string", "maxLength": 128 },
+        "stripeSubscriptionId": { "type": "string", "maxLength": 128 },
+        "stripePaymentIntentId": { "type": "string", "maxLength": 128 },
+        "stripeSessionId": { "type": "string", "maxLength": 128 },
+        "currentPeriodEnd": { "type": "string", "format": "date-time" },
+        "userId": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["txid", "provider", "paymentMethod", "planId", "billingCycle", "status", "userId", "updatedAt"]
+    },
+    "ProductCache": {
+      "title": "Barcode Product Cache",
+      "description": "Cached scanned food nutrition lookups for barcode scanner",
+      "type": "object",
+      "properties": {
+        "product_name": { "type": "string" },
+        "brands": { "type": "string" },
+        "quantity": { "type": "string" },
+        "analysis": { "type": "object" },
+        "userId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["product_name", "userId", "createdAt"]
+    },
+    "SystemBackup": {
+      "title": "System Backup Metadata",
+      "description": "Database integrity backup metadata and checksum snapshots",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" },
+        "status": { "type": "string" },
+        "checksum": { "type": "string" },
+        "userEmail": { "type": "string" }
+      },
+      "required": ["id", "timestamp", "status"]
     }
   },
   "firestore": {
@@ -842,6 +894,18 @@
     "/users/{userId}/wasteAlertReminders/{reminderId}": {
       "schema": "WasteAlertReminder",
       "description": "User's personalized waste alert reminders derived from spoilage history"
+    },
+    "/users/{userId}/subscriptions/{subscriptionId}": {
+      "schema": "Subscription",
+      "description": "Verified Stripe subscription and PIX transaction receipts owned by the user"
+    },
+    "/productCache/{productId}": {
+      "schema": "ProductCache",
+      "description": "Cached scanned barcode product lookups"
+    },
+    "/system_backups/{backupId}": {
+      "schema": "SystemBackup",
+      "description": "User/admin snapshot metadata and checksum backups"
     }
   }
 }

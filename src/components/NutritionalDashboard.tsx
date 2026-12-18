@@ -16,6 +16,7 @@ import { playSfx, vibrate } from '../lib/sensory';
 import { auth, db } from '../lib/firebase';
 import { doc, setDoc } from 'firebase/firestore';
 import { WeeklyWaterIntakeBarChart } from './WeeklyWaterIntakeBarChart';
+import { resolveUnifiedDailyGoals, applyUnifiedGoalsToProfile } from '../lib/nutritionGoals';
 
 interface NutritionalDashboardProps {
   profile?: UserProfile | null;
@@ -34,45 +35,27 @@ export function NutritionalDashboard({ profile, onUpdateProfile }: NutritionalDa
   // Carousel active tip index
   const [activeTipIndex, setActiveTipIndex] = useState(0);
 
+  // Extract unified macro targets from single canonical source
+  const targets = useMemo(() => {
+    const unified = resolveUnifiedDailyGoals(profile);
+    return {
+      protein: unified.proteinG,
+      carbs: unified.carbsG,
+      fat: unified.fatG,
+      calories: unified.kcal,
+    };
+  }, [profile]);
+
   // Goal configuration modal state
   const [isGoalsModalOpen, setIsGoalsModalOpen] = useState(false);
-  const [editProtein, setEditProtein] = useState<number>(profile?.macroTargets?.protein || 140);
-  const [editCarbs, setEditCarbs] = useState<number>(profile?.macroTargets?.carbs || 210);
-  const [editFat, setEditFat] = useState<number>(profile?.macroTargets?.fat || 65);
-  const [editCalories, setEditCalories] = useState<number>(profile?.macroTargets?.calories || 2000);
+  const [editProtein, setEditProtein] = useState<number>(targets.protein);
+  const [editCarbs, setEditCarbs] = useState<number>(targets.carbs);
+  const [editFat, setEditFat] = useState<number>(targets.fat);
+  const [editCalories, setEditCalories] = useState<number>(targets.calories);
   const [smartNotificationsEnabled, setSmartNotificationsEnabled] = useState<boolean>(
     (profile as any)?.smartNotificationsEnabled ?? true
   );
   const [isSavingGoals, setIsSavingGoals] = useState(false);
-
-  // Extract user macro targets from profile
-  const targets = useMemo(() => {
-    if (profile?.macroTargets && (profile.macroTargets.protein > 0 || profile.macroTargets.carbs > 0 || profile.macroTargets.fat > 0)) {
-      return {
-        protein: profile.macroTargets.protein,
-        carbs: profile.macroTargets.carbs,
-        fat: profile.macroTargets.fat,
-        calories: profile.macroTargets.calories || (profile.macroTargets.protein * 4 + profile.macroTargets.carbs * 4 + profile.macroTargets.fat * 9)
-      };
-    }
-
-    if (profile?.masterPlan?.macros) {
-      return {
-        protein: profile.masterPlan.macros.protein || 140,
-        carbs: profile.masterPlan.macros.carbs || 210,
-        fat: profile.masterPlan.macros.fat || 65,
-        calories: profile.masterPlan.dailyCalories || 2000
-      };
-    }
-
-    const weight = profile?.weight || 70;
-    return {
-      protein: Math.round(weight * 1.8),
-      carbs: Math.round(weight * 2.5),
-      fat: Math.round(weight * 0.9),
-      calories: 2000
-    };
-  }, [profile]);
 
   // Extract weekly intake logs (last 7 days)
   const weeklyData = useMemo(() => {
@@ -103,27 +86,11 @@ export function NutritionalDashboard({ profile, onUpdateProfile }: NutritionalDa
     });
 
     const dates = Array.from(map.keys()).sort();
-    const hasAnyRealData = Array.from(map.values()).some(v => v.count > 0);
 
-    return dates.map((dateKey, idx) => {
+    return dates.map((dateKey) => {
       const dObj = new Date(dateKey + 'T12:00:00');
       const dayLabel = dObj.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit' });
       const record = map.get(dateKey)!;
-
-      if (!hasAnyRealData) {
-        const factor = 0.85 + (Math.sin(idx + 1 + animationKey * 0.5) * 0.2);
-        return {
-          date: dateKey,
-          dayLabel: dayLabel.charAt(0).toUpperCase() + dayLabel.slice(1),
-          protein: Math.round(targets.protein * factor),
-          carbs: Math.round(targets.carbs * (factor + 0.05)),
-          fat: Math.round(targets.fat * (factor - 0.05)),
-          calories: Math.round(targets.calories * factor),
-          targetProtein: targets.protein,
-          targetCarbs: targets.carbs,
-          targetFat: targets.fat
-        };
-      }
 
       return {
         date: dateKey,
@@ -134,23 +101,26 @@ export function NutritionalDashboard({ profile, onUpdateProfile }: NutritionalDa
         calories: Math.round(record.calories),
         targetProtein: targets.protein,
         targetCarbs: targets.carbs,
-        targetFat: targets.fat
+        targetFat: targets.fat,
+        hasRealLog: record.count > 0,
       };
     });
-  }, [profile?.intakeLogs, targets, animationKey]);
+  }, [profile?.intakeLogs, targets]);
 
   const weeklySummary = useMemo(() => {
-    const totalDays = weeklyData.length || 1;
-    const avgProtein = Math.round(weeklyData.reduce((acc, curr) => acc + curr.protein, 0) / totalDays);
-    const avgCarbs = Math.round(weeklyData.reduce((acc, curr) => acc + curr.carbs, 0) / totalDays);
-    const avgFat = Math.round(weeklyData.reduce((acc, curr) => acc + curr.fat, 0) / totalDays);
-    const avgCalories = Math.round(weeklyData.reduce((acc, curr) => acc + curr.calories, 0) / totalDays);
+    const loggedDays = weeklyData.filter(d => d.hasRealLog || d.calories > 0);
+    const hasAnyRealData = loggedDays.length > 0;
+    const avgProtein = hasAnyRealData ? Math.round(loggedDays.reduce((acc, curr) => acc + curr.protein, 0) / loggedDays.length) : 0;
+    const avgCarbs = hasAnyRealData ? Math.round(loggedDays.reduce((acc, curr) => acc + curr.carbs, 0) / loggedDays.length) : 0;
+    const avgFat = hasAnyRealData ? Math.round(loggedDays.reduce((acc, curr) => acc + curr.fat, 0) / loggedDays.length) : 0;
+    const avgCalories = hasAnyRealData ? Math.round(loggedDays.reduce((acc, curr) => acc + curr.calories, 0) / loggedDays.length) : 0;
 
-    const proteinCompliance = Math.round((avgProtein / targets.protein) * 100);
-    const carbsCompliance = Math.round((avgCarbs / targets.carbs) * 100);
-    const fatCompliance = Math.round((avgFat / targets.fat) * 100);
+    const proteinCompliance = targets.protein > 0 ? Math.round((avgProtein / targets.protein) * 100) : 0;
+    const carbsCompliance = targets.carbs > 0 ? Math.round((avgCarbs / targets.carbs) * 100) : 0;
+    const fatCompliance = targets.fat > 0 ? Math.round((avgFat / targets.fat) * 100) : 0;
 
     return {
+      hasAnyRealData,
       avgProtein,
       avgCarbs,
       avgFat,
@@ -601,29 +571,33 @@ export function NutritionalDashboard({ profile, onUpdateProfile }: NutritionalDa
     playSfx('success');
     vibrate([30, 50]);
 
-    const newMacroTargets = {
-      protein: Number(editProtein) || 140,
-      carbs: Number(editCarbs) || 210,
-      fat: Number(editFat) || 65,
-      calories: Number(editCalories) || 2000
-    };
+    const unifiedBase = resolveUnifiedDailyGoals(profile);
+    const newKcal = Number(editCalories) || unifiedBase.kcal;
+    const newProt = Number(editProtein) || unifiedBase.proteinG;
+    const newCarbs = Number(editCarbs) || unifiedBase.carbsG;
+    const newFat = Number(editFat) || unifiedBase.fatG;
+
+    const baseProfile: UserProfile = profile || ({
+      name: 'Usuário NutriAI',
+      age: 30,
+      weight: 70,
+      height: 170,
+      gender: 'Masculino',
+      activityLevel: 'moderado',
+      goals: 'Perder peso',
+      restrictions: [],
+      allergies: [],
+      equipment: [],
+      intakeLogs: [],
+    } as UserProfile);
 
     const updatedProfile: UserProfile = {
-      ...(profile || {
-        name: 'Usuário NutriAI',
-        age: 30,
-        weight: 70,
-        height: 170,
-        gender: 'Masculino',
-        activityLevel: 'Moderado',
-        goals: 'Hipertrofia',
-        restrictions: [],
-        allergies: [],
-        equipment: [],
-        intakeLogs: [],
-        waterLog: { current: 0, goal: 2500 }
+      ...applyUnifiedGoalsToProfile(baseProfile, {
+        kcal: newKcal,
+        proteinG: newProt,
+        carbsG: newCarbs,
+        fatG: newFat,
       }),
-      macroTargets: newMacroTargets,
       smartNotificationsEnabled: smartNotificationsEnabled
     } as any;
 
@@ -631,7 +605,10 @@ export function NutritionalDashboard({ profile, onUpdateProfile }: NutritionalDa
       const user = auth.currentUser || (profile?.id ? { uid: profile.id } : null);
       if (user?.uid) {
         await setDoc(doc(db, 'users', user.uid), { 
-          macroTargets: newMacroTargets,
+          dailyGoals: updatedProfile.dailyGoals,
+          macroTargets: updatedProfile.macroTargets,
+          masterPlan: updatedProfile.masterPlan,
+          waterGoal: updatedProfile.waterGoal,
           smartNotificationsEnabled: smartNotificationsEnabled
         }, { merge: true });
       }
@@ -1213,7 +1190,7 @@ export function NutritionalDashboard({ profile, onUpdateProfile }: NutritionalDa
               <div className="w-full md:w-1/2 space-y-3 px-4">
                 <h4 className="font-bold text-white text-sm">Resumo da Rosca Nutricional</h4>
                 {donutChartData.map(item => {
-                  const compliance = Math.round((item.value / item.target) * 100);
+                  const compliance = item.target > 0 ? Math.round((item.value / item.target) * 100) : 0;
                   return (
                     <div key={item.name} className="p-3.5 rounded-2xl bg-slate-800/80 border border-slate-700/60 flex items-center justify-between">
                       <div className="flex items-center gap-3">

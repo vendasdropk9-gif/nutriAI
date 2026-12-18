@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { generateRecipe, generateDishImage } from '../lib/gemini';
 import { Recipe, UserProfile } from '../types';
-import { Loader2, ChefHat, PiggyBank, Star, Mic, MicOff, Flame, Sparkles, Lightbulb, X, Check, Leaf, ShieldAlert, Info, ArrowRight, Sliders, BarChart2, Camera, RefreshCw, Image as ImageIcon, CheckCircle2, Maximize2, Minimize2, Eye, BookOpen, Volume2, VolumeX, Clock, Printer, Share2, Copy, Utensils, CheckSquare, Plus, Minus, Heart } from 'lucide-react';
+import { Loader2, ChefHat, PiggyBank, Star, Mic, MicOff, Flame, Sparkles, Lightbulb, X, Check, Leaf, ShieldAlert, Info, ArrowRight, Sliders, BarChart2, Camera, RefreshCw, AlertCircle, Image as ImageIcon, CheckCircle2, Maximize2, Minimize2, Eye, BookOpen, Volume2, VolumeX, Clock, Printer, Share2, Copy, Utensils, CheckSquare, Plus, Minus, Heart } from 'lucide-react';
 import { Radar, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, ResponsiveContainer } from 'recharts';
 import { RecipeCard } from './RecipeCard';
 import { Scanner } from './Scanner';
@@ -16,6 +16,7 @@ import { useLanguage } from '../contexts/LanguageContext';
 import { PrintRecipe } from './PrintRecipe';
 import { ExportRecipePdfButton } from './ExportRecipePdfButton';
 import { RewardingCheck } from './RewardingCheck';
+import { PhotoIngredientRecipeAnalyzer } from './PhotoIngredientRecipeAnalyzer';
 
 interface GeneratorProps {
   onSaveRecipe: (recipe: Recipe) => void;
@@ -67,6 +68,7 @@ export function Generator({ onSaveRecipe, profile, onAwardPoints, onGeneratingCh
   }, [initialIngredients]);
   const [preferences, setPreferences] = useState('');
   const [isGenerating, setIsGenerating] = useState(false);
+  const [generationError, setGenerationError] = useState<string | null>(null);
   const [generatedRecipe, setGeneratedRecipe] = useState<Recipe | null>(null);
   const [budgetMode, setBudgetMode] = useState(false);
   const [showFlavorAnalysis, setShowFlavorAnalysis] = useState(false);
@@ -364,8 +366,16 @@ export function Generator({ onSaveRecipe, profile, onAwardPoints, onGeneratingCh
 
   const handleGenerate = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
+    const cleanIngredients = (ingredients || '').trim();
+    if (!cleanIngredients) {
+      setGenerationError("Adicione pelo menos um ingrediente para gerar a receita.");
+      playSfx('tap');
+      vibrate(20);
+      return;
+    }
     setIsGenerating(true);
     setGenerationStep('text');
+    setGenerationError(null);
     if (onGeneratingChange) onGeneratingChange(true);
     setGeneratedRecipe(null);
     setRating(0);
@@ -402,11 +412,11 @@ export function Generator({ onSaveRecipe, profile, onAwardPoints, onGeneratingCh
         vibrate([30, 50]);
         if (onAwardPoints) onAwardPoints(20, 'Receita e Imagem geradas por IA');
       } else {
-        alert("Não foi possível gerar a receita. Tente novamente.");
+        setGenerationError("Não foi possível gerar a receita neste momento. Tente novamente.");
       }
-    } catch (err) {
+    } catch (err: any) {
       console.warn(err);
-      alert("Erro ao gerar a receita.");
+      setGenerationError(err?.message || "Erro ao gerar a receita personalizada. Tente novamente.");
     } finally {
       setIsGenerating(false);
       setGenerationStep(null);
@@ -484,7 +494,7 @@ export function Generator({ onSaveRecipe, profile, onAwardPoints, onGeneratingCh
     <div className="w-full max-w-full px-2 sm:px-4 space-y-10 animate-in fade-in slide-in-from-bottom-4 duration-700 flex flex-col items-center">
       <div className="text-center space-y-4 flex flex-col items-center w-full">
         <h2 className="font-serif text-4xl md:text-5xl font-bold tracking-tight text-emerald-700 dark:text-emerald-400 text-center">
-          {t('discover_new_meals', 'Discover New Meals')}
+          {t('discover_new_meals', 'Descubra Novas Refeições')}
         </h2>
         <p className="font-sans text-slate-500 dark:text-slate-400 max-w-2xl mx-auto text-xl leading-relaxed text-center">
           Informe o que você tem na geladeira ou tire uma foto. A Inteligência Artificial criará uma receita exclusiva respeitando seu perfil.
@@ -690,18 +700,22 @@ export function Generator({ onSaveRecipe, profile, onAwardPoints, onGeneratingCh
 
               <div className="flex flex-wrap gap-2 items-center">
                 <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider mr-2">Filtros:</span>
-                {['High Protein', 'Low Carb', 'Low Calorie'].map(f => (
+                {[
+                  { key: 'High Protein', label: 'Alta Proteína' },
+                  { key: 'Low Carb', label: 'Low Carb' },
+                  { key: 'Low Calorie', label: 'Baixa Caloria' }
+                ].map(f => (
                   <button
-                    key={f}
+                    key={f.key}
                     type="button"
-                    onClick={() => setPreferences(prev => prev.includes(f) ? prev.replace(f, '').trim() : `${prev} ${f}`.trim())}
-                    className={`px-4 py-2 rounded-full text-xs font-bold transition-all ${
-                      preferences.includes(f)
-                      ? 'bg-emerald-600 text-white'
+                    onClick={() => setPreferences(prev => prev.includes(f.key) ? prev.replace(f.key, '').trim() : `${prev} ${f.key}`.trim())}
+                    className={`px-4 py-2 rounded-full text-xs font-bold transition-all cursor-pointer ${
+                      preferences.includes(f.key)
+                      ? 'bg-emerald-600 text-white shadow-sm'
                       : 'bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
                     }`}
                   >
-                    {f}
+                    {f.label}
                   </button>
                 ))}
               </div>
@@ -711,7 +725,7 @@ export function Generator({ onSaveRecipe, profile, onAwardPoints, onGeneratingCh
                 disabled={isGenerating}
                 whileHover={!isGenerating ? { scale: 1.02, translateY: -2 } : {}}
                 whileTap={!isGenerating ? { scale: 0.98 } : {}}
-                className="relative overflow-hidden bg-emerald-500 hover:bg-emerald-600 text-white font-sans font-medium px-8 py-4 rounded-full transition-all duration-300 flex items-center gap-3 disabled:cursor-not-allowed shadow-lg shadow-emerald-500/20 hover:shadow-emerald-500/30 w-full md:w-auto justify-center disabled:bg-emerald-600/90"
+                className="relative overflow-hidden bg-emerald-500 hover:bg-emerald-600 text-white font-sans font-medium px-8 py-4 rounded-full transition-all duration-300 flex items-center gap-3 disabled:cursor-not-allowed shadow-lg shadow-emerald-500/20 hover:shadow-emerald-500/30 w-full md:w-auto justify-center disabled:bg-emerald-600/90 cursor-pointer"
               >
                 {/* Shimmer sweep effect during loading */}
                 {isGenerating && (
@@ -743,9 +757,38 @@ export function Generator({ onSaveRecipe, profile, onAwardPoints, onGeneratingCh
                 )}
               </motion.button>
             </div>
+
+            {generationError && (
+              <div className="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-800 dark:text-rose-300 text-xs sm:text-sm font-semibold flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-in fade-in">
+                <div className="flex items-center gap-2.5">
+                  <AlertCircle className="w-5 h-5 text-rose-500 shrink-0" />
+                  <span>{generationError}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleGenerate()}
+                  disabled={isGenerating}
+                  className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 shrink-0 transition-all cursor-pointer"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${isGenerating ? 'animate-spin' : ''}`} />
+                  <span>Tentar novamente</span>
+                </button>
+              </div>
+            )}
           </form>
         </div>
       </div>
+
+      {/* Análise Exclusiva por Foto dos Ingredientes */}
+      <PhotoIngredientRecipeAnalyzer
+        profile={profile}
+        onSaveRecipe={(recipe) => {
+          setGeneratedRecipe(recipe);
+          onSaveRecipe(recipe);
+        }}
+        onAwardPoints={onAwardPoints}
+        onApplyIngredients={handleIngredientsDetected}
+      />
 
       {isGenerating ? (
         <div className="pt-8 space-y-4 text-center">

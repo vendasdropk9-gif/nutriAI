@@ -1,6 +1,7 @@
 import React from 'react';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts';
 import { UserProfile } from '../types';
+import { resolveUnifiedDailyGoals } from '../lib/nutritionGoals';
 
 interface NutritionalProgressRechartsRingProps {
   profile: UserProfile | null;
@@ -14,11 +15,10 @@ export const NutritionalProgressRechartsRing: React.FC<NutritionalProgressRechar
   const currentCarbs = Math.round(todayLogs.reduce((acc, l) => acc + (l.actual?.carbs || l.planned?.carbs || 0), 0));
   const currentFat = Math.round(todayLogs.reduce((acc, l) => acc + (l.actual?.fat || l.planned?.fat || 0), 0));
 
-  const weight = profile?.weight || 70;
-  const targetCalories = profile?.masterPlan?.dailyCalories || 2000;
-  const targetProtein = Math.round(profile?.masterPlan?.macros?.protein || (weight * 1.7));
-  const targetCarbs = Math.round(profile?.masterPlan?.macros?.carbs || ((targetCalories * 0.45) / 4));
-  const targetFat = Math.round(profile?.masterPlan?.macros?.fat || ((targetCalories * 0.25) / 9));
+  const unifiedGoals = resolveUnifiedDailyGoals(profile);
+  const targetProtein = unifiedGoals.proteinG;
+  const targetCarbs = unifiedGoals.carbsG;
+  const targetFat = unifiedGoals.fatG;
 
   const data = [
     { name: 'Proteína', value: currentProtein, goal: targetProtein, color: '#10B981' },

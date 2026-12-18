@@ -7,27 +7,19 @@ import {
   createUserWithEmailAndPassword
 } from 'firebase/auth';
 import { auth, signInWithGoogle as firebaseSignInWithGoogle } from '../lib/firebase';
+import { clearUnscopedProfileCache } from '../lib/profileStorageIDB';
 
 export const TEST_GUEST_USER: any = {
   uid: 'guest-test-user-nutri-ai',
-  email: 'teste@nutriai.app',
-  displayName: 'Usuário de Teste (Demo)',
-  emailVerified: true,
+  email: '',
+  displayName: 'Visitante',
+  emailVerified: false,
   isAnonymous: true,
   isGuest: true,
   photoURL: null,
   phoneNumber: null,
-  providerId: 'firebase',
-  providerData: [
-    {
-      providerId: 'password',
-      uid: 'guest-test-user-nutri-ai',
-      displayName: 'Usuário de Teste (Demo)',
-      email: 'teste@nutriai.app',
-      phoneNumber: null,
-      photoURL: null
-    }
-  ],
+  providerId: 'guest',
+  providerData: [],
   metadata: {
     creationTime: new Date().toISOString(),
     lastSignInTime: new Date().toISOString()
@@ -108,6 +100,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const loginAsGuest = () => {
+    clearUnscopedProfileCache();
     try {
       localStorage.setItem('nutri-guest-mode', 'true');
     } catch (e) {}
@@ -117,6 +110,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const logout = async () => {
+    clearUnscopedProfileCache();
     try {
       localStorage.removeItem('nutri-guest-mode');
     } catch (e) {}
@@ -128,6 +122,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const signInWithEmail = async (email: string, pass: string) => {
+    clearUnscopedProfileCache();
     try {
       localStorage.removeItem('nutri-guest-mode');
     } catch (e) {}
@@ -136,6 +131,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const signUpWithEmail = async (email: string, pass: string) => {
+    clearUnscopedProfileCache();
     try {
       localStorage.removeItem('nutri-guest-mode');
     } catch (e) {}
@@ -144,6 +140,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const signInWithGoogle = async () => {
+    clearUnscopedProfileCache();
     try {
       localStorage.removeItem('nutri-guest-mode');
     } catch (e) {}

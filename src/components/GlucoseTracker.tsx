@@ -22,40 +22,23 @@ export interface GlucoseLog {
   timestamp: number;
 }
 
-const DEFAULT_LOGS: GlucoseLog[] = [
-  { id: '1', value: 92, date: 'Hoje • 08:35', context: 'fasting', status: 'normal', timestamp: Date.now() - 3600000 * 2 },
-  { id: '2', value: 95, date: 'Ontem • 08:10', context: 'fasting', status: 'normal', timestamp: Date.now() - 86400000 },
-  { id: '3', value: 98, date: '2 dias atrás • 08:20', context: 'fasting', status: 'normal', timestamp: Date.now() - 86400000 * 2 },
-  { id: '4', value: 105, date: '3 dias atrás • 13:45', context: 'post_meal', status: 'high', timestamp: Date.now() - 86400000 * 3 },
-  { id: '5', value: 91, date: '4 dias atrás • 08:15', context: 'fasting', status: 'normal', timestamp: Date.now() - 86400000 * 4 },
-  { id: '6', value: 88, date: '5 dias atrás • 08:00', context: 'fasting', status: 'normal', timestamp: Date.now() - 86400000 * 5 },
-  { id: '7', value: 94, date: '6 dias atrás • 08:30', context: 'fasting', status: 'normal', timestamp: Date.now() - 86400000 * 6 },
-  { id: '8', value: 96, date: '7 dias atrás • 08:12', context: 'fasting', status: 'normal', timestamp: Date.now() - 86400000 * 7 },
-  { id: '9', value: 102, date: '8 dias atrás • 12:50', context: 'post_meal', status: 'high', timestamp: Date.now() - 86400000 * 8 },
-  { id: '10', value: 89, date: '9 dias atrás • 08:05', context: 'fasting', status: 'normal', timestamp: Date.now() - 86400000 * 9 },
-  { id: '11', value: 93, date: '10 dias atrás • 08:10', context: 'fasting', status: 'normal', timestamp: Date.now() - 86400000 * 10 },
-  { id: '12', value: 87, date: '11 dias atrás • 08:15', context: 'fasting', status: 'normal', timestamp: Date.now() - 86400000 * 11 },
-  { id: '13', value: 90, date: '12 dias atrás • 08:22', context: 'fasting', status: 'normal', timestamp: Date.now() - 86400000 * 12 },
-  { id: '14', value: 92, date: '13 dias atrás • 08:00', context: 'fasting', status: 'normal', timestamp: Date.now() - 86400000 * 13 },
-];
-
 export function GlucoseTracker() {
   const { t } = useTranslation();
   const { user } = useAuth();
   const [logs, setLogs] = useState<GlucoseLog[]>(() => {
-    const saved = safeGet('nutri-glucose-logs');
+    const saved = safeGet('nutri-glucose-logs-v2');
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed)) return parsed;
       } catch (e) {}
     }
-    return DEFAULT_LOGS;
+    return [];
   });
 
   const [timeRange, setTimeRange] = useState<'7d' | '14d' | '30d'>('14d');
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [newValue, setNewValue] = useState('92');
+  const [newValue, setNewValue] = useState('');
   const [newContext, setNewContext] = useState<'fasting' | 'post_meal' | 'bedtime' | 'random'>('fasting');
   const [newNotes, setNewNotes] = useState('');
   const [isSyncingSensor, setIsSyncingSensor] = useState(false);
@@ -70,7 +53,7 @@ export function GlucoseTracker() {
 
   // Sync to local storage & Firestore
   useEffect(() => {
-    safeSet('nutri-glucose-logs', JSON.stringify(logs.slice(0, 100)));
+    safeSet('nutri-glucose-logs-v2', JSON.stringify(logs.slice(0, 100)));
     if (user && !user.uid.startsWith('local-user-')) {
       const syncRemote = async () => {
         try {
@@ -89,21 +72,25 @@ export function GlucoseTracker() {
     }
   }, [logs, user]);
 
-  // Derived current metrics
-  const latestLog = logs[0] || DEFAULT_LOGS[0];
-  const currentVal = latestLog.value;
+  // Derived current metrics (honest empty state when there are no logs)
+  const hasLogs = logs.length > 0;
+  const latestLog = hasLogs ? logs[0] : null;
+  const currentVal = latestLog ? latestLog.value : null;
 
   // Filter logs by timeframe for statistics
   const filteredLogs = logs.slice(0, timeRange === '7d' ? 7 : timeRange === '14d' ? 14 : 30);
-  const avg7 = Math.round(logs.slice(0, 7).reduce((acc, l) => acc + l.value, 0) / Math.min(logs.length, 7) || 94);
-  const avg30 = Math.round(logs.slice(0, 30).reduce((acc, l) => acc + l.value, 0) / Math.min(logs.length, 30) || 97);
-  const maxVal = Math.max(...logs.map(l => l.value));
-  const minVal = Math.min(...logs.map(l => l.value));
+  const slice7 = logs.slice(0, 7);
+  const slice30 = logs.slice(0, 30);
+  const avg7 = slice7.length > 0 ? Math.round(slice7.reduce((acc, l) => acc + l.value, 0) / slice7.length) : null;
+  const avg30 = slice30.length > 0 ? Math.round(slice30.reduce((acc, l) => acc + l.value, 0) / slice30.length) : null;
+  const maxVal = hasLogs ? Math.max(...logs.map(l => l.value)) : null;
+  const minVal = hasLogs ? Math.min(...logs.map(l => l.value)) : null;
   const inRangeCount = logs.filter(l => l.value >= 70 && l.value <= 99).length;
-  const timeInRangePct = Math.round((inRangeCount / (logs.length || 1)) * 100);
+  const timeInRangePct = hasLogs ? Math.round((inRangeCount / logs.length) * 100) : null;
 
   // Status helper
-  const getStatusBadge = (val: number) => {
+  const getStatusBadge = (val: number | null) => {
+    if (val === null) return { label: 'Sem registros', color: 'text-slate-400 bg-slate-800/50 border-slate-700', icon: '⚪' };
     if (val < 70) return { label: 'Baixo', color: 'text-amber-400 bg-amber-500/10 border-amber-500/30', icon: '🟡' };
     if (val <= 99) return { label: 'Normal', color: 'text-[#16C784] bg-[#16C784]/10 border-[#16C784]/30', icon: '🟢' };
     if (val <= 125) return { label: 'Levemente Alto', color: 'text-[#D4AF37] bg-[#D4AF37]/10 border-[#D4AF37]/30', icon: '🟡' };
@@ -158,23 +145,28 @@ export function GlucoseTracker() {
     showToast('Nova medição registrada com sucesso!', 'success');
   };
 
-  // Simulated Bluetooth Sensor Import
-  const handleSensorImport = () => {
+  // Sensor Bluetooth check (honest status when no device is paired)
+  const handleSensorImport = async () => {
     playSfx('tap');
     vibrate(20);
     setIsSyncingSensor(true);
-    setSyncMessage('Procurando sensores Bluetooth próximos (Dexcom / Libre / Smartwatch)...');
+    setSyncMessage('Verificando sensores Bluetooth próximos...');
 
-    setTimeout(() => {
-      setSyncMessage('Conectado via Bluetooth LE. Baixando medições contínuas...');
-    }, 1200);
-
-    setTimeout(() => {
+    try {
+      const navBluetooth = typeof navigator !== 'undefined' ? (navigator as any).bluetooth : null;
+      if (!navBluetooth) {
+        setSyncMessage('');
+        showToast('Nenhum sensor Bluetooth compatível detectado neste navegador. Registre sua medição manualmente.', 'info');
+        return;
+      }
+      await navBluetooth.requestDevice({ acceptAllDevices: true });
+      showToast('Dispositivo selecionado. Aguardando leituras do sensor.', 'info');
+    } catch {
+      showToast('Nenhum sensor Bluetooth conectado no momento.', 'info');
+    } finally {
       setIsSyncingSensor(false);
       setSyncMessage('');
-      playSfx('notification');
-      showToast('14 novas medições importadas do sensor contínuo!', 'success');
-    }, 2500);
+    }
   };
 
   // Chart rendering points calculation
@@ -257,22 +249,16 @@ export function GlucoseTracker() {
                 </span>
                 <div className="flex items-baseline gap-2 mt-1">
                   <span className="text-4xl font-display font-black text-[#16C784] tracking-tight drop-shadow-[0_0_12px_rgba(22,199,132,0.3)]">
-                    {currentVal}
+                    {currentVal !== null ? currentVal : '—'}
                   </span>
-                  <span className="text-sm font-bold text-slate-400">mg/dL</span>
+                  {currentVal !== null && <span className="text-sm font-bold text-slate-400">mg/dL</span>}
                 </div>
               </div>
 
-              {/* Status Badge & Premium Badge */}
               <div className="flex flex-col items-end gap-1.5">
                 <div className={`px-3 py-1 rounded-full border text-xs font-bold flex items-center gap-1.5 shadow-sm ${getStatusBadge(currentVal).color}`}>
                   <span>{getStatusBadge(currentVal).icon}</span>
                   <span>{getStatusBadge(currentVal).label}</span>
-                </div>
-
-                <div className="px-2.5 py-0.5 rounded-full bg-gradient-to-r from-[#D4AF37]/20 to-amber-500/10 border border-[#D4AF37]/40 text-[10px] font-extrabold text-[#D4AF37] tracking-widest uppercase flex items-center gap-1 shadow-[0_0_10px_rgba(212,175,55,0.2)]">
-                  <Award className="w-3 h-3 text-[#D4AF37]" />
-                  <span>IA PREMIUM</span>
                 </div>
               </div>
             </div>
@@ -280,7 +266,10 @@ export function GlucoseTracker() {
             <div className="mt-4 pt-3.5 border-t border-[#232C39]/80 flex items-center justify-between text-xs text-slate-400 font-medium">
               <div className="flex items-center gap-1.5">
                 <Clock className="w-3.5 h-3.5 text-slate-500" />
-                <span>Última medição: <strong className="text-slate-200">{latestLog.date}</strong></span>
+                <span>
+                  Última medição:{' '}
+                  <strong className="text-slate-200">{latestLog ? latestLog.date : 'Sem registros ainda'}</strong>
+                </span>
               </div>
               <div className="text-right">
                 <span>Faixa ideal: <strong className="text-[#16C784]">70–99 mg/dL</strong></span>
@@ -296,10 +285,11 @@ export function GlucoseTracker() {
                 Média 7d
               </span>
               <span className="text-lg font-display font-black text-white block">
-                {avg7} <span className="text-[10px] text-slate-400 font-normal">mg/dL</span>
+                {avg7 !== null ? avg7 : '—'}{' '}
+                {avg7 !== null && <span className="text-[10px] text-slate-400 font-normal">mg/dL</span>}
               </span>
-              <span className="text-[10px] font-semibold text-[#16C784] block">
-                🟢 Dentro do alvo
+              <span className="text-[10px] font-semibold text-slate-400 block">
+                {avg7 !== null ? (avg7 <= 99 && avg7 >= 70 ? '🟢 Dentro do alvo' : '🟡 Atenção') : 'Sem registros'}
               </span>
             </div>
 
@@ -309,10 +299,11 @@ export function GlucoseTracker() {
                 Média 30d
               </span>
               <span className="text-lg font-display font-black text-white block">
-                {avg30} <span className="text-[10px] text-slate-400 font-normal">mg/dL</span>
+                {avg30 !== null ? avg30 : '—'}{' '}
+                {avg30 !== null && <span className="text-[10px] text-slate-400 font-normal">mg/dL</span>}
               </span>
               <span className="text-[10px] font-semibold text-slate-400 block">
-                Estabilidade alta
+                {avg30 !== null ? `${slice30.length} medições` : 'Sem registros'}
               </span>
             </div>
 
@@ -322,10 +313,12 @@ export function GlucoseTracker() {
                 Tendência
               </span>
               <span className="text-sm font-display font-bold text-[#16C784] flex items-center justify-center gap-1 mt-1">
-                Estável
-                <ArrowRight className="w-4 h-4 text-[#16C784]" />
+                {hasLogs ? 'Registrada' : '—'}
+                {hasLogs && <ArrowRight className="w-4 h-4 text-[#16C784]" />}
               </span>
-              <span className="text-[10px] text-slate-400 block">Variabilidade baixa</span>
+              <span className="text-[10px] text-slate-400 block">
+                {hasLogs ? `${logs.length} total` : 'Sem registros ainda'}
+              </span>
             </div>
           </div>
 
@@ -475,7 +468,9 @@ export function GlucoseTracker() {
                   IA NutriAI recomenda
                 </h4>
                 <p className="text-xs text-slate-300 leading-relaxed font-normal mt-1">
-                  "Seus níveis permanecem estáveis. Continue mantendo refeições equilibradas, boa hidratação e atividade física regular."
+                  {hasLogs
+                    ? `Você possui ${logs.length} ${logs.length === 1 ? 'medição registrada' : 'medições registradas'}. Mantenha refeições equilibradas, hidratação e acompanhamento regular.`
+                    : 'Sem registros ainda. Adicione sua primeira medição de glicemia para acompanhar médias e variações reais.'}
                 </p>
               </div>
             </div>
@@ -492,32 +487,38 @@ export function GlucoseTracker() {
             </div>
 
             <div className="space-y-2 max-h-48 overflow-y-auto pr-1 custom-scrollbar">
-              {logs.slice(0, 5).map((log) => {
-                const badge = getStatusBadge(log.value);
-                return (
-                  <div 
-                    key={log.id} 
-                    className="p-3 bg-[#0B0F14]/80 border border-[#232C39] rounded-2xl flex items-center justify-between hover:border-[#16C784]/40 transition-colors"
-                  >
-                    <div>
-                      <span className="text-xs font-bold text-white block">{log.date}</span>
-                      <span className="text-[10px] text-slate-400">
-                        {log.context === 'fasting' ? 'Em Jejum' : log.context === 'post_meal' ? 'Pós-Refeição' : 'Acaso'}
-                      </span>
-                    </div>
+              {logs.length === 0 ? (
+                <div className="p-4 bg-[#0B0F14]/80 border border-dashed border-[#232C39] rounded-2xl text-center text-xs text-slate-400">
+                  Sem registros ainda. Toque em "Registrar Nova Medição" abaixo para começar.
+                </div>
+              ) : (
+                logs.slice(0, 5).map((log) => {
+                  const badge = getStatusBadge(log.value);
+                  return (
+                    <div 
+                      key={log.id} 
+                      className="p-3 bg-[#0B0F14]/80 border border-[#232C39] rounded-2xl flex items-center justify-between hover:border-[#16C784]/40 transition-colors"
+                    >
+                      <div>
+                        <span className="text-xs font-bold text-white block">{log.date}</span>
+                        <span className="text-[10px] text-slate-400">
+                          {log.context === 'fasting' ? 'Em Jejum' : log.context === 'post_meal' ? 'Pós-Refeição' : 'Acaso'}
+                        </span>
+                      </div>
 
-                    <div className="flex items-center gap-3">
-                      <span className="text-sm font-black text-white font-mono">
-                        {log.value} <span className="text-[10px] text-slate-400 font-normal">mg/dL</span>
-                      </span>
+                      <div className="flex items-center gap-3">
+                        <span className="text-sm font-black text-white font-mono">
+                          {log.value} <span className="text-[10px] text-slate-400 font-normal">mg/dL</span>
+                        </span>
 
-                      <span className={`px-2 py-0.5 rounded-full border text-[10px] font-bold ${badge.color}`}>
-                        {badge.label}
-                      </span>
+                        <span className={`px-2 py-0.5 rounded-full border text-[10px] font-bold ${badge.color}`}>
+                          {badge.label}
+                        </span>
+                      </div>
                     </div>
-                  </div>
-                );
-              })}
+                  );
+                })
+              )}
             </div>
           </div>
 
@@ -531,22 +532,22 @@ export function GlucoseTracker() {
             <div className="grid grid-cols-2 gap-2.5 text-xs">
               <div className="p-2.5 bg-[#0B0F14] rounded-xl border border-[#232C39] flex justify-between items-center">
                 <span className="text-slate-400">Tempo na Faixa Ideal</span>
-                <span className="font-bold text-[#16C784]">{timeInRangePct}%</span>
+                <span className="font-bold text-[#16C784]">{timeInRangePct !== null ? `${timeInRangePct}%` : '—'}</span>
               </div>
 
               <div className="p-2.5 bg-[#0B0F14] rounded-xl border border-[#232C39] flex justify-between items-center">
                 <span className="text-slate-400">Maior Valor</span>
-                <span className="font-bold text-[#D4AF37]">{maxVal} mg/dL</span>
+                <span className="font-bold text-[#D4AF37]">{maxVal !== null ? `${maxVal} mg/dL` : '—'}</span>
               </div>
 
               <div className="p-2.5 bg-[#0B0F14] rounded-xl border border-[#232C39] flex justify-between items-center">
                 <span className="text-slate-400">Menor Valor</span>
-                <span className="font-bold text-slate-200">{minVal} mg/dL</span>
+                <span className="font-bold text-slate-200">{minVal !== null ? `${minVal} mg/dL` : '—'}</span>
               </div>
 
               <div className="p-2.5 bg-[#0B0F14] rounded-xl border border-[#232C39] flex justify-between items-center">
                 <span className="text-slate-400">Média Geral</span>
-                <span className="font-bold text-[#16C784]">{avg30} mg/dL</span>
+                <span className="font-bold text-[#16C784]">{avg30 !== null ? `${avg30} mg/dL` : '—'}</span>
               </div>
             </div>
           </div>

@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { 
   Droplet, Moon, Clock, Plus, Sparkles, Volume2, Play, Info, Calendar, 
   Activity, Zap, Trash2, Bell, Filter, Check, Sliders, AlertTriangle, 
-  HelpCircle, RefreshCw, Pencil, CheckSquare, Coffee, Waves, Flame, Award, Trophy, ChevronRight
+  HelpCircle, RefreshCw, Pencil, CheckSquare, Coffee, Waves, Flame, Award, Trophy, ChevronRight, Undo2
 } from 'lucide-react';
 import { UserProfile, HydrationLog, SleepLog, FastingLog } from '../types';
 import { playAudioUrl } from '../lib/speech';
@@ -11,6 +11,16 @@ import { textToSpeech, generateHabitsInsight, getWaterQualityAdvice } from '../l
 import { playSfx, vibrate } from '../lib/sensory';
 import { useTranslation } from '../contexts/LanguageContext';
 import { ConfettiCelebration } from './ConfettiCelebration';
+import { SleepMonitor } from './SleepMonitor';
+import {
+  canAppendWaterClick,
+  createHydrationLogEntry,
+  getLocalDateKey,
+  getTodayHydrationLogs,
+  getTodayWaterMl,
+  getUnifiedWaterGoalMl,
+  isLogFromLocalDay,
+} from '../lib/hydrationUtils';
 
 interface HabitTrackerProps {
   profile: UserProfile | null;
@@ -196,20 +206,19 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
   const [waterAnswer, setWaterAnswer] = useState<string | null>(null);
   const [isAnalyzingWater, setIsAnalyzingWater] = useState(false);
 
-  // Today state
-  const today = new Date().toISOString().split('T')[0];
+  // Today state (local calendar day to stay 100% consistent across all dashboard widgets)
+  const today = getLocalDateKey();
   const hydrationLogs = profile?.hydrationLogs || [];
   const sleepLogs = profile?.sleepLogs || [];
   const fastingLogs = profile?.fastingLogs || [];
 
-  const todayHydration = hydrationLogs.filter(log => log.date.startsWith(today));
-  const currentTotalWater = todayHydration.reduce((sum, log) => sum + log.amount, 0);
-  const recommendedWater = profile?.weight ? Math.round(profile.weight * 35) : 2500;
-  const goalWater = profile?.waterGoal || recommendedWater;
-  const waterPercentage = Math.min((currentTotalWater / goalWater) * 100, 100);
+  const todayHydration = getTodayHydrationLogs(profile, today);
+  const currentTotalWater = getTodayWaterMl(profile, today);
+  const goalWater = getUnifiedWaterGoalMl(profile);
+  const waterPercentage = Math.min((currentTotalWater / Math.max(1, goalWater)) * 100, 100);
 
-  const todaySleep = sleepLogs.find(log => log.date.startsWith(today));
-  const todayFasting = fastingLogs.find(log => log.date.startsWith(today));
+  const todaySleep = sleepLogs.find(log => isLogFromLocalDay(log.date, today));
+  const todayFasting = fastingLogs.find(log => isLogFromLocalDay(log.date, today));
 
   // Modals / forms state
   const [sleepHours, setSleepHours] = useState(8);
@@ -225,9 +234,9 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
   // Geo Hydration Reminders & Climate state
   const geoHydrationEnabled = profile?.geoHydrationEnabled ?? false;
   const [geoLoading, setGeoLoading] = useState(false);
-  const geoLocationName = profile?.geoHydrationLocation || 'Localização não detectada';
-  const geoTemp = profile?.geoHydrationTemp ?? 27;
-  const geoHumidity = profile?.geoHydrationHumidity ?? 55;
+  const geoLocationName = profile?.geoHydrationLocation || 'Localização não obtida';
+  const geoTemp = typeof profile?.geoHydrationTemp === 'number' ? profile.geoHydrationTemp : null;
+  const geoHumidity = typeof profile?.geoHydrationHumidity === 'number' ? profile.geoHydrationHumidity : null;
 
   const handleFetchGeoWeather = () => {
     setGeoLoading(true);
@@ -253,8 +262,13 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
         try {
           const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m`);
           const data = await res.json();
-          const temp = data?.current?.temperature_2m ?? 28;
-          const humidity = data?.current?.relative_humidity_2m ?? 50;
+          if (typeof data?.current?.temperature_2m !== 'number') {
+            throw new Error('Dados meteorológicos indisponíveis.');
+          }
+          const temp = Math.round(data.current.temperature_2m);
+          const humidity = typeof data?.current?.relative_humidity_2m === 'number'
+            ? Math.round(data.current.relative_humidity_2m)
+            : undefined;
           const locName = `Região (${lat.toFixed(1)}°, ${lon.toFixed(1)}°)`;
 
           onUpdateProfile({
@@ -269,26 +283,17 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
           if (addNotification) {
             addNotification({
               title: "Clima Local Detectado! ☀️",
-              message: `Temperatura: ${temp}°C, Umidade: ${humidity}%. Meta de água ajustada!`,
+              message: `Temperatura: ${temp}°C${typeof humidity === 'number' ? `, Umidade: ${humidity}%` : ''}.`,
               type: 'achievement'
             });
           }
         } catch (err) {
           console.warn(err);
-          const temp = 31;
-          const humidity = 42;
-          onUpdateProfile({
-            geoHydrationEnabled: true,
-            geoHydrationLocation: 'Região Local (Simulada)',
-            geoHydrationTemp: temp,
-            geoHydrationHumidity: humidity
-          });
-          playSfx('success');
           if (addNotification) {
             addNotification({
-              title: "Clima Local Atualizado 🌡️",
-              message: `Temperatura: ${temp}°C, Umidade: ${humidity}%.`,
-              type: 'achievement'
+              title: "Clima Local Indisponível",
+              message: "Não foi possível consultar a temperatura da região no momento.",
+              type: 'info'
             });
           }
         } finally {
@@ -298,18 +303,10 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
       (error) => {
         setGeoLoading(false);
         console.warn(error);
-        const temp = 30;
-        const humidity = 45;
-        onUpdateProfile({
-          geoHydrationEnabled: true,
-          geoHydrationLocation: 'Localização Padrão (GPS Negado)',
-          geoHydrationTemp: temp,
-          geoHydrationHumidity: humidity
-        });
         if (addNotification) {
           addNotification({
-            title: "Uso de Clima Padrão ☀️",
-            message: `Temperatura estimada: ${temp}°C, Umidade: ${humidity}%.`,
+            title: "Localização não permitida",
+            message: "Ative a permissão de localização no navegador para usar o ajuste climático.",
             type: 'info'
           });
         }
@@ -327,7 +324,9 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
     }
   };
 
-  const climateExtraWater = (geoTemp > 26 ? (geoTemp - 26) * 60 : 0) + (geoHumidity < 40 ? 300 : 0);
+  const climateExtraWater =
+    (geoTemp !== null && geoTemp > 26 ? (geoTemp - 26) * 60 : 0) +
+    (geoHumidity !== null && geoHumidity < 40 ? 300 : 0);
   const climateAdjustedGoal = goalWater + climateExtraWater;
 
   // Reactivity tick for countdown timer
@@ -488,12 +487,8 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
   };
 
   const handleAddWater = (amount: number, source: any = selectedWaterSource) => {
-    const newLog: HydrationLog = {
-      id: crypto.randomUUID(),
-      date: new Date().toISOString(),
-      amount,
-      source
-    };
+    if (!canAppendWaterClick()) return;
+    const newLog = createHydrationLogEntry(amount, source);
     onUpdateProfile({ hydrationLogs: [...hydrationLogs, newLog] });
     triggerStreakUpdateAndBonus('Hidratação');
     
@@ -509,6 +504,18 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
     }
     
     if (onAwardPoints) onAwardPoints(10, bonusMessage);
+  };
+
+  const handleUndoLastWater = () => {
+    if (todayHydration.length === 0) return;
+    const latestToday = [...todayHydration].sort(
+      (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
+    )[0];
+    if (!latestToday) return;
+    const updated = hydrationLogs.filter(log => log.id !== latestToday.id);
+    onUpdateProfile({ hydrationLogs: updated });
+    playSfx('tap');
+    vibrate(30);
   };
 
   const handleDeleteWaterLog = (id: string) => {
@@ -1156,6 +1163,16 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
                     >
                       <Plus className="w-4 h-4" /> Registrar
                     </button>
+                    {todayHydration.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={handleUndoLastWater}
+                        className="px-3.5 py-2.5 bg-slate-100 dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-700 flex items-center gap-1.5 transition-all"
+                        title="Desfazer último registro de água de hoje"
+                      >
+                        <Undo2 className="w-3.5 h-3.5" /> Desfazer último
+                      </button>
+                    )}
                   </div>
                 </div>
 
@@ -1225,7 +1242,11 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
                   <span className="text-2xl">🌡️</span>
                   <div>
                     <p className="text-[10px] uppercase font-black text-cyan-300">Temperatura Local</p>
-                    <p className="text-base font-black text-white">{geoTemp}°C {geoTemp > 28 ? '🔥 (Quente)' : geoTemp < 18 ? '❄️ (Fresco)' : '☀️ (Agradável)'}</p>
+                    <p className="text-base font-black text-white">
+                      {geoTemp !== null
+                        ? `${geoTemp}°C ${geoTemp > 28 ? '🔥 (Quente)' : geoTemp < 18 ? '❄️ (Fresco)' : '☀️ (Agradável)'}`
+                        : '—'}
+                    </p>
                   </div>
                 </div>
 
@@ -1233,15 +1254,19 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
                   <span className="text-2xl">💧</span>
                   <div>
                     <p className="text-[10px] uppercase font-black text-cyan-300">Umidade Relativa</p>
-                    <p className="text-base font-black text-white">{geoHumidity}% {geoHumidity < 40 ? '⚠️ (Seco)' : '✅ (Normal)'}</p>
+                    <p className="text-base font-black text-white">
+                      {geoHumidity !== null
+                        ? `${geoHumidity}% ${geoHumidity < 40 ? '⚠️ (Seco)' : '✅ (Normal)'}`
+                        : '—'}
+                    </p>
                   </div>
                 </div>
               </div>
 
-              {geoHydrationEnabled && (
+              {geoHydrationEnabled && geoTemp !== null && (
                 <div className="p-4 bg-cyan-500/20 rounded-2xl border border-cyan-400/30 text-xs text-cyan-100 flex flex-col sm:flex-row items-center justify-between gap-4 z-10 relative">
                   <div>
-                    <p>💡 <strong>Revisão Climática:</strong> Com base na temperatura de {geoTemp}°C e umidade de {geoHumidity}%, sua meta recomendada de água é de <strong className="text-white font-black">{climateAdjustedGoal}ml</strong> (+{climateExtraWater}ml devido ao clima).</p>
+                    <p>💡 <strong>Revisão Climática:</strong> Com base na temperatura de {geoTemp}°C{geoHumidity !== null ? ` e umidade de ${geoHumidity}%` : ''}, sua meta recomendada de água é de <strong className="text-white font-black">{climateAdjustedGoal}ml</strong> (+{climateExtraWater}ml devido ao clima).</p>
                   </div>
                   <button
                     onClick={() => {
@@ -1570,6 +1595,20 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
                  <Moon className="w-5 h-5" />
                  Salvar Registro de Sono
                </button>
+            </div>
+
+            <div className="md:col-span-2">
+              <SleepMonitor
+                variant="full"
+                profile={profile}
+                onAwardPoints={onAwardPoints}
+                onUpdateProfile={(updater) => {
+                  const next = typeof updater === 'function' ? updater(profile) : updater;
+                  if (next?.sleepLogs) {
+                    onUpdateProfile({ sleepLogs: next.sleepLogs });
+                  }
+                }}
+              />
             </div>
           </motion.div>
         )}

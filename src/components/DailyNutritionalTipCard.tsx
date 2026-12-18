@@ -10,6 +10,7 @@ import { speak } from '../lib/speech';
 import { MALU_VOICE_ID } from '../lib/maluVoice';
 import { auth, db } from '../lib/firebase';
 import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { resolveUnifiedDailyGoals } from '../lib/nutritionGoals';
 
 interface DailyNutritionalTipProps {
   profile?: UserProfile | null;
@@ -49,39 +50,31 @@ export function DailyNutritionalTipCard({ profile, onNavigate, onOpenReminderMod
     return now.toISOString().split('T')[0];
   }, []);
 
-  // Compute macro targets derived from profile or standard formulas
+  // Compute macro targets derived from single unified goals source
   const profileTargets = useMemo(() => {
-    if (profile?.macroTargets && (profile.macroTargets.protein > 0 || profile.macroTargets.carbs > 0)) {
-      return {
-        protein: profile.macroTargets.protein,
-        carbs: profile.macroTargets.carbs,
-        fat: profile.macroTargets.fat,
-        calories: profile.macroTargets.calories || (profile.macroTargets.protein * 4 + profile.macroTargets.carbs * 4 + profile.macroTargets.fat * 9)
-      };
-    }
-    const weight = profile?.weight || 70;
+    const unified = resolveUnifiedDailyGoals(profile);
     return {
-      protein: Math.round(weight * 1.8),
-      carbs: Math.round(weight * 2.5),
-      fat: Math.round(weight * 0.9),
-      calories: 2000
+      protein: unified.proteinG,
+      carbs: unified.carbsG,
+      fat: unified.fatG,
+      calories: unified.kcal,
     };
   }, [profile]);
 
   // Generate personalized macronutrient recommendation based on Firestore profile data
   const generatePersonalizedMacroTip = useCallback((targetProfile: UserProfile | null): NutritionalTipData => {
     const goals = (targetProfile?.goals || '').toLowerCase();
-    const isHypertrophy = goals.includes('hipertrofia') || goals.includes('massa') || goals.includes('força');
-    const isWeightLoss = goals.includes('perda') || goals.includes('emagrecer') || goals.includes('peso') || goals.includes('seca');
+    const isHypertrophy = targetProfile?.goalType === 'ganhar' || goals.includes('hipertrofia') || goals.includes('massa') || goals.includes('força');
+    const isWeightLoss = targetProfile?.goalType === 'perder' || goals.includes('perda') || goals.includes('emagrecer') || goals.includes('peso') || goals.includes('seca');
     const restrictions = targetProfile?.restrictions || [];
     const isVegetarian = restrictions.some(r => r.toLowerCase().includes('vegetar') || r.toLowerCase().includes('vegan'));
     const isLactoseFree = restrictions.some(r => r.toLowerCase().includes('lactose') || r.toLowerCase().includes('leite'));
 
-    const weight = targetProfile?.weight || 70;
-    const proteinTarget = targetProfile?.macroTargets?.protein || Math.round(weight * (isHypertrophy ? 2.0 : 1.7));
-    const carbsTarget = targetProfile?.macroTargets?.carbs || Math.round(weight * (isWeightLoss ? 1.8 : 2.8));
-    const fatTarget = targetProfile?.macroTargets?.fat || Math.round(weight * 0.85);
-    const caloriesTarget = targetProfile?.macroTargets?.calories || (proteinTarget * 4 + carbsTarget * 4 + fatTarget * 9);
+    const unified = resolveUnifiedDailyGoals(targetProfile);
+    const proteinTarget = unified.proteinG;
+    const carbsTarget = unified.carbsG;
+    const fatTarget = unified.fatG;
+    const caloriesTarget = unified.kcal;
 
     if (isHypertrophy) {
       const proteinFoods: MacroRecommendation[] = isVegetarian

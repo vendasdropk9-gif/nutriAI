@@ -1,16 +1,18 @@
-import { UserProfile, WorkoutLog } from '../types';
+import { UserProfile } from '../types';
+import { resolveUnifiedDailyGoals } from './nutritionGoals';
+import { getLocalDateKey } from './hydrationUtils';
 
 export interface HydrationAnalysis {
-  temperature: number;
+  temperature?: number;
   apparentTemperature?: number;
   maxTemperatureToday?: number;
   locationName?: string;
   latitude?: number;
   longitude?: number;
-  isHighHeat: boolean; // temperature > 30 || maxTemperatureToday > 30
-  suggestedHeatWaterBonus: number; // e.g. +500ml or +750ml
+  isHighHeat: boolean;
+  suggestedHeatWaterBonus: number;
   heatSuggestionMessage?: string;
-  climateCondition: 'quente' | 'moderado' | 'frio' | 'calor_extremo';
+  climateCondition: 'quente' | 'moderado' | 'frio' | 'calor_extremo' | 'indisponivel';
   hasWorkoutToday: boolean;
   workoutIntensity?: string;
   recommendedIntervalMinutes: number;
@@ -46,9 +48,10 @@ export function setTestHighHeatTemperature(temp: number | null): void {
   } catch (e) {}
 }
 
-function formatLocationFromTimezone(tz?: string, lat?: number, lon?: number): string {
-  if (!tz) return lat && lon ? `${lat.toFixed(1)}°, ${lon.toFixed(1)}°` : 'Sua Região';
-  const clean = tz.split('/').pop()?.replace(/_/g, ' ') || 'Sua Região';
+function formatLocationFromTimezone(tz?: string, lat?: number, lon?: number): string | undefined {
+  if (!tz) return lat && lon ? `${lat.toFixed(1)}°, ${lon.toFixed(1)}°` : undefined;
+  const clean = tz.split('/').pop()?.replace(/_/g, ' ');
+  if (!clean) return undefined;
   const mapping: Record<string, string> = {
     'Sao Paulo': 'São Paulo, SP',
     'Rio de Janeiro': 'Rio de Janeiro, RJ',
@@ -75,15 +78,14 @@ function formatLocationFromTimezone(tz?: string, lat?: number, lon?: number): st
 }
 
 export async function analyzeSmartHydration(profile: UserProfile | null): Promise<HydrationAnalysis> {
-  let temperature = 28; // Default warm climate
+  let temperature: number | undefined;
   let apparentTemperature: number | undefined;
   let maxTemperatureToday: number | undefined;
-  let locationName: string | undefined = 'Sua Região';
+  let locationName: string | undefined;
   let latitude: number | undefined;
   let longitude: number | undefined;
   let geolocationStatus: HydrationAnalysis['geolocationStatus'] = 'unsupported';
 
-  // Check if a simulated/test temperature is set in localStorage
   const testTemp = getTestHighHeatTemperature();
   const isSimulated = testTemp !== null;
 
@@ -91,10 +93,9 @@ export async function analyzeSmartHydration(profile: UserProfile | null): Promis
     temperature = testTemp;
     apparentTemperature = testTemp + 2;
     maxTemperatureToday = Math.max(testTemp, testTemp + 1);
-    locationName = 'Modo Teste (Simulação de Calor)';
+    locationName = 'Clima Personalizado';
     geolocationStatus = 'simulated';
   } else {
-    // Try fetching real geolocation weather from Open-Meteo
     try {
       if (typeof navigator !== 'undefined' && navigator.geolocation) {
         geolocationStatus = 'prompt';
@@ -120,9 +121,11 @@ export async function analyzeSmartHydration(profile: UserProfile | null): Promis
                 }
                 if (data?.timezone) {
                   locationName = formatLocationFromTimezone(data.timezone, latitude, longitude);
+                } else {
+                  locationName = `${latitude.toFixed(1)}°, ${longitude.toFixed(1)}°`;
                 }
               } catch (e) {
-                // Network or parse fallback
+                // Keep undefined when weather API fails
               }
               resolve();
             },
@@ -135,73 +138,73 @@ export async function analyzeSmartHydration(profile: UserProfile | null): Promis
         });
       }
     } catch (e) {
-      // Fallback to defaults
+      geolocationStatus = 'unsupported';
     }
   }
 
-  // Determine High Heat threshold (> 30°C)
-  const effectiveMaxOrCurrent = Math.max(temperature, maxTemperatureToday ?? temperature);
-  const isHighHeat = temperature > 30 || (maxTemperatureToday !== undefined && maxTemperatureToday > 30);
+  const effectiveMaxOrCurrent =
+    temperature !== undefined ? Math.max(temperature, maxTemperatureToday ?? temperature) : undefined;
+  const isHighHeat =
+    (temperature !== undefined && temperature > 30) ||
+    (maxTemperatureToday !== undefined && maxTemperatureToday > 30);
 
-  let climateCondition: 'quente' | 'moderado' | 'frio' | 'calor_extremo' = 'quente';
-  if (isHighHeat || temperature >= 32) {
-    climateCondition = 'calor_extremo';
-  } else if (temperature >= 26) {
-    climateCondition = 'quente';
-  } else if (temperature <= 20) {
-    climateCondition = 'frio';
-  } else {
-    climateCondition = 'moderado';
+  let climateCondition: HydrationAnalysis['climateCondition'] = 'indisponivel';
+  if (temperature !== undefined) {
+    if (isHighHeat || temperature >= 32) {
+      climateCondition = 'calor_extremo';
+    } else if (temperature >= 26) {
+      climateCondition = 'quente';
+    } else if (temperature <= 20) {
+      climateCondition = 'frio';
+    } else {
+      climateCondition = 'moderado';
+    }
   }
 
-  // Check today's workout logs
-  const todayStr = new Date().toISOString().split('T')[0];
+  const todayStr = getLocalDateKey();
   const workoutLogs = profile?.workoutLogs || [];
-  const todayWorkout = workoutLogs.find(log => log.date && log.date.startsWith(todayStr) && log.completed);
+  const todayWorkout = workoutLogs.find((log) => {
+    if (!log.date || !log.completed) return false;
+    return getLocalDateKey(log.date) === todayStr;
+  });
 
-  // Calculate base water target (35ml per kg)
-  const baseWeight = profile?.weight || 70;
-  let recommendedWaterTotal = Math.round(baseWeight * 35);
-  let intervalMinutes = 60; // Base interval in minutes
+  // Always start from the single unified water goal (35ml/kg or explicit waterGoal)
+  const unifiedGoals = resolveUnifiedDailyGoals(profile);
+  const recommendedWaterTotal = unifiedGoals.waterMl;
+  let intervalMinutes = profile?.waterReminderIntervalMinutes || 60;
 
-  // Bonus for High Heat (>30°C) based on geolocation forecast
-  const suggestedHeatWaterBonus = isHighHeat ? (effectiveMaxOrCurrent >= 34 ? 750 : 500) : 0;
+  const suggestedHeatWaterBonus =
+    isHighHeat && effectiveMaxOrCurrent !== undefined ? (effectiveMaxOrCurrent >= 34 ? 750 : 500) : 0;
 
   if (isHighHeat) {
-    recommendedWaterTotal += suggestedHeatWaterBonus;
-    intervalMinutes = Math.max(30, intervalMinutes - 20); // Drink more frequently during severe heat
-  } else if (climateCondition === 'quente') {
-    recommendedWaterTotal += 350;
-    intervalMinutes -= 10;
+    intervalMinutes = Math.max(30, intervalMinutes - 20);
   } else if (climateCondition === 'frio') {
     intervalMinutes += 10;
   }
 
-  // Additional bonus for workouts
   if (todayWorkout) {
-    recommendedWaterTotal += todayWorkout.durationMinutes > 30 ? 600 : 300;
     intervalMinutes = Math.max(25, intervalMinutes - 15);
   }
 
-  // Build smart notification copy and heat advisory
-  let pushTitle = "💧 Pausa Inteligente de Hidratação";
-  let pushMessage = `Clima atual: ${Math.round(temperature)}°C (${climateCondition}).`;
+  let pushTitle = '💧 Pausa Inteligente de Hidratação';
+  let pushMessage =
+    temperature !== undefined
+      ? `Clima atual: ${Math.round(temperature)}°C (${climateCondition}).`
+      : 'Mantenha sua meta diária de hidratação em dia para máxima energia e foco.';
   let heatSuggestionMessage: string | undefined;
 
-  if (isHighHeat) {
+  if (isHighHeat && temperature !== undefined && effectiveMaxOrCurrent !== undefined) {
     pushTitle = `☀️ Alerta de Calor Local (${Math.round(effectiveMaxOrCurrent)}°C > 30°C)`;
-    heatSuggestionMessage = `Previsão local em ${locationName} indica temperaturas elevadas de ${Math.round(temperature)}°C (com máxima de ${Math.round(effectiveMaxOrCurrent)}°C). Em dias acima de 30°C, a perda hídrica por transpiração aumenta significativamente. Sugerimos elevar sua ingestão em +${suggestedHeatWaterBonus}ml hoje e beber água a cada ${intervalMinutes} minutos!`;
+    heatSuggestionMessage = `Previsão local${locationName ? ` em ${locationName}` : ''} indica calor de ${Math.round(temperature)}°C (máx ${Math.round(effectiveMaxOrCurrent)}°C). Sugerimos elevar sua meta em +${suggestedHeatWaterBonus}ml hoje e beber água a cada ${intervalMinutes} minutos.`;
     pushMessage = heatSuggestionMessage;
   } else if (todayWorkout) {
-    pushMessage += ` Com base no seu treino de hoje (${todayWorkout.intensity}, ${todayWorkout.durationMinutes}min), seu corpo exige reposição hídrica acelerada! Beba um copo de água agora.`;
-  } else if (climateCondition === 'quente') {
-    pushMessage += ` Devido ao calor, o intervalo recomendado foi ajustado para cada ${intervalMinutes} minutos. Mantenha-se hidratado!`;
-  } else {
-    pushMessage += ` Mantenha sua meta diária em dia para máxima energia e foco.`;
+    pushMessage = `Com base no seu treino de hoje (${todayWorkout.intensity}, ${todayWorkout.durationMinutes}min), mantenha a reposição hídrica em dia.`;
+  } else if (temperature !== undefined) {
+    pushMessage += ' Mantenha sua meta diária em dia para máxima energia e foco.';
   }
 
   return {
-    temperature: Math.round(temperature),
+    temperature: temperature !== undefined ? Math.round(temperature) : undefined,
     apparentTemperature: apparentTemperature !== undefined ? Math.round(apparentTemperature) : undefined,
     maxTemperatureToday: maxTemperatureToday !== undefined ? Math.round(maxTemperatureToday) : undefined,
     locationName,
@@ -217,6 +220,6 @@ export async function analyzeSmartHydration(profile: UserProfile | null): Promis
     recommendedWaterTotal,
     pushTitle,
     pushMessage,
-    geolocationStatus
+    geolocationStatus,
   };
 }

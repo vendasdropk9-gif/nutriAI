@@ -10,6 +10,7 @@ import { UserProfile, BloodPressureLog, HydrationLog, SleepLog, FastingLog } fro
 import { safeGet } from '../lib/storage';
 import { playSfx, vibrate } from '../lib/sensory';
 import { EvolutionPhotoLog, GlucoseRecord } from './HealthReportExportModal';
+import { resolveUnifiedDailyGoals } from '../lib/nutritionGoals';
 
 export interface ExtendedBloodPressureLog extends BloodPressureLog {
   pulse?: number;
@@ -105,18 +106,12 @@ export function ClinicalTextSummaryModal({ profile, isOpen, onClose }: ClinicalT
   // 2. Gather Glucose Logs
   const allGlucoseLogs: GlucoseRecord[] = useMemo(() => {
     let list: GlucoseRecord[] = [];
-    const local = safeGet('nutri-glucose-logs') || safeGet('nutri_glucose_logs') || safeGet('glucose_logs');
+    const local = safeGet('nutri-glucose-logs-v2');
     if (local) {
       try {
         const parsed = JSON.parse(local);
         if (Array.isArray(parsed)) list = parsed;
       } catch (e) {}
-    }
-    if (list.length === 0) {
-      list = [
-        { id: 'g-def-1', value: 92, date: new Date().toISOString(), context: 'fasting', notes: 'Jejum matinal normal' },
-        { id: 'g-def-2', value: 118, date: new Date(Date.now() - 86400000).toISOString(), context: 'post-meal', notes: 'Pós-almoço balanceado' }
-      ];
     }
     return list.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
   }, []);
@@ -276,12 +271,12 @@ export function ClinicalTextSummaryModal({ profile, isOpen, onClose }: ClinicalT
 
     // Habits stats
     const waterDays = filteredHydration.length;
-    const avgWater = waterDays > 0 ? Math.round(filteredHydration.reduce((s, h) => s + h.amount, 0) / waterDays) : (profile?.waterGoal || 2200);
-    const targetWater = profile?.waterGoal || 2500;
-    const waterCompliance = Math.min(100, Math.round((avgWater / targetWater) * 100));
+    const avgWater = waterDays > 0 ? Math.round(filteredHydration.reduce((s, h) => s + h.amount, 0) / waterDays) : 0;
+    const targetWater = resolveUnifiedDailyGoals(profile).waterMl;
+    const waterCompliance = targetWater > 0 ? Math.min(100, Math.round((avgWater / targetWater) * 100)) : 0;
 
     const sleepDays = filteredSleep.length;
-    const avgSleepHours = sleepDays > 0 ? (filteredSleep.reduce((s, l) => s + l.durationHours, 0) / sleepDays).toFixed(1) : '7.5';
+    const avgSleepHours = sleepDays > 0 ? (filteredSleep.reduce((s, l) => s + l.durationHours, 0) / sleepDays).toFixed(1) : '—';
 
     const fastingSessions = filteredFasting.length;
     const avgFastingHours = fastingSessions > 0 ? (filteredFasting.reduce((s, f) => s + f.durationHours, 0) / fastingSessions).toFixed(1) : null;
@@ -407,8 +402,8 @@ export function ClinicalTextSummaryModal({ profile, isOpen, onClose }: ClinicalT
 
       if (includeHabits) {
         lines.push(`💧 *Estilo de Vida & Hábitos:*`);
-        lines.push(`• Hidratação: ~${stats.avgWater} mL/dia (Meta: ${stats.targetWater} mL - ${stats.waterCompliance}%)`);
-        lines.push(`• Sono Médio: ${stats.avgSleepHours}h/noite`);
+        lines.push(`• Hidratação: ${stats.waterDays > 0 ? `~${stats.avgWater} mL/dia` : 'Sem registros'} (Meta: ${stats.targetWater} mL - ${stats.waterCompliance}%)`);
+        lines.push(`• Sono Médio: ${stats.sleepDays > 0 ? `${stats.avgSleepHours}h/noite` : 'Sem registros'}`);
         if (stats.fastingSessions > 0) lines.push(`• Jejum Intermitente: ${stats.fastingSessions} sessões (média ${stats.avgFastingHours}h)`);
         lines.push('');
       }
@@ -486,8 +481,8 @@ export function ClinicalTextSummaryModal({ profile, isOpen, onClose }: ClinicalT
 
       if (includeHabits) {
         lines.push(`4. Hábitos e Crononutrição:`);
-        lines.push(`   - Consumo Médio Hídrico: ${stats.avgWater} mL / dia (Adesão: ${stats.waterCompliance}% da meta de ${stats.targetWater} mL)`);
-        lines.push(`   - Média de Sono: ${stats.avgSleepHours} horas / noite`);
+        lines.push(`   - Consumo Médio Hídrico: ${stats.waterDays > 0 ? `${stats.avgWater} mL / dia` : 'Sem registros'} (Adesão: ${stats.waterCompliance}% da meta de ${stats.targetWater} mL)`);
+        lines.push(`   - Média de Sono: ${stats.sleepDays > 0 ? `${stats.avgSleepHours} horas / noite` : 'Sem registros'}`);
         if (stats.fastingSessions > 0) {
           lines.push(`   - Protocolos de Jejum Intermitente: ${stats.fastingSessions} sessões (Média: ${stats.avgFastingHours}h)`);
         }
@@ -604,9 +599,9 @@ export function ClinicalTextSummaryModal({ profile, isOpen, onClose }: ClinicalT
 
     if (includeHabits) {
       lines.push(`[4] HÁBITOS, HIDRATAÇÃO E CRONOBIOLOGIA`);
-      lines.push(`• Ingestão Hídrica Média: ${stats.avgWater} mL / dia`);
+      lines.push(`• Ingestão Hídrica Média: ${stats.waterDays > 0 ? `${stats.avgWater} mL / dia` : 'Sem registros'}`);
       lines.push(`  - Meta do Paciente: ${stats.targetWater} mL (${stats.waterCompliance}% de adesão média)`);
-      lines.push(`• Descanso e Sono: Média de ${stats.avgSleepHours} horas / noite`);
+      lines.push(`• Descanso e Sono: ${stats.sleepDays > 0 ? `Média de ${stats.avgSleepHours} horas / noite` : 'Sem registros'}`);
       if (stats.fastingSessions > 0) {
         lines.push(`• Jejum Intermitente: ${stats.fastingSessions} sessões concluídas no período (Janela média: ${stats.avgFastingHours} horas)`);
       }
@@ -824,13 +819,13 @@ export function ClinicalTextSummaryModal({ profile, isOpen, onClose }: ClinicalT
               <div className="bg-white/80 dark:bg-slate-900/60 p-2.5 rounded-xl border border-slate-200/60 dark:border-slate-700">
                 <span className="text-[11px] text-slate-500 dark:text-slate-400 block">Média Hídrica</span>
                 <span className="font-bold text-slate-800 dark:text-slate-100">
-                  {stats.avgWater} mL/dia ({stats.waterCompliance}%)
+                  {stats.waterDays > 0 ? `${stats.avgWater} mL/dia (${stats.waterCompliance}%)` : 'Sem registros'}
                 </span>
               </div>
               <div className="bg-white/80 dark:bg-slate-900/60 p-2.5 rounded-xl border border-slate-200/60 dark:border-slate-700">
                 <span className="text-[11px] text-slate-500 dark:text-slate-400 block">Sono / Noite</span>
                 <span className="font-bold text-slate-800 dark:text-slate-100">
-                  {stats.avgSleepHours}h médias
+                  {stats.sleepDays > 0 ? `${stats.avgSleepHours}h médias` : 'Sem registros'}
                 </span>
               </div>
             </div>

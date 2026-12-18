@@ -31,29 +31,30 @@ export const ConnectedHealthWidget: React.FC<ConnectedHealthWidgetProps> = ({
   const isConnected = isGoogleFitConnected || isAppleHealthConnected;
 
   const defaultMetrics = {
-    steps: 7450,
-    activeCalories: 380,
-    distanceKm: 5.2,
-    avgHeartRate: 72,
+    steps: 0,
+    activeCalories: 0,
+    distanceKm: 0,
+    avgHeartRate: 0,
     source: isAppleHealthConnected ? 'apple_health' : isGoogleFitConnected ? 'google_fit' : 'manual'
   };
 
   const currentMetrics = integrations?.dailyMetrics || defaultMetrics;
+  const hasRealActivityData = Boolean(integrations?.dailyMetrics && (currentMetrics.steps > 0 || currentMetrics.activeCalories > 0));
   const stepGoal = 10000;
   const stepPercent = Math.min(100, Math.round((currentMetrics.steps / stepGoal) * 100));
   const calorieFactor = integrations?.activityCalorieFactor ?? 0.5;
   const extraKcalAllowed = Math.round(currentMetrics.activeCalories * calorieFactor);
 
-  // Weekly mini-history mock data / real history if available
+  // Weekly history: real history if available, otherwise honest 0s
   const historyData = integrations?.history && integrations.history.length > 0 
     ? integrations.history 
     : [
-        { date: 'Seg', steps: 6800, activeCalories: 320 },
-        { date: 'Ter', steps: 8900, activeCalories: 450 },
-        { date: 'Qua', steps: 7200, activeCalories: 360 },
-        { date: 'Qui', steps: 9400, activeCalories: 490 },
-        { date: 'Sex', steps: 10200, activeCalories: 530 },
-        { date: 'Sáb', steps: 8100, activeCalories: 410 },
+        { date: 'Seg', steps: 0, activeCalories: 0 },
+        { date: 'Ter', steps: 0, activeCalories: 0 },
+        { date: 'Qua', steps: 0, activeCalories: 0 },
+        { date: 'Qui', steps: 0, activeCalories: 0 },
+        { date: 'Sex', steps: 0, activeCalories: 0 },
+        { date: 'Sáb', steps: 0, activeCalories: 0 },
         { date: 'Hoje', steps: currentMetrics.steps, activeCalories: currentMetrics.activeCalories }
       ];
 
@@ -290,8 +291,8 @@ export const ConnectedHealthWidget: React.FC<ConnectedHealthWidgetProps> = ({
               {currentMetrics.activeCalories}
               <span className="text-xs font-bold text-slate-400">kcal</span>
             </div>
-            <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold mt-0.5 block">
-              +15% que a média
+            <span className={`text-[11px] font-semibold mt-0.5 block ${currentMetrics.activeCalories > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'}`}>
+              {currentMetrics.activeCalories > 0 ? 'Gasto registrado hoje' : 'Sem registros ainda'}
             </span>
           </div>
           {/* Visual indicator */}
@@ -349,18 +350,24 @@ export const ConnectedHealthWidget: React.FC<ConnectedHealthWidgetProps> = ({
               Freq. Cardíaca
             </span>
             <div className="text-2xl font-display font-extrabold text-slate-900 dark:text-white mt-0.5 flex items-baseline gap-1">
-              {currentMetrics.avgHeartRate || 72}
-              <span className="text-xs font-bold text-slate-400">bpm</span>
+              {currentMetrics.avgHeartRate > 0 ? (
+                <>
+                  {currentMetrics.avgHeartRate}
+                  <span className="text-xs font-bold text-slate-400">bpm</span>
+                </>
+              ) : (
+                <span className="text-base font-bold text-slate-400">—</span>
+              )}
             </div>
-            <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold mt-0.5 block">
-              Ritmo Saudável
+            <span className={`text-[11px] font-semibold mt-0.5 block ${currentMetrics.avgHeartRate > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'}`}>
+              {currentMetrics.avgHeartRate > 0 ? 'Ritmo registrado' : 'Sem medição ainda'}
             </span>
           </div>
           {/* Visual indicator */}
           <div className="w-full bg-slate-100 dark:bg-slate-800 h-2 rounded-full overflow-hidden">
             <div 
               className="h-full bg-gradient-to-r from-rose-400 to-red-500 transition-all duration-700 rounded-full"
-              style={{ width: `72%` }}
+              style={{ width: `${currentMetrics.avgHeartRate > 0 ? Math.min(100, Math.round((currentMetrics.avgHeartRate / 120) * 100)) : 0}%` }}
             />
           </div>
         </div>
@@ -378,12 +385,16 @@ export const ConnectedHealthWidget: React.FC<ConnectedHealthWidgetProps> = ({
               <span className="font-bold text-slate-900 dark:text-white text-sm">
                 Calibração Inteligente da Dieta
               </span>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300">
-                +{extraKcalAllowed} kcal hoje
-              </span>
+              {extraKcalAllowed > 0 && (
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300">
+                  +{extraKcalAllowed} kcal hoje
+                </span>
+              )}
             </div>
             <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5">
-              Seu gasto ativo foi compensado com {(calorieFactor * 100).toFixed(0)}% de segurança para apoiar sua recuperação muscular e manter seu déficit calórico no ponto ideal.
+              {hasRealActivityData
+                ? `Seu gasto ativo foi compensado com ${(calorieFactor * 100).toFixed(0)}% de segurança para apoiar sua recuperação muscular.`
+                : 'Conecte um dispositivo de saúde ou sincronize seus passos para ativar a calibração automática de calorias.'}
             </p>
           </div>
         </div>
@@ -413,7 +424,7 @@ export const ConnectedHealthWidget: React.FC<ConnectedHealthWidgetProps> = ({
         <div className="grid grid-cols-7 gap-2 items-end pt-3 pb-1 h-24">
           {historyData.map((item, idx) => {
             const isToday = item.date === 'Hoje' || idx === historyData.length - 1;
-            const heightPercent = Math.max(15, Math.min(100, Math.round((item.steps / maxStepsInWeek) * 100)));
+            const heightPercent = item.steps > 0 ? Math.max(15, Math.min(100, Math.round((item.steps / maxStepsInWeek) * 100))) : 8;
             const reachedGoal = item.steps >= 10000;
 
             return (

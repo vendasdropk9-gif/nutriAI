@@ -122,6 +122,8 @@ export interface UserProfile {
   plan?: 'Free' | 'Premium';
   isPremium?: boolean;
   subscriptionStatus?: 'active' | 'inactive' | 'trial';
+  stripeCustomerId?: string;
+  stripeSubscriptionId?: string;
   country?: string;
   lastAccessAt?: string;
   createdAt?: string;
@@ -139,6 +141,13 @@ export interface UserProfile {
   restrictions: string[];
   allergies: string[];
   goals: string;
+  goalType?: 'perder' | 'manter' | 'ganhar';
+  onboardingCompleted?: boolean;
+  dailyGoals?: {
+    kcal: number;
+    proteinG: number;
+    waterMl: number;
+  };
   equipment: string[];
   interests?: string[];
   weight?: number;
@@ -160,6 +169,8 @@ export interface UserProfile {
   averageHeartRate?: number;
   heartRate?: number;
   restingHeartRate?: number;
+  maxHeartRate?: number;
+  pairedHeartRateSensorId?: string;
   routine?: string;
   highContrast?: boolean;
   biometricsEnabled?: boolean;
@@ -171,6 +182,7 @@ export interface UserProfile {
   culinaryChallenges?: CulinaryChallenge[];
   activeCulinaryChallengeId?: string;
   waterGoal?: number; // in ml
+  fiberGoal?: number; // in grams
   hydrationLogs?: HydrationLog[];
   waterReminderEnabled?: boolean;
   waterReminderIntervalMinutes?: number;
@@ -212,12 +224,13 @@ export interface UserProfile {
   healthIntegrations?: HealthIntegrationConfig;
   backupDestination?: 'google_drive' | 'dropbox' | 'onedrive';
   elevenLabsVoiceId?: string;
-  maluAvatarConfig?: { style: 'artistic' | 'photo' | 'cyber'; url?: string };
+  maluAvatarConfig?: { style: 'icon' | 'photo' | 'artistic' | 'cyber'; url?: string };
   maluSpeechSpeed?: number;
   chronotype?: 'morning' | 'night' | 'intermediate';
   circadianNotificationConfig?: CircadianNotificationConfig;
   sleepGoalHours?: number;
   sleepReminderEnabled?: boolean;
+  morningSleepReminder?: MorningSleepReminderConfig;
   workoutRemindersEnabled?: boolean;
   workoutCategoryReminders?: WorkoutCategoryRemindersConfig;
   hydrationRemindersEnabled?: boolean;
@@ -231,6 +244,26 @@ export interface UserProfile {
   themePreference?: 'light' | 'dark' | 'auto';
   macroTargets?: MacroTargets;
   restModeConfig?: RestModeConfig;
+  sleepWindDown?: SleepWindDownConfig;
+}
+
+export interface MorningSleepReminderConfig {
+  enabled: boolean;
+  wakeTime: string; // "HH:MM" habitual wake-up time
+  delayMinutes: number; // minutes after habitual wake-up time
+  pushEnabled?: boolean;
+  lastTriggeredDate?: string; // "YYYY-MM-DD"
+  updatedAt?: string;
+}
+
+export interface SleepWindDownConfig {
+  enabled: boolean;
+  startTime: string; // "HH:MM" bedtime preparation trigger time
+  fadeDurationMinutes: number; // gradual dimming duration in minutes
+  targetBrightnessPercent: number; // 35 to 90 target brightness
+  activities: string[]; // relaxing activities (meditation, reading, etc.)
+  lastNotifiedDate?: string; // "YYYY-MM-DD"
+  updatedAt?: string;
 }
 
 export interface RestModeConfig {
@@ -582,11 +615,21 @@ export interface HydrationLog {
   source?: 'Filtrada' | 'Mineral' | 'Torneira' | 'Alcalina' | 'Poço' | 'Coco' | 'Outra';
 }
 
+export type SleepQualityLabel = 'Péssimo' | 'Ruim' | 'Regular' | 'Bom' | 'Excelente';
+
 export interface SleepLog {
   id: string;
   date: string; // ISO
   durationHours: number;
-  quality: 'Péssimo' | 'Ruim' | 'Regular' | 'Bom' | 'Excelente';
+  quality: SleepQualityLabel;
+  source?: 'manual' | 'apple_health' | 'google_fit';
+  bedtime?: string;
+  wakeTime?: string;
+  deepSleepHours?: number;
+  remSleepHours?: number;
+  deepSleepMinutes?: number;
+  remSleepMinutes?: number;
+  notes?: string;
 }
 
 export interface FastingLog {

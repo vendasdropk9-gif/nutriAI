@@ -3,8 +3,10 @@ import { WifiOff, BookOpen } from 'lucide-react';
 import { useOnlineStatus } from '../hooks/usePWAInstall';
 import { getOfflineRecipes } from '../lib/offlineRecipes';
 import { OfflineRecipesModal } from './OfflineRecipesModal';
+import { useAuth } from '../contexts/AuthContext';
 
 export const OfflineIndicator: React.FC = () => {
+  const { user } = useAuth();
   const isOnline = useOnlineStatus();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [offlineCount, setOfflineCount] = useState<number>(0);
@@ -23,7 +25,7 @@ export const OfflineIndicator: React.FC = () => {
       window.removeEventListener('app:offline-recipes-updated', updateCount);
       window.removeEventListener('app:open-offline-recipes', handleOpen);
     };
-  }, []);
+  }, [user?.uid]);
 
   return (
     <>

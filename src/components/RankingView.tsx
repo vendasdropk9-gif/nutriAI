@@ -67,7 +67,7 @@ export function RankingView({ profile }: RankingViewProps) {
 
            <div className="space-y-2 relative z-10">
               <h3 className="font-serif text-3xl font-medium">Estatísticas de Poder</h3>
-              <p className="text-slate-400">Você está entre os usuários que mais evoluem esta semana!</p>
+              <p className="text-slate-400">Acompanhe seu progresso e evolução consistente de hábitos.</p>
            </div>
 
            <div className="grid grid-cols-2 sm:grid-cols-3 gap-6 relative z-10">
@@ -83,8 +83,8 @@ export function RankingView({ profile }: RankingViewProps) {
               </div>
               <div className="bg-white/10 p-4 rounded-2xl border border-white/10 flex flex-col items-center gap-2">
                  <Award className="w-6 h-6 text-blue-400" />
-                 <p className="text-2xl font-bold">TOP 5%</p>
-                 <p className="text-[10px] font-bold uppercase text-slate-400">Sua Posição</p>
+                 <p className="text-2xl font-bold">{points > 0 ? `${points} pts` : '0'}</p>
+                 <p className="text-[10px] font-bold uppercase text-slate-400">{points > 0 ? 'Pontuação' : 'Sem registros ainda'}</p>
               </div>
            </div>
 
@@ -94,8 +94,8 @@ export function RankingView({ profile }: RankingViewProps) {
                     <TrendingUp className="w-5 h-5 text-emerald-500" />
                  </div>
                  <div>
-                    <p className="text-sm font-bold">Crescimento Mensal</p>
-                    <p className="text-xs text-slate-400">+12% pts que o mês passado</p>
+                    <p className="text-sm font-bold">Consistência</p>
+                    <p className="text-xs text-slate-400">{points > 0 ? `${profile?.streak || 0} dias de sequência ativa` : 'Sem registros ainda'}</p>
                  </div>
               </div>
               <ChevronRight className="w-5 h-5 text-slate-600" />

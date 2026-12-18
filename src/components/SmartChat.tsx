@@ -1,11 +1,12 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Bot, User, Send, X, MessageCircle, Navigation, Dumbbell, Utensils, Mic, MicOff, Volume2, VolumeX } from 'lucide-react';
+import { User, Send, X, MessageCircle, Navigation, Dumbbell, Utensils, Mic, MicOff, Volume2, VolumeX, AlertCircle, RefreshCw, Loader2 } from 'lucide-react';
 import { UserProfile } from '../types';
 import { chatWithAssistant } from '../lib/gemini';
 import { useLocalStorage } from '../hooks/useLocalStorage';
 import { speak, stopSpeech } from '../lib/speech';
 import { useLanguage } from '../contexts/LanguageContext';
+import { sanitizeMaluAvatarUrl } from '../lib/maluAvatar';
 
 import { doc, getDoc, setDoc, serverTimestamp } from '../lib/firebase';
 import { db, auth } from '../lib/firebase';
@@ -52,6 +53,8 @@ export function SmartChat({ profile, onNavigate }: SmartChatProps) {
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [voiceEnabled, setVoiceEnabled] = useState(true);
   const [transcript, setTranscript] = useState('');
+  const [chatError, setChatError] = useState<string | null>(null);
+  const [lastFailedText, setLastFailedText] = useState<string | null>(null);
   
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const recognitionRef = useRef<any>(null);
@@ -204,9 +207,9 @@ export function SmartChat({ profile, onNavigate }: SmartChatProps) {
     scrollToBottom();
   }, [messages, isTyping, transcript]);
 
-  const handleSend = async () => {
-    const textToSend = input.trim() || transcript.trim();
-    if (!textToSend || !profile) return;
+  const handleSend = async (overrideText?: string) => {
+    const textToSend = overrideText || input.trim() || transcript.trim();
+    if (!textToSend || isTyping) return;
     
     if (isListening) {
       recognitionRef.current?.stop();
@@ -221,13 +224,32 @@ export function SmartChat({ profile, onNavigate }: SmartChatProps) {
       timestamp: new Date().toISOString()
     };
 
-    setMessages(prev => [...prev, userMessage]);
-    setInput('');
+    if (!overrideText) {
+      setMessages(prev => [...prev, userMessage]);
+      setInput('');
+    }
     setIsTyping(true);
+    setChatError(null);
+
+    const activeProfile: UserProfile = profile || {
+      name: 'Usuário',
+      goals: 'Equilíbrio e Saúde',
+      weight: 70,
+      height: 170,
+      age: 30,
+      restrictions: [],
+      allergies: [],
+      equipment: [],
+      favorites: [],
+      cart: []
+    } as any;
 
     try {
       const pastMessages = messages.map(m => ({ role: (m.sender === 'user' ? 'user' : 'model') as 'user' | 'model', text: m.text }));
-      const response = await chatWithAssistant(profile, pastMessages, textToSend);
+      const response = await chatWithAssistant(activeProfile, pastMessages, textToSend);
+      if (!response || !response.text) {
+        throw new Error('Não foi possível obter uma resposta no momento.');
+      }
       
       const assistantMessage: ChatMessage = {
         id: crypto.randomUUID(),
@@ -239,13 +261,16 @@ export function SmartChat({ profile, onNavigate }: SmartChatProps) {
       };
 
       setMessages(prev => [...prev, assistantMessage]);
+      setLastFailedText(null);
 
       if (voiceEnabled) {
         playAssistantVoice(response.text);
       }
-    } catch (error) {
+    } catch (error: any) {
       console.warn(error);
-      const errText = 'Tá tudo bem… tive um errinho de conexão. Quer tentar de novo? 💚';
+      const errText = 'Tive uma oscilação na conexão com a IA. Quer tentar novamente? 💚';
+      setChatError(errText);
+      setLastFailedText(textToSend);
       setMessages(prev => [...prev, {
         id: crypto.randomUUID(),
         sender: 'assistant',
@@ -302,9 +327,13 @@ export function SmartChat({ profile, onNavigate }: SmartChatProps) {
                   <motion.div 
                     animate={isSpeaking ? { scale: [1, 1.1, 1], boxShadow: ['0 0 0 0 rgba(16,185,129,0.4)', '0 0 20px 4px rgba(16,185,129,0.6)', '0 0 0 0 rgba(16,185,129,0.4)'] } : {}}
                     transition={{ duration: 1.5, repeat: Infinity }}
-                    className="w-12 h-12 bg-white dark:bg-slate-800 rounded-full flex items-center justify-center text-emerald-500 shadow-[inset_2px_2px_4px_rgba(255,255,255,0.8),inset_-2px_-2px_4px_rgba(0,0,0,0.05),4px_4px_8px_rgba(16,185,129,0.2)] dark:shadow-[inset_2px_2px_4px_rgba(255,255,255,0.05),inset_-2px_-2px_4px_rgba(0,0,0,0.2),4px_4px_8px_rgba(16,185,129,0.1)]"
+                    className="w-12 h-12 bg-emerald-600 rounded-full overflow-hidden flex items-center justify-center shadow-[inset_2px_2px_4px_rgba(255,255,255,0.4),4px_4px_8px_rgba(16,185,129,0.2)]"
                   >
-                    <Bot className="w-6 h-6" />
+                    <img
+                      src={sanitizeMaluAvatarUrl(profile?.maluAvatarConfig?.url)}
+                      alt="Malu NutriAI"
+                      className="w-full h-full object-cover"
+                    />
                   </motion.div>
                   <div className="absolute bottom-0 right-0 w-3.5 h-3.5 bg-emerald-400 border-2 border-white dark:border-slate-800 rounded-full"></div>
                 </div>
@@ -417,6 +446,30 @@ export function SmartChat({ profile, onNavigate }: SmartChatProps) {
                     </div>
                   </motion.div>
                 )}
+
+                {chatError && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    className="p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-800 dark:text-rose-300 text-xs flex items-center justify-between gap-3 shadow-xs"
+                  >
+                    <div className="flex items-center gap-2">
+                      <AlertCircle className="w-4 h-4 text-rose-500 shrink-0" />
+                      <span>{chatError}</span>
+                    </div>
+                    {lastFailedText && (
+                      <button
+                        type="button"
+                        onClick={() => handleSend(lastFailedText)}
+                        disabled={isTyping}
+                        className="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold text-[11px] flex items-center gap-1.5 shrink-0 transition-all cursor-pointer shadow-xs active:scale-95 disabled:opacity-50"
+                      >
+                        <RefreshCw className={`w-3 h-3 ${isTyping ? 'animate-spin' : ''}`} />
+                        <span>Tentar novamente</span>
+                      </button>
+                    )}
+                  </motion.div>
+                )}
               </AnimatePresence>
               <div ref={messagesEndRef} />
             </div>
@@ -470,10 +523,10 @@ export function SmartChat({ profile, onNavigate }: SmartChatProps) {
                       handleSend();
                     }
                   }}
-                  placeholder={isListening ? "Fale agora..." : "Escreva algo..."}
-                  disabled={isListening}
+                  placeholder={isListening ? "Fale agora..." : isTyping ? "Aguarde a resposta..." : "Escreva algo..."}
+                  disabled={isListening || isTyping}
                   className={`w-full max-h-32 min-h-12 p-3.5 bg-[#f1f5f9] dark:bg-slate-900 rounded-[24px] outline-none transition resize-none text-sm font-medium ${
-                    isListening ? 'shadow-[inset_2px_2px_4px_rgba(16,185,129,0.3)] opacity-50' : 'shadow-[inset_4px_4px_8px_rgba(0,0,0,0.03),inset_-4px_-4px_8px_rgba(255,255,255,0.8)] dark:shadow-[inset_4px_4px_8px_rgba(0,0,0,0.3),inset_-4px_-4px_8px_rgba(255,255,255,0.02)]'
+                    isListening || isTyping ? 'shadow-[inset_2px_2px_4px_rgba(16,185,129,0.3)] opacity-60' : 'shadow-[inset_4px_4px_8px_rgba(0,0,0,0.03),inset_-4px_-4px_8px_rgba(255,255,255,0.8)] dark:shadow-[inset_4px_4px_8px_rgba(0,0,0,0.3),inset_-4px_-4px_8px_rgba(255,255,255,0.02)]'
                   }`}
                 />
                 
@@ -483,10 +536,11 @@ export function SmartChat({ profile, onNavigate }: SmartChatProps) {
                     whileHover={{ scale: 1.05 }}
                     whileTap={{ scale: 0.95 }}
                     onClick={toggleListening}
+                    disabled={isTyping}
                     className={`w-12 h-12 flex items-center justify-center rounded-[20px] transition shrink-0 relative overflow-hidden ${
                       isListening 
                         ? 'bg-red-500 text-white shadow-[inset_2px_2px_4px_rgba(255,255,255,0.3),4px_4px_8px_rgba(239,68,68,0.3)]' 
-                        : 'clay-btn text-emerald-600 hover:text-emerald-500'
+                        : 'clay-btn text-emerald-600 hover:text-emerald-500 disabled:opacity-50'
                     }`}
                   >
                     {isListening && (
@@ -500,13 +554,17 @@ export function SmartChat({ profile, onNavigate }: SmartChatProps) {
                   </motion.button>
                 ) : (
                   <motion.button 
-                    whileHover={{ scale: 1.05 }}
-                    whileTap={{ scale: 0.95 }}
-                    onClick={handleSend}
+                    whileHover={{ scale: isTyping ? 1 : 1.05 }}
+                    whileTap={{ scale: isTyping ? 1 : 0.95 }}
+                    onClick={() => handleSend()}
                     disabled={(!input.trim() && !transcript.trim()) || isTyping}
-                    className="w-12 h-12 flex items-center justify-center clay-primary transition shrink-0"
+                    className="w-12 h-12 flex items-center justify-center clay-primary transition shrink-0 disabled:opacity-60 cursor-pointer"
                   >
-                    <Send className="w-5 h-5 ml-1" />
+                    {isTyping ? (
+                      <Loader2 className="w-5 h-5 text-white animate-spin" />
+                    ) : (
+                      <Send className="w-5 h-5 ml-1 text-white" />
+                    )}
                   </motion.button>
                 )}
               </div>

@@ -3,6 +3,7 @@ import { Droplet, Sun, Minus, Plus, Target } from 'lucide-react';
 import { motion } from 'motion/react';
 import { UserProfile } from '../types';
 import { useLocalStorage } from '../hooks/useLocalStorage';
+import { getTodayWaterMl, getUnifiedWaterGoalMl } from '../lib/hydrationUtils';
 
 interface HydrationProPanelProps {
   profile: UserProfile | null;
@@ -10,15 +11,12 @@ interface HydrationProPanelProps {
 
 export function HydrationProPanel({ profile }: HydrationProPanelProps) {
   const [manualAdjustment, setManualAdjustment] = useLocalStorage('manual_hydration_adjustment', 0);
-  const baseGoal = profile?.waterGoal || 2500;
-  const currentGoal = baseGoal + manualAdjustment;
+  const baseGoal = getUnifiedWaterGoalMl(profile);
+  const currentGoal = Math.max(500, baseGoal + manualAdjustment);
 
-  const today = new Date().toISOString().split('T')[0];
-  const consumed = (profile?.hydrationLogs || [])
-    .filter(log => log.date.startsWith(today))
-    .reduce((acc, log) => acc + log.amount, 0);
+  const consumed = getTodayWaterMl(profile);
 
-  const percentage = Math.min(100, (consumed / currentGoal) * 100);
+  const percentage = Math.min(100, (consumed / Math.max(1, currentGoal)) * 100);
 
   return (
     <div className="bg-white dark:bg-slate-900 rounded-[28px] p-6 border border-slate-100 dark:border-slate-800 shadow-sm">

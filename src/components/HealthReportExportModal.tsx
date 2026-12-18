@@ -9,6 +9,7 @@ import {
 import { UserProfile, BloodPressureLog, HydrationLog, SleepLog, FastingLog } from '../types';
 import { safeGet } from '../lib/storage';
 import { playSfx, vibrate } from '../lib/sensory';
+import { isOnboardingCompleted, resolveUnifiedDailyGoals } from '../lib/nutritionGoals';
 
 export interface EvolutionPhotoLog {
   id: string;
@@ -59,22 +60,15 @@ export function HealthReportExportModal({ profile, isOpen, onClose }: HealthRepo
     return list.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
   }, [profile?.bloodPressureLogs]);
 
-  // 2. Gather all Glucose Logs
+  // 2. Gather all Glucose Logs (v2 only to avoid legacy mock 92 residue)
   const allGlucoseLogs: GlucoseRecord[] = useMemo(() => {
     let list: GlucoseRecord[] = [];
-    const local = safeGet('nutri-glucose-logs') || safeGet('nutri_glucose_logs') || safeGet('glucose_logs');
+    const local = safeGet('nutri-glucose-logs-v2');
     if (local) {
       try {
         const parsed = JSON.parse(local);
         if (Array.isArray(parsed)) list = parsed;
       } catch (e) {}
-    }
-    // Default fallback if empty
-    if (list.length === 0) {
-      list = [
-        { id: 'g-def-1', value: 92, date: new Date().toISOString(), context: 'fasting', notes: 'Jejum matinal' },
-        { id: 'g-def-2', value: 114, date: new Date(Date.now() - 86400000).toISOString(), context: 'post-meal', notes: 'Pós-almoço equilibrado' }
-      ];
     }
     return list.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
   }, []);
@@ -154,13 +148,26 @@ export function HealthReportExportModal({ profile, isOpen, onClose }: HealthRepo
   const filteredFasting = useMemo(() => filterByDate(allFastingLogs), [allFastingLogs, selectedPeriod]);
   const filteredPhotos = useMemo(() => filterByDate(allPhotoLogs), [allPhotoLogs, selectedPeriod]);
 
-  // Compute Averages
-  const avgSys = filteredBp.length > 0 ? Math.round(filteredBp.reduce((s, l) => s + l.systolic, 0) / filteredBp.length) : (profile?.bloodPressureLogs?.[0]?.systolic || 120);
-  const avgDia = filteredBp.length > 0 ? Math.round(filteredBp.reduce((s, l) => s + l.diastolic, 0) / filteredBp.length) : (profile?.bloodPressureLogs?.[0]?.diastolic || 80);
-  const avgGlucose = filteredGlucose.length > 0 ? Math.round(filteredGlucose.reduce((s, l) => s + l.value, 0) / filteredGlucose.length) : 92;
-  const avgSleep = filteredSleep.length > 0 ? (filteredSleep.reduce((s, l) => s + l.durationHours, 0) / filteredSleep.length).toFixed(1) : '7.5';
+  // Compute Averages (honest empty state when there are no logs)
+  const avgSys = filteredBp.length > 0 ? Math.round(filteredBp.reduce((s, l) => s + l.systolic, 0) / filteredBp.length) : (profile?.bloodPressureLogs?.[0]?.systolic || 0);
+  const avgDia = filteredBp.length > 0 ? Math.round(filteredBp.reduce((s, l) => s + l.diastolic, 0) / filteredBp.length) : (profile?.bloodPressureLogs?.[0]?.diastolic || 0);
+  const avgGlucose = filteredGlucose.length > 0 ? Math.round(filteredGlucose.reduce((s, l) => s + l.value, 0) / filteredGlucose.length) : 0;
+  const avgSleep = filteredSleep.length > 0 ? (filteredSleep.reduce((s, l) => s + l.durationHours, 0) / filteredSleep.length).toFixed(1) : '—';
   const totalWaterDays = filteredHydration.length;
-  const avgWater = totalWaterDays > 0 ? Math.round(filteredHydration.reduce((s, l) => s + l.amount, 0) / totalWaterDays) : 2200;
+  const avgWater = totalWaterDays > 0 ? Math.round(filteredHydration.reduce((s, l) => s + l.amount, 0) / totalWaterDays) : 0;
+
+  const hasSavedCalorieGoal = Boolean(
+    (profile?.dailyGoals?.kcal && profile.dailyGoals.kcal > 0) ||
+    (profile?.macroTargets?.calories && profile.macroTargets.calories > 0) ||
+    (profile?.masterPlan?.dailyCalories && profile.masterPlan.dailyCalories > 0) ||
+    isOnboardingCompleted(profile)
+  );
+  const unifiedGoals = hasSavedCalorieGoal ? resolveUnifiedDailyGoals(profile) : null;
+  const savedDailyCalories = unifiedGoals ? Math.round(unifiedGoals.kcal) : null;
+  const patientAge = profile?.age && Number(profile.age) > 0 ? Number(profile.age) : null;
+  const patientWeight = profile?.weight && Number(profile.weight) > 0 ? Number(profile.weight) : null;
+  const patientHeight = profile?.height && Number(profile.height) > 0 ? Number(profile.height) : null;
+  const patientImc = patientWeight && patientHeight ? (patientWeight / ((patientHeight / 100) ** 2)).toFixed(1) : '—';
 
   if (!isOpen) return null;
 
@@ -210,9 +217,9 @@ export function HealthReportExportModal({ profile, isOpen, onClose }: HealthRepo
       rows.push(['RELATÓRIO CLÍNICO INTEGRAL - NUTRIAI'].map(escape).join(';'));
       rows.push(['Gerado para compartilhamento com Nutricionistas e Médicos'].map(escape).join(';'));
       rows.push(['Data de Emissão:', new Date().toLocaleDateString('pt-BR') + ' ' + new Date().toLocaleTimeString('pt-BR')].map(escape).join(';'));
-      rows.push(['Paciente:', profile?.name || 'Usuário NutriAI', 'Idade:', `${profile?.age || 30} anos`, 'Gênero:', profile?.gender || 'Não especificado'].map(escape).join(';'));
-      rows.push(['Peso Atual:', `${profile?.weight || 70} kg`, 'Altura:', `${profile?.height || 170} cm`, 'IMC:', `${((profile?.weight || 70) / (((profile?.height || 170)/100)**2)).toFixed(1)}`].map(escape).join(';'));
-      rows.push(['Objetivo Principal:', profile?.goals || 'Saúde & Longevidade'].map(escape).join(';'));
+      rows.push(['Paciente:', profile?.name || 'Usuário NutriAI', 'Idade:', patientAge ? `${patientAge} anos` : 'Não informada', 'Gênero:', profile?.gender || 'Não informado'].map(escape).join(';'));
+      rows.push(['Peso Atual:', patientWeight ? `${patientWeight} kg` : 'Não informado', 'Altura:', patientHeight ? `${patientHeight} cm` : 'Não informado', 'IMC:', patientImc].map(escape).join(';'));
+      rows.push(['Objetivo Principal:', profile?.goals?.trim() || 'Não definido', 'Meta Calórica:', savedDailyCalories !== null ? `${savedDailyCalories} kcal / dia` : 'Meta não definida'].map(escape).join(';'));
       rows.push(['Alergias / Intolerâncias:', (profile?.allergies || []).join(', ') || 'Nenhuma informada'].map(escape).join(';'));
       rows.push(['Restrições Alimentares:', (profile?.restrictions || []).join(', ') || 'Nenhuma informada'].map(escape).join(';'));
       rows.push('');
@@ -357,11 +364,7 @@ export function HealthReportExportModal({ profile, isOpen, onClose }: HealthRepo
       });
 
       const patientName = profile?.name || 'Usuário NutriAI';
-      const patientAge = profile?.age || 30;
-      const patientGender = profile?.gender === 'female' ? 'Feminino' : profile?.gender === 'male' ? 'Masculino' : 'Outro';
-      const patientWeight = profile?.weight || 70;
-      const patientHeight = profile?.height || 170;
-      const patientImc = (patientWeight / ((patientHeight / 100) ** 2)).toFixed(1);
+      const patientGender = profile?.gender === 'female' ? 'Feminino' : profile?.gender === 'male' ? 'Masculino' : 'Não informado';
       const today = new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' });
 
       // PAGE 1: Header, Patient Data, KPI Averages, Blood Pressure & Glucose Tables
@@ -393,12 +396,12 @@ export function HealthReportExportModal({ profile, isOpen, onClose }: HealthRepo
       doc.setTextColor(51, 65, 85);
 
       doc.text(`• Nome: ${patientName}`, 18, 48);
-      doc.text(`• Idade / Gênero: ${patientAge} anos (${patientGender})`, 18, 54);
-      doc.text(`• Peso: ${patientWeight} kg | Altura: ${patientHeight} cm | IMC: ${patientImc} kg/m²`, 18, 60);
+      doc.text(`• Idade / Gênero: ${patientAge ? `${patientAge} anos` : 'Não informada'} (${patientGender})`, 18, 54);
+      doc.text(`• Peso: ${patientWeight ? `${patientWeight} kg` : 'Não inf.'} | Altura: ${patientHeight ? `${patientHeight} cm` : 'Não inf.'} | IMC: ${patientImc}`, 18, 60);
 
-      doc.text(`• Objetivo: ${profile?.goals || 'Acompanhamento Nutricional'}`, 110, 48);
-      doc.text(`• Alergias: ${(profile?.allergies || []).join(', ') || 'Nenhuma cadastrada'}`, 110, 54);
-      doc.text(`• Restrições: ${(profile?.restrictions || []).join(', ') || 'Sem restrições severas'}`, 110, 60);
+      doc.text(`• Meta Calórica: ${savedDailyCalories !== null ? `${savedDailyCalories} kcal / dia` : 'Meta não definida'}`, 110, 48);
+      doc.text(`• Objetivo: ${profile?.goals?.trim() || 'Não definido'}`, 110, 54);
+      doc.text(`• Alergias: ${(profile?.allergies || []).join(', ') || 'Nenhuma cadastrada'}`, 110, 60);
 
       // KPI Summary Badges
       let currentY = 72;
@@ -565,7 +568,12 @@ export function HealthReportExportModal({ profile, isOpen, onClose }: HealthRepo
         doc.setFontSize(9);
         doc.setTextColor(51, 65, 85);
 
-        doc.text(`• Meta de Ingestão de Água: ${(patientWeight * 35 / 1000).toFixed(1)} L/dia (Consumo médio registrado: ${(avgWater/1000).toFixed(1)} L/dia)`, 18, p2Y + 8);
+        const pdfWaterGoal = unifiedGoals
+          ? `${(unifiedGoals.waterMl / 1000).toFixed(1)} L/dia`
+          : patientWeight
+          ? `${((patientWeight * 35) / 1000).toFixed(1)} L/dia`
+          : 'Meta não definida';
+        doc.text(`• Meta de Ingestão de Água: ${pdfWaterGoal} (Consumo médio registrado: ${(avgWater/1000).toFixed(1)} L/dia)`, 18, p2Y + 8);
         doc.text(`• Padrão de Sono: Média de ${avgSleep} horas por noite (Objetivo: 7-9 horas de sono profundo)`, 18, p2Y + 15);
         doc.text(`• Registro de Jejum Intermitente: ${filteredFasting.length > 0 ? `${filteredFasting.length} sessões concluídas` : 'Sem jejum prolongado ativo'}`, 18, p2Y + 22);
         
@@ -728,12 +736,12 @@ export function HealthReportExportModal({ profile, isOpen, onClose }: HealthRepo
                   {profile?.name || 'Usuário NutriAI'}
                 </span>
                 <span className="text-slate-500 dark:text-slate-400">
-                  {profile?.age || 30} anos • {profile?.weight || 70} kg • {profile?.height || 170} cm
+                  {patientAge ? `${patientAge} anos` : 'Idade não inf.'} • {patientWeight ? `${patientWeight} kg` : 'Peso não inf.'} • {patientHeight ? `${patientHeight} cm` : 'Altura não inf.'}
                 </span>
               </div>
             </div>
             <span className="px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold text-[11px]">
-              {profile?.goals || 'Nutrição Saudável'}
+              {savedDailyCalories !== null ? `${savedDailyCalories} kcal / dia` : 'Meta não definida'}
             </span>
           </div>
 

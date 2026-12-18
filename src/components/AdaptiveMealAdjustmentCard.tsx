@@ -98,9 +98,10 @@ export const AdaptiveMealAdjustmentCard: React.FC<AdaptiveMealAdjustmentCardProp
   const isAppleHealth = !!profile?.healthIntegrations?.appleHealth?.connected;
   const sourceLabel = isAppleHealth ? 'Apple Health' : isGoogleFit ? 'Google Fit' : 'sensores de atividade';
 
-  // Active calories burned today
-  const activeCalories = dailyMetrics?.activeCalories ?? 480;
-  const stepsToday = dailyMetrics?.steps ?? 8420;
+  // Active calories burned today (0 when not synced yet)
+  const activeCalories = dailyMetrics?.activeCalories ?? 0;
+  const stepsToday = dailyMetrics?.steps ?? 0;
+  const hasActivityToday = activeCalories > 0 || stepsToday > 0;
   const factor = profile?.healthIntegrations?.activityCalorieFactor ?? 0.5;
   const safeCompensatedKcal = Math.round(activeCalories * factor);
 
@@ -203,7 +204,7 @@ export const AdaptiveMealAdjustmentCard: React.FC<AdaptiveMealAdjustmentCardProp
                 Ajuste Inteligente de Refeição
               </span>
               <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800">
-                +Gasto Detectado
+                {hasActivityToday ? '+Gasto Detectado' : 'Aguardando Atividade'}
               </span>
             </div>
             <h4 className="text-base sm:text-lg font-display font-bold text-slate-900 dark:text-white mt-0.5">
@@ -236,12 +237,25 @@ export const AdaptiveMealAdjustmentCard: React.FC<AdaptiveMealAdjustmentCardProp
             <Flame className="w-4 h-4" />
           </div>
           <div className="space-y-1 text-sm">
-            <p className="font-semibold text-slate-800 dark:text-slate-100 leading-snug">
-              Como você queimou <span className="text-orange-600 dark:text-orange-400 font-bold">{activeCalories} kcal</span> a mais hoje com <span className="font-bold text-slate-900 dark:text-white">{stepsToday.toLocaleString('pt-BR')} passos</span>, adicione uma porção extra de proteína magra ao seu <span className="text-emerald-600 dark:text-emerald-400 font-bold">jantar</span>.
-            </p>
-            <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-              Isso acelera a regeneração das fibras musculares, evita perda de massa magra durante o sono e preserva seu déficit calórico seguro (+{safeCompensatedKcal} kcal compensadas).
-            </p>
+            {hasActivityToday ? (
+              <>
+                <p className="font-semibold text-slate-800 dark:text-slate-100 leading-snug">
+                  Como você queimou <span className="text-orange-600 dark:text-orange-400 font-bold">{activeCalories} kcal</span> a mais hoje com <span className="font-bold text-slate-900 dark:text-white">{stepsToday.toLocaleString('pt-BR')} passos</span>, adicione uma porção extra de proteína magra ao seu <span className="text-emerald-600 dark:text-emerald-400 font-bold">jantar</span>.
+                </p>
+                <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                  Isso acelera a regeneração das fibras musculares, evita perda de massa magra durante o sono e preserva seu déficit calórico seguro (+{safeCompensatedKcal} kcal compensadas).
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="font-semibold text-slate-800 dark:text-slate-100 leading-snug">
+                  Sem gasto ativo registrado hoje ainda (0 kcal / 0 passos).
+                </p>
+                <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                  Quando você sincronizar passos ou registrar um treino, o sistema calculará a compensação proteica ideal para o seu jantar. Você também pode escolher uma opção proteica abaixo manualmente.
+                </p>
+              </>
+            )}
           </div>
         </div>
 

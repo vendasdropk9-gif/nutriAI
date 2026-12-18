@@ -14,6 +14,10 @@ import {
   Clock,
   Utensils,
   RefreshCw,
+  Trash2,
+  Home,
+  RotateCcw,
+  PackageCheck,
 } from 'lucide-react';
 import { MealPlan, UserProfile } from '../types';
 import { generateWeeklyMealPlan } from '../lib/gemini';
@@ -21,6 +25,12 @@ import {
   loadAvailablePantryIngredients,
   WeeklyMealPlanResult,
 } from '../lib/weeklyMealPlanner';
+import {
+  consolidateWeeklyMealPlanIngredients,
+  normalizeConsolidationKey,
+  SHOPPING_HAVE_AT_HOME_KEY,
+} from '../lib/weeklyShoppingConsolidator';
+import { safeGet, safeSet } from '../lib/storage';
 import { playSfx, vibrate } from '../lib/sensory';
 import { auth, db } from '../lib/firebase';
 import { collection, getDocs } from 'firebase/firestore';
@@ -54,11 +64,19 @@ export function WeeklyMealGeneratorModal({
   const [isGenerating, setIsGenerating] = useState(false);
   const [generatedResult, setGeneratedResult] = useState<WeeklyMealPlanResult | null>(null);
   const [appliedSuccess, setAppliedSuccess] = useState(false);
+  const [haveAtHomeMap, setHaveAtHomeMap] = useState<Record<string, boolean>>({});
+  const [showRemovedStockItems, setShowRemovedStockItems] = useState(false);
 
-  // Load pantry ingredients (localStorage + Firestore) when modal opens
+  // Load pantry ingredients (localStorage + Firestore) & saved in-stock map when modal opens
   useEffect(() => {
     if (!isOpen) return;
     setAppliedSuccess(false);
+    try {
+      const rawHave = safeGet(SHOPPING_HAVE_AT_HOME_KEY);
+      if (rawHave) setHaveAtHomeMap(JSON.parse(rawHave));
+    } catch {
+      // ignore storage parse error
+    }
 
     const localItems = loadAvailablePantryIngredients();
     const initialSet = new Set<string>(localItems);
@@ -102,6 +120,14 @@ export function WeeklyMealGeneratorModal({
       new Set([...(profile?.restrictions || []), ...dietaryOverrides].filter(Boolean))
     );
   }, [profile?.restrictions, dietaryOverrides]);
+
+  const consolidatedShopping = useMemo(() => {
+    if (!generatedResult?.mealPlan) return null;
+    return consolidateWeeklyMealPlanIngredients(generatedResult.mealPlan, {
+      haveAtHomeMap,
+      autoMarkPantryAsHome: false,
+    });
+  }, [generatedResult, haveAtHomeMap]);
 
   if (!isOpen) return null;
 
@@ -160,18 +186,62 @@ export function WeeklyMealGeneratorModal({
     }
   };
 
+  const persistHaveAtHomeMap = (next: Record<string, boolean>) => {
+    setHaveAtHomeMap(next);
+    safeSet(SHOPPING_HAVE_AT_HOME_KEY, JSON.stringify(next));
+    window.dispatchEvent(new CustomEvent('nutri:shopping-list-updated'));
+  };
+
+  const handleToggleItemInStock = (normalizedKey: string, itemName: string) => {
+    const current = Boolean(haveAtHomeMap[normalizedKey] ?? haveAtHomeMap[itemName]);
+    const nextVal = !current;
+    vibrate(10);
+    playSfx(nextVal ? 'success' : 'tap');
+    persistHaveAtHomeMap({
+      ...haveAtHomeMap,
+      [normalizedKey]: nextVal,
+      [itemName]: nextVal,
+    });
+  };
+
+  const handleRemoveAvailableStockFromList = () => {
+    if (!consolidatedShopping) return;
+    const activeNorms = activeIngredients.map((i) => normalizeConsolidationKey(i)).filter(Boolean);
+    const next = { ...haveAtHomeMap };
+    let matchedCount = 0;
+
+    consolidatedShopping.items.forEach((item) => {
+      const matched = activeNorms.some(
+        (ak) => ak === item.normalizedKey || item.normalizedKey.includes(ak) || ak.includes(item.normalizedKey)
+      );
+      if (matched && !next[item.normalizedKey]) {
+        next[item.normalizedKey] = true;
+        next[item.name] = true;
+        matchedCount++;
+      }
+    });
+
+    if (matchedCount > 0) {
+      vibrate([12, 20]);
+      playSfx('success');
+      persistHaveAtHomeMap(next);
+    }
+  };
+
   const handleApply = () => {
     if (!generatedResult) return;
     vibrate([25, 40]);
     playSfx('success');
+    safeSet(SHOPPING_HAVE_AT_HOME_KEY, JSON.stringify(haveAtHomeMap));
     onApplyWeeklyPlan(generatedResult.mealPlan);
+    window.dispatchEvent(new CustomEvent('nutri:shopping-list-updated'));
     setAppliedSuccess(true);
     window.dispatchEvent(
       new CustomEvent('app:notification', {
         detail: {
           title: 'Cronograma de 7 Dias Aplicado! 📅',
           message:
-            'Café da manhã, almoço e jantar para toda a semana foram salvos e já consolidados na Lista de Compras.',
+            'Cardápio dos 7 dias e lista de compras consolidada (já descontando seu estoque) foram salvos.',
           type: 'success',
         },
       })
@@ -179,9 +249,11 @@ export function WeeklyMealGeneratorModal({
   };
 
   const handleOpenConsolidatedShopping = () => {
+    safeSet(SHOPPING_HAVE_AT_HOME_KEY, JSON.stringify(haveAtHomeMap));
     if (generatedResult && !appliedSuccess) {
       onApplyWeeklyPlan(generatedResult.mealPlan);
     }
+    window.dispatchEvent(new CustomEvent('nutri:shopping-list-updated'));
     onClose();
     window.dispatchEvent(new CustomEvent('app:navigate', { detail: 'shopping' }));
   };
@@ -466,6 +538,131 @@ export function WeeklyMealGeneratorModal({
                     );
                   })}
                 </div>
+
+                {/* Automatic Consolidated Shopping List + In-Stock Removal */}
+                {consolidatedShopping && (
+                  <div
+                    data-testid="weekly-auto-consolidated-shopping"
+                    className="p-5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-teal-200/80 dark:border-teal-800/60 space-y-4"
+                  >
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-xl bg-teal-500/15 text-teal-600 dark:text-teal-400 flex items-center justify-center shrink-0">
+                          <PackageCheck className="w-5 h-5" />
+                        </div>
+                        <div>
+                          <h5 className="font-bold text-sm text-slate-900 dark:text-white">
+                            Lista de Compras Consolidada da Semana (Automática)
+                          </h5>
+                          <p
+                            data-testid="weekly-shopping-counts"
+                            className="text-xs text-slate-500 dark:text-slate-400 tabular-nums"
+                          >
+                            {consolidatedShopping.toBuyCount} a comprar · {consolidatedShopping.haveAtHomeCount} removidos (em estoque) · Total est. R$ {consolidatedShopping.estimatedToBuyCost.toFixed(2)}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        {activeIngredients.length > 0 && (
+                          <button
+                            type="button"
+                            data-testid="btn-remove-matching-stock"
+                            onClick={handleRemoveAvailableStockFromList}
+                            className="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300 text-xs font-bold flex items-center gap-1.5 cursor-pointer hover:bg-emerald-50"
+                          >
+                            <Home className="w-3.5 h-3.5" />
+                            <span>Descontar Estoque Declarado</span>
+                          </button>
+                        )}
+                        {consolidatedShopping.haveAtHomeCount > 0 && (
+                          <button
+                            type="button"
+                            data-testid="btn-toggle-removed-stock"
+                            onClick={() => setShowRemovedStockItems((v) => !v)}
+                            className="px-3 py-1.5 rounded-xl bg-slate-200/70 dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold cursor-pointer border-none"
+                          >
+                            {showRemovedStockItems
+                              ? 'Ocultar Removidos'
+                              : `Ver Removidos (${consolidatedShopping.haveAtHomeCount})`}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-64 overflow-y-auto pr-1">
+                      {consolidatedShopping.items
+                        .filter((item) => showRemovedStockItems || !item.haveAtHome)
+                        .map((item) => (
+                          <div
+                            key={item.normalizedKey}
+                            data-testid={`weekly-shopping-item-${item.normalizedKey}`}
+                            className={`px-3 py-2.5 rounded-xl border flex items-center justify-between gap-2 text-xs ${
+                              item.haveAtHome
+                                ? 'bg-emerald-50/60 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-800/50 opacity-75'
+                                : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700'
+                            }`}
+                          >
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5">
+                                <span
+                                  className={`font-bold truncate ${
+                                    item.haveAtHome
+                                      ? 'line-through text-slate-400'
+                                      : 'text-slate-800 dark:text-slate-100'
+                                  }`}
+                                >
+                                  {item.name}
+                                </span>
+                                {item.consolidatedQuantity && (
+                                  <span className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[10px] font-mono font-bold text-slate-600 dark:text-slate-300 tabular-nums shrink-0">
+                                    {item.consolidatedQuantity}
+                                  </span>
+                                )}
+                              </div>
+                              <p className="text-[10px] text-slate-400 truncate">
+                                {item.section} · {item.occurrences}x na semana
+                              </p>
+                            </div>
+
+                            <button
+                              type="button"
+                              data-testid={`btn-weekly-stock-toggle-${item.normalizedKey}`}
+                              onClick={() => handleToggleItemInStock(item.normalizedKey, item.name)}
+                              className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1 cursor-pointer border shrink-0 transition-all ${
+                                item.haveAtHome
+                                  ? 'bg-emerald-600 text-white border-emerald-600'
+                                  : 'bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800/60 hover:bg-rose-100'
+                              }`}
+                              title={
+                                item.haveAtHome
+                                  ? 'Restaurar item para a lista de compras'
+                                  : 'Remover item que já possui em estoque'
+                              }
+                            >
+                              {item.haveAtHome ? (
+                                <>
+                                  <RotateCcw className="w-3 h-3" />
+                                  <span>Restaurar</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Trash2 className="w-3 h-3" />
+                                  <span>Já tenho</span>
+                                </>
+                              )}
+                            </button>
+                          </div>
+                        ))}
+
+                      {!showRemovedStockItems && consolidatedShopping.toBuyCount === 0 && (
+                        <div className="sm:col-span-2 text-center py-4 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                          Todos os ingredientes necessários já estão marcados no seu estoque!
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </div>

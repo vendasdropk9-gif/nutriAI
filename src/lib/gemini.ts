@@ -4,12 +4,17 @@ import { loadLocalHealthFocusProfile } from "./healthFocusEngine";
 import { buildExpirationIntelligenceReportHeuristic } from "./expirationIntelligence";
 import { buildWeeklyMealPlanFallback, WeeklyMealPlanResult } from "./weeklyMealPlanner";
 import type { PantryPackagingAnalysisResult } from "./pantryPackaging";
+import {
+  buildPhotoExclusiveFallback,
+  PhotoExclusiveRecipe,
+  PhotoIngredientRecipeAnalysis,
+} from "./photoRecipeFilter";
 
 const callGeminiEndpoint = async (functionName: string, args: any[], timeoutMs: number = 20000) => {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
-  const currentLang = (typeof localStorage !== 'undefined' ? localStorage.getItem('nutriai_language') || localStorage.getItem('i18nextLng') : null) || 'en-US';
+  const currentLang = (typeof localStorage !== 'undefined' ? localStorage.getItem('nutriai_language') || localStorage.getItem('i18nextLng') : null) || 'pt-BR';
 
   const processedArgs = (args || []).map(arg => {
     if (arg && typeof arg === 'object' && !Array.isArray(arg) && ('goals' in arg || 'restrictions' in arg || 'language' in arg || 'bodyType' in arg || 'healthFocus' in arg)) {
@@ -54,12 +59,63 @@ const callGeminiEndpoint = async (functionName: string, args: any[], timeoutMs: 
   }
 };
 
+export const callGeminiEndpointStrict = async (functionName: string, args: any[], timeoutMs: number = 25000) => {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+
+  const currentLang = (typeof localStorage !== 'undefined' ? localStorage.getItem('nutriai_language') || localStorage.getItem('i18nextLng') : null) || 'pt-BR';
+
+  const processedArgs = (args || []).map(arg => {
+    if (arg && typeof arg === 'object' && !Array.isArray(arg) && ('goals' in arg || 'restrictions' in arg || 'language' in arg || 'bodyType' in arg || 'healthFocus' in arg)) {
+      const localFocus = loadLocalHealthFocusProfile(arg as UserProfile);
+      return {
+        ...arg,
+        healthFocus: (arg as UserProfile).healthFocus || (localFocus.deprioritizedCategories.length > 0 ? localFocus : undefined),
+        language: currentLang,
+        preferred_language: currentLang
+      };
+    }
+    return arg;
+  });
+
+  try {
+    const response = await fetch('/api/gemini', {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-app-language": currentLang,
+      },
+      body: JSON.stringify({ functionName, args: processedArgs, language: currentLang }),
+      signal: controller.signal,
+    });
+    clearTimeout(timeoutId);
+
+    if (!response.ok) {
+      const errBody = await response.json().catch(() => ({}));
+      console.warn(`Endpoint /api/gemini [${functionName}] status ${response.status}:`, errBody);
+      throw new Error(`Falha no servidor de IA (status ${response.status}). Tente novamente.`);
+    }
+
+    const data = await response.json();
+    if (data && data.fallback && data.error && Object.keys(data).length <= 2) {
+      throw new Error('Não foi possível gerar os dados pela IA no momento. Tente novamente.');
+    }
+    return data;
+  } catch (err: any) {
+    clearTimeout(timeoutId);
+    if (err?.name === 'AbortError') {
+      throw new Error('Tempo limite esgotado na solicitação de IA. Tente novamente.');
+    }
+    throw new Error(err?.message || 'Falha de conexão com o assistente IA. Tente novamente.');
+  }
+};
+
 export const chatWithAssistant = async (
   profile: UserProfile,
   history: { role: 'user' | 'model', text: string }[],
   userMessage: string
 ): Promise<{ text: string, action: string, actionData?: any, emotion?: 'happy' | 'thoughtful' | 'motivating' | 'neutral' }> => {
-  return callGeminiEndpoint('chatWithAssistant', [profile, history, userMessage]);
+  return callGeminiEndpointStrict('chatWithAssistant', [profile, history, userMessage]);
 };
 
 export const generateMasterStrategy = async (
@@ -71,13 +127,13 @@ export const generateMasterStrategy = async (
 export const generateWorkout = async (
   profile: UserProfile | null
 ): Promise<WorkoutSession | null> => {
-  return callGeminiEndpoint('generateWorkout', [profile]);
+  return callGeminiEndpointStrict('generateWorkout', [profile]);
 };
 
 export const generateWeeklyWorkoutPlan = async (
   profile: UserProfile | null
 ): Promise<WeeklyWorkoutPlan | null> => {
-  return callGeminiEndpoint('generateWeeklyWorkoutPlan', [profile]);
+  return callGeminiEndpointStrict('generateWeeklyWorkoutPlan', [profile]);
 };
 
 export const generateRecipe = async (
@@ -86,7 +142,7 @@ export const generateRecipe = async (
   budgetMode: boolean = false,
   preferences: string = ""
 ): Promise<Omit<Recipe, "id"> | null> => {
-  return callGeminiEndpoint('generateRecipe', [ingredients, profile, budgetMode, preferences]);
+  return callGeminiEndpointStrict('generateRecipe', [ingredients, profile, budgetMode, preferences]);
 };
 
 export const generateDishImage = async (
@@ -696,7 +752,7 @@ export const compareFoodsNutrition = async (
 export const generateGoalPrediction = async (
   profile: UserProfile
 ): Promise<GoalPrediction | null> => {
-  return callGeminiEndpoint('generateGoalPrediction', [profile]);
+  return callGeminiEndpointStrict('generateGoalPrediction', [profile]);
 };
 
 export const adjustMealPlan = async (
@@ -1780,7 +1836,29 @@ export const generateWeeklyMealPlan = async (
   });
 };
 
-export type { PantryPackagingAnalysisResult };
+export type { PantryPackagingAnalysisResult, PhotoIngredientRecipeAnalysis, PhotoExclusiveRecipe };
+
+export const analyzeIngredientsPhotoForExclusiveRecipes = async (
+  base64Image: string,
+  mimeType: string = 'image/jpeg',
+  profile: UserProfile | null = null,
+  extraRestrictions: string[] = []
+): Promise<PhotoIngredientRecipeAnalysis> => {
+  try {
+    const result = await callGeminiEndpoint(
+      'analyzeIngredientsPhotoForExclusiveRecipes',
+      [base64Image, mimeType, profile, extraRestrictions],
+      40000
+    );
+    if (result && Array.isArray(result.detectedIngredients) && Array.isArray(result.recipes)) {
+      return result as PhotoIngredientRecipeAnalysis;
+    }
+  } catch (err) {
+    console.warn('analyzeIngredientsPhotoForExclusiveRecipes endpoint fallback:', err);
+  }
+
+  return buildPhotoExclusiveFallback([], [], profile, extraRestrictions);
+};
 
 export const analyzePantryPackagingPhoto = async (
   base64Image: string,

@@ -1,8 +1,16 @@
 import React from 'react';
 import { motion } from 'motion/react';
-import { Droplets, Plus } from 'lucide-react';
-import { UserProfile, HydrationLog } from '../types';
+import { Droplets, Plus, Undo2 } from 'lucide-react';
+import { UserProfile } from '../types';
 import { playSfx, vibrate } from '../lib/sensory';
+import {
+  appendHydrationLogToProfile,
+  canAppendWaterClick,
+  getTodayHydrationLogs,
+  getTodayWaterMl,
+  getUnifiedWaterGoalMl,
+  removeLastTodayHydrationLogFromProfile,
+} from '../lib/hydrationUtils';
 
 interface QuickWaterLoggerProps {
   profile: UserProfile | null;
@@ -10,24 +18,23 @@ interface QuickWaterLoggerProps {
 }
 
 export function QuickWaterLogger({ profile, onUpdateProfile }: QuickWaterLoggerProps) {
-  const hydrationLogs = profile?.hydrationLogs || [];
-  const todayStr = new Date().toISOString().split('T')[0];
-  const todayHydration = hydrationLogs.filter(log => log.date.startsWith(todayStr));
-  const current = todayHydration.reduce((acc, log) => acc + (log.amount || 0), 0);
-  const target = profile?.waterGoal || 2500;
-  const percent = Math.min(100, Math.round((current / target) * 100));
+  const todayHydration = getTodayHydrationLogs(profile);
+  const current = getTodayWaterMl(profile);
+  const target = getUnifiedWaterGoalMl(profile);
+  const percent = target > 0 ? Math.min(100, Math.round((current / target) * 100)) : 0;
 
   const addWater = (amount: number) => {
-    if (!onUpdateProfile) return;
-    const newLog: HydrationLog = { 
-        id: crypto.randomUUID(), 
-        date: new Date().toISOString(), 
-        amount,
-        source: 'Filtrada'
-    };
-    onUpdateProfile(prev => prev ? { ...prev, hydrationLogs: [...(prev.hydrationLogs || []), newLog] } : null);
+    if (!onUpdateProfile || !canAppendWaterClick()) return;
+    onUpdateProfile(prev => appendHydrationLogToProfile(prev, amount, 'Filtrada'));
     playSfx('crystal');
     vibrate(40);
+  };
+
+  const undoLastWater = () => {
+    if (!onUpdateProfile || todayHydration.length === 0) return;
+    onUpdateProfile(prev => removeLastTodayHydrationLogFromProfile(prev).nextProfile);
+    playSfx('tap');
+    vibrate(25);
   };
 
   return (
@@ -52,17 +59,29 @@ export function QuickWaterLogger({ profile, onUpdateProfile }: QuickWaterLoggerP
 
       <div className="flex flex-col gap-2">
         <button
+          type="button"
           onClick={() => addWater(250)}
           className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl font-bold text-xs transition cursor-pointer"
         >
           <Plus className="w-3 h-3" /> +250ml
         </button>
         <button
+          type="button"
           onClick={() => addWater(500)}
           className="flex items-center gap-2 px-4 py-2 bg-blue-700 hover:bg-blue-600 text-white rounded-xl font-bold text-xs transition cursor-pointer"
         >
           <Plus className="w-3 h-3" /> +500ml
         </button>
+        {todayHydration.length > 0 && (
+          <button
+            type="button"
+            onClick={undoLastWater}
+            className="flex items-center justify-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl font-semibold text-[11px] transition cursor-pointer border border-slate-700"
+            title="Desfazer último registro de água de hoje"
+          >
+            <Undo2 className="w-3 h-3" /> Desfazer
+          </button>
+        )}
       </div>
     </div>
   );

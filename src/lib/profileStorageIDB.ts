@@ -1,6 +1,6 @@
 import { openDB, IDBPDatabase } from 'idb';
 import { UserProfile } from '../types';
-import { safeGet, safeSet } from './storage';
+import { safeGet, safeRemove, safeSet } from './storage';
 
 const DB_NAME = 'NutriAIProfileSettingsDB';
 const STORE_NAME = 'user_data';
@@ -36,6 +36,24 @@ function getUserStorageKey(uid?: string): string {
 }
 
 /**
+ * Clears unscoped profile caches on logout or account switch so data never leaks between accounts.
+ */
+export function clearUnscopedProfileCache(): void {
+  try {
+    safeRemove('nutri-profile');
+    safeRemove('nutri_saved_recipes');
+    safeRemove(LEGACY_STORAGE_KEY);
+    safeRemove(CACHE_META_KEY);
+  } catch {}
+  try {
+    const dbP = getProfileDB();
+    if (dbP) {
+      dbP.then((db) => db.delete(STORE_NAME, 'current_profile')).catch(() => {});
+    }
+  } catch {}
+}
+
+/**
  * Synchronously caches user profile (including goals and mealPlan) into durable browser storage
  * for zero-latency offline startup reads.
  */
@@ -43,14 +61,16 @@ export function saveCachedProfileSync(profile: UserProfile, uid?: string): void 
   const targetUid = uid || profile.id;
   const cachedPayload: UserProfile = {
     ...profile,
+    id: targetUid || profile.id,
     updatedAt: profile.updatedAt || new Date().toISOString(),
   };
 
   try {
     const serialized = JSON.stringify(cachedPayload);
-    safeSet(LEGACY_STORAGE_KEY, serialized);
     if (targetUid) {
       safeSet(getUserStorageKey(targetUid), serialized);
+    } else {
+      safeSet(LEGACY_STORAGE_KEY, serialized);
     }
 
     const meta: ProfileCacheMetadata = {
@@ -73,15 +93,23 @@ export function loadCachedProfileSync(uid?: string): UserProfile | null {
     if (uid) {
       const userRaw = safeGet(getUserStorageKey(uid));
       if (userRaw) {
-        return JSON.parse(userRaw) as UserProfile;
+        const parsedUser = JSON.parse(userRaw) as UserProfile;
+        if (parsedUser && parsedUser.id === uid) {
+          return parsedUser;
+        }
       }
+      const raw = safeGet(LEGACY_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as UserProfile;
+        if (parsed && parsed.id === uid) {
+          return parsed;
+        }
+      }
+      return null;
     }
     const raw = safeGet(LEGACY_STORAGE_KEY);
     if (raw) {
-      const parsed = JSON.parse(raw) as UserProfile;
-      if (!uid || !parsed.id || parsed.id === uid) {
-        return parsed;
-      }
+      return JSON.parse(raw) as UserProfile;
     }
   } catch {
     // ignore malformed storage entry
@@ -108,9 +136,10 @@ export async function saveProfileToIndexedDB(profile: UserProfile, uid?: string)
   try {
     const db = await getProfileDB();
     if (db) {
-      await db.put(STORE_NAME, profile, 'current_profile');
       if (targetUid) {
-        await db.put(STORE_NAME, profile, `profile_${targetUid}`);
+        await db.put(STORE_NAME, { ...profile, id: targetUid }, `profile_${targetUid}`);
+      } else {
+        await db.put(STORE_NAME, profile, 'current_profile');
       }
     }
   } catch (err) {
@@ -127,10 +156,15 @@ export async function loadProfileFromIndexedDB(uid?: string): Promise<UserProfil
     if (db) {
       if (uid) {
         const userProfile = await db.get(STORE_NAME, `profile_${uid}`);
-        if (userProfile) return userProfile;
+        if (userProfile && userProfile.id === uid) return userProfile;
+        const legacyProfile = await db.get(STORE_NAME, 'current_profile');
+        if (legacyProfile && legacyProfile.id === uid) {
+          return legacyProfile;
+        }
+        return loadCachedProfileSync(uid);
       }
       const profile = await db.get(STORE_NAME, 'current_profile');
-      if (profile && (!uid || !profile.id || profile.id === uid)) {
+      if (profile) {
         return profile;
       }
     }

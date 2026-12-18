@@ -1,4 +1,4 @@
-import { useEffect, useCallback, useState } from 'react';
+import { useEffect, useCallback, useState, useRef } from 'react';
 import {
   collection,
   getDocs,
@@ -1757,16 +1757,19 @@ export const usePantrySpoilageChecker = (
   const [expiringItems, setExpiringItems] = useState<PantryItemWithShelfLife[]>([]);
   const [lastCheckedAt, setLastCheckedAt] = useState<string | null>(null);
 
+  const profileRef = useRef(profile);
+  profileRef.current = profile;
+
   const runCheck = useCallback(async () => {
     try {
-      const results = await checkPantrySpoilage(profile, options);
+      const results = await checkPantrySpoilage(profileRef.current, options);
       setExpiringItems(results);
       setLastCheckedAt(new Date().toISOString());
       return results;
     } catch {
       return [] as PantryItemWithShelfLife[];
     }
-  }, [profile, options.force, options.leadDays, options.predictedLeadDays]);
+  }, [profile?.id, options.force, options.leadDays, options.predictedLeadDays]);
 
   useEffect(() => {
     // 1. Initial check on mount

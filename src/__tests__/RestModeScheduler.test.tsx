@@ -201,4 +201,26 @@ describe('Scheduled Rest Mode (Modo Descanso) System', () => {
     expect(previewSpy).toHaveBeenCalledTimes(1);
     window.removeEventListener('nutri:rest-mode-toggle-preview', previewSpy);
   });
+
+  it('does not loop infinitely when addNotification is passed as a fresh inline arrow callback each render', () => {
+    let renderCount = 0;
+    const setDarkMode = vi.fn();
+
+    function TestHost() {
+      renderCount += 1;
+      const [, setTick] = React.useState(0);
+      const { evaluation } = useRestModeScheduler({
+        profile: sampleProfile,
+        isDarkMode: false,
+        setIsDarkMode: setDarkMode,
+        addNotification: () => setTick((t) => t + 1),
+      });
+      return <div data-testid="rest-host-status">{evaluation.brightnessPercent}</div>;
+    }
+
+    render(<TestHost />);
+    expect(renderCount).toBeLessThanOrEqual(4);
+    expect(screen.getByTestId('rest-host-status').textContent).toBe('60');
+  });
 });
+

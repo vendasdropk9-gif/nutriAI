@@ -1,13 +1,10 @@
-import React, { useRef, useEffect, useState, useMemo, useCallback } from 'react';
-import { motion } from 'motion/react';
-import { useTranslation } from '../contexts/LanguageContext';
+import React, { useState } from 'react';
+import { motion, AnimatePresence } from 'motion/react';
 import { 
-  Utensils, CalendarDays, ShoppingBasket, User, Camera, 
-  Sparkles, GlassWater, Barcode, Brain, Trophy, Droplet, 
-  RefreshCw, ChefHat, TrendingUp, Dumbbell, Store, Crown, 
-  Map as MapIcon, Zap, Activity, Building2, Heart, BookOpen, Leaf,
-  ShieldAlert, Scale, Apple, Sprout, Image as ImageIcon,
-  ChevronLeft, ChevronRight, Flame, Package, Database
+  CalendarDays, ChefHat, Camera, Dumbbell, ImageIcon, Trophy, Grid, X, 
+  Utensils, ShoppingBasket, User, GlassWater, Barcode, Brain, RefreshCw, 
+  TrendingUp, Store, Crown, Map as MapIcon, Zap, Activity, Building2, Heart, BookOpen, Leaf,
+  ShieldAlert, Scale, Apple, Sprout, Package, Database, Sparkles
 } from 'lucide-react';
 import { playSfx, vibrate } from '../lib/sensory';
 
@@ -15,329 +12,207 @@ interface NavItem {
   id: string;
   label: string;
   icon: React.ReactNode;
-  color?: string;
-  isPremium?: boolean;
-  isSpecial?: boolean;
 }
 
 interface DraggableNavProps {
   activeTab: string;
   onTabChange: (id: any) => void;
+  onOpenMore?: () => void;
 }
 
-const BASE_NAV_ITEMS: NavItem[] = [
-  { id: 'assistant360', label: '360° Assistant', icon: <Zap className="w-4 h-4 sm:w-5 sm:h-5" />, isSpecial: true, color: 'from-indigo-500 to-purple-600' },
-  { id: 'quickdishes', label: 'Quick Dishes', icon: <Flame className="w-4 h-4 sm:w-5 sm:h-5 text-orange-500" />, isSpecial: true, color: 'from-orange-500 to-amber-500' },
-  { id: 'coach', label: 'AI Coach', icon: <Zap className="w-4 h-4 sm:w-5 sm:h-5" /> },
-  { id: 'generator', label: 'Recipes', icon: <Utensils className="w-4 h-4 sm:w-5 sm:h-5" /> },
-  { id: 'fridge', label: 'Fridge', icon: <Apple className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-500" />, color: 'from-emerald-500 to-teal-600' },
-  { id: 'pantry', label: 'Pantry', icon: <Package className="w-4 h-4 sm:w-5 sm:h-5 text-amber-500" />, color: 'from-amber-500 to-emerald-600' },
-  { id: 'garden', label: 'Garden', icon: <Sprout className="w-4 h-4 sm:w-5 sm:h-5 text-teal-500" />, color: 'from-teal-500 to-emerald-600' },
-  { id: 'herbs', label: 'Herbs', icon: <Leaf className="w-4 h-4 sm:w-5 sm:h-5" />, color: 'from-emerald-500 to-teal-600' },
-  { id: 'juice', label: 'Juices', icon: <GlassWater className="w-4 h-4 sm:w-5 sm:h-5" /> },
-  { id: 'habits', label: 'Habits', icon: <Activity className="w-4 h-4 sm:w-5 sm:h-5" /> },
-  { id: 'notes', label: 'Notes', icon: <BookOpen className="w-4 h-4 sm:w-5 sm:h-5" />, color: 'from-amber-400 to-yellow-600' },
-  { id: 'bloodpressure', label: 'Blood Pressure', icon: <Heart className="w-4 h-4 sm:w-5 sm:h-5 text-rose-500 animate-pulse" />, color: 'from-rose-500 to-red-600' },
-  { id: 'glucose', label: 'Glucose', icon: <Activity className="w-4 h-4 sm:w-5 sm:h-5 text-[#16C784]" />, color: 'from-emerald-500 to-teal-600' },
-  { id: 'barcode', label: 'Scanner', icon: <Barcode className="w-4 h-4 sm:w-5 sm:h-5" /> },
-  { id: 'allergy', label: 'Allergies', icon: <ShieldAlert className="w-4 h-4 sm:w-5 sm:h-5 text-rose-500" />, color: 'from-rose-500 to-red-600' },
-  { id: 'comparer', label: 'Compare', icon: <Scale className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-500" />, color: 'from-emerald-500 to-teal-600' },
-  { id: 'emotional', label: 'Mind', icon: <Brain className="w-4 h-4 sm:w-5 sm:h-5" /> },
-  { id: 'analyzer', label: 'Plate', icon: <Camera className="w-4 h-4 sm:w-5 sm:h-5" /> },
-  { id: 'body', label: 'Body', icon: <User className="w-4 h-4 sm:w-5 sm:h-5" />, color: 'from-blue-500 to-indigo-500' },
-  { id: 'plan', label: 'Plan', icon: <CalendarDays className="w-4 h-4 sm:w-5 sm:h-5" /> },
-  { id: 'shopping', label: 'Shopping', icon: <ShoppingBasket className="w-4 h-4 sm:w-5 sm:h-5" /> },
-  { id: 'evolution', label: 'Evolution', icon: <ImageIcon className="w-4 h-4 sm:w-5 sm:h-5" />, color: 'from-indigo-400 to-purple-600' },
-  { id: 'challenge', label: 'Challenge', icon: <Trophy className="w-4 h-4 sm:w-5 sm:h-5" />, color: 'from-orange-500 to-amber-500' },
-  { id: 'swaps', label: 'Swaps', icon: <RefreshCw className="w-4 h-4 sm:w-5 sm:h-5" /> },
-  { id: 'dining', label: 'Dining Out', icon: <ChefHat className="w-4 h-4 sm:w-5 sm:h-5" /> },
-  { id: 'smartplate', label: 'Restaurant', icon: <Utensils className="w-4 h-4 sm:w-5 sm:h-5 text-white" />, color: 'from-emerald-500 to-teal-600' },
-  { id: 'market', label: 'Markets & Groceries', icon: <Store className="w-4 h-4 sm:w-5 sm:h-5" />, color: 'bg-emerald-600' },
-  { id: 'frescor', label: 'Map', icon: <MapIcon className="w-4 h-4 sm:w-5 sm:h-5" /> },
-  { id: 'trainer', label: 'Train', icon: <Dumbbell className="w-4 h-4 sm:w-5 sm:h-5" />, color: 'bg-slate-900' },
-  { id: 'wellness', label: 'Wellness', icon: <Heart className="w-4 h-4 sm:w-5 sm:h-5" />, color: 'from-rose-400 to-rose-600' },
-  { id: 'academies', label: 'Gyms', icon: <Building2 className="w-4 h-4 sm:w-5 sm:h-5" />, color: 'bg-emerald-600' },
-  { id: 'gamification', label: 'Achievements', icon: <Trophy className="w-4 h-4 sm:w-5 sm:h-5" />, color: 'from-emerald-400 to-teal-600' },
-  { id: 'prediction', label: 'Prediction', icon: <TrendingUp className="w-4 h-4 sm:w-5 sm:h-5" /> },
-  { id: 'profile', label: 'Profile', icon: <User className="w-4 h-4 sm:w-5 sm:h-5" /> },
-  { id: 'admin', label: 'Admin DB', icon: <Database className="w-4 h-4 sm:w-5 sm:h-5 text-indigo-400" />, color: 'from-indigo-600 to-blue-600' },
-  { id: 'pricing', label: 'Premium', icon: <Crown className="w-4 h-4 sm:w-5 sm:h-5" />, isPremium: true },
-  { id: 'partner', label: 'Partner', icon: <Store className="w-4 h-4 sm:w-5 sm:h-5" /> },
+const PRIMARY_NAV_ITEMS: NavItem[] = [
+  { id: 'plan', label: 'Plano', icon: <CalendarDays className="w-4 h-4 sm:w-5 sm:h-5" /> },
+  { id: 'coach', label: 'Chef Malu IA', icon: <ChefHat className="w-4 h-4 sm:w-5 sm:h-5" /> },
+  { id: 'analyzer', label: 'Analisador de prato', icon: <Camera className="w-4 h-4 sm:w-5 sm:h-5" /> },
+  { id: 'trainer', label: 'Treino', icon: <Dumbbell className="w-4 h-4 sm:w-5 sm:h-5" /> },
+  { id: 'evolution', label: 'Evolução', icon: <ImageIcon className="w-4 h-4 sm:w-5 sm:h-5" /> },
+  { id: 'challenge', label: 'Desafios', icon: <Trophy className="w-4 h-4 sm:w-5 sm:h-5" /> },
+  { id: 'more_drawer', label: 'Mais', icon: <Grid className="w-4 h-4 sm:w-5 sm:h-5" /> },
 ];
 
-export function DraggableNav({ activeTab, onTabChange }: DraggableNavProps) {
-  const { t } = useTranslation();
-  const containerRef = useRef<HTMLDivElement>(null);
-  const idleTimerRef = useRef<any>(null);
-  const [canScrollLeft, setCanScrollLeft] = useState(false);
-  const [canScrollRight, setCanScrollRight] = useState(false);
-  const [isHovered, setIsHovered] = useState(false);
+const ALL_MODULES_LIST = [
+  { id: 'assistant360', label: 'Assistente 360°', icon: <Zap className="w-5 h-5 text-indigo-400" />, desc: 'Visão holística da saúde' },
+  { id: 'quickdishes', label: 'Pratos Rápidos', icon: <Sparkles className="w-5 h-5 text-amber-400" />, desc: 'Sugestões express' },
+  { id: 'coach', label: 'Chef Malu IA', icon: <ChefHat className="w-5 h-5 text-emerald-400" />, desc: 'Orientação personalizada' },
+  { id: 'generator', label: 'Receitas Inteligentes', icon: <Utensils className="w-5 h-5 text-teal-400" />, desc: 'Criação culinária' },
+  { id: 'plan', label: 'Plano Alimentar', icon: <CalendarDays className="w-5 h-5 text-blue-400" />, desc: 'Organização de cardápios' },
+  { id: 'analyzer', label: 'Analisador de prato', icon: <Camera className="w-5 h-5 text-purple-400" />, desc: 'Cálculo por foto' },
+  { id: 'trainer', label: 'Treino', icon: <Dumbbell className="w-5 h-5 text-slate-200" />, desc: 'Exercícios guiados' },
+  { id: 'evolution', label: 'Evolução', icon: <ImageIcon className="w-5 h-5 text-indigo-400" />, desc: 'Fotos e medidas' },
+  { id: 'challenge', label: 'Desafios', icon: <Trophy className="w-5 h-5 text-amber-500" />, desc: 'Hábitos saudáveis' },
+  { id: 'shopping', label: 'Lista de Compras', icon: <ShoppingBasket className="w-5 h-5 text-emerald-500" />, desc: 'Sincronizada' },
+  { id: 'market', label: 'Mercados & Ofertas', icon: <Store className="w-5 h-5 text-teal-500" />, desc: 'Sacolões e preços' },
+  { id: 'fridge', label: 'Geladeira', icon: <Apple className="w-5 h-5 text-emerald-500" />, desc: 'Gestão de ingredientes' },
+  { id: 'pantry', label: 'Despensa', icon: <Package className="w-5 h-5 text-amber-500" />, desc: 'Controle de estoque' },
+  { id: 'garden', label: 'Horta Caseira', icon: <Sprout className="w-5 h-5 text-emerald-400" />, desc: 'Cultivo natural' },
+  { id: 'herbs', label: 'Fitoterapia & Ervas', icon: <Leaf className="w-5 h-5 text-emerald-600" />, desc: 'Guia medicinal' },
+  { id: 'juice', label: 'Sucos & Detox', icon: <GlassWater className="w-5 h-5 text-sky-400" />, desc: 'Bebidas nutritivas' },
+  { id: 'habits', label: 'Rastreador de Hábitos', icon: <Activity className="w-5 h-5 text-blue-500" />, desc: 'Sono, água e rotina' },
+  { id: 'bloodpressure', label: 'Pressão Arterial', icon: <Heart className="w-5 h-5 text-rose-500" />, desc: 'Cardíaco residencial' },
+  { id: 'glucose', label: 'Glicemia Capilar', icon: <Activity className="w-5 h-5 text-emerald-500" />, desc: 'Controle glicêmico' },
+  { id: 'barcode', label: 'Scanner de Código', icon: <Barcode className="w-5 h-5 text-slate-300" />, desc: 'Cadastro rápido' },
+  { id: 'allergy', label: 'Alergias & Restrições', icon: <ShieldAlert className="w-5 h-5 text-rose-400" />, desc: 'Segurança alimentar' },
+  { id: 'comparer', label: 'Comparador', icon: <Scale className="w-5 h-5 text-teal-400" />, desc: 'Lado a lado' },
+  { id: 'emotional', label: 'Mente & Fome', icon: <Brain className="w-5 h-5 text-indigo-300" />, desc: 'Autocontrole' },
+  { id: 'swaps', label: 'Substituições', icon: <RefreshCw className="w-5 h-5 text-amber-400" />, desc: 'Trocas inteligentes' },
+  { id: 'dining', label: 'Restaurantes', icon: <ChefHat className="w-5 h-5 text-purple-400" />, desc: 'Comer fora' },
+  { id: 'smartplate', label: 'Mesa & Parcerias', icon: <Utensils className="w-5 h-5 text-emerald-400" />, desc: 'Parceiros' },
+  { id: 'frescor', label: 'Mapa de Sacolões', icon: <MapIcon className="w-5 h-5 text-blue-400" />, desc: 'Feiras na região' },
+  { id: 'wellness', label: 'Bem-Estar', icon: <Heart className="w-5 h-5 text-rose-400" />, desc: 'Modo relaxamento' },
+  { id: 'academies', label: 'Academias', icon: <Building2 className="w-5 h-5 text-slate-400" />, desc: 'Studio e parceiros' },
+  { id: 'gamification', label: 'Conquistas', icon: <Trophy className="w-5 h-5 text-amber-500" />, desc: 'XP e status' },
+  { id: 'prediction', label: 'Previsão', icon: <TrendingUp className="w-5 h-5 text-blue-400" />, desc: 'Projeção metabólica' },
+  { id: 'notes', label: 'Notas', icon: <BookOpen className="w-5 h-5 text-amber-300" />, desc: 'Diário pessoal' },
+  { id: 'pricing', label: 'Assinatura Premium', icon: <Crown className="w-5 h-5 text-amber-400" />, desc: 'Sem anúncios' },
+  { id: 'profile', label: 'Perfil & Metas', icon: <User className="w-5 h-5 text-slate-300" />, desc: 'Configurações' }
+];
 
-  const getLabel = (item: NavItem): string => {
-    // Translate by item.id or fallback to item.label
-    const res = t(item.id, item.label);
-    if (res && res !== item.id) return res;
-    return t(item.label, item.label) || item.label;
-  };
+export function DraggableNav({ activeTab, onTabChange, onOpenMore }: DraggableNavProps) {
+  const [showMoreModal, setShowMoreModal] = useState(false);
 
-  // Adaptive Navigation Items based on time of day
-  const NAV_ITEMS = useMemo(() => {
-    const hour = new Date().getHours();
-    let sortedList = [...BASE_NAV_ITEMS];
-    
-    // Morning (05:00 - 09:59)
-    if (hour >= 5 && hour < 10) {
-      const priorities = ['assistant360', 'coach', 'habits', 'plan', 'gamification'];
-      sortedList.sort((a, b) => {
-        const aIndex = priorities.indexOf(a.id);
-        const bIndex = priorities.indexOf(b.id);
-        if (aIndex > -1 && bIndex > -1) return aIndex - bIndex;
-        if (aIndex > -1) return -1;
-        if (bIndex > -1) return 1;
-        return 0;
-      });
-    } 
-    // Lunch/Dinner (11:00 - 14:59 and 18:00 - 21:59)
-    else if ((hour >= 11 && hour <= 14) || (hour >= 18 && hour <= 21)) {
-      const priorities = ['assistant360', 'smartplate', 'analyzer', 'dining', 'swaps', 'quickdishes'];
-      sortedList.sort((a, b) => {
-        const aIndex = priorities.indexOf(a.id);
-        const bIndex = priorities.indexOf(b.id);
-        if (aIndex > -1 && bIndex > -1) return aIndex - bIndex;
-        if (aIndex > -1) return -1;
-        if (bIndex > -1) return 1;
-        return 0;
-      });
-    }
-    // Night (22:00 - 04:59)
-    else if (hour > 21 || hour < 5) {
-      const priorities = ['assistant360', 'emotional', 'body', 'prediction', 'journey'];
-      sortedList.sort((a, b) => {
-        const aIndex = priorities.indexOf(a.id);
-        const bIndex = priorities.indexOf(b.id);
-        if (aIndex > -1 && bIndex > -1) return aIndex - bIndex;
-        if (aIndex > -1) return -1;
-        if (bIndex > -1) return 1;
-        return 0;
-      });
-    }
-    
-    return sortedList;
-  }, []);
-
-  // Update scroll arrow indicators
-  const updateScrollIndicators = useCallback(() => {
-    const container = containerRef.current;
-    if (container) {
-      const { scrollLeft, scrollWidth, clientWidth } = container;
-      setCanScrollLeft(scrollLeft > 8);
-      setCanScrollRight(scrollLeft < scrollWidth - clientWidth - 8);
-    }
-  }, []);
-
-  // Smoothly center the active tab in the visible container
-  const scrollToActive = useCallback((smooth = true) => {
-    const container = containerRef.current;
-    if (!container) return;
-
-    const activeElement = container.querySelector<HTMLElement>(`[data-id="${activeTab}"]`);
-    if (!activeElement) return;
-
-    const containerRect = container.getBoundingClientRect();
-    const elementRect = activeElement.getBoundingClientRect();
-
-    // Calculate exact difference between active element center and container center
-    const elementCenter = elementRect.left + elementRect.width / 2;
-    const containerCenter = containerRect.left + containerRect.width / 2;
-    const scrollDifference = elementCenter - containerCenter;
-
-    if (Math.abs(scrollDifference) > 2) {
-      container.scrollBy({
-        left: scrollDifference,
-        behavior: smooth ? 'smooth' : 'auto'
-      });
-    }
-  }, [activeTab]);
-
-  // Center active tab on tab change and on resize
-  useEffect(() => {
-    scrollToActive(false);
-    const timer1 = setTimeout(() => {
-      scrollToActive(true);
-      updateScrollIndicators();
-    }, 60);
-    const timer2 = setTimeout(() => {
-      scrollToActive(true);
-      updateScrollIndicators();
-    }, 220);
-
-    return () => {
-      clearTimeout(timer1);
-      clearTimeout(timer2);
-    };
-  }, [activeTab, scrollToActive, updateScrollIndicators]);
-
-  // Handle resize & scroll events
-  useEffect(() => {
-    const container = containerRef.current;
-    if (!container) return;
-
-    const handleScroll = () => {
-      updateScrollIndicators();
-
-      // If user scrolls manually, reset idle timer to smoothly re-center on active tab after 3.5s
-      if (idleTimerRef.current) clearTimeout(idleTimerRef.current);
-      if (!isHovered) {
-        idleTimerRef.current = setTimeout(() => {
-          scrollToActive(true);
-        }, 3500);
+  const handleMoreClick = () => {
+    playSfx('tap');
+    vibrate(15);
+    if (typeof onOpenMore === 'function') {
+      try {
+        onOpenMore();
+      } catch (e) {
+        // fallback
       }
-    };
-
-    const handleResize = () => {
-      scrollToActive(false);
-      updateScrollIndicators();
-    };
-
-    container.addEventListener('scroll', handleScroll, { passive: true });
-    window.addEventListener('resize', handleResize);
-    updateScrollIndicators();
-
-    return () => {
-      container.removeEventListener('scroll', handleScroll);
-      window.removeEventListener('resize', handleResize);
-      if (idleTimerRef.current) clearTimeout(idleTimerRef.current);
-    };
-  }, [updateScrollIndicators, scrollToActive, isHovered]);
-
-  // Arrow navigation
-  const handleScrollByArrow = (direction: 'left' | 'right') => {
-    const container = containerRef.current;
-    if (!container) return;
-
-    if (idleTimerRef.current) clearTimeout(idleTimerRef.current);
-    const scrollDistance = 260;
-    container.scrollBy({
-      left: direction === 'left' ? -scrollDistance : scrollDistance,
-      behavior: 'smooth'
-    });
-
-    // After scrolling, re-center after 4 seconds of idle
-    idleTimerRef.current = setTimeout(() => {
-      scrollToActive(true);
-    }, 4000);
+    }
+    setShowMoreModal(true);
   };
 
   return (
-    <nav
-      id="main-draggable-nav"
-      aria-label="Barra de Navegação dos Módulos"
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => {
-        setIsHovered(false);
-        // On mouse leave, smoothly return to centered active tab
-        if (idleTimerRef.current) clearTimeout(idleTimerRef.current);
-        idleTimerRef.current = setTimeout(() => {
-          scrollToActive(true);
-        }, 1200);
-      }}
-      className="w-full relative h-14 md:h-16 flex items-center justify-center bg-white/90 dark:bg-[#0E1520]/95 backdrop-blur-xl border-b border-slate-200/70 dark:border-[#1E293B] shadow-[0_2px_10px_rgba(0,0,0,0.03)] dark:shadow-[0_4px_20px_rgba(0,0,0,0.3)] shrink-0 transition-all duration-300 overflow-hidden select-none"
-    >
-      {/* Left Smooth Fade Gradient Mask */}
-      <div 
-        className={`pointer-events-none absolute left-0 top-0 bottom-0 w-12 md:w-20 bg-gradient-to-r from-white via-white/80 to-transparent dark:from-[#0E1520] dark:via-[#0E1520]/80 dark:to-transparent z-10 transition-opacity duration-300 ${
-          canScrollLeft ? 'opacity-100' : 'opacity-0'
-        }`} 
-      />
-
-      {/* Left Navigation Chevron Button */}
-      <button
-        type="button"
-        onClick={() => handleScrollByArrow('left')}
-        className={`absolute left-2.5 z-20 w-8 h-8 rounded-full bg-white/95 dark:bg-[#162130]/95 backdrop-blur-md shadow-md border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-center text-slate-700 dark:text-slate-200 hover:text-emerald-600 dark:hover:text-emerald-400 hover:scale-105 active:scale-95 transition-all duration-200 cursor-pointer ${
-          canScrollLeft ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
-        }`}
-        aria-label="Rolar para a esquerda"
+    <>
+      <nav
+        id="main-draggable-nav"
+        aria-label="Barra de Navegação Principal"
+        className="w-full relative h-14 md:h-16 flex items-center justify-center bg-white/90 dark:bg-[#0E1520]/95 backdrop-blur-xl border-b border-slate-200/70 dark:border-[#1E293B] shadow-sm shrink-0 transition-all duration-300 overflow-hidden select-none"
       >
-        <ChevronLeft className="w-4 h-4" />
-      </button>
+        <div
+          className="relative flex items-center justify-center gap-2 sm:gap-3 h-full px-4 overflow-x-auto overflow-y-hidden scrollbar-none no-scrollbar w-full max-w-5xl mx-auto"
+        >
+          {PRIMARY_NAV_ITEMS.map((item) => {
+            const isMore = item.id === 'more_drawer';
+            const isActive = !isMore && activeTab === item.id;
 
-      {/* Main Horizontal Scrollable Container (No visible scrollbars) */}
-      <div
-        ref={containerRef}
-        className="relative flex items-center gap-2 sm:gap-2.5 h-full overflow-x-auto overflow-y-hidden scrollbar-none no-scrollbar hide-scrollbar w-full scroll-smooth"
-        style={{
-          scrollbarWidth: 'none',
-          msOverflowStyle: 'none',
-          paddingLeft: 'max(2rem, calc(50% - 90px))',
-          paddingRight: 'max(2rem, calc(50% - 90px))',
-        }}
-      >
-        {NAV_ITEMS.map((item) => {
-          const isActive = activeTab === item.id;
-          const isPremiumItem = item.isPremium;
+            return (
+              <motion.button
+                key={item.id}
+                data-id={item.id}
+                id={`nav-item-${item.id}`}
+                onClick={() => {
+                  if (isMore) {
+                    handleMoreClick();
+                  } else {
+                    onTabChange(item.id);
+                    playSfx('tap');
+                    vibrate(12);
+                  }
+                }}
+                whileHover={{ scale: 1.04 }}
+                whileTap={{ scale: 0.95 }}
+                className={`
+                  group flex items-center justify-center gap-2 px-3.5 sm:px-5 py-2 rounded-full text-xs sm:text-sm font-semibold transition-all duration-300 whitespace-nowrap shrink-0 cursor-pointer select-none text-center
+                  ${isActive
+                    ? 'bg-gradient-to-r from-emerald-500 via-teal-500 to-emerald-600 text-white font-bold shadow-md ring-1 ring-emerald-300/40 scale-[1.02]'
+                    : isMore
+                      ? 'bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 font-bold'
+                      : 'bg-slate-100/80 dark:bg-slate-900/60 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/80 dark:hover:bg-[#1E293B] border border-slate-200/60 dark:border-slate-800/80'
+                  }
+                `}
+              >
+                <span className={`inline-flex items-center justify-center transition-all duration-300 group-hover:scale-110 ${
+                  isActive || isMore ? 'text-current scale-110' : 'text-slate-500 dark:text-slate-400 group-hover:text-emerald-600 dark:group-hover:text-emerald-400'
+                }`}>
+                  {item.icon}
+                </span>
+                <span className="tracking-wide">{item.label}</span>
+              </motion.button>
+            );
+          })}
+        </div>
+      </nav>
 
-          return (
-            <motion.button
-              key={item.id}
-              data-id={item.id}
-              id={`nav-item-${item.id}`}
-              onClick={() => {
-                if (isActive) {
-                  // If already active, smoothly re-center
-                  scrollToActive(true);
-                  playSfx('pop');
-                } else {
-                  onTabChange(item.id);
-                  playSfx('tap');
-                  vibrate(12);
-                }
-              }}
-              whileHover={{ scale: 1.04 }}
-              whileTap={{ scale: 0.95 }}
-              className={`
-                group flex items-center justify-center gap-2 px-4 sm:px-5 py-2 sm:py-2.5 rounded-full text-sm sm:text-base font-semibold transition-all duration-300 whitespace-nowrap shrink-0 cursor-pointer select-none text-center
-                ${isActive
-                  ? isPremiumItem
-                    ? 'bg-gradient-to-r from-emerald-500 via-teal-500 to-emerald-600 text-white font-bold shadow-[0_4px_18px_rgba(16,185,129,0.38)] ring-1 ring-[#D8B14A]/90 border border-[#D8B14A]/80 scale-[1.02]'
-                    : 'bg-gradient-to-r from-emerald-500 via-teal-500 to-emerald-600 dark:from-emerald-500 dark:via-teal-500 dark:to-emerald-600 text-white font-bold shadow-[0_4px_18px_rgba(16,185,129,0.38)] ring-1 ring-emerald-300/40 dark:ring-emerald-400/40 scale-[1.02]'
-                  : 'bg-slate-100/80 dark:bg-slate-900/60 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/80 dark:hover:bg-[#1E293B] border border-slate-200/60 dark:border-slate-800/80'
-                }
-              `}
+      {/* Internal Self-Contained More Modules Modal */}
+      <AnimatePresence>
+        {showMoreModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-md animate-fade-in">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 20 }}
+              className="w-full max-w-4xl max-h-[85vh] rounded-3xl bg-slate-900 text-white border border-slate-800 shadow-2xl flex flex-col overflow-hidden"
             >
-              <span className={`inline-flex items-center justify-center transition-all duration-300 group-hover:scale-115 group-hover:-translate-y-0.5 group-active:scale-95 ${
-                isActive ? 'text-white scale-110 drop-shadow-xs' : 'text-slate-500 dark:text-slate-400 group-hover:text-emerald-600 dark:group-hover:text-emerald-400'
-              }`}>
-                {item.icon}
-              </span>
-              <span className="tracking-wide">{getLabel(item)}</span>
+              {/* Header */}
+              <div className="p-6 border-b border-slate-800 flex items-center justify-between bg-slate-950/60">
+                <div className="flex items-center gap-3">
+                  <div className="p-2.5 rounded-2xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+                    <Grid className="w-6 h-6" />
+                  </div>
+                  <div>
+                    <h3 className="text-xl font-serif font-bold text-white">Todos os Módulos NutriAI</h3>
+                    <p className="text-xs text-slate-400">Acesse qualquer ferramenta, rastreador ou assistente especializado</p>
+                  </div>
+                </div>
 
-              {isPremiumItem && (
-                <span className="w-1.5 h-1.5 rounded-full bg-[#D8B14A] shadow-[0_0_8px_#D8B14A] animate-pulse shrink-0" />
-              )}
-            </motion.button>
-          );
-        })}
-      </div>
+                <button
+                  type="button"
+                  onClick={() => { playSfx('tap'); vibrate(10); setShowMoreModal(false); }}
+                  className="p-2.5 rounded-2xl bg-white/10 hover:bg-white/15 text-white/80 hover:text-white transition-all cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
 
-      {/* Right Navigation Chevron Button */}
-      <button
-        type="button"
-        onClick={() => handleScrollByArrow('right')}
-        className={`absolute right-2.5 z-20 w-8 h-8 rounded-full bg-white/95 dark:bg-[#162130]/95 backdrop-blur-md shadow-md border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-center text-slate-700 dark:text-slate-200 hover:text-emerald-600 dark:hover:text-emerald-400 hover:scale-105 active:scale-95 transition-all duration-200 cursor-pointer ${
-          canScrollRight ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
-        }`}
-        aria-label="Rolar para a direita"
-      >
-        <ChevronRight className="w-4 h-4" />
-      </button>
+              {/* Grid */}
+              <div className="p-6 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5">
+                {ALL_MODULES_LIST.map(mod => {
+                  const isActive = activeTab === mod.id;
+                  return (
+                    <button
+                      key={mod.id}
+                      type="button"
+                      onClick={() => {
+                        playSfx('tap');
+                        vibrate(12);
+                        onTabChange(mod.id);
+                        setShowMoreModal(false);
+                      }}
+                      className={`p-4 rounded-2xl border text-left flex items-start gap-3.5 transition-all cursor-pointer ${
+                        isActive 
+                          ? 'bg-emerald-500/20 border-emerald-500 ring-2 ring-emerald-500/30 shadow-lg' 
+                          : 'bg-slate-800/60 hover:bg-slate-800 border-slate-700/80 hover:border-slate-600'
+                      }`}
+                    >
+                      <div className="p-2.5 rounded-xl bg-slate-900 shadow-inner shrink-0 mt-0.5">
+                        {mod.icon}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <h4 className="font-bold text-sm text-slate-100 truncate flex items-center gap-2">
+                          <span>{mod.label}</span>
+                          {isActive && (
+                            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+                          )}
+                        </h4>
+                        <p className="text-[11px] text-slate-400 leading-snug mt-0.5 line-clamp-2">
+                          {mod.desc}
+                        </p>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
 
-      {/* Right Smooth Fade Gradient Mask */}
-      <div 
-        className={`pointer-events-none absolute right-0 top-0 bottom-0 w-12 md:w-20 bg-gradient-to-l from-white via-white/80 to-transparent dark:from-[#0E1520] dark:via-[#0E1520]/80 dark:to-transparent z-10 transition-opacity duration-300 ${
-          canScrollRight ? 'opacity-100' : 'opacity-0'
-        }`} 
-      />
-    </nav>
+              {/* Footer */}
+              <div className="p-4 border-t border-slate-800 bg-slate-950/60 text-center text-xs text-slate-500">
+                NutriAI • Plataforma Completa de Saúde e Nutrição Personalizada
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+    </>
   );
 }

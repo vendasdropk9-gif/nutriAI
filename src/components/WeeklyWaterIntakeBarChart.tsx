@@ -7,9 +7,9 @@ import { motion, AnimatePresence } from 'motion/react';
 import { 
   Droplets, Target, CheckCircle2, TrendingUp, Sparkles, 
   Volume2, Plus, Bell, Calendar, Award, Info, ChevronRight,
-  Clock, Settings
+  Clock, Settings, Undo2
 } from 'lucide-react';
-import { UserProfile, HydrationLog, WaterPushScheduleConfig } from '../types';
+import { UserProfile, WaterPushScheduleConfig } from '../types';
 import { playSfx, vibrate } from '../lib/sensory';
 import { speak } from '../lib/speech';
 import { MALU_VOICE_ID } from '../lib/maluVoice';
@@ -19,6 +19,14 @@ import {
   cancelWaterReminderSnooze, 
   resolveWaterPushConfig 
 } from '../lib/waterPushScheduler';
+import {
+  appendHydrationLogToProfile,
+  canAppendWaterClick,
+  getLocalDateKey,
+  getTodayHydrationLogs,
+  getUnifiedWaterGoalMl,
+  removeLastTodayHydrationLogFromProfile,
+} from '../lib/hydrationUtils';
 
 interface WeeklyWaterIntakeBarChartProps {
   profile?: UserProfile | null;
@@ -49,20 +57,18 @@ export function WeeklyWaterIntakeBarChart({
   const [isMaluSpeaking, setIsMaluSpeaking] = useState(false);
   const [isRemindersModalOpen, setIsRemindersModalOpen] = useState(false);
 
-  // Daily target water (ml)
+  // Daily target water (ml) from single unified goals source
   const dailyGoal = useMemo(() => {
-    if (profile?.waterGoal && profile.waterGoal > 0) {
-      return profile.waterGoal;
-    }
-    const weight = profile?.weight || 70;
-    return Math.round(weight * 35);
-  }, [profile?.waterGoal, profile?.weight]);
+    return getUnifiedWaterGoalMl(profile);
+  }, [profile]);
 
-  // Generate 7-day weekly dataset
+  const todayHydrationCount = getTodayHydrationLogs(profile).length;
+
+  // Generate 7-day weekly dataset (real logs only, 0 when unlogged)
   const weeklyData = useMemo<DayWaterData[]>(() => {
     const logs = profile?.hydrationLogs || [];
     const today = new Date();
-    const todayKey = today.toISOString().split('T')[0];
+    const todayKey = getLocalDateKey(today);
 
     // Build map of last 7 days
     const dayMap = new Map<string, { amount: number; count: number }>();
@@ -71,26 +77,24 @@ export function WeeklyWaterIntakeBarChart({
     for (let i = 6; i >= 0; i--) {
       const d = new Date(today);
       d.setDate(today.getDate() - i);
-      const key = d.toISOString().split('T')[0];
+      const key = getLocalDateKey(d);
       dateKeys.push(key);
       dayMap.set(key, { amount: 0, count: 0 });
     }
 
     // Accumulate actual logs
     logs.forEach(log => {
-      const dateKey = (log.date || '').split('T')[0];
+      const dateKey = getLocalDateKey(log.date);
       if (dayMap.has(dateKey)) {
         const curr = dayMap.get(dateKey)!;
         dayMap.set(dateKey, {
-          amount: curr.amount + (log.amount || 0),
+          amount: curr.amount + (Number(log.amount) || 0),
           count: curr.count + 1
         });
       }
     });
 
-    const hasAnyRealLogs = Array.from(dayMap.values()).some(v => v.count > 0);
-
-    return dateKeys.map((dateKey, index) => {
+    return dateKeys.map((dateKey) => {
       const dObj = new Date(dateKey + 'T12:00:00');
       const isToday = dateKey === todayKey;
       const dayShort = dObj.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '');
@@ -100,20 +104,9 @@ export function WeeklyWaterIntakeBarChart({
       const dayLabel = `${dayFormatted} (${dayNum.toString().padStart(2, '0')}/${monthNum.toString().padStart(2, '0')})`;
 
       const entry = dayMap.get(dateKey)!;
-
-      // Realistic baseline if user is new and hasn't logged historical days
-      let amount = entry.amount;
-      if (!hasAnyRealLogs && !isToday) {
-        const variation = [0.92, 1.05, 0.88, 1.12, 0.95, 1.02][index % 6];
-        amount = Math.round(dailyGoal * variation);
-      } else if (entry.count === 0 && !isToday) {
-        // If some days were logged, keep consistent simulation for missing past days
-        const variation = 0.9 + ((index * 7) % 25) / 100;
-        amount = Math.round(dailyGoal * variation);
-      }
-
-      const percentage = Math.round((amount / dailyGoal) * 100);
-      const isGoalReached = amount >= dailyGoal;
+      const amount = Math.round(entry.amount);
+      const percentage = dailyGoal > 0 ? Math.min(100, Math.round((amount / dailyGoal) * 100)) : 0;
+      const isGoalReached = amount >= dailyGoal && amount > 0;
 
       return {
         dateKey,
@@ -129,12 +122,13 @@ export function WeeklyWaterIntakeBarChart({
     });
   }, [profile?.hydrationLogs, dailyGoal]);
 
-  // Weekly stats
+  // Weekly stats (honest zeros when there are no logs yet)
   const weeklyStats = useMemo(() => {
+    const loggedDays = weeklyData.filter(d => d.amount > 0);
     const totalAmount = weeklyData.reduce((acc, curr) => acc + curr.amount, 0);
-    const avgAmount = Math.round(totalAmount / weeklyData.length);
+    const avgAmount = loggedDays.length > 0 ? Math.round(totalAmount / loggedDays.length) : 0;
     const daysReached = weeklyData.filter(d => d.isGoalReached).length;
-    const avgPercentage = Math.round((avgAmount / dailyGoal) * 100);
+    const avgPercentage = dailyGoal > 0 ? Math.round((avgAmount / dailyGoal) * 100) : 0;
     const todayData = weeklyData.find(d => d.isToday) || weeklyData[weeklyData.length - 1];
 
     return {
@@ -142,6 +136,7 @@ export function WeeklyWaterIntakeBarChart({
       avgAmount,
       daysReached,
       avgPercentage,
+      hasLogs: totalAmount > 0,
       todayAmount: todayData?.amount || 0,
       todayPercent: todayData?.percentage || 0,
       todayReached: todayData?.isGoalReached || false
@@ -154,32 +149,38 @@ export function WeeklyWaterIntakeBarChart({
     return weeklyData.find(d => d.dateKey === selectedDayKey) || null;
   }, [weeklyData, selectedDayKey]);
 
-  // Fast quick add water helper
+  // Fast quick add water helper with double-click guard
   const handleQuickAddWater = (addedAmount: number) => {
-    if (!onUpdateProfile) return;
+    if (!onUpdateProfile || !canAppendWaterClick()) return;
     playSfx('crystal');
     vibrate([20, 30]);
 
-    const newLog: HydrationLog = {
-      id: crypto.randomUUID ? crypto.randomUUID() : `water-${Date.now()}`,
-      date: new Date().toISOString(),
-      amount: addedAmount,
-      source: 'Filtrada'
-    };
-
-    onUpdateProfile(prev => {
-      if (!prev) return null;
-      return {
-        ...prev,
-        hydrationLogs: [...(prev.hydrationLogs || []), newLog]
-      };
-    });
+    onUpdateProfile(prev => appendHydrationLogToProfile(prev, addedAmount, 'Filtrada'));
 
     if (addNotification) {
       addNotification({
         title: '💧 Água Registrada!',
         message: `+${addedAmount}ml adicionados ao seu consumo de hoje.`,
         type: 'success'
+      });
+    }
+  };
+
+  const handleUndoLastWater = () => {
+    if (!onUpdateProfile || todayHydrationCount === 0) return;
+    playSfx('tap');
+    vibrate(15);
+    let removedAmount = 0;
+    onUpdateProfile(prev => {
+      const { nextProfile, removedLog } = removeLastTodayHydrationLogFromProfile(prev);
+      removedAmount = removedLog?.amount || 0;
+      return nextProfile;
+    });
+    if (addNotification && removedAmount > 0) {
+      addNotification({
+        title: 'Registro desfeito',
+        message: `Último registro de ${removedAmount}ml foi removido.`,
+        type: 'info'
       });
     }
   };
@@ -477,6 +478,12 @@ export function WeeklyWaterIntakeBarChart({
 
       {/* Main Recharts Bar Chart Area */}
       <div className="relative z-10 w-full bg-slate-950/60 rounded-3xl p-4 sm:p-6 border border-slate-800 shadow-inner">
+        {!weeklyStats.hasLogs && (
+          <div className="mb-4 px-4 py-2.5 rounded-2xl bg-slate-900/90 border border-slate-700/70 text-xs text-slate-300 flex items-center justify-between gap-2">
+            <span>Sem registros de hidratação ainda nos últimos 7 dias.</span>
+            <span className="text-sky-400 font-bold">Meta diária: {dailyGoal} ml</span>
+          </div>
+        )}
         <div className="flex items-center justify-between mb-4 flex-wrap gap-2 text-xs">
           <div className="flex items-center gap-4">
             <span className="flex items-center gap-1.5 font-bold text-emerald-400">
@@ -684,6 +691,18 @@ export function WeeklyWaterIntakeBarChart({
             <Plus className="w-3.5 h-3.5" />
             <span>+500 ml</span>
           </button>
+
+          {todayHydrationCount > 0 && (
+            <button
+              type="button"
+              onClick={handleUndoLastWater}
+              className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs flex items-center gap-1.5 border border-slate-700 active:scale-95 transition-all cursor-pointer"
+              title="Desfazer último registro de água de hoje"
+            >
+              <Undo2 className="w-3.5 h-3.5" />
+              <span>Desfazer último</span>
+            </button>
+          )}
         </div>
       </div>
 

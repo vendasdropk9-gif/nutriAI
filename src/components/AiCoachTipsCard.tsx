@@ -6,6 +6,7 @@ import { chatWithAssistant } from '../lib/gemini';
 import { speak, stopSpeech } from '../lib/speech';
 import { playSfx, vibrate } from '../lib/sensory';
 import avatarGlobalStore from '../lib/avatarGlobalState';
+import { resolveUnifiedDailyGoals } from '../lib/nutritionGoals';
 
 interface AiCoachTipsCardProps {
   profile: UserProfile | null;
@@ -176,13 +177,13 @@ export const AiCoachTipsCard: React.FC<AiCoachTipsCardProps> = ({
   // 2. Gather & analyze intake calorie volume
   const intakeData = useMemo(() => {
     let consumedCalories = 0;
-    const targetCalories = profile?.masterPlan?.dailyCalories || 2000;
+    const targetCalories = resolveUnifiedDailyGoals(profile).kcal;
 
     // Check intake logs from profile or localstorage
     if (profile?.intakeLogs && Array.isArray(profile.intakeLogs)) {
       const todayIso = new Date().toISOString().split('T')[0];
       const todayLogs = profile.intakeLogs.filter(log => log.date && log.date.startsWith(todayIso));
-      consumedCalories = todayLogs.reduce((acc, curr) => acc + (curr.actual?.calories || 0), 0);
+      consumedCalories = todayLogs.reduce((acc, curr) => acc + (curr.actual?.calories || curr.planned?.calories || 0), 0);
     }
 
     if (consumedCalories === 0) {
@@ -198,20 +199,19 @@ export const AiCoachTipsCard: React.FC<AiCoachTipsCardProps> = ({
       } catch (e) {}
     }
 
-    // Fallback estimation if no daily log recorded yet today (e.g. ~65% of goal)
-    if (consumedCalories === 0) {
-      consumedCalories = Math.round(targetCalories * 0.65);
-    }
-
+    const hasLogs = consumedCalories > 0;
     const deficitOrSurplus = consumedCalories - targetCalories;
-    const ratio = consumedCalories / targetCalories;
+    const ratio = targetCalories > 0 ? consumedCalories / targetCalories : 0;
 
     let status: 'severe_deficit' | 'moderate_deficit' | 'balanced' | 'surplus' = 'balanced';
-    if (ratio < 0.70) status = 'severe_deficit';
-    else if (ratio < 0.90) status = 'moderate_deficit';
-    else if (ratio > 1.15) status = 'surplus';
+    if (hasLogs) {
+      if (ratio < 0.70) status = 'severe_deficit';
+      else if (ratio < 0.90) status = 'moderate_deficit';
+      else if (ratio > 1.15) status = 'surplus';
+    }
 
     return {
+      hasLogs,
       consumed: consumedCalories,
       target: targetCalories,
       deficitOrSurplus,
@@ -753,7 +753,11 @@ Contexto do usuário:
               />
             </div>
             <p className="text-[11px] text-slate-400 truncate mt-1">
-              {intakeData.deficitOrSurplus < 0 ? `Déficit de ${Math.abs(intakeData.deficitOrSurplus)} kcal` : `Superávit de ${intakeData.deficitOrSurplus} kcal`}
+              {!intakeData.hasLogs
+                ? 'Sem refeições registradas hoje ainda'
+                : intakeData.deficitOrSurplus < 0
+                ? `Déficit de ${Math.abs(intakeData.deficitOrSurplus)} kcal`
+                : `Superávit de ${intakeData.deficitOrSurplus} kcal`}
             </p>
           </div>
         </div>

@@ -21,6 +21,7 @@ import { supabase } from '../lib/supabase';
 import { useLanguage } from '../contexts/LanguageContext';
 import avatarGlobalStore from '../lib/avatarGlobalState';
 import { detectMaluEmotionFromText } from '../lib/audioLipSync';
+import { resolveUnifiedDailyGoals } from '../lib/nutritionGoals';
 
 export interface LiveAssistantProps {
   profile: UserProfile | null;
@@ -377,7 +378,7 @@ function classifyLocalIntent(query: string, profile?: UserProfile | null): {
   if (
     q.includes('água') || q.includes('agua') || q.includes('beber água') || q.includes('hidratação') || q.includes('hidratacao') || q.includes('hábito') || q.includes('habitos')
   ) {
-    const waterGoal = profile?.waterGoal || 2000;
+    const waterGoal = resolveUnifiedDailyGoals(profile).waterMl;
     return {
       text: `Sua meta diária é de ${waterGoal} ml de água. Vou abrir seus hábitos para você registrar.`,
       action: "NAVIGATE",
@@ -965,9 +966,9 @@ export function LiveAssistant({
           restrictions: [],
           allergies: [],
           equipment: [],
-          waterGoal: 2000,
+          waterGoal: resolveUnifiedDailyGoals(null).waterMl,
           targetWeight: 68,
-          points: 100,
+          points: 0,
           badges: []
         };
 

@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { MealPlan, UserProfile, Recipe } from '../types';
+import { resolveUnifiedDailyGoals } from '../lib/nutritionGoals';
 import {
   analyzeDayMealPlan,
   createDemonstrationMealPlan,
@@ -80,8 +81,8 @@ export function MealPlanCalorieSwapAnalyzer({
 
   const [selectedDay, setSelectedDay] = useState<string>(availableDays[0] || 'Segunda-feira');
 
-  // Calorie limit configuration (defaults to profile macroTargets, masterPlan or 2000 kcal)
-  const defaultTargetLimit = profile?.macroTargets?.calories || profile?.masterPlan?.dailyCalories || 2000;
+  // Calorie limit configuration from single unified goals source
+  const defaultTargetLimit = resolveUnifiedDailyGoals(profile).kcal;
   const [calorieLimit, setCalorieLimit] = useState<number>(defaultTargetLimit);
   const [isCustomLimitOpen, setIsCustomLimitOpen] = useState(false);
 

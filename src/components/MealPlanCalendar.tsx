@@ -18,6 +18,8 @@ import { MealRemindersControlPanel } from './MealRemindersControlPanel';
 import { WeeklyMealGeneratorModal } from './WeeklyMealGeneratorModal';
 import { generateMealSuggestions } from '../lib/gemini';
 import { resolveMealRemindersConfig, resolveMealRemindersGlobalEnabled } from '../lib/pushScheduler';
+import { resolveUnifiedDailyGoals } from '../lib/nutritionGoals';
+import { adjustDayPlanToGoals, calculateDayMealTotals } from '../lib/weeklyMealPlanner';
 import { motion, AnimatePresence } from 'motion/react';
 
 
@@ -87,6 +89,9 @@ export function MealPlanView({
   const [isSmartPlannerOpen, setIsSmartPlannerOpen] = useState(false);
   const [isAiMacroBalanceOpen, setIsAiMacroBalanceOpen] = useState(false);
   const [isWeeklyGeneratorOpen, setIsWeeklyGeneratorOpen] = useState(false);
+  const [planGenError, setPlanGenError] = useState<string | null>(null);
+  const [adjustedFeedbackToast, setAdjustedFeedbackToast] = useState<string | null>(null);
+  const hasAutoAdjustedRef = useRef(false);
   const [isRemindersPanelExpanded, setIsRemindersPanelExpanded] = useState(true);
   const remindersPanelRef = useRef<HTMLDivElement | null>(null);
   const [mealReminderSummary, setMealReminderSummary] = useState(() => ({
@@ -914,61 +919,18 @@ export function MealPlanView({
       };
     }
 
-    if (profile?.masterPlan?.dailyCalories) {
-      return {
-        calories: profile.masterPlan.dailyCalories,
-        protein: profile.masterPlan.macros?.protein || 0,
-        carbs: profile.masterPlan.macros?.carbs || 0,
-        fat: profile.masterPlan.macros?.fat || 0,
-        fiber: 30,
-        sugar: 50,
-      };
-    }
-
-    // Fallback calculation based on profile (Mifflin-St Jeor)
-    const weight = profile?.weight || 70;
-    const height = profile?.height || 170;
-    const age = profile?.age || 30;
-    const isMale = profile?.gender?.toLowerCase() === 'masculino';
-    
-    const s = isMale ? 5 : -161;
-    const bmr = 10 * weight + 6.25 * height - 5 * age + s;
-    
-    let multiplier = 1.3;
-    if (profile?.activityLevel?.toLowerCase().includes('alto') || profile?.activityLevel?.toLowerCase().includes('pesado') || profile?.activityLevel?.toLowerCase().includes('muito')) {
-      multiplier = 1.6;
-    } else if (profile?.activityLevel?.toLowerCase().includes('moderado') || profile?.activityLevel?.toLowerCase().includes('médio')) {
-      multiplier = 1.4;
-    } else if (profile?.activityLevel?.toLowerCase().includes('baixo') || profile?.activityLevel?.toLowerCase().includes('leve')) {
-      multiplier = 1.2;
-    }
-
-    let calories = Math.round(bmr * multiplier);
-    const goalText = (profile?.goals || '').toLowerCase();
-    
-    if (goalText.includes('perda') || goalText.includes('emagrecer') || goalText.includes('perder') || goalText.includes('seca')) {
-      calories -= 400;
-    } else if (goalText.includes('ganho') || goalText.includes('hipertrofia') || goalText.includes('massa') || goalText.includes('bulking')) {
-      calories += 300;
-    }
-
-    calories = Math.max(1200, calories);
-
-    let protein = Math.round(weight * 1.5);
-    if (goalText.includes('ganho') || goalText.includes('hipertrofia')) {
-      protein = Math.round(weight * 2.0);
-    }
-    protein = Math.max(50, Math.min(220, protein));
-
-    const fat = Math.round((calories * 0.25) / 9);
-    const carbs = Math.round((calories - (protein * 4) - (fat * 9)) / 4);
+    const goals = resolveUnifiedDailyGoals(profile);
+    const calories = Math.round(goals.kcal);
+    const protein = Math.round(goals.proteinG);
+    const fat = Math.round(goals.fatG);
+    const carbs = Math.round(goals.carbsG);
 
     return {
       calories,
       protein,
       carbs,
       fat,
-      fiber: 30,
+      fiber: goals.fiberG || 25,
       sugar: 50
     };
   };
@@ -1127,44 +1089,80 @@ export function MealPlanView({
     setTimeout(() => setLoggingMeal(null), 2000);
   };
 
+  useEffect(() => {
+    hasAutoAdjustedRef.current = true;
+  }, []);
+
+  const handleAdjustCurrentDayToGoals = () => {
+    playSfx('crystal');
+    vibrate(25);
+    const currentMeals = dayPlan || {};
+    const adjusted = adjustDayPlanToGoals(currentMeals, profile);
+    (['breakfast', 'lunch', 'snack', 'dinner'] as const).forEach((slot) => {
+      const meal = adjusted[slot];
+      if (meal) {
+        onUpdatePlan(selectedDay, slot, meal.id, meal);
+      }
+    });
+    const goals = resolveUnifiedDailyGoals(profile);
+    setAdjustedFeedbackToast(`Plano de ${selectedDay} ajustado com sucesso para a meta de ~${goals.kcal} kcal e ${goals.proteinG}g de proteína!`);
+    setTimeout(() => setAdjustedFeedbackToast(null), 4500);
+  };
+
   const handleApplyGeneratedWeeklyPlan = async (newPlan: MealPlan) => {
-    if (onApplyWeeklyPlan) {
-      onApplyWeeklyPlan(newPlan);
-    } else {
-      Object.entries(newPlan).forEach(([day, dayObj]) => {
-        if (!dayObj?.meals) return;
-        (['breakfast', 'lunch', 'dinner', 'snack'] as const).forEach((slot) => {
-          const rec = dayObj.meals[slot];
-          if (rec) {
-            onUpdatePlan(day, slot, rec.id, rec);
-          }
-        });
+    const balancedPlan: MealPlan = {};
+    Object.entries(newPlan).forEach(([day, dayObj]) => {
+      if (!dayObj?.meals) return;
+      const balancedDay = adjustDayPlanToGoals(dayObj.meals, profile);
+      balancedPlan[day] = {
+        date: day,
+        meals: balancedDay as any,
+      };
+      (['breakfast', 'lunch', 'dinner', 'snack'] as const).forEach((slot) => {
+        const rec = balancedDay[slot];
+        if (rec) {
+          onUpdatePlan(day, slot, rec.id, rec);
+        }
       });
+    });
+
+    if (onApplyWeeklyPlan) {
+      onApplyWeeklyPlan(balancedPlan);
     }
-    await syncMealPlanToFirestore(newPlan);
+    await syncMealPlanToFirestore(balancedPlan);
     setPlanViewMode('week');
   };
 
   const handleGenerateDay = async () => {
     setIsGenerating(true);
+    setPlanGenError(null);
     if (onGeneratingChange) onGeneratingChange(true);
     try {
       const suggestions = await generateMealSuggestions(profile, selectedDay);
       if (suggestions && suggestions.length > 0) {
-        const mealTypes = ['breakfast', 'lunch', 'snack', 'dinner'];
+        const mealTypes = ['breakfast', 'lunch', 'snack', 'dinner'] as const;
+        const rawMap: Record<string, any> = {};
         suggestions.forEach((recipe, idx) => {
           if (idx < mealTypes.length) {
             const mealType = mealTypes[idx];
             const recipeId = crypto.randomUUID();
-            onUpdatePlan(selectedDay, mealType, recipeId, { ...recipe, id: recipeId } as any);
+            rawMap[mealType] = { ...recipe, id: recipeId };
           }
         });
+        const balanced = adjustDayPlanToGoals(rawMap, profile);
+        mealTypes.forEach((slot) => {
+          const rec = balanced[slot];
+          if (rec) {
+            onUpdatePlan(selectedDay, slot, rec.id, rec);
+          }
+        });
+        playSfx('success');
       } else {
-        alert("Não foi possível gerar sugestões suficientes. Tente novamente.");
+        setPlanGenError("Não foi possível gerar sugestões suficientes no momento. Tente novamente.");
       }
     } catch (err) {
       console.warn(err);
-      alert("Erro ao gerar plano.");
+      setPlanGenError("Não foi possível gerar o plano para hoje. Verifique a conexão e tente novamente.");
     } finally {
       setIsGenerating(false);
       if (onGeneratingChange) onGeneratingChange(false);
@@ -1442,6 +1440,152 @@ export function MealPlanView({
             </div>
           )}
 
+
+          {/* TOP GOAL ALIGNMENT CARD (Meta Única Diária) */}
+          {(() => {
+            const kcalRatio = recommendedNutrition.calories > 0 ? plannedNutrition.calories / recommendedNutrition.calories : 0;
+            const isKcalWithin5Percent = Math.abs(kcalRatio - 1) <= 0.05;
+            const isProteinMet = plannedNutrition.protein >= Math.round(recommendedNutrition.protein * 0.95);
+            const isPlanWithinTarget = isKcalWithin5Percent && isProteinMet;
+
+            return (
+              <div className="bg-gradient-to-br from-emerald-500/10 via-teal-500/5 to-slate-900/5 dark:from-emerald-950/40 dark:via-slate-900/60 dark:to-slate-900/80 rounded-[32px] clay-card p-6 md:p-8 border-2 border-emerald-500/30 shadow-xl space-y-5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
+                      <span className="text-[11px] font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                        Meta Única do Perfil • {t(selectedDay)}
+                      </span>
+                    </div>
+                    <h3 className="font-serif text-2xl md:text-3xl font-black text-slate-800 dark:text-white">
+                      Alinhamento com sua Meta Diária
+                    </h3>
+                    <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+                      Objetivo: <strong className="text-slate-700 dark:text-slate-200">{profile?.goals || 'Equilíbrio e Saúde'}</strong> • Nível: <strong className="text-slate-700 dark:text-slate-200">{profile?.activityLevel || 'Moderado'}</strong>
+                    </p>
+                  </div>
+
+                  {/* Status badge & Adjust button */}
+                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                    <div className={`px-4 py-2.5 rounded-2xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 border ${
+                      isPlanWithinTarget
+                        ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
+                        : 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30 animate-pulse'
+                    }`}>
+                      {isPlanWithinTarget ? (
+                        <>
+                          <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                          <span>Dentro da meta (±5%)</span>
+                        </>
+                      ) : (
+                        <>
+                          <AlertCircle className="w-4 h-4 text-amber-500" />
+                          <span>Ajuste recomendado</span>
+                        </>
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={handleAdjustCurrentDayToGoals}
+                      className="px-5 py-3 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black text-xs sm:text-sm uppercase tracking-wider shadow-lg shadow-emerald-500/20 active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer border border-emerald-400/30 shrink-0"
+                      title="Ajustar todas as porções e macronutrientes do dia para bater exatamente a meta do perfil"
+                    >
+                      <Sparkles className="w-4 h-4 text-amber-300" />
+                      <span>Ajustar para minha meta</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Metric Summary Bars */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+                  {/* Calories block */}
+                  <div className="p-4 rounded-2xl bg-white/70 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/60 shadow-xs space-y-2">
+                    <div className="flex justify-between items-baseline">
+                      <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                        Calorias Totais do Dia
+                      </span>
+                      <span className="text-xs font-mono font-bold text-slate-500 dark:text-slate-400">
+                        Meta: <strong className="text-slate-800 dark:text-white font-serif text-sm">{recommendedNutrition.calories} kcal</strong>
+                      </span>
+                    </div>
+                    <div className="flex items-baseline justify-between">
+                      <span className="text-2xl font-serif font-black text-emerald-600 dark:text-emerald-400">
+                        {plannedNutrition.calories} <span className="text-sm font-sans font-bold text-slate-500 dark:text-slate-400">kcal planejadas</span>
+                      </span>
+                      <span className={`text-xs font-bold ${isKcalWithin5Percent ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}`}>
+                        {plannedNutrition.calories > 0
+                          ? `${Math.round((plannedNutrition.calories / recommendedNutrition.calories) * 100)}% da meta`
+                          : '0%'}
+                      </span>
+                    </div>
+                    <div className="w-full bg-slate-200/80 dark:bg-slate-700/60 h-2 rounded-full overflow-hidden">
+                      <div
+                        className={`h-full transition-all duration-500 ${isKcalWithin5Percent ? 'bg-emerald-500' : 'bg-amber-500'}`}
+                        style={{ width: `${Math.min(100, Math.round((plannedNutrition.calories / (recommendedNutrition.calories || 1)) * 100))}%` }}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Protein block */}
+                  <div className="p-4 rounded-2xl bg-white/70 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/60 shadow-xs space-y-2">
+                    <div className="flex justify-between items-baseline">
+                      <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                        Proteínas do Dia
+                      </span>
+                      <span className="text-xs font-mono font-bold text-slate-500 dark:text-slate-400">
+                        Meta: <strong className="text-slate-800 dark:text-white font-serif text-sm">{recommendedNutrition.protein}g</strong>
+                      </span>
+                    </div>
+                    <div className="flex items-baseline justify-between">
+                      <span className="text-2xl font-serif font-black text-blue-600 dark:text-blue-400">
+                        {plannedNutrition.protein}g <span className="text-sm font-sans font-bold text-slate-500 dark:text-slate-400">planejadas</span>
+                      </span>
+                      <span className={`text-xs font-bold ${isProteinMet ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}`}>
+                        {plannedNutrition.protein >= recommendedNutrition.protein
+                          ? '✓ Meta atingida'
+                          : `Faltam ${Math.max(0, recommendedNutrition.protein - plannedNutrition.protein)}g`}
+                      </span>
+                    </div>
+                    <div className="w-full bg-slate-200/80 dark:bg-slate-700/60 h-2 rounded-full overflow-hidden">
+                      <div
+                        className={`h-full transition-all duration-500 ${isProteinMet ? 'bg-blue-500' : 'bg-amber-500'}`}
+                        style={{ width: `${Math.min(100, Math.round((plannedNutrition.protein / (recommendedNutrition.protein || 1)) * 100))}%` }}
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Feedback Toast Banner */}
+                {adjustedFeedbackToast && (
+                  <div className="p-3 bg-emerald-500/20 border border-emerald-500/40 rounded-xl text-emerald-800 dark:text-emerald-300 text-xs font-bold flex items-center gap-2 animate-in fade-in">
+                    <Sparkles className="w-4 h-4 text-emerald-500 shrink-0" />
+                    <span>{adjustedFeedbackToast}</span>
+                  </div>
+                )}
+
+                {/* Generation Error Banner with retry */}
+                {planGenError && (
+                  <div className="p-4 bg-rose-500/10 border border-rose-500/30 rounded-2xl text-rose-800 dark:text-rose-300 text-xs sm:text-sm font-semibold flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-in fade-in">
+                    <div className="flex items-center gap-2.5">
+                      <AlertCircle className="w-5 h-5 text-rose-500 shrink-0" />
+                      <span>{planGenError}</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleGenerateDay}
+                      disabled={isGenerating}
+                      className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 shrink-0 transition-all cursor-pointer"
+                    >
+                      <RefreshCw className={`w-3.5 h-3.5 ${isGenerating ? 'animate-spin' : ''}`} />
+                      <span>Tentar novamente</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
 
           {/* NOVO: Acompanhamento de Calorias e Nutrientes */}
           <div className="bg-white/40 dark:bg-slate-800/40 backdrop-blur-xl rounded-[32px] clay-card p-6 md:p-8 border border-white/60 dark:border-slate-700/50 shadow-xl space-y-6">

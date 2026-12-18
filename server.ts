@@ -66,6 +66,19 @@ import { DEFAULT_MEDICINAL_HERBS } from "./src/data/medicinalHerbsData";
 import { upload, handleLibraryUpload, getLibraryStats, searchScientificLibrary } from "./src/lib/libraryController";
 import { lookupRuntimeTranslation } from "./src/i18n/runtimeDictionary";
 import { generateNutritionalTip } from "./src/lib/nutritionalTips.server";
+import {
+  isStripeConfigured,
+  verifyFirebaseIdToken,
+  resolveSafeAppOrigin,
+  createCardCheckoutSession,
+  createPixPayment,
+  verifyCheckoutStatus,
+  createBillingPortalSession,
+  processStripeWebhook,
+  GatewayAuthError,
+  GatewayConfigError,
+  GatewayValidationError,
+} from "./src/lib/stripePaymentGateway";
 
 try {
   setLogLevel('silent');
@@ -469,6 +482,15 @@ async function startServer() {
   const app = express();
   const PORT = 3000;
 
+  // Enable proxy awareness (Cloud Run / HTTPS reverse proxies) and safe security headers
+  app.disable("x-powered-by");
+  app.set("trust proxy", 1);
+  app.use((_req, res, next) => {
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+    next();
+  });
+
   // Configure explicit MIME type headers for all static assets (JS, CSS, JSON, PWA, Audio, Fonts)
   const staticAssetOptions: express.ServeStaticOptions = {
     maxAge: '1d',
@@ -496,6 +518,23 @@ async function startServer() {
   const publicDir = path.join(process.cwd(), "public");
   app.use(express.static(publicDir, staticAssetOptions));
 
+  // Stripe Webhook MUST receive the raw unparsed request body before express.json()
+  app.post("/api/checkout/webhook", express.raw({ type: "application/json" }), (req, res) => {
+    try {
+      const signatureHeader = req.headers["stripe-signature"];
+      const signature = Array.isArray(signatureHeader) ? signatureHeader[0] : signatureHeader;
+      const result = processStripeWebhook({
+        rawBody: req.body,
+        signature,
+      });
+      return res.json(result);
+    } catch (err: any) {
+      const status = err?.statusCode || 400;
+      console.error("Stripe webhook verification failed:", err?.message || err);
+      return res.status(status).json({ error: err?.message || "Webhook inválido." });
+    }
+  });
+
   // Add JSON parsing middleware (increase limit for image base64 uploads)
   app.use(express.json({ limit: '50mb' }));
   app.use(express.urlencoded({ limit: '50mb', extended: true }));
@@ -503,6 +542,28 @@ async function startServer() {
   // API Health route
   app.get("/api/health", (req, res) => {
     res.json({ status: "ok" });
+  });
+
+  // Safe production environment readiness diagnostics (boolean flags only, never exposes secrets)
+  app.get("/api/system/readiness", (_req, res) => {
+    const supabaseUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || "").trim();
+    const supabaseKey = (process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || "").trim();
+    const elevenKey = (process.env.ELEVENLABS_API_KEY || process.env.VITE_ELEVENLABS_API_KEY || "").trim();
+
+    res.json({
+      status: "ok",
+      geminiConfigured: Boolean((process.env.GEMINI_API_KEY || "").trim()),
+      stripeConfigured: isStripeConfigured(),
+      stripeWebhookConfigured: Boolean((process.env.STRIPE_WEBHOOK_SECRET || "").trim()),
+      supabaseConfigured: Boolean(
+        supabaseUrl &&
+        !supabaseUrl.includes("placeholder") &&
+        supabaseKey &&
+        (supabaseKey.startsWith("eyJ") || supabaseKey.startsWith("sb_"))
+      ),
+      elevenLabsConfigured: Boolean(elevenKey),
+      appUrlConfigured: Boolean((process.env.APP_URL || "").trim()),
+    });
   });
 
   // Video Generation Routes (Google Veo / Gemini Omni Flash)
@@ -1642,117 +1703,162 @@ ${JSON.stringify(chunkTexts)}`;
   });
 
   // ==========================================
-  // CHECKOUT & ASSINATURAS (PIX & CARTÃO)
+  // CHECKOUT & ASSINATURAS REAIS (STRIPE: CARTÃO & PIX)
   // ==========================================
 
-  // 1. Gerar Cobrança PIX
+  const handleGatewayError = (res: express.Response, err: any, fallbackMessage: string) => {
+    if (err instanceof GatewayAuthError || err instanceof GatewayValidationError) {
+      return res.status(err.statusCode).json({ error: err.message });
+    }
+    if (err instanceof GatewayConfigError) {
+      return res.status(err.statusCode).json({ error: err.message, code: err.code });
+    }
+    console.error(fallbackMessage, err?.message || err);
+    return res.status(500).json({ error: err?.message || fallbackMessage });
+  };
+
+  // 0. Public gateway readiness metadata (never exposes secret keys)
+  app.get("/api/checkout/config", (_req, res) => {
+    res.json({
+      configured: isStripeConfigured(),
+      provider: "stripe",
+      supportedMethods: ["card", "pix"],
+      currency: "brl",
+    });
+  });
+
+  // 1. Gerar Cobrança PIX Real via Stripe PaymentIntent
   app.post("/api/checkout/pix", async (req, res) => {
     try {
-      const { planId, billingCycle, amount, customerName, customerEmail } = req.body;
-      const txid = "NUTRI" + Math.random().toString(36).substring(2, 10).toUpperCase();
-      const numAmount = Number(amount) || 34.90;
-      const formattedAmount = numAmount.toFixed(2);
-      
-      // Montagem do Payload PIX Padrão Banco Central (EMVCo)
-      const pixKey = "financeiro@nutriai.app";
-      const merchantName = "NUTRIAI SAUDE";
-      const merchantCity = "SAO PAULO";
-      
-      // Payload BR Code
-      const pixPayload = `00020126580014br.gov.bcb.pix0136${pixKey}520400005303986540${formattedAmount.length.toString().padStart(2, '0')}${formattedAmount}5802BR59${merchantName.length.toString().padStart(2, '0')}${merchantName}60${merchantCity.length.toString().padStart(2, '0')}${merchantCity}62170513${txid}630489A1`;
-      const qrCodeUrl = `https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(pixPayload)}`;
-
-      // Salva a transação pendente no Firestore
-      try {
-        const orderRef = doc(db, 'subscriptions', txid);
-        await setDoc(orderRef, {
-          txid,
-          planId: planId || 'premium',
-          billingCycle: billingCycle || 'annual',
-          amount: numAmount,
-          customerName: customerName || 'Cliente NutriAI',
-          customerEmail: customerEmail || 'cliente@nutriai.app',
-          status: 'pending',
-          paymentMethod: 'pix',
-          createdAt: new Date().toISOString(),
-          expiresAt: new Date(Date.now() + 15 * 60 * 1000).toISOString()
-        });
-      } catch (dbErr) {
-        console.warn("Aviso ao registrar subscription no Firestore:", dbErr);
-      }
-
-      res.json({
-        success: true,
-        txid,
-        amount: numAmount,
-        pixCode: pixPayload,
-        qrCodeUrl,
-        expiresInSeconds: 900
+      const caller = await verifyFirebaseIdToken(req.headers.authorization);
+      const { planId, billingCycle } = req.body || {};
+      const pixResult = await createPixPayment({
+        caller,
+        planId,
+        billingCycle,
       });
+      return res.json(pixResult);
     } catch (err: any) {
-      console.error("Erro ao gerar PIX:", err);
-      res.status(500).json({ error: "Falha ao gerar cobrança PIX." });
+      return handleGatewayError(res, err, "Falha ao gerar cobrança PIX no Stripe.");
     }
   });
 
-  // 2. Processar Pagamento por Cartão de Crédito
-  app.post("/api/checkout/card", async (req, res) => {
+  // 2. Criar Sessão de Assinatura Recorrente por Cartão (Stripe Checkout Session)
+  app.post(["/api/checkout/card", "/api/checkout/session"], async (req, res) => {
     try {
-      const { planId, billingCycle, amount, cardNumber, cardHolder, installments, customerEmail } = req.body;
-
-      if (!cardNumber || !cardHolder) {
-        return res.status(400).json({ error: "Dados do cartão incompletos." });
-      }
-
-      const subscriptionId = "SUB_" + Math.random().toString(36).substring(2, 10).toUpperCase();
-
-      // Salva a assinatura ativa no Firestore
-      try {
-        const subRef = doc(db, 'subscriptions', subscriptionId);
-        await setDoc(subRef, {
-          subscriptionId,
-          planId: planId || 'premium',
-          billingCycle: billingCycle || 'annual',
-          amount: Number(amount) || 297,
-          cardLastFour: String(cardNumber).slice(-4),
-          cardHolder: cardHolder.toUpperCase(),
-          installments: installments || '1',
-          customerEmail: customerEmail || 'cliente@nutriai.app',
-          status: 'active',
-          paymentMethod: 'credit_card',
-          activatedAt: new Date().toISOString(),
-          nextBillingAt: new Date(Date.now() + (billingCycle === 'annual' ? 365 : 30) * 24 * 60 * 60 * 1000).toISOString()
-        });
-      } catch (dbErr) {
-        console.warn("Aviso ao registrar assinatura com cartão no Firestore:", dbErr);
-      }
-
-      res.json({
-        success: true,
-        subscriptionId,
-        status: 'active',
-        message: 'Assinatura ativada com sucesso!'
+      const caller = await verifyFirebaseIdToken(req.headers.authorization);
+      const { planId, billingCycle } = req.body || {};
+      const appOrigin = resolveSafeAppOrigin(
+        typeof req.headers.origin === "string" ? req.headers.origin : undefined,
+        typeof req.headers.host === "string" ? req.headers.host : undefined,
+        typeof req.headers["x-forwarded-proto"] === "string" ? req.headers["x-forwarded-proto"] : req.protocol
+      );
+      const sessionResult = await createCardCheckoutSession({
+        caller,
+        planId,
+        billingCycle,
+        appOrigin,
       });
+      return res.json(sessionResult);
     } catch (err: any) {
-      console.error("Erro ao processar cartão:", err);
-      res.status(500).json({ error: "Falha na transação do cartão." });
+      return handleGatewayError(res, err, "Falha ao iniciar checkout seguro no Stripe.");
     }
   });
 
-  // 3. Checar status da assinatura/pagamento
+  // 3. Consultar e validar status real da transação diretamente no Stripe
   app.get("/api/checkout/status/:txid", async (req, res) => {
     try {
-      const { txid } = req.params;
-      const subRef = doc(db, 'subscriptions', txid);
-      const snap = await getDoc(subRef);
-
-      if (snap.exists()) {
-        res.json({ success: true, ...snap.data() });
-      } else {
-        res.json({ success: true, status: 'active', txid });
-      }
+      const caller = await verifyFirebaseIdToken(req.headers.authorization);
+      const statusResult = await verifyCheckoutStatus({
+        txid: req.params.txid,
+        caller,
+      });
+      return res.json({ success: true, ...statusResult });
     } catch (err: any) {
-      res.status(500).json({ error: "Falha ao consultar status da transação." });
+      return handleGatewayError(res, err, "Falha ao consultar status da transação no Stripe.");
+    }
+  });
+
+  // 4. Portal de Gerenciamento / Cancelamento de Assinatura (Stripe Billing Portal)
+  app.post("/api/checkout/portal", async (req, res) => {
+    try {
+      const caller = await verifyFirebaseIdToken(req.headers.authorization);
+      const appOrigin = resolveSafeAppOrigin(
+        typeof req.headers.origin === "string" ? req.headers.origin : undefined,
+        typeof req.headers.host === "string" ? req.headers.host : undefined,
+        typeof req.headers["x-forwarded-proto"] === "string" ? req.headers["x-forwarded-proto"] : req.protocol
+      );
+      const portalResult = await createBillingPortalSession({
+        caller,
+        appOrigin,
+      });
+      return res.json(portalResult);
+    } catch (err: any) {
+      return handleGatewayError(res, err, "Falha ao abrir portal de assinatura Stripe.");
+    }
+  });
+
+  // ==========================================
+  // APPLE HEALTH WEBHOOK / iOS AUTOMATION SYNC
+  // ==========================================
+  const appleHealthSleepInbox = new Map<string, any[]>();
+
+  app.post("/api/health-sync/apple-health", async (req, res) => {
+    try {
+      const caller = await verifyFirebaseIdToken(req.headers.authorization);
+      const body = req.body || {};
+      const incomingSamples = Array.isArray(body.logs)
+        ? body.logs
+        : Array.isArray(body.data?.metrics)
+          ? body.data.metrics
+          : Array.isArray(body)
+            ? body
+            : [body];
+
+      const sanitized = incomingSamples
+        .filter((item: any) => item && typeof item === "object")
+        .slice(0, 90)
+        .map((item: any, idx: number) => ({
+          id: String(item.id || `apple-sync-${Date.now()}-${idx}`).slice(0, 128),
+          date: String(item.date || item.endDate || new Date().toISOString()),
+          durationHours: Number(item.durationHours ?? item.asleep ?? item.hours ?? 7.5),
+          quality: item.quality || "Bom",
+          bedtime: typeof item.bedtime === "string" ? item.bedtime : undefined,
+          wakeTime: typeof item.wakeTime === "string" ? item.wakeTime : undefined,
+          deepSleepMinutes: typeof item.deepSleepMinutes === "number" ? item.deepSleepMinutes : undefined,
+          remSleepMinutes: typeof item.remSleepMinutes === "number" ? item.remSleepMinutes : undefined,
+          source: "apple_health",
+          notes: "Sincronizado via Apple Health (iOS Automação)",
+        }));
+
+      const prev = appleHealthSleepInbox.get(caller.uid) || [];
+      const mergedMap = new Map<string, any>();
+      for (const entry of [...prev, ...sanitized]) {
+        mergedMap.set(entry.id, entry);
+      }
+      appleHealthSleepInbox.set(caller.uid, Array.from(mergedMap.values()).slice(0, 120));
+
+      return res.json({
+        success: true,
+        receivedCount: sanitized.length,
+        totalStored: appleHealthSleepInbox.get(caller.uid)?.length || 0,
+      });
+    } catch (err: any) {
+      return handleGatewayError(res, err, "Falha ao receber dados do Apple Health.");
+    }
+  });
+
+  app.get("/api/health-sync/apple-health", async (req, res) => {
+    try {
+      const caller = await verifyFirebaseIdToken(req.headers.authorization);
+      const logs = appleHealthSleepInbox.get(caller.uid) || [];
+      return res.json({
+        success: true,
+        logs,
+        syncedAt: new Date().toISOString(),
+      });
+    } catch (err: any) {
+      return handleGatewayError(res, err, "Falha ao consultar sincronização Apple Health.");
     }
   });
 

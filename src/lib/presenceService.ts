@@ -46,7 +46,6 @@ export const INITIAL_DEMO_BUYERS: UserPresence[] = [
     userId: 'buyer-julia-l-4403',
     userName: 'Julia L.',
     userEmail: 'julia.lima@email.com',
-    photoURL: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
     status: 'inactive',
     isOnline: false,
     currentView: 'Plano Alimentar Semanal',

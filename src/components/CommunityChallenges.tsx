@@ -29,11 +29,11 @@ const INITIAL_CHALLENGES: ChallengeItem[] = [
     description: 'Bata a meta de 2.000ml de água todos os dias durante 7 dias seguidos.',
     category: 'hydration',
     durationDays: 7,
-    currentDay: 4,
+    currentDay: 1,
     xpReward: 350,
-    participantsCount: 1420,
-    joined: true,
-    completedDays: [true, true, true, true, false, false, false],
+    participantsCount: 0,
+    joined: false,
+    completedDays: [false, false, false, false, false, false, false],
     badgeName: 'Mestre da Hidratação',
     badgeIcon: '💧'
   },
@@ -43,11 +43,11 @@ const INITIAL_CHALLENGES: ChallengeItem[] = [
     description: 'Monte almoços e jantares coloridos combinando hortaliças de pelo menos 5 cores.',
     category: 'nutrition',
     durationDays: 5,
-    currentDay: 2,
+    currentDay: 1,
     xpReward: 250,
-    participantsCount: 980,
-    joined: true,
-    completedDays: [true, true, false, false, false],
+    participantsCount: 0,
+    joined: false,
+    completedDays: [false, false, false, false, false],
     badgeName: 'Prato Arco-Íris',
     badgeIcon: '🥗'
   },
@@ -59,7 +59,7 @@ const INITIAL_CHALLENGES: ChallengeItem[] = [
     durationDays: 7,
     currentDay: 1,
     xpReward: 500,
-    participantsCount: 2150,
+    participantsCount: 0,
     joined: false,
     completedDays: [false, false, false, false, false, false, false],
     badgeName: 'Comida de Verdade',
@@ -71,28 +71,22 @@ const INITIAL_CHALLENGES: ChallengeItem[] = [
     description: 'Ative sua circulação e acelere o metabolismo com 30 min de caminhada contínua.',
     category: 'fitness',
     durationDays: 10,
-    currentDay: 3,
+    currentDay: 1,
     xpReward: 400,
-    participantsCount: 1840,
-    joined: true,
-    completedDays: [true, true, true, false, false, false, false, false, false, false],
+    participantsCount: 0,
+    joined: false,
+    completedDays: [false, false, false, false, false, false, false, false, false, false],
     badgeName: 'Passadas de Ouro',
     badgeIcon: '🏃'
   }
 ];
 
-const LEADERBOARD_RANKING = [
-  { rank: 1, name: 'Juliana Silva', xp: 4850, level: 'Mestre da Nutrição Nível 8', avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=150&h=150' },
-  { rank: 2, name: 'Rodrigo Mendes', xp: 4200, level: 'Nutricionista Mestre Nível 7', avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&q=80&w=150&h=150' },
-  { rank: 3, name: 'Camila Alencar', xp: 3950, level: 'Atleta Fitness Nível 6', avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&q=80&w=150&h=150' },
-  { rank: 4, name: 'Você (NutriAI Member)', xp: 3400, level: 'Explorador Saudável Nível 5', isUser: true, avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&q=80&w=150&h=150' },
-  { rank: 5, name: 'Fernanda Costa', xp: 3100, level: 'Explorador Saudável Nível 5', avatar: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&q=80&w=150&h=150' }
-];
+const LEADERBOARD_RANKING: Array<{ rank: number; name: string; xp: number; level: string; avatar: string; isUser?: boolean }> = [];
 
 export function CommunityChallenges() {
   const { t } = useTranslation();
   const [challenges, setChallenges] = useLocalStorage<ChallengeItem[]>('nutri-community-challenges', INITIAL_CHALLENGES);
-  const [userXp, setUserXp] = useLocalStorage<number>('nutri-user-xp', 3400);
+  const [userXp, setUserXp] = useLocalStorage<number>('nutri-user-xp', 0);
 
   const toggleJoin = (id: string) => {
     playSfx('tap');
@@ -268,53 +262,62 @@ export function CommunityChallenges() {
           <span>Ranking de Membros da Comunidade</span>
         </h3>
 
-        <div className="space-y-2">
-          {LEADERBOARD_RANKING.map(member => (
-            <div
-              key={member.rank}
-              className={`p-3 rounded-2xl border flex items-center justify-between gap-3 ${
-                member.isUser
-                  ? 'bg-amber-100/70 dark:bg-amber-950/40 border-amber-400 font-bold shadow-sm'
-                  : 'bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800'
-              }`}
-            >
-              <div className="flex items-center gap-3">
-                <span className={`w-7 h-7 rounded-full font-black text-xs flex items-center justify-center ${
-                  member.rank === 1 ? 'bg-yellow-400 text-slate-900' :
-                  member.rank === 2 ? 'bg-slate-300 text-slate-900' :
-                  member.rank === 3 ? 'bg-amber-700 text-white' :
-                  'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
-                }`}>
-                  {member.rank}
-                </span>
+        {LEADERBOARD_RANKING.length === 0 ? (
+          <div className="p-6 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-center space-y-2">
+            <Medal className="w-8 h-8 text-slate-300 dark:text-slate-600 mx-auto" />
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Sem registros ainda no ranking desta temporada. Conclua seus hábitos para inaugurar a pontuação!
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {LEADERBOARD_RANKING.map(member => (
+              <div
+                key={member.rank}
+                className={`p-3 rounded-2xl border flex items-center justify-between gap-3 ${
+                  member.isUser
+                    ? 'bg-amber-100/70 dark:bg-amber-950/40 border-amber-400 font-bold shadow-sm'
+                    : 'bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800'
+                }`}
+              >
+                <div className="flex items-center gap-3">
+                  <span className={`w-7 h-7 rounded-full font-black text-xs flex items-center justify-center ${
+                    member.rank === 1 ? 'bg-yellow-400 text-slate-900' :
+                    member.rank === 2 ? 'bg-slate-300 text-slate-900' :
+                    member.rank === 3 ? 'bg-amber-700 text-white' :
+                    'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
+                  }`}>
+                    {member.rank}
+                  </span>
 
-                <img
-                  src={member.avatar}
-                  alt={member.name}
-                  className="w-10 h-10 rounded-full object-cover border border-slate-300 dark:border-slate-700"
-                />
+                  <img
+                    src={member.avatar}
+                    alt={member.name}
+                    className="w-10 h-10 rounded-full object-cover border border-slate-300 dark:border-slate-700"
+                  />
 
-                <div>
-                  <h4 className="text-xs font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
-                    <span>{t(member.name)}</span>
-                    {member.isUser && (
-                      <span className="px-2 py-0.5 rounded-full bg-amber-500 text-white text-[9px] font-bold">
-                        {t('you_label', 'Você')}
-                      </span>
-                    )}
-                  </h4>
-                  <span className="text-[10px] text-slate-400">{t(member.level)}</span>
+                  <div>
+                    <h4 className="text-xs font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
+                      <span>{t(member.name)}</span>
+                      {member.isUser && (
+                        <span className="px-2 py-0.5 rounded-full bg-amber-500 text-white text-[9px] font-bold">
+                          {t('you_label', 'Você')}
+                        </span>
+                      )}
+                    </h4>
+                    <span className="text-[10px] text-slate-400">{t(member.level)}</span>
+                  </div>
+                </div>
+
+                <div className="text-right">
+                  <span className="text-xs font-extrabold text-amber-600 dark:text-amber-400 block">
+                    {member.xp} XP
+                  </span>
                 </div>
               </div>
-
-              <div className="text-right">
-                <span className="text-xs font-extrabold text-amber-600 dark:text-amber-400 block">
-                  {member.xp} XP
-                </span>
-              </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

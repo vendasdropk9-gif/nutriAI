@@ -42,10 +42,15 @@ export function useRestModeScheduler({
   const previewRef = useRef(isPreviewActive);
   previewRef.current = isPreviewActive;
 
+  const addNotificationRef = useRef(addNotification);
+  addNotificationRef.current = addNotification;
+
   // Keep local config synced when profile loads or updates from Firestore/Profile page
   useEffect(() => {
     const resolved = resolveRestModeConfig(profile);
-    setConfig(resolved);
+    setConfig((prev) =>
+      JSON.stringify(prev) === JSON.stringify(resolved) ? prev : resolved
+    );
     if (profile?.restModeConfig) {
       saveLocalRestModeConfig(resolved);
     }
@@ -82,7 +87,21 @@ export function useRestModeScheduler({
     const currentConfig = configRef.current;
     const preview = previewRef.current;
     const nextEval = evaluateRestModeState(currentConfig, new Date(), preview);
-    setEvaluation(nextEval);
+    setEvaluation((prev) => {
+      if (
+        prev.isScheduledActive === nextEval.isScheduledActive &&
+        prev.isPausedForCycle === nextEval.isPausedForCycle &&
+        prev.isEffectiveActive === nextEval.isEffectiveActive &&
+        prev.cycleKey === nextEval.cycleKey &&
+        prev.brightnessPercent === nextEval.brightnessPercent &&
+        prev.brightnessCssValue === nextEval.brightnessCssValue &&
+        prev.warmOpacityCssValue === nextEval.warmOpacityCssValue &&
+        prev.durationLabel === nextEval.durationLabel
+      ) {
+        return prev;
+      }
+      return nextEval;
+    });
     applyRestModeVisualEffects(nextEval);
 
     const runtime = loadRestModeRuntimeState();
@@ -108,8 +127,8 @@ export function useRestModeScheduler({
         if (!isDarkModeRef.current) {
           setIsDarkMode(true);
         }
-        if (!preview && nextEval.isScheduledActive && addNotification) {
-          addNotification({
+        if (!preview && nextEval.isScheduledActive && addNotificationRef.current) {
+          addNotificationRef.current({
             title: 'Modo Descanso Ativado 🌙',
             message: `Brilho ajustado para ${nextEval.brightnessPercent}% e tema escuro ativado para sua higiene do sono.`,
             type: 'info',
@@ -127,8 +146,8 @@ export function useRestModeScheduler({
             activeCycleKey: activeCycleToken,
             notifiedCycleKey: shouldNotify ? nextEval.cycleKey : runtime.notifiedCycleKey,
           });
-          if (shouldNotify && addNotification) {
-            addNotification({
+          if (shouldNotify && addNotificationRef.current) {
+            addNotificationRef.current({
               title: 'Modo Descanso Ativado 🌙',
               message: `Brilho ajustado para ${nextEval.brightnessPercent}% e tema escuro ativado para sua higiene do sono.`,
               type: 'info',
@@ -153,7 +172,7 @@ export function useRestModeScheduler({
       setIsDarkMode(runtime.previousDarkMode);
       saveRestModeRuntimeState(null);
     }
-  }, [addNotification, setIsDarkMode]);
+  }, [setIsDarkMode]);
 
   useEffect(() => {
     runEvaluation();

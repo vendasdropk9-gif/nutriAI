@@ -67,51 +67,61 @@ export function NutritionInsightsWidget({ profile }: NutritionInsightsWidgetProp
         </button>
       </div>
 
-      {/* Weekly Trend AI Summary */}
-      <div className="bg-black/30 border border-emerald-500/20 p-5 rounded-2xl relative z-10 space-y-2">
-        <div className="flex items-center gap-2 text-emerald-400 text-xs font-black uppercase tracking-wider">
-          <TrendingUp className="w-4 h-4" />
-          <span>Resumo Inteligente da Semana</span>
+      {/* Weekly Trend AI Summary & Micronutrients */}
+      {logsCount === 0 ? (
+        <div className="bg-black/30 border border-slate-700/70 p-6 rounded-2xl relative z-10 text-center space-y-2">
+          <p className="text-sm font-bold text-slate-200">Sem registros de refeição ainda</p>
+          <p className="text-xs text-slate-400 max-w-md mx-auto">
+            Registre suas primeiras refeições no Analisador de Prato ou no Plano Alimentar para liberar sua análise semanal real de micronutrientes.
+          </p>
         </div>
-        <p className="text-xs sm:text-sm text-slate-200 leading-relaxed font-medium">
-          {weeklyTrendSummary}
-        </p>
-      </div>
-
-      {/* Micronutrients breakdown */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 relative z-10">
-        {micronutrientData.map((micro, idx) => (
-          <div key={idx} className="bg-[#1b2535]/90 border border-slate-700/80 rounded-2xl p-4 flex flex-col justify-between gap-3 shadow-md">
-            <div className="flex items-center justify-between">
-              <span className="font-bold text-white text-sm">{micro.name}</span>
-              <span className={`px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider ${
-                micro.status === 'Excelente' || micro.status === 'Ideal'
-                  ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
-                  : 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
-              }`}>
-                {micro.status}
-              </span>
+      ) : (
+        <>
+          <div className="bg-black/30 border border-emerald-500/20 p-5 rounded-2xl relative z-10 space-y-2">
+            <div className="flex items-center gap-2 text-emerald-400 text-xs font-black uppercase tracking-wider">
+              <TrendingUp className="w-4 h-4" />
+              <span>Resumo Inteligente da Semana</span>
             </div>
-
-            <div className="space-y-1.5">
-              <div className="flex justify-between text-xs">
-                <span className="text-slate-400">Meta Semanal</span>
-                <span className="font-black text-white">{micro.current}</span>
-              </div>
-              <div className="w-full bg-slate-800 h-2 rounded-full overflow-hidden">
-                <div
-                  className="bg-gradient-to-r from-emerald-500 to-teal-400 h-full rounded-full transition-all duration-1000"
-                  style={{ width: micro.current }}
-                />
-              </div>
-            </div>
-
-            <p className="text-[11px] text-slate-400 leading-snug">
-              💡 {micro.tip}
+            <p className="text-xs sm:text-sm text-slate-200 leading-relaxed font-medium">
+              {weeklyTrendSummary}
             </p>
           </div>
-        ))}
-      </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 relative z-10">
+            {micronutrientData.map((micro, idx) => (
+              <div key={idx} className="bg-[#1b2535]/90 border border-slate-700/80 rounded-2xl p-4 flex flex-col justify-between gap-3 shadow-md">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-white text-sm">{micro.name}</span>
+                  <span className={`px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider ${
+                    micro.status === 'Excelente' || micro.status === 'Ideal'
+                      ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                      : 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
+                  }`}>
+                    {micro.status}
+                  </span>
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="flex justify-between text-xs">
+                    <span className="text-slate-400">Meta Semanal</span>
+                    <span className="font-black text-white">{micro.current}</span>
+                  </div>
+                  <div className="w-full bg-slate-800 h-2 rounded-full overflow-hidden">
+                    <div
+                      className="bg-gradient-to-r from-emerald-500 to-teal-400 h-full rounded-full transition-all duration-1000"
+                      style={{ width: micro.current }}
+                    />
+                  </div>
+                </div>
+
+                <p className="text-[11px] text-slate-400 leading-snug">
+                  💡 {micro.tip}
+                </p>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
     </div>
   );
 }

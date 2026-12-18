@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useContext, Suspense, lazy } from 'react';
+import React, { useState, useEffect, useRef, useContext, useCallback, Suspense, lazy } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useLocalStorage } from './hooks/useLocalStorage';
 import { Recipe, MealPlan, UserProfile } from './types';
@@ -14,11 +14,17 @@ import { DraggableNav } from './components/DraggableNav';
 import { prefetchCuratedRecipeCatalog } from './lib/recipeImagePrefetcher';
 import { NotificationSystem, AppNotification } from './components/NotificationSystem';
 import { saveProfileToIndexedDB, loadProfileFromIndexedDB } from './lib/profileStorageIDB';
+import { calculateLevelFromPoints } from './lib/gamificationUtils';
 import { initPeriodicBackupScheduler } from './lib/backupService';
 import { presenceManager } from './lib/presenceService';
 import { prefetchMealImages } from './lib/mealImagePrefetcher';
 import { Utensils, CalendarDays, ShoppingBasket, User, Camera, Sparkles, Moon, Sun, GlassWater, Barcode, Brain, Trophy, Droplet, RefreshCw, ChefHat, Medal, TrendingUp, Dumbbell, Store, Crown, Map as MapIcon, Zap, MessageSquare, Globe, BookOpen, Sliders, HelpCircle, Database, BedDouble } from 'lucide-react';
 import { ManualBackupSchedulerModal } from './components/ManualBackupSchedulerModal';
+import {
+  isLegacyMascotUrl,
+  sanitizeMaluAvatarConfig,
+  sanitizeUserAvatarUrl,
+} from './lib/maluAvatar';
 
 function safeLazy<T extends React.ComponentType<any>>(
   importFn: () => Promise<{ default: T } | { [key: string]: T }>,
@@ -120,6 +126,9 @@ import { LayoutAnimationProvider } from './components/LayoutAnimationProvider';
 import { bootManager } from './lib/bootManager';
 import { decodeRecipeFromShareLink } from './lib/recipeShareLink';
 import { ImportRecipeModal } from './components/ImportRecipeModal';
+import { OnboardingModal } from './components/OnboardingModal';
+import { NutritionGoalsProvider } from './contexts/NutritionGoalsContext';
+import { isOnboardingCompleted } from './lib/nutritionGoals';
 
 const TAB_ORDER = [
   "admin_library",
@@ -167,7 +176,8 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
 
   const [isDarkMode, setIsDarkMode] = useLocalStorage<boolean>('nutri-dark-mode', false);
   const [isReadingMode, setIsReadingMode] = useLocalStorage<boolean>('nutri-reading-mode', false);
-  const [profile, setProfile] = useLocalStorage<UserProfile | null>('nutri-profile', null);
+  const profileStorageKey = user?.uid ? `nutri-profile-${user.uid}` : 'nutri-profile-anon';
+  const [profile, setProfile] = useLocalStorage<UserProfile | null>(profileStorageKey, null);
 
   // Dark Mode based on sun
   useEffect(() => {
@@ -201,7 +211,7 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
             setIsDarkMode(isNight);
           }
         } catch (error) {
-          console.error("Failed to fetch sun times:", error);
+          console.warn("Failed to fetch sun times:", error);
         }
       });
     };
@@ -210,15 +220,32 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
   }, [profile?.themePreference]);
 
 
+  // Clear mismatched profile immediately when authenticated UID changes
+  useEffect(() => {
+    if (!user) {
+      if (profile !== null) {
+        setProfile(null);
+      }
+      return;
+    }
+    if (profile && profile.id && user.uid && profile.id !== user.uid) {
+      setProfile(null);
+    }
+  }, [user?.uid]);
+
   // Load profile, goals, mealPlan & Weekly Report history from IndexedDB on startup/user change for robust offline access
   useEffect(() => {
-    const targetUid = user?.uid || profile?.id;
+    if (!user?.uid) return;
+    const targetUid = user.uid;
     loadProfileFromIndexedDB(targetUid).then(savedProfile => {
       if (
         savedProfile &&
+        savedProfile.id === targetUid &&
         (!profile ||
+          profile.id !== targetUid ||
           (!profile.mealPlan && savedProfile.mealPlan) ||
-          (savedProfile.intakeLogs?.length || 0) > (profile.intakeLogs?.length || 0))
+          (savedProfile.intakeLogs?.length || 0) > (profile.intakeLogs?.length || 0) ||
+          (savedProfile.hydrationLogs?.length || 0) > (profile.hydrationLogs?.length || 0))
       ) {
         setProfile(savedProfile);
       }
@@ -227,12 +254,41 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
 
   // Save profile, goals, mealPlan & Weekly Report history to IndexedDB whenever profile updates
   useEffect(() => {
-    if (profile) {
+    if (profile && (!user?.uid || profile.id === user.uid)) {
       saveProfileToIndexedDB(profile, user?.uid || profile.id);
     }
   }, [profile, user?.uid]);
 
-  const { syncToFirestore, logIntakeToFirestore } = useProfileSync(user, profile, setProfile);
+  const { syncToFirestore, logIntakeToFirestore, isSyncing } = useProfileSync(user, profile, setProfile);
+
+  // Automatically migrate any cached/remote profile still carrying legacy 3D/chopstick mascot URLs or deprecated styles
+  useEffect(() => {
+    if (!profile) return;
+    const rawPhoto = profile.photoURL;
+    const rawMaluStyle = (profile as any)?.maluAvatarConfig?.style;
+    const rawMaluUrl = (profile as any)?.maluAvatarConfig?.url;
+    const needsPhotoMigration = isLegacyMascotUrl(rawPhoto);
+    const needsMaluMigration =
+      !rawMaluUrl ||
+      isLegacyMascotUrl(rawMaluUrl) ||
+      rawMaluStyle === 'artistic' ||
+      rawMaluStyle === 'cyber';
+
+    if (!needsPhotoMigration && !needsMaluMigration) return;
+
+    const sanitizedPhoto = sanitizeUserAvatarUrl(rawPhoto);
+    const sanitizedMalu = sanitizeMaluAvatarConfig(profile.maluAvatarConfig);
+    const migrated: UserProfile = {
+      ...profile,
+      ...(sanitizedPhoto ? { photoURL: sanitizedPhoto } : { photoURL: undefined }),
+      maluAvatarConfig: sanitizedMalu,
+      updatedAt: new Date().toISOString(),
+    };
+    setProfile(migrated);
+    if (user?.uid) {
+      syncToFirestore(migrated);
+    }
+  }, [profile, user?.uid, syncToFirestore, setProfile]);
 
   // Auto-detect navigation events
   useEffect(() => {
@@ -285,35 +341,22 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
     }
   }, [language, user, syncToFirestore, setProfile]);
 
-  // Configure English language across all tabs as requested
-  const hasConfiguredEnglishRef = useRef(false);
-  useEffect(() => {
-    if (!hasConfiguredEnglishRef.current) {
-      hasConfiguredEnglishRef.current = true;
-      changeLanguage('en-US');
-      setProfile((prev) => {
-        if (!prev) return prev;
-        if (prev.preferred_language === 'en-US' && prev.language === 'en-US') return prev;
-        const updated = { ...prev, language: 'en-US', preferred_language: 'en-US' };
-        if (user) {
-          syncToFirestore(updated);
-        }
-        return updated;
-      });
-    }
-  }, [changeLanguage, user, syncToFirestore, setProfile]);
+  // Default language is pt-BR (Portuguese)
 
-  // Initial language check & synchronization from profile (run once when profile is loaded)
+  // Initial language check & synchronization from profile (only apply non-ptBR if explicitly set by user)
   const hasInitProfileLangRef = useRef(false);
   useEffect(() => {
     if (hasInitProfileLangRef.current) return;
     const rawProfileLang = profile?.preferred_language || profile?.language;
-    if (rawProfileLang && rawProfileLang !== 'pt-BR') {
+    const hasExplicitLocale = typeof localStorage !== 'undefined' && localStorage.getItem('nutriai_locale_explicit') === '1';
+    if (rawProfileLang && rawProfileLang !== 'pt-BR' && hasExplicitLocale) {
       hasInitProfileLangRef.current = true;
       const targetLng = normalizeToSupportedLocale(rawProfileLang);
       if (targetLng !== language) {
         changeLanguage(targetLng);
       }
+    } else if (rawProfileLang && rawProfileLang !== 'pt-BR' && !hasExplicitLocale) {
+      hasInitProfileLangRef.current = true;
     }
   }, [profile?.preferred_language, profile?.language, language, changeLanguage]);
 
@@ -326,16 +369,21 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
     } catch (e) {}
   }, []);
 
-  // Wrapper for setProfile to also sync
-  const updateProfile = (value: React.SetStateAction<UserProfile | null>) => {
+  const userRef = useRef(user);
+  userRef.current = user;
+  const syncToFirestoreRef = useRef(syncToFirestore);
+  syncToFirestoreRef.current = syncToFirestore;
+
+  // Wrapper for setProfile to also sync (stable identity across renders)
+  const updateProfile = useCallback((value: React.SetStateAction<UserProfile | null>) => {
     setProfile(prev => {
       const newValue = typeof value === 'function' ? (value as any)(prev) : value;
-      if (newValue && user) {
-        setTimeout(() => syncToFirestore(newValue), 0);
+      if (newValue && userRef.current) {
+        setTimeout(() => syncToFirestoreRef.current(newValue), 0);
       }
       return newValue;
     });
-  };
+  }, [setProfile]);
 
   const [activeTab, setActiveTab] = useState<'generator' | 'quickdishes' | 'plan' | 'shopping' | 'profile' | 'admin' | 'analyzer' | 'body' | 'evolution' | 'juice' | 'barcode' | 'allergy' | 'comparer' | 'emotional' | 'challenge' | 'habits' | 'notes' | 'bloodpressure' | 'glucose' | 'swaps' | 'dining' | 'ranking' | 'prediction' | 'trainer' | 'market' | 'pricing' | 'partner' | 'delivery' | 'frescor' | 'coach' | 'gamification' | 'academies' | 'herbs' | 'fridge' | 'pantry' | 'cooking_advisor' | 'garden' | 'wellness' | 'smartplate' | 'assistant360' | 'admin_library'>('assistant360');
 
@@ -355,8 +403,15 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
   const [recipeToImport, setRecipeToImport] = useState<Recipe | null>(null);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [isBackupModalOpen, setIsBackupModalOpen] = useState(false);
+  const [isOnboardingModalForced, setIsOnboardingModalForced] = useState(false);
 
-  const addNotification = (notif: Omit<AppNotification, 'id'>) => {
+  useEffect(() => {
+    const handleOpenOnboarding = () => setIsOnboardingModalForced(true);
+    window.addEventListener('app:openOnboarding', handleOpenOnboarding);
+    return () => window.removeEventListener('app:openOnboarding', handleOpenOnboarding);
+  }, []);
+
+  const addNotification = useCallback((notif: Omit<AppNotification, 'id'>) => {
     const id = Math.random().toString(36).substring(7);
     setNotifications(prev => [...prev, { ...notif, id }]);
     playSfx('notification');
@@ -364,7 +419,7 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
     setTimeout(() => {
       setNotifications(prev => prev.filter(n => n.id !== id));
     }, 5000);
-  };
+  }, []);
 
   useEffect(() => {
     const handleNav = (e: any) => setActiveTab(e.detail);
@@ -422,10 +477,15 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
     };
     window.addEventListener('app:pantryExpiringAlert', handlePantryAlert);
 
-    // Automatic detection and modal prompt for recipe shared via link
+    // Automatic detection and modal prompt for recipe shared via link or Stripe Checkout return
     try {
       if (typeof window !== 'undefined') {
         const urlParams = new URLSearchParams(window.location.search);
+        const tabParam = urlParams.get('tab');
+        const checkoutStatus = urlParams.get('checkout_status');
+        if (tabParam === 'pricing' || checkoutStatus) {
+          setActiveTab('pricing');
+        }
         const importB64 = urlParams.get('import_recipe');
         if (importB64) {
           const imported = decodeRecipeFromShareLink(importB64);
@@ -440,7 +500,7 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
         }
       }
     } catch (e) {
-      console.warn('Erro ao processar receita compartilhada:', e);
+      console.warn('Erro ao processar parâmetros da URL:', e);
     }
 
     // Checker for scheduled recipe preparation reminders
@@ -643,6 +703,7 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
       const updatedProfile = {
         ...prev,
         points: newPoints,
+        level: calculateLevelFromPoints(newPoints),
         pointsHistory: [...(prev.pointsHistory || []), newEntry]
       };
       
@@ -669,7 +730,8 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
 
       if (recipeObj) {
         newPlan[day].meals[mealName as 'breakfast' | 'lunch' | 'snack' | 'dinner'] = recipeObj;
-        if (!newRecipes.find(r => r.id === recipeObj.id)) {
+        const isAutoPlaceholder = typeof recipeObj.id === 'string' && recipeObj.id.startsWith('auto-');
+        if (!isAutoPlaceholder && !newRecipes.find(r => r.id === recipeObj.id)) {
           newRecipes = [recipeObj, ...newRecipes];
         }
       } else if (recipeId) {
@@ -702,7 +764,8 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
           },
         };
         Object.values(dayObj.meals).forEach(rec => {
-          if (rec && rec.id && !existingIds.has(rec.id)) {
+          const isAutoPlaceholder = typeof rec?.id === 'string' && rec.id.startsWith('auto-');
+          if (rec && rec.id && !isAutoPlaceholder && !existingIds.has(rec.id)) {
             updatedRecipes.unshift(rec);
             existingIds.add(rec.id);
           }
@@ -737,6 +800,39 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
     }
   }, [effectiveAuthLoading]);
 
+  const [emailBypassed, setEmailBypassed] = useState(() => {
+    try {
+      return typeof window !== 'undefined' && user?.uid && localStorage.getItem(`nutri-email-bypass-${user?.uid}`) === 'true';
+    } catch (e) {
+      return false;
+    }
+  });
+
+  // Keep emailBypassed in sync if user changes
+  useEffect(() => {
+    if (user?.uid) {
+      try {
+        const val = localStorage.getItem(`nutri-email-bypass-${user.uid}`) === 'true';
+        setEmailBypassed(val);
+      } catch (e) {}
+    } else {
+      setEmailBypassed(false);
+    }
+  }, [user?.uid]);
+
+  // Safety timeout while waiting for initial profile hydration of authenticated UID
+  const [profileWaitTimedOut, setProfileWaitTimedOut] = useState(false);
+  useEffect(() => {
+    if (!user?.uid || (profile && profile.id === user.uid)) {
+      setProfileWaitTimedOut(false);
+      return;
+    }
+    const timer = setTimeout(() => {
+      setProfileWaitTimedOut(true);
+    }, 2800);
+    return () => clearTimeout(timer);
+  }, [user?.uid, profile?.id]);
+
   const renderContent = () => {
     if (effectiveAuthLoading) {
       return (
@@ -750,11 +846,22 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
       return <Login />;
     }
 
-    // Enforce email verification (if not Google and not Guest/Test)
+    // Enforce email verification (if not Google and not Guest/Test and not locally bypassed for this specific UID)
     const isGoogleProvider = user?.providerData?.some(p => p.providerId === 'google.com');
     const isGuestUser = (user as any)?.isGuest || user?.uid?.startsWith('guest-');
-    if (!user.emailVerified && !isGoogleProvider && !isGuestUser) {
-      return <VerifyEmailScreen user={user} onVerified={() => {}} />;
+
+    if (!user.emailVerified && !isGoogleProvider && !isGuestUser && !emailBypassed) {
+      return (
+        <VerifyEmailScreen 
+          user={user} 
+          onVerified={() => {
+            try {
+              localStorage.setItem(`nutri-email-bypass-${user?.uid}`, 'true');
+            } catch (e) {}
+            setEmailBypassed(true);
+          }} 
+        />
+      );
     }
 
     if (isLocked) {
@@ -771,6 +878,75 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
           isDarkMode={isDarkMode}
           onToggleDarkMode={() => setIsDarkMode(!isDarkMode)}
         />
+      );
+    }
+
+    const isProfileReadyForUser = Boolean(profile && (!user.uid || profile.id === user.uid));
+    if (!isProfileReadyForUser && (!profileWaitTimedOut || isSyncing)) {
+      return (
+        <div className="w-full h-[100vh] bg-[#f4f9f6] dark:bg-[#08111d] flex flex-col items-center justify-center gap-3 box-border overflow-hidden">
+          <div className="animate-spin rounded-full h-9 w-9 border-b-2 border-emerald-500"></div>
+          <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">Carregando seu perfil...</p>
+        </div>
+      );
+    }
+
+    const activeProfileForUser = isProfileReadyForUser ? profile : null;
+    const needsOnboarding = !activeProfileForUser || !isOnboardingCompleted(activeProfileForUser);
+
+    if (needsOnboarding || isOnboardingModalForced) {
+      const zeroedDraftProfile: UserProfile = activeProfileForUser || {
+        id: user.uid,
+        name: user.displayName || '',
+        email: user.email || '',
+        restrictions: [],
+        allergies: [],
+        equipment: [],
+        goals: '',
+        onboardingCompleted: false,
+        plan: 'Free',
+        isPremium: false,
+        subscriptionStatus: 'inactive',
+        points: 0,
+        streak: 0,
+        level: 1,
+        badges: [],
+        intakeLogs: [],
+        hydrationLogs: [],
+        progressLogs: [],
+        workoutLogs: [],
+        sleepLogs: [],
+        emotionalLogs: [],
+        fastingLogs: [],
+        bloodPressureLogs: [],
+        bodyMonitorLogs: [],
+        notes: [],
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      };
+      return (
+        <div className="w-full h-[100vh] bg-[#f4f9f6] dark:bg-[#08111d] flex flex-col items-center justify-center box-border overflow-hidden">
+          <OnboardingModal
+            isOpen={true}
+            initialProfile={zeroedDraftProfile}
+            onClose={needsOnboarding ? undefined : () => setIsOnboardingModalForced(false)}
+            onComplete={(completedProfile) => {
+              const mergedProfile: UserProfile = {
+                ...completedProfile,
+                id: user?.uid || completedProfile.id,
+                email: activeProfileForUser?.email || user?.email || completedProfile.email || '',
+                onboardingCompleted: true,
+              };
+              updateProfile(mergedProfile);
+              setIsOnboardingModalForced(false);
+              addNotification({
+                title: 'Perfil e Metas Calculados!',
+                message: `Sua meta diária foi definida: ${mergedProfile.dailyGoals?.kcal} kcal, ${mergedProfile.dailyGoals?.proteinG} g de proteína e ${mergedProfile.dailyGoals?.waterMl} ml de água.`,
+                type: 'success',
+              });
+            }}
+          />
+        </div>
       );
     }
 
@@ -792,7 +968,15 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
         <Suspense fallback={null}>
           <SmartHydrationBanner 
             profile={profile} 
-            onUpdateProfile={(updated) => updateProfile(prev => prev ? { ...prev, ...updated } : null)}
+            onUpdateProfile={(updatedOrFn) =>
+              updateProfile(prev =>
+                typeof updatedOrFn === 'function'
+                  ? updatedOrFn(prev)
+                  : prev
+                  ? { ...prev, ...updatedOrFn }
+                  : null
+              )
+            }
             onAwardPoints={awardPoints}
             onNavigateToHabits={() => setActiveTab('habits')}
           />
@@ -835,12 +1019,6 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
                 <Utensils className="w-6 h-6 sm:w-7 sm:h-7" />
               </motion.div>
               <span className="font-serif text-xl sm:text-2xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400 leading-none">NutriAI</span>
-              {isGuestUser && (
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 uppercase tracking-wider hidden sm:inline-flex items-center gap-1">
-                  <Sparkles className="w-3 h-3 text-amber-500" />
-                  Modo Teste
-                </span>
-              )}
             </motion.div>
             
             {/* Global Search Bar (Desktop) */}
@@ -1086,6 +1264,13 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
         <LayoutAnimationProvider animationKey={`${activeTab}-${currentAppLang}`}>
           <ErrorBoundary>
             <Suspense fallback={<LazyTabLoader label={t('loading_module', 'Carregando módulo inteligente...')} />}>
+              <motion.div
+                key={activeTab}
+                initial={{ opacity: 0, y: 12, scale: 0.99 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
+                className="w-full flex flex-col gap-6"
+              >
               {(activeTab === 'generator' || activeTab === 'plan') && (
                 <FoodGalleryBanner 
                   onNavigateToMarket={() => setActiveTab('market')} 
@@ -1193,7 +1378,7 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
                 {activeTab === 'profile' && (
                   <Profile profile={profile} onSaveProfile={updateProfile} addNotification={addNotification} />
                 )}
-                {activeTab === 'admin' && (
+                {activeTab === 'admin' && typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('admin') === '1' && (
                   <AdminDashboard 
                     profile={profile} 
                     onNavigateTab={(tab) => setActiveTab(tab as any)} 
@@ -1274,7 +1459,7 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
                     onPremiumStatusChange={(nextIsPremium) => {
                       setProfile((prev) => {
                         const baseProfile: UserProfile = prev || {
-                          name: user?.displayName || 'Usuário VIP',
+                          name: user?.displayName || 'Usuário',
                           restrictions: [],
                           allergies: [],
                           goals: 'Saúde, Longevidade e IA',
@@ -1292,7 +1477,7 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
                       const planTitle = planId === 'pro' ? 'NutriAI Elite PRO' : 'NutriAI Premium';
                       const updatedProfile: UserProfile = {
                         ...(profile || {
-                          name: user?.displayName || 'Usuário VIP',
+                          name: user?.displayName || 'Usuário',
                           restrictions: [],
                           allergies: [],
                           goals: 'Saúde, Longevidade e IA',
@@ -1366,7 +1551,8 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
                     />
                   </div>
                 )}
-              </Suspense>
+              </motion.div>
+            </Suspense>
             </ErrorBoundary>
         </LayoutAnimationProvider>
       </main>
@@ -1438,25 +1624,27 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
   };
 
   return (
-    <div key={renderKey} className="contents">
-      {isIdleMounted && (
-        <Suspense fallback={null}>
-          <AutoTranslator />
-          <OfflineSyncResolver />
-        </Suspense>
-      )}
-      <OfflineIndicator />
-      <OfflineSyncBanner />
-      {restModeEval.isEffectiveActive && restModeConfig.warmFilterEnabled && (
-        <div
-          data-testid="rest-mode-warm-overlay"
-          aria-hidden="true"
-          className="rest-warm-overlay fixed inset-0 z-[9990] pointer-events-none"
-        />
-      )}
-      {showSplash && <SplashScreen onComplete={() => setShowSplash(false)} />}
-      {renderContent()}
-    </div>
+    <NutritionGoalsProvider profile={profile} onUpdateProfile={updateProfile}>
+      <div key={renderKey} className="contents">
+        {isIdleMounted && (
+          <Suspense fallback={null}>
+            <AutoTranslator />
+            <OfflineSyncResolver />
+          </Suspense>
+        )}
+        <OfflineIndicator />
+        <OfflineSyncBanner />
+        {restModeEval.isEffectiveActive && restModeConfig.warmFilterEnabled && (
+          <div
+            data-testid="rest-mode-warm-overlay"
+            aria-hidden="true"
+            className="rest-warm-overlay fixed inset-0 z-[9990] pointer-events-none"
+          />
+        )}
+        {showSplash && <SplashScreen onComplete={() => setShowSplash(false)} />}
+        {renderContent()}
+      </div>
+    </NutritionGoalsProvider>
   );
 }
 

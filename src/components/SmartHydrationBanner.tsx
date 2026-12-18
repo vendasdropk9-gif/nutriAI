@@ -2,10 +2,10 @@ import React, { useState, useEffect } from 'react';
 import { 
   Droplet, Sparkles, X, Check, Bell, Flame, Sun, CloudRain, 
   Sliders, CheckCircle2, ThermometerSun, Thermometer, MapPin, 
-  AlertCircle, ArrowUpRight, ShieldAlert 
+  AlertCircle, ArrowUpRight, ShieldAlert, Undo2 
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
-import { UserProfile, HydrationLog } from '../types';
+import { UserProfile } from '../types';
 import { playSfx, vibrate } from '../lib/sensory';
 import { 
   analyzeSmartHydration, 
@@ -14,10 +14,19 @@ import {
   getTestHighHeatTemperature 
 } from '../lib/smartHydrationEngine';
 import { speak } from '../lib/speech';
+import { resolveUnifiedDailyGoals } from '../lib/nutritionGoals';
+import {
+  appendHydrationLogToProfile,
+  canAppendWaterClick,
+  getTodayHydrationLogs,
+  getTodayWaterMl,
+  getUnifiedWaterGoalMl,
+  removeLastTodayHydrationLogFromProfile,
+} from '../lib/hydrationUtils';
 
 interface SmartHydrationBannerProps {
   profile: UserProfile | null;
-  onUpdateProfile: (updated: Partial<UserProfile>) => void;
+  onUpdateProfile: (updater: Partial<UserProfile> | ((prev: UserProfile | null) => UserProfile | null)) => void;
   onAwardPoints?: (amount: number, reason: string) => void;
   onNavigateToHabits?: () => void;
 }
@@ -33,7 +42,7 @@ export const SmartHydrationBanner: React.FC<SmartHydrationBannerProps> = ({
   const [smartAnalysis, setSmartAnalysis] = useState<HydrationAnalysis | null>(null);
   const [showGoalModal, setShowGoalModal] = useState(false);
   const [showReminderModal, setShowReminderModal] = useState(false);
-  const [tempGoal, setTempGoal] = useState<number>(() => profile?.waterGoal || 2500);
+  const [tempGoal, setTempGoal] = useState<number>(() => resolveUnifiedDailyGoals(profile).waterMl);
   const [tempInterval, setTempInterval] = useState<number>(() => profile?.waterReminderIntervalMinutes || 60);
   const [tempReminderEnabled, setTempReminderEnabled] = useState<boolean>(() => profile?.waterReminderEnabled ?? true);
   const [heatBonusApplied, setHeatBonusApplied] = useState(false);
@@ -67,15 +76,15 @@ export const SmartHydrationBanner: React.FC<SmartHydrationBannerProps> = ({
     }
   }, [profile?.waterGoal]);
 
-  const today = new Date().toISOString().split('T')[0];
-  const hydrationLogs = profile?.hydrationLogs || [];
-  const todayHydration = hydrationLogs.filter(log => log.date.startsWith(today));
-  const currentTotalWater = todayHydration.reduce((sum, log) => sum + log.amount, 0);
+  useEffect(() => {
+    setDismissed(false);
+  }, [profile?.id]);
+
+  const todayHydration = getTodayHydrationLogs(profile);
+  const currentTotalWater = getTodayWaterMl(profile);
   
-  const recommendedWater = smartAnalysis?.recommendedWaterTotal || (profile?.weight ? Math.round(profile.weight * 35) : 2500);
-  const goalWater = profile?.waterGoal || recommendedWater;
+  const goalWater = getUnifiedWaterGoalMl(profile);
   const progressPercent = Math.min(100, Math.round((currentTotalWater / Math.max(goalWater, 1)) * 100));
-  const rawPercent = Math.round((currentTotalWater / Math.max(goalWater, 1)) * 100);
   const isGoalReached = currentTotalWater >= goalWater;
   const remainingMl = Math.max(0, goalWater - currentTotalWater);
 
@@ -124,7 +133,7 @@ export const SmartHydrationBanner: React.FC<SmartHydrationBannerProps> = ({
   const [animatingIntake, setAnimatingIntake] = useState<number | null>(null);
 
   const handleApplyHeatWaterBonus = (bonus: number = 500) => {
-    const currentGoal = profile?.waterGoal || recommendedWater;
+    const currentGoal = getUnifiedWaterGoalMl(profile);
     const newGoal = currentGoal + bonus;
     onUpdateProfile({ waterGoal: newGoal });
     setTempGoal(newGoal);
@@ -151,14 +160,9 @@ export const SmartHydrationBanner: React.FC<SmartHydrationBannerProps> = ({
   };
 
   const handleQuickLog = (amount: number) => {
+    if (!canAppendWaterClick()) return;
     setAnimatingIntake(amount);
-    const newLog: HydrationLog = {
-      id: crypto.randomUUID(),
-      date: new Date().toISOString(),
-      amount,
-      source: 'Filtrada'
-    };
-    onUpdateProfile({ hydrationLogs: [...hydrationLogs, newLog] });
+    onUpdateProfile(prev => appendHydrationLogToProfile(prev, amount, 'Filtrada'));
     playSfx('crystal');
     vibrate(60);
     if (onAwardPoints) onAwardPoints(10, `Hidratação rápida: +${amount}ml registrados!`);
@@ -169,6 +173,13 @@ export const SmartHydrationBanner: React.FC<SmartHydrationBannerProps> = ({
       setDismissed(true);
     }, 1200);
     setTimeout(() => setDismissed(false), 45 * 60 * 1000);
+  };
+
+  const handleUndoLast = () => {
+    if (todayHydration.length === 0) return;
+    onUpdateProfile(prev => removeLastTodayHydrationLogFromProfile(prev).nextProfile);
+    playSfx('tap');
+    vibrate(25);
   };
 
   const handleSaveGoal = () => {
@@ -259,14 +270,15 @@ export const SmartHydrationBanner: React.FC<SmartHydrationBannerProps> = ({
                       )}
                       <span>
                         {smartAnalysis?.isHighHeat ? '🔥 Calor >30°C: ' : 'Clima: '}
-                        {smartAnalysis?.temperature ?? 28}°C
-                        {smartAnalysis?.maxTemperatureToday ? ` (Máx ${smartAnalysis.maxTemperatureToday}°C)` : ''}
+                        {typeof smartAnalysis?.temperature === 'number'
+                          ? `${smartAnalysis.temperature}°C${smartAnalysis?.maxTemperatureToday ? ` (Máx ${smartAnalysis.maxTemperatureToday}°C)` : ''}`
+                          : 'Indisponível'}
                       </span>
                     </span>
 
                     <span className="text-xs font-semibold text-cyan-100 flex items-center gap-1 bg-white/10 px-2 py-0.5 rounded-full">
                       <MapPin className="w-3 h-3 text-cyan-300" />
-                      <span>{smartAnalysis?.locationName || 'GPS Ativo'}</span>
+                      <span>{smartAnalysis?.locationName || 'Localização não obtida'}</span>
                     </span>
 
                     <span className="text-xs font-medium text-cyan-100">
@@ -299,6 +311,18 @@ export const SmartHydrationBanner: React.FC<SmartHydrationBannerProps> = ({
                 >
                   +500ml Garrafa
                 </button>
+
+                {todayHydration.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleUndoLast}
+                    className="px-2.5 py-1.5 bg-white/15 hover:bg-white/25 text-white rounded-xl text-xs font-bold transition shadow-sm flex items-center gap-1 cursor-pointer"
+                    title="Desfazer último registro de água de hoje"
+                  >
+                    <Undo2 className="w-3.5 h-3.5" />
+                    <span className="hidden md:inline">Desfazer</span>
+                  </button>
+                )}
 
                 {onNavigateToHabits && (
                   <button
@@ -402,7 +426,7 @@ export const SmartHydrationBanner: React.FC<SmartHydrationBannerProps> = ({
                 <div className="flex items-center gap-1.5 text-xs font-bold text-white shrink-0">
                   <span className="bg-white/20 px-2 py-0.5 rounded-full text-[11px] font-black tracking-wide text-cyan-100 flex items-center gap-1">
                     <Droplet className="w-3 h-3 fill-cyan-200 text-cyan-200" />
-                    {rawPercent}%
+                    {progressPercent}%
                   </span>
                   <span className="hidden sm:inline text-white/90 text-xs">Progresso Diário</span>
                 </div>
@@ -529,8 +553,10 @@ export const SmartHydrationBanner: React.FC<SmartHydrationBannerProps> = ({
                     : 'bg-cyan-100 text-cyan-900 dark:bg-cyan-950/60 dark:text-cyan-200'
                 }`}>
                   <MapPin className="w-2.5 h-2.5" />
-                  {smartAnalysis?.locationName || 'Detectando...'}: {smartAnalysis?.temperature ?? 28}°C
-                  {smartAnalysis?.maxTemperatureToday ? ` (Máx ${smartAnalysis.maxTemperatureToday}°C)` : ''}
+                  {smartAnalysis?.locationName || 'Localização não obtida'}:{' '}
+                  {typeof smartAnalysis?.temperature === 'number'
+                    ? `${smartAnalysis.temperature}°C${smartAnalysis?.maxTemperatureToday ? ` (Máx ${smartAnalysis.maxTemperatureToday}°C)` : ''}`
+                    : 'Clima indisponível'}
                 </span>
               </div>
 

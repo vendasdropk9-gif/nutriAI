@@ -98,7 +98,7 @@ export const playLogoIntroSound = () => {
   }
 };
 
-export const playSfx = (type: 'tap' | 'success' | 'notification' | 'pop' | 'crystal' | 'scratch' | 'confetti' | 'error') => {
+export const playSfx = (type: 'tap' | 'success' | 'notification' | 'pop' | 'crystal' | 'scratch' | 'confetti' | 'error' | 'alert') => {
   try {
     const ctx = getSafeAudioContext();
     if (!ctx) return;
@@ -111,7 +111,7 @@ export const playSfx = (type: 'tap' | 'success' | 'notification' | 'pop' | 'crys
 
     const now = ctx.currentTime;
 
-    if (type === 'error') {
+    if (type === 'error' || type === 'alert') {
       osc.type = 'sawtooth';
       osc.frequency.setValueAtTime(250, now);
       osc.frequency.exponentialRampToValueAtTime(120, now + 0.2);

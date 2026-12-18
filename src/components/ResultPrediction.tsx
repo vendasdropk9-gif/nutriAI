@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Calendar, TrendingUp, Sparkles, ArrowRight, Target, Clock, ShieldCheck, Loader2 } from 'lucide-react';
+import { Calendar, TrendingUp, Sparkles, ArrowRight, Target, Clock, ShieldCheck, Loader2, AlertCircle, RefreshCw } from 'lucide-react';
 import { UserProfile, GoalPrediction } from '../types';
 import { generateGoalPrediction } from '../lib/gemini';
 import { Skeleton } from './Skeleton';
@@ -12,6 +12,7 @@ interface ResultPredictionProps {
 
 export function ResultPrediction({ profile, onUpdatePrediction }: ResultPredictionProps) {
   const [isCalculating, setIsCalculating] = useState(false);
+  const [predictionError, setPredictionError] = useState<string | null>(null);
 
   const prediction = profile?.prediction;
 
@@ -19,14 +20,18 @@ export function ResultPrediction({ profile, onUpdatePrediction }: ResultPredicti
     if (!profile) return;
     
     setIsCalculating(true);
+    setPredictionError(null);
 
     try {
       const result = await generateGoalPrediction(profile);
       if (result) {
         onUpdatePrediction(result);
+      } else {
+        setPredictionError('Não foi possível gerar a previsão com IA no momento. Tente novamente.');
       }
-    } catch (error) {
+    } catch (error: any) {
       console.warn(error);
+      setPredictionError(error?.message || 'Falha ao comunicar com o serviço de previsão. Tente novamente.');
     } finally {
       setIsCalculating(false);
     }
@@ -61,11 +66,38 @@ export function ResultPrediction({ profile, onUpdatePrediction }: ResultPredicti
             <button
                onClick={handleCalculate}
                disabled={isCalculating}
-               className="px-12 py-5 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white rounded-2xl font-bold text-lg shadow-xl shadow-emerald-500/20 transition-all flex items-center justify-center gap-3 mx-auto disabled:opacity-50"
+               className="px-12 py-5 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white rounded-2xl font-bold text-lg shadow-xl shadow-emerald-500/20 transition-all flex items-center justify-center gap-3 mx-auto disabled:opacity-50 cursor-pointer"
             >
-               <Sparkles className="w-6 h-6" />
-               Gerar Previsão Inteligente
+               {isCalculating ? (
+                 <>
+                   <Loader2 className="w-6 h-6 animate-spin" />
+                   <span>Gerando previsão com IA...</span>
+                 </>
+               ) : (
+                 <>
+                   <Sparkles className="w-6 h-6" />
+                   <span>Gerar Previsão Inteligente</span>
+                 </>
+               )}
             </button>
+
+            {predictionError && (
+              <div className="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-800 dark:text-rose-300 text-sm font-semibold flex flex-col sm:flex-row sm:items-center justify-between gap-3 max-w-lg mx-auto text-left animate-in fade-in">
+                <div className="flex items-center gap-2.5">
+                  <AlertCircle className="w-5 h-5 text-rose-500 shrink-0" />
+                  <span>{predictionError}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleCalculate}
+                  disabled={isCalculating}
+                  className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 shrink-0 transition-all cursor-pointer"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${isCalculating ? 'animate-spin' : ''}`} />
+                  <span>Tentar novamente</span>
+                </button>
+              </div>
+            )}
         </div>
       ) : (
         <div className="space-y-8 animate-in fade-in slide-in-from-bottom-8 duration-700">
@@ -97,11 +129,24 @@ export function ResultPrediction({ profile, onUpdatePrediction }: ResultPredicti
                    <button
                       onClick={handleCalculate}
                       disabled={isCalculating}
-                      className="flex items-center gap-2 text-emerald-400 text-sm font-bold hover:text-emerald-300 transition-colors"
+                      className="flex items-center gap-2 text-emerald-400 text-sm font-bold hover:text-emerald-300 transition-colors cursor-pointer"
                    >
                       {isCalculating ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Recalcular Previsão'}
                       <ArrowRight className="w-4 h-4" />
                    </button>
+
+                   {predictionError && (
+                     <div className="p-3 rounded-xl bg-rose-500/20 border border-rose-500/40 text-rose-200 text-xs flex items-center justify-between gap-2">
+                       <span>{predictionError}</span>
+                       <button
+                         type="button"
+                         onClick={handleCalculate}
+                         className="px-2.5 py-1 bg-rose-600 hover:bg-rose-700 text-white rounded-lg font-bold text-[11px] shrink-0"
+                       >
+                         Tentar novamente
+                       </button>
+                     </div>
+                   )}
                 </div>
              </div>
 

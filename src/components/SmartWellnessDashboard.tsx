@@ -10,22 +10,25 @@ import { RecipeCollectionsView } from './RecipeCollectionsView';
 import { RecipeSearchPanel } from './RecipeSearchPanel';
 import { motion, AnimatePresence } from 'motion/react';
 import { Recipe, UserProfile } from '../types';
+import { resolveUnifiedDailyGoals } from '../lib/nutritionGoals';
 
 export function SmartWellnessDashboard() {
   const { t } = useTranslation();
   const { user } = useAuth();
-  const [profile] = useLocalStorage<UserProfile | null>('nutri-profile', null);
-  const [savedRecipes] = useLocalStorage<Recipe[]>('nutri_saved_recipes', []);
+  const uidSuffix = user?.uid || 'anon';
+  const [profile] = useLocalStorage<UserProfile | null>(`nutri-profile-${uidSuffix}`, null);
+  const [savedRecipes] = useLocalStorage<Recipe[]>(`nutri_saved_recipes_${uidSuffix}`, []);
 
   const today = new Date().toISOString().split('T')[0];
   const currentCalories = (profile?.intakeLogs || [])
     .filter(log => log.date.startsWith(today))
     .reduce((acc, log) => acc + log.actual.calories, 0);
   
-  const goalCalories = profile?.masterPlan?.dailyCalories || 2000;
+  const unifiedGoals = resolveUnifiedDailyGoals(profile);
+  const goalCalories = unifiedGoals.kcal;
   
   // Hydration state
-  const [hydrationGoal, setHydrationGoal] = useLocalStorage('hydration_goal', 2500); // ml
+  const [hydrationGoal, setHydrationGoal] = useLocalStorage('hydration_goal', unifiedGoals.waterMl); // ml
   const [hydrationInterval, setHydrationInterval] = useLocalStorage('hydration_interval', 60); // minutes
   const [hydrationNotifsEnabled, setHydrationNotifsEnabled] = useLocalStorage('hydration_notifs_enabled', false);
   const [showHydrationSettings, setShowHydrationSettings] = useState(false);

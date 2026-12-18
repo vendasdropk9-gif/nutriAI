@@ -5,6 +5,7 @@ import { User, Camera, Upload, Sparkles, Check, X, Cpu } from 'lucide-react';
 import { UserProfile } from '../types';
 import { playSfx, vibrate } from '../lib/sensory';
 import { useTranslation } from '../contexts/LanguageContext';
+import { getUserInitials, sanitizeUserAvatarUrl, USER_CLEAN_PRESET_AVATARS } from '../lib/maluAvatar';
 
 interface HeaderAvatarProps {
   profile: UserProfile | null;
@@ -12,14 +13,7 @@ interface HeaderAvatarProps {
   onOpenProfileTab: () => void;
 }
 
-const PRESET_AVATARS = [
-  { id: 'chef', label: 'Chef Saudável', url: 'https://images.unsplash.com/photo-1577219491135-ce391730fb2c?auto=format&fit=crop&q=80&w=300&h=300' },
-  { id: 'fitness-woman', label: 'Atleta Fitness', url: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=300&h=300' },
-  { id: 'fitness-man', label: 'Treino & Força', url: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&q=80&w=300&h=300' },
-  { id: 'wellness', label: 'Zen & Bem-Estar', url: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&q=80&w=300&h=300' },
-  { id: 'runner', label: 'Corrida & Energia', url: 'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&q=80&w=300&h=300' },
-  { id: 'nature', label: 'Vitalidade Natural', url: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&q=80&w=300&h=300' },
-];
+const PRESET_AVATARS = USER_CLEAN_PRESET_AVATARS;
 
 export function HeaderAvatar({ profile, onSaveProfile, onOpenProfileTab }: HeaderAvatarProps) {
   const { t } = useTranslation();
@@ -27,8 +21,9 @@ export function HeaderAvatar({ profile, onSaveProfile, onOpenProfileTab }: Heade
   const [isOpen, setIsOpen] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
 
-  const currentPhoto = profile?.photoURL;
+  const currentPhoto = sanitizeUserAvatarUrl(profile?.photoURL);
   const userName = profile?.name || 'Meu Perfil';
+  const userInitials = getUserInitials(profile?.name);
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -137,8 +132,8 @@ export function HeaderAvatar({ profile, onSaveProfile, onOpenProfileTab }: Heade
             referrerPolicy="no-referrer"
           />
         ) : (
-          <div className="w-full h-full rounded-full bg-emerald-100 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-300 flex items-center justify-center font-bold text-xs sm:text-sm">
-            {profile?.name ? profile.name.charAt(0).toUpperCase() : <User className="w-4 h-4" />}
+          <div className="w-full h-full rounded-full bg-gradient-to-br from-emerald-500 to-teal-600 text-white flex items-center justify-center font-bold text-xs sm:text-sm select-none">
+            {profile?.name ? userInitials : <User className="w-4 h-4" />}
           </div>
         )}
 
@@ -245,6 +240,15 @@ export function HeaderAvatar({ profile, onSaveProfile, onOpenProfileTab }: Heade
                         </button>
                       ))}
                     </div>
+                    {currentPhoto && (
+                      <button
+                        type="button"
+                        onClick={() => handleSelectPreset('')}
+                        className="w-full py-2 px-3 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 font-semibold text-[11px] flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                      >
+                        <span>Usar iniciais ({userInitials})</span>
+                      </button>
+                    )}
                   </div>
 
                   {/* Link to 3D avatar customization */}

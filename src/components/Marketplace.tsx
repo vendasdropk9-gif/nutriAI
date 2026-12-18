@@ -139,7 +139,7 @@ const BANNERS = [
   { id: 'b3', title: 'Frutas Tropicais Selecionadas', subtitle: 'Doces e suculentas', price: 'Oferta', image: 'https://images.unsplash.com/photo-1619566636858-adf3ef46400b?auto=format&fit=crop&q=80&w=1200', tip: "Ricas em vitaminas e minerais essenciais." },
   { id: 'b4', title: 'Saladas Prontas para o Consumo', subtitle: 'Higienizadas e frescas', price: 'A partir de R$ 15', image: 'https://images.unsplash.com/photo-1512621776951-a57141f2eefd?auto=format&fit=crop&q=80&w=1200', tip: "Praticidade e saúde no seu dia a dia." },
   { id: 'b5', title: 'Proteínas Selecionadas', subtitle: 'Qualidade premium', price: 'R$ 89,90', image: 'https://images.unsplash.com/photo-1607623814075-e51df1bdc822?auto=format&fit=crop&q=80&w=1200', tip: "Proteínas de alta qualidade pra quem não abre mão do sabor. 🥩" },
-  { id: 'b6', title: 'Sucos Naturais e Detox', subtitle: 'Energia garantida', price: 'R$ 12,50', image: 'https://images.unsplash.com/photo-1613478223719-2ab802602423?auto=format&fit=crop&q=80&w=1200', tip: "Refresque-se com o melhor da fruta." },
+  { id: 'b6', title: 'Sucos Naturais e Detox', subtitle: 'Opções refrescantes e nutritivas', price: 'R$ 12,50', image: 'https://images.unsplash.com/photo-1613478223719-2ab802602423?auto=format&fit=crop&q=80&w=1200', tip: "Refresque-se com o melhor da fruta." },
 ];
 
 interface MarketplaceProps {

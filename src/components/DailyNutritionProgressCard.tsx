@@ -20,10 +20,17 @@ import {
   Copy,
   RefreshCw
 } from 'lucide-react';
+import { Undo2 } from 'lucide-react';
 import { UserProfile } from '../types';
 import { useLanguage } from '../contexts/LanguageContext';
 import { playSfx, vibrate } from '../lib/sensory';
 import { useNutritionGoals } from '../hooks/useNutritionGoals';
+import {
+  appendHydrationLogToProfile,
+  canAppendWaterClick,
+  getTodayHydrationLogs,
+  removeLastTodayHydrationLogFromProfile,
+} from '../lib/hydrationUtils';
 
 interface DailyNutritionProgressCardProps {
   profile: UserProfile | null;
@@ -64,17 +71,31 @@ export const DailyNutritionProgressCard: React.FC<DailyNutritionProgressCardProp
     currentCarbs,
     currentFat,
     currentWater,
+    currentFiber,
     targetCalories,
     targetProtein,
     targetCarbs,
     targetFat,
     targetWater,
+    targetFiber,
     caloriesPercent,
     proteinPercent,
     carbsPercent,
     fatPercent,
-    waterPercent
+    waterPercent,
+    fiberPercent,
+    isCaloriesMet,
+    isWaterMet,
+    isFiberMet
   } = nutritionSummary;
+
+  // Celebrate and haptic feedback co-triggered when reaching 100% of calorie or water goal
+  React.useEffect(() => {
+    if (caloriesPercent >= 100 || waterPercent >= 100) {
+      playSfx('success');
+      vibrate([30, 50, 30, 50, 80]);
+    }
+  }, [caloriesPercent >= 100, waterPercent >= 100]);
 
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
   const [isCopied, setIsCopied] = useState(false);
@@ -191,23 +212,20 @@ export const DailyNutritionProgressCard: React.FC<DailyNutritionProgressCardProp
     setTimeout(() => setIsCopied(false), 2000);
   };
 
+  const todayHydrationCount = getTodayHydrationLogs(profile).length;
+
   const handleQuickAddWater = (amount = 250) => {
+    if (!onUpdateProfile || !canAppendWaterClick()) return;
     playSfx('pop');
     vibrate(20);
-    if (onUpdateProfile) {
-      onUpdateProfile(prev => {
-        if (!prev) return prev;
-        const now = new Date().toISOString();
-        const existingLogs = prev.hydrationLogs || [];
-        return {
-          ...prev,
-          hydrationLogs: [
-            ...existingLogs,
-            { id: crypto.randomUUID(), date: now, amount }
-          ]
-        };
-      });
-    }
+    onUpdateProfile(prev => appendHydrationLogToProfile(prev, amount, 'Filtrada'));
+  };
+
+  const handleUndoWater = () => {
+    if (!onUpdateProfile || todayHydrationCount === 0) return;
+    playSfx('tap');
+    vibrate(15);
+    onUpdateProfile(prev => removeLastTodayHydrationLogFromProfile(prev).nextProfile);
   };
 
   const macros: MacroItem[] = [
@@ -305,16 +323,16 @@ export const DailyNutritionProgressCard: React.FC<DailyNutritionProgressCardProp
       <div className="absolute bottom-0 left-0 w-64 h-64 rounded-full bg-blue-500/5 blur-3xl pointer-events-none" />
 
       {/* Header */}
-      <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-        <div>
+      <div className="relative z-10 flex flex-col items-center justify-center text-center gap-4 mb-6">
+        <div className="flex flex-col items-center justify-center text-center">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-bold uppercase tracking-wider mb-2">
             <Sparkles className="w-3.5 h-3.5" />
             <span>{t('daily_nutrition_progress', 'Progresso Nutricional do Dia')}</span>
           </div>
-          <h3 className="text-xl sm:text-2xl font-serif font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
+          <h3 className="text-xl sm:text-2xl font-serif font-black text-slate-900 dark:text-white tracking-tight flex items-center justify-center gap-2">
             <span>{t('macronutrients_goal', 'Metas Diárias: Calorias, Proteína & Hidratação')}</span>
           </h3>
-          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-medium">
+          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-medium max-w-xl mx-auto mt-1">
             {t('macronutrients_desc', 'Acompanhamento em tempo real dos seus registros de refeições (intakeLogs) e água (hydrationLogs).')}
           </p>
         </div>
@@ -408,17 +426,28 @@ export const DailyNutritionProgressCard: React.FC<DailyNutritionProgressCardProp
         )}
       </AnimatePresence>
 
-      {/* 3 Pillars Summary Cards: Calorie, Protein, Water */}
-      <div className="relative z-10 grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+      {/* 4 Pillars Summary Cards: Calorie, Protein, Water, Fiber */}
+      <div className="relative z-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         {/* 1. Calorias */}
-        <div className="p-4 rounded-2xl bg-gradient-to-br from-emerald-500/10 via-emerald-500/5 to-transparent border border-emerald-500/30 flex flex-col justify-between space-y-3">
+        <div className="p-4 rounded-2xl bg-gradient-to-br from-emerald-500/10 via-emerald-500/5 to-transparent border border-emerald-500/30 flex flex-col justify-between space-y-3 relative overflow-hidden">
+          {caloriesPercent >= 100 && (
+            <motion.div
+              initial={{ scale: 0, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              className="absolute -top-6 -right-6 w-16 h-16 bg-emerald-500/20 rounded-full blur-xl"
+            />
+          )}
           <div className="flex items-center justify-between">
             <div className="p-2.5 rounded-xl bg-emerald-500/20 text-emerald-500">
               <Flame className="w-5 h-5 animate-pulse" />
             </div>
-            <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/15 px-2.5 py-0.5 rounded-full border border-emerald-500/20">
-              {caloriesPercent}%
-            </span>
+            <motion.span 
+              animate={caloriesPercent >= 100 ? { scale: [1, 1.2, 1] } : {}}
+              transition={{ repeat: Infinity, duration: 2 }}
+              className="text-xs font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/15 px-2.5 py-0.5 rounded-full border border-emerald-500/20"
+            >
+              {caloriesPercent}% {caloriesPercent >= 100 && '🎉'}
+            </motion.span>
           </div>
           <div>
             <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">Calorias (intakeLogs)</span>
@@ -463,15 +492,26 @@ export const DailyNutritionProgressCard: React.FC<DailyNutritionProgressCardProp
         </div>
 
         {/* 3. Hidratação (Água) */}
-        <div className="p-4 rounded-2xl bg-gradient-to-br from-sky-500/10 via-sky-500/5 to-transparent border border-sky-500/30 flex flex-col justify-between space-y-3">
+        <div className="p-4 rounded-2xl bg-gradient-to-br from-sky-500/10 via-sky-500/5 to-transparent border border-sky-500/30 flex flex-col justify-between space-y-3 relative overflow-hidden">
+          {waterPercent >= 100 && (
+            <motion.div
+              initial={{ scale: 0, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              className="absolute -top-6 -right-6 w-16 h-16 bg-sky-500/20 rounded-full blur-xl"
+            />
+          )}
           <div className="flex items-center justify-between">
             <div className="p-2.5 rounded-xl bg-sky-500/20 text-sky-400">
               <Droplets className="w-5 h-5 animate-bounce" />
             </div>
             <div className="flex items-center gap-1">
-              <span className="text-xs font-bold text-sky-500 dark:text-sky-400 bg-sky-500/15 px-2.5 py-0.5 rounded-full border border-sky-500/20">
-                {waterPercent}%
-              </span>
+              <motion.span 
+                animate={waterPercent >= 100 ? { scale: [1, 1.2, 1] } : {}}
+                transition={{ repeat: Infinity, duration: 2 }}
+                className="text-xs font-bold text-sky-500 dark:text-sky-400 bg-sky-500/15 px-2.5 py-0.5 rounded-full border border-sky-500/20"
+              >
+                {waterPercent}% {waterPercent >= 100 && '🎉'}
+              </motion.span>
               <button
                 type="button"
                 onClick={() => handleQuickAddWater(250)}
@@ -480,6 +520,16 @@ export const DailyNutritionProgressCard: React.FC<DailyNutritionProgressCardProp
               >
                 <Plus className="w-3.5 h-3.5 stroke-[3]" />
               </button>
+              {todayHydrationCount > 0 && (
+                <button
+                  type="button"
+                  onClick={handleUndoWater}
+                  className="w-6 h-6 rounded-full bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 flex items-center justify-center transition active:scale-90 cursor-pointer"
+                  title="Desfazer último registro de água"
+                >
+                  <Undo2 className="w-3 h-3" />
+                </button>
+              )}
             </div>
           </div>
           <div>
@@ -494,6 +544,32 @@ export const DailyNutritionProgressCard: React.FC<DailyNutritionProgressCardProp
               animate={{ width: `${waterPercent}%` }}
               transition={{ type: "spring", stiffness: 60, damping: 15 }}
               className="h-full bg-gradient-to-r from-sky-400 to-blue-500"
+            />
+          </div>
+        </div>
+
+        {/* 4. Fibras */}
+        <div className="p-4 rounded-2xl bg-gradient-to-br from-purple-500/10 via-purple-500/5 to-transparent border border-purple-500/30 flex flex-col justify-between space-y-3">
+          <div className="flex items-center justify-between">
+            <div className="p-2.5 rounded-xl bg-purple-500/20 text-purple-500">
+              <Wheat className="w-5 h-5" />
+            </div>
+            <span className="text-xs font-bold text-purple-600 dark:text-purple-400 bg-purple-500/15 px-2.5 py-0.5 rounded-full border border-purple-500/20">
+              {fiberPercent}%
+            </span>
+          </div>
+          <div>
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">Fibras Diárias</span>
+            <div className="text-xl font-extrabold font-mono text-slate-900 dark:text-white mt-0.5">
+              {currentFiber}g <span className="text-xs font-normal text-slate-400">/ {targetFiber}g</span>
+            </div>
+          </div>
+          <div className="w-full h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+            <motion.div 
+              initial={{ width: 0 }}
+              animate={{ width: `${fiberPercent}%` }}
+              transition={{ type: "spring", stiffness: 60, damping: 15 }}
+              className="h-full bg-gradient-to-r from-purple-500 to-indigo-400"
             />
           </div>
         </div>

@@ -2,8 +2,8 @@ import { playSfx, vibrate } from '../lib/sensory';
 import { playAudioUrl, stopSpeech, speak } from '../lib/speech';
 import React, { useState, useEffect, useRef, useMemo, Suspense, lazy } from 'react';
 import { useTranslation } from '../contexts/LanguageContext';
-import { Play, Pause, SkipForward, PlayCircle, Trophy, Sparkles, Volume2, Clock, Zap, Activity, Info, ChevronRight, RefreshCw, Music, VolumeX, CheckCircle2, Calendar, Dumbbell, Flame, Apple, Heart, FileText, Share2, Download, Eye, Compass, ZoomIn, Video, ShieldAlert, AlertTriangle, Timer, Bluetooth } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+import { Play, Pause, SkipForward, PlayCircle, Trophy, Sparkles, Volume2, Clock, Zap, Activity, Info, ChevronRight, RefreshCw, Music, VolumeX, CheckCircle2, Calendar, Dumbbell, Flame, Apple, Heart, FileText, Share2, Download, Eye, Compass, ZoomIn, Video, ShieldAlert, AlertTriangle, AlertCircle, Timer, Bluetooth } from 'lucide-react';
 import { UserProfile, WorkoutSession, Exercise, WeeklyWorkoutPlan, WeeklyWorkoutDay } from '../types';
 import { generateWorkout, generateWeeklyWorkoutPlan, textToSpeech, chatWithAssistant } from '../lib/gemini';
 import { Static3DAvatarPlaceholder } from './Static3DAvatarPlaceholder';
@@ -280,6 +280,8 @@ export function PersonalTrainer({ profile, onAwardPoints, onUpdateProfile }: Per
 
   const [workout, setWorkout] = useState<WorkoutSession | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
+  const [workoutError, setWorkoutError] = useState<string | null>(null);
+  const [weeklyPlanError, setWeeklyPlanError] = useState<string | null>(null);
   const [currentExerciseIndex, setCurrentExerciseIndex] = useState(-1);
   const [isTimerActive, setIsTimerActive] = useState(false);
   const [timeLeft, setTimeLeft] = useState(0);
@@ -412,7 +414,7 @@ export function PersonalTrainer({ profile, onAwardPoints, onUpdateProfile }: Per
   useEffect(() => {
     if (weatherInfo && workout) {
       const prompt = `Considerando o clima: ${weatherInfo.temp}°C e condição ${weatherInfo.condition}, e o treino: ${workout.title}, sugira o melhor horário e intensidade, ou uma alternativa indoor se necessário. Seja breve.`;
-      chatWithAssistant(profile!, [], prompt).then(res => setWeatherSuggestion(res.text));
+      chatWithAssistant(profile!, [], prompt).then(res => setWeatherSuggestion(res.text)).catch(() => {});
     }
   }, [weatherInfo, workout]);
 
@@ -503,6 +505,7 @@ export function PersonalTrainer({ profile, onAwardPoints, onUpdateProfile }: Per
 
   const handleGenerateWeeklyPlan = async () => {
     setIsGeneratingWeekly(true);
+    setWeeklyPlanError(null);
     playSfx('tap');
     playMotivationalMessage("Elaborando seu plano semanal de exercícios baseado em seus objetivos de saúde e nutrição...");
     try {
@@ -516,9 +519,12 @@ export function PersonalTrainer({ profile, onAwardPoints, onUpdateProfile }: Per
           });
         }
         playMotivationalMessage("Seu plano semanal personalizado foi gerado com sucesso pela nossa Inteligência Artificial!");
+      } else {
+        setWeeklyPlanError("Não foi possível gerar um novo plano com IA agora. Mantivemos o plano atual.");
       }
     } catch (error) {
       console.error("Erro ao gerar plano semanal:", error);
+      setWeeklyPlanError("Não foi possível gerar seu plano semanal. Verifique sua conexão e tente novamente.");
       playMotivationalMessage("Desculpe, tive um probleminha para gerar o plano com IA. Mantive seu plano atual de alta qualidade.");
     } finally {
       setIsGeneratingWeekly(false);
@@ -593,6 +599,7 @@ export function PersonalTrainer({ profile, onAwardPoints, onUpdateProfile }: Per
 
   const handleStartWorkout = async () => {
     setIsGenerating(true);
+    setWorkoutError(null);
     try {
       const result = await generateWorkout(profile);
       if (result) {
@@ -610,9 +617,12 @@ export function PersonalTrainer({ profile, onAwardPoints, onUpdateProfile }: Per
           bgAudioRef.current.play().catch(console.error);
           setIsBgMusicPlaying(true);
         }
+      } else {
+        setWorkoutError("Não foi possível gerar seu treino inteligente no momento. Tente novamente.");
       }
     } catch (error) {
       console.warn(error);
+      setWorkoutError("Não foi possível gerar seu treino inteligente agora. Verifique sua conexão e tente novamente.");
     } finally {
       setIsGenerating(false);
     }
@@ -1114,6 +1124,24 @@ export function PersonalTrainer({ profile, onAwardPoints, onUpdateProfile }: Per
               </div>
             </div>
 
+            {weeklyPlanError && (
+              <div className="p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-800 dark:text-rose-300 text-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs">
+                <div className="flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 text-rose-500 shrink-0" />
+                  <span>{weeklyPlanError}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleGenerateWeeklyPlan}
+                  disabled={isGeneratingWeekly}
+                  className="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold text-xs flex items-center gap-1.5 shrink-0 transition-all cursor-pointer shadow-xs active:scale-95 disabled:opacity-50"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${isGeneratingWeekly ? 'animate-spin' : ''}`} />
+                  <span>Tentar novamente</span>
+                </button>
+              </div>
+            )}
+
             {/* Structured Insights Cards Grid */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
               {/* Nutrition focus card */}
@@ -1294,6 +1322,23 @@ export function PersonalTrainer({ profile, onAwardPoints, onUpdateProfile }: Per
                      Inicie uma sessão interativa! Escolha um dia específico na aba **Plano Semanal** ou gere um Treino Inteligente personalizado agora mesmo.
                    </p>
                 </div>
+                {workoutError && (
+                  <div className="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-800 dark:text-rose-300 text-xs flex flex-col sm:flex-row items-center justify-between gap-3 max-w-lg mx-auto shadow-xs text-left">
+                    <div className="flex items-center gap-2">
+                      <AlertCircle className="w-4 h-4 text-rose-500 shrink-0" />
+                      <span>{workoutError}</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleStartWorkout}
+                      disabled={isGenerating}
+                      className="px-3.5 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold text-xs flex items-center gap-1.5 shrink-0 transition-all cursor-pointer shadow-xs active:scale-95 disabled:opacity-50"
+                    >
+                      <RefreshCw className={`w-3.5 h-3.5 ${isGenerating ? 'animate-spin' : ''}`} />
+                      <span>Tentar novamente</span>
+                    </button>
+                  </div>
+                )}
                 <div className="flex flex-col sm:flex-row gap-4 justify-center">
                   <button
                     onClick={() => setActiveSubTab('plan')}
@@ -1304,10 +1349,10 @@ export function PersonalTrainer({ profile, onAwardPoints, onUpdateProfile }: Per
                   <button
                      onClick={handleStartWorkout}
                      disabled={isGenerating}
-                     className="px-8 py-4 bg-emerald-500 hover:bg-emerald-600 text-white rounded-2xl font-bold text-sm shadow-xl shadow-emerald-500/20 transition-all flex items-center justify-center gap-2 disabled:opacity-50 mx-auto sm:mx-0"
+                     className="px-8 py-4 bg-emerald-500 hover:bg-emerald-600 text-white rounded-2xl font-bold text-sm shadow-xl shadow-emerald-500/20 transition-all flex items-center justify-center gap-2 disabled:opacity-50 mx-auto sm:mx-0 cursor-pointer"
                   >
                      {isGenerating ? <RefreshCw className="w-4 h-4 animate-spin" /> : <PlayCircle className="w-4 h-4" />}
-                     Gerar Treino Inteligente Personalizado
+                     {isGenerating ? 'Gerando Treino...' : 'Gerar Treino Inteligente Personalizado'}
                   </button>
                 </div>
             </div>

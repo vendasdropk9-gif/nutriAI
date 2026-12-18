@@ -50,8 +50,9 @@ describe('PersonalTrainer Pause & Resume Workout with localStorage', () => {
     gender: 'female',
     goals: 'Emagrecimento',
     activityLevel: 'Iniciante',
-    dietaryRestrictions: [],
-    healthConditions: []
+    restrictions: [],
+    allergies: [],
+    equipment: []
   };
 
   const samplePausedState: PausedWorkoutState = {
@@ -59,9 +60,9 @@ describe('PersonalTrainer Pause & Resume Workout with localStorage', () => {
       id: 'test-session-123',
       title: 'Treino de Força Funcional',
       exercises: [
-        { id: 'ex-1', name: 'Polichinelos', duration: 40, muscleGroups: ['Cardio'] },
-        { id: 'ex-2', name: 'Agachamentos Livres', duration: 45, reps: 15, muscleGroups: ['Pernas', 'Glúteos'] },
-        { id: 'ex-3', name: 'Prancha Isométrica', duration: 30, muscleGroups: ['Core'] }
+        { id: 'ex-1', name: 'Polichinelos', duration: 40, muscleGroups: ['Cardio'], description: 'Aquecimento cardio', primaryMuscles: ['Corpo todo'], difficulty: 'Iniciante', instructions: ['Salte abrindo braços e pernas'], benefits: 'Aquece e eleva FC' },
+        { id: 'ex-2', name: 'Agachamentos Livres', duration: 45, reps: 15, muscleGroups: ['Pernas', 'Glúteos'], description: 'Agachamento funcional', primaryMuscles: ['Quadríceps', 'Glúteos'], difficulty: 'Iniciante', instructions: ['Agache mantendo coluna alinhada'], benefits: 'Fortalece membros inferiores' },
+        { id: 'ex-3', name: 'Prancha Isométrica', duration: 30, muscleGroups: ['Core'], description: 'Estabilização abdominal', primaryMuscles: ['Abdômen'], difficulty: 'Iniciante', instructions: ['Mantenha o corpo alinhado'], benefits: 'Fortalece o core' }
       ],
       totalCalories: 120,
       estimatedDuration: 15

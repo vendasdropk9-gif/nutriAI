@@ -9,6 +9,7 @@ import { playSfx } from '../lib/sensory';
 import { signInWithGoogle, signInWithFacebook, auth, db } from '../lib/firebase';
 import { useAuth } from '../contexts/AuthContext';
 import { useTranslation } from '../contexts/LanguageContext';
+import { DEFAULT_MALU_AVATAR_URL, sanitizeUserAvatarUrl } from '../lib/maluAvatar';
 import { 
   signInWithEmailAndPassword, 
   createUserWithEmailAndPassword, 
@@ -17,7 +18,7 @@ import {
   getRedirectResult, 
   sendEmailVerification 
 } from 'firebase/auth';
-import { doc, setDoc, serverTimestamp } from '../lib/firebase';
+import { doc, getDoc, setDoc, serverTimestamp } from '../lib/firebase';
 
 export function Login() {
   const { t } = useTranslation();
@@ -86,22 +87,54 @@ export function Login() {
         setLoading(true);
         const result = await getRedirectResult(auth);
         if (result && result.user) {
+          const userDocRef = doc(db, 'users', result.user.uid);
+          const existingSnap = await getDoc(userDocRef);
           const names = (result.user.displayName || '').split(' ');
-          await setDoc(doc(db, 'users', result.user.uid), {
-            uid: result.user.uid,
-            name: result.user.displayName || 'Usuário NutriAI',
-            firstName: names[0] || '',
-            lastName: names.slice(1).join(' ') || '',
-            email: result.user.email || '',
-            photoURL: result.user.photoURL || null,
-            plan: 'Free',
-            isPremium: false,
-            subscriptionStatus: 'active',
-            language: 'pt-BR',
-            country: 'Brasil',
-            lastAccessAt: serverTimestamp(),
-            updatedAt: serverTimestamp()
-          }, { merge: true });
+          if (!existingSnap.exists()) {
+            await setDoc(userDocRef, {
+              uid: result.user.uid,
+              name: result.user.displayName || 'Usuário NutriAI',
+              firstName: names[0] || '',
+              lastName: names.slice(1).join(' ') || '',
+              displayName: result.user.displayName || 'Usuário NutriAI',
+              email: result.user.email || '',
+              photoURL: sanitizeUserAvatarUrl(result.user.photoURL),
+              maluAvatarConfig: { style: 'icon', url: DEFAULT_MALU_AVATAR_URL },
+              weight: null,
+              height: null,
+              age: null,
+              activityLevel: '',
+              goals: '',
+              goalType: null,
+              onboardingCompleted: false,
+              dailyGoals: null,
+              macroTargets: null,
+              masterPlan: null,
+              waterGoal: null,
+              hydrationLogs: [],
+              plan: 'Free',
+              isPremium: false,
+              subscriptionStatus: 'inactive',
+              language: 'pt-BR',
+              country: 'Brasil',
+              points: 0,
+              streak: 0,
+              level: 1,
+              badges: [],
+              savedRecipes: [],
+              favorites: [],
+              createdAt: serverTimestamp(),
+              lastAccessAt: serverTimestamp(),
+              updatedAt: serverTimestamp()
+            });
+          } else {
+            await setDoc(userDocRef, {
+              email: result.user.email || '',
+              photoURL: sanitizeUserAvatarUrl(result.user.photoURL),
+              lastAccessAt: serverTimestamp(),
+              updatedAt: serverTimestamp()
+            }, { merge: true });
+          }
           playSfx('success');
         }
       } catch (err: any) {
@@ -217,28 +250,43 @@ export function Login() {
             console.warn("Could not send email verification", e);
           }
 
-          // Initial Firestore Profile Creation
+          // Initial Firestore Profile Creation (strictly zeroed for new account)
           await setDoc(doc(db, 'users', userCredential.user.uid), {
             uid: userCredential.user.uid,
             name: fullName,
             firstName: firstName.trim(),
             lastName: lastName.trim(),
+            displayName: fullName,
             email: email.trim(),
             photoURL: null,
+            maluAvatarConfig: { style: 'icon', url: DEFAULT_MALU_AVATAR_URL },
             gender: 'Não informado',
             weight: null,
             height: null,
-            goals: 'Alimentação saudável e longevidade',
+            age: null,
+            activityLevel: '',
+            goals: '',
+            goalType: null,
+            onboardingCompleted: false,
+            dailyGoals: null,
+            macroTargets: null,
+            masterPlan: null,
+            waterGoal: null,
+            hydrationLogs: [],
             plan: 'Free',
             isPremium: false,
-            subscriptionStatus: 'active',
+            subscriptionStatus: 'inactive',
             language: 'pt-BR',
             country: 'Brasil',
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
             lastAccessAt: serverTimestamp(),
-            points: 100,
-            streak: 1
+            points: 0,
+            streak: 0,
+            level: 1,
+            badges: [],
+            savedRecipes: [],
+            favorites: []
           });
 
           playSfx('success');

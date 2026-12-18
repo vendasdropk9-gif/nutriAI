@@ -691,11 +691,17 @@ export function RecipeCard({ recipe, profile }: RecipeCardProps) {
     window.addEventListener('online', handleOnlineStatus);
     window.addEventListener('offline', handleOfflineStatus);
 
-    // Load collections
-    const savedCollections = localStorage.getItem('nutriai_recipe_collections');
-    if (savedCollections) {
-      setCollections(JSON.parse(savedCollections));
-    }
+    // Load collections scoped per authenticated UID
+    try {
+      const collectionsKey = auth.currentUser?.uid
+        ? `nutriai_recipe_collections_${auth.currentUser.uid}`
+        : 'nutriai_recipe_collections_anon';
+      const savedCollections = localStorage.getItem(collectionsKey);
+      if (savedCollections) {
+        const parsed = JSON.parse(savedCollections);
+        if (Array.isArray(parsed)) setCollections(parsed);
+      }
+    } catch {}
 
     return () => {
       window.removeEventListener('online', handleOnlineStatus);
@@ -739,7 +745,12 @@ export function RecipeCard({ recipe, profile }: RecipeCardProps) {
         }
         return col;
       });
-      localStorage.setItem('nutriai_recipe_collections', JSON.stringify(updated));
+      const collectionsKey = auth.currentUser?.uid
+        ? `nutriai_recipe_collections_${auth.currentUser.uid}`
+        : 'nutriai_recipe_collections_anon';
+      try {
+        localStorage.setItem(collectionsKey, JSON.stringify(updated));
+      } catch {}
       return updated;
     });
   };
@@ -1138,7 +1149,8 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
 
     let finalProfileName = 'Usuário do App';
     try {
-      const profileStr = safeGet('nutri-profile');
+      const uid = auth.currentUser?.uid;
+      const profileStr = uid ? safeGet(`nutri-profile-${uid}`) : null;
       if (profileStr) {
         const profileObj = JSON.parse(profileStr);
         if (profileObj && profileObj.name) {
@@ -2767,15 +2779,17 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
         </div>
 
         {parsePrepTime(recipe.prepTime) < 15 && (
-          <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-amber-500/10 dark:bg-amber-950/40 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-xs font-extrabold shadow-xs animate-pulse mb-3">
-            <Zap className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
-            <span>⚡ Preparo Rápido (&lt; 15 min)</span>
+          <div className="flex justify-center mb-3">
+            <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-amber-500/10 dark:bg-amber-950/40 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-xs font-extrabold shadow-xs animate-pulse">
+              <Zap className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
+              <span>⚡ Preparo Rápido (&lt; 15 min)</span>
+            </div>
           </div>
         )}
-        <h3 className="font-serif text-3xl md:text-4xl leading-tight mb-4 text-slate-800 dark:text-slate-100">
+        <h3 className="font-serif text-3xl md:text-4xl leading-tight mb-4 text-slate-800 dark:text-slate-100 text-center">
           {recipe.name}
         </h3>
-        <p className="font-sans text-slate-500 dark:text-slate-400 text-lg max-w-2xl">
+        <p className="font-sans text-slate-500 dark:text-slate-400 text-lg max-w-2xl text-center mx-auto">
           {recipe.description}
         </p>
 

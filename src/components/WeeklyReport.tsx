@@ -39,6 +39,7 @@ import { UserProfile, IntakeLog } from '../types';
 import { playSfx, vibrate } from '../lib/sensory';
 import { speak, stopSpeech } from '../lib/speech';
 import { useLanguage } from '../contexts/LanguageContext';
+import { resolveUnifiedDailyGoals, applyUnifiedGoalsToProfile } from '../lib/nutritionGoals';
 
 interface WeeklyReportProps {
   profile: UserProfile | null;
@@ -54,12 +55,12 @@ export function WeeklyReport({ profile, onNavigate, onUpdateProfile }: WeeklyRep
   const [selectedDayIndex, setSelectedDayIndex] = useState<number | null>(null);
   const [isSpeaking, setIsSpeaking] = useState(false);
 
-  // Targets from profile or defaults
-  const weight = profile?.weight || 70;
-  const targetCalories = profile?.masterPlan?.dailyCalories || profile?.macroTargets?.calories || 2000;
-  const targetProtein = Math.round(profile?.masterPlan?.macros?.protein || profile?.macroTargets?.protein || (weight * 1.7));
-  const targetCarbs = Math.round(profile?.masterPlan?.macros?.carbs || profile?.macroTargets?.carbs || ((targetCalories * 0.45) / 4));
-  const targetFat = Math.round(profile?.masterPlan?.macros?.fat || profile?.macroTargets?.fat || ((targetCalories * 0.25) / 9));
+  // Targets from single unified nutrition goals source
+  const unifiedGoals = useMemo(() => resolveUnifiedDailyGoals(profile), [profile]);
+  const targetCalories = unifiedGoals.kcal;
+  const targetProtein = unifiedGoals.proteinG;
+  const targetCarbs = unifiedGoals.carbsG;
+  const targetFat = unifiedGoals.fatG;
 
   const [isEditingCalorieGoal, setIsEditingCalorieGoal] = useState(false);
   const [tempCalorieGoal, setTempCalorieGoal] = useState(targetCalories);
@@ -74,30 +75,12 @@ export function WeeklyReport({ profile, onNavigate, onUpdateProfile }: WeeklyRep
     if (onUpdateProfile) {
       onUpdateProfile(prev => {
         if (!prev) return null;
-        return {
-          ...prev,
-          masterPlan: {
-            ...(prev.masterPlan || {
-              workoutFocus: 'Geral',
-              nutritionFocus: 'Equilíbrio',
-              adaptiveNotes: 'Sem adaptações'
-            }),
-            dailyCalories: tempCalorieGoal,
-            macros: {
-              ...(prev.masterPlan?.macros || { protein: 140, carbs: 200, fat: 65 }),
-              protein: Math.round((tempCalorieGoal * 0.3) / 4),
-              carbs: Math.round((tempCalorieGoal * 0.45) / 4),
-              fat: Math.round((tempCalorieGoal * 0.25) / 9),
-            }
-          },
-          macroTargets: {
-            ...(prev.macroTargets || { calories: 2000, protein: 140, carbs: 200, fat: 65 }),
-            calories: tempCalorieGoal,
-            protein: Math.round((tempCalorieGoal * 0.3) / 4),
-            carbs: Math.round((tempCalorieGoal * 0.45) / 4),
-            fat: Math.round((tempCalorieGoal * 0.25) / 9),
-          }
-        };
+        return applyUnifiedGoalsToProfile(prev, {
+          kcal: tempCalorieGoal,
+          proteinG: Math.round((tempCalorieGoal * 0.3) / 4),
+          carbsG: Math.round((tempCalorieGoal * 0.45) / 4),
+          fatG: Math.round((tempCalorieGoal * 0.25) / 9),
+        });
       });
     }
     setIsEditingCalorieGoal(false);
@@ -157,18 +140,10 @@ export function WeeklyReport({ profile, onNavigate, onUpdateProfile }: WeeklyRep
           fiber += Number(l.actual?.fiber || l.planned?.fiber || 0);
           if (l.recipeName) mealsList.push(l.recipeName);
         });
-      } else {
-        // Fallback for days before user started recording, providing realistic baseline progression
-        const factor = [0.96, 1.02, 0.94, 1.05, 0.98, 1.03, 0.91][6 - i];
-        calories = isToday ? 0 : Math.round(targetCalories * factor);
-        protein = isToday ? 0 : Math.round(targetProtein * factor);
-        carbs = isToday ? 0 : Math.round(targetCarbs * factor);
-        fat = isToday ? 0 : Math.round(targetFat * factor);
-        fiber = isToday ? 0 : Math.round(targetFiber * factor);
       }
 
-      const complianceRate = Math.round((calories / (targetCalories || 2000)) * 100);
-      const goalReached = complianceRate >= 85 && complianceRate <= 115;
+      const complianceRate = targetCalories > 0 ? Math.round((calories / targetCalories) * 100) : 0;
+      const goalReached = calories > 0 && complianceRate >= 85 && complianceRate <= 115;
 
       days.push({
         dateStr,
@@ -196,35 +171,36 @@ export function WeeklyReport({ profile, onNavigate, onUpdateProfile }: WeeklyRep
     return days;
   }, [profile?.intakeLogs, targetCalories, targetProtein, targetCarbs, targetFat, language]);
 
-  // Aggregate weekly statistics
+  // Aggregate weekly statistics (honest 0s when no logs exist)
   const summaryStats = useMemo(() => {
     const validDays = weeklyData.filter(d => d.calories > 0);
-    const count = validDays.length || 1;
+    const hasLogs = validDays.length > 0;
 
     const totalCal = validDays.reduce((acc, d) => acc + d.calories, 0);
     const totalProt = validDays.reduce((acc, d) => acc + d.protein, 0);
     const totalCarb = validDays.reduce((acc, d) => acc + d.carbs, 0);
     const totalFat = validDays.reduce((acc, d) => acc + d.fat, 0);
 
-    const avgCal = Math.round(totalCal / count);
-    const avgProt = Math.round(totalProt / count);
-    const avgCarb = Math.round(totalCarb / count);
-    const avgFat = Math.round(totalFat / count);
+    const avgCal = hasLogs ? Math.round(totalCal / validDays.length) : 0;
+    const avgProt = hasLogs ? Math.round(totalProt / validDays.length) : 0;
+    const avgCarb = hasLogs ? Math.round(totalCarb / validDays.length) : 0;
+    const avgFat = hasLogs ? Math.round(totalFat / validDays.length) : 0;
 
     const daysOnTarget = weeklyData.filter(d => d.goalReached).length;
     const consistencyPercentage = Math.round((daysOnTarget / 7) * 100);
 
     return {
+      hasLogs,
       avgCal,
       avgProt,
       avgCarb,
       avgFat,
       daysOnTarget,
       consistencyPercentage,
-      calGoalRatio: Math.round((avgCal / targetCalories) * 100),
-      protGoalRatio: Math.round((avgProt / targetProtein) * 100),
-      carbGoalRatio: Math.round((avgCarb / targetCarbs) * 100),
-      fatGoalRatio: Math.round((avgFat / targetFat) * 100),
+      calGoalRatio: targetCalories > 0 ? Math.round((avgCal / targetCalories) * 100) : 0,
+      protGoalRatio: targetProtein > 0 ? Math.round((avgProt / targetProtein) * 100) : 0,
+      carbGoalRatio: targetCarbs > 0 ? Math.round((avgCarb / targetCarbs) * 100) : 0,
+      fatGoalRatio: targetFat > 0 ? Math.round((avgFat / targetFat) * 100) : 0,
     };
   }, [weeklyData, targetCalories, targetProtein, targetCarbs, targetFat]);
 
@@ -362,6 +338,14 @@ export function WeeklyReport({ profile, onNavigate, onUpdateProfile }: WeeklyRep
           </div>
         </div>
       </div>
+
+      {/* Empty state notice when no logs exist */}
+      {!summaryStats.hasLogs && (
+        <div className="relative z-10 px-4 py-3 rounded-2xl bg-slate-100 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-300 flex items-center justify-between gap-2">
+          <span>Sem registros de refeições nos últimos 7 dias ainda. Registre sua primeira refeição para ver a evolução real.</span>
+          <span className="font-bold text-emerald-600 dark:text-emerald-400 shrink-0">Meta: {targetCalories} kcal/dia</span>
+        </div>
+      )}
 
       {/* KPI Highlight Stats */}
       <div className="relative z-10 grid grid-cols-2 md:grid-cols-4 gap-3.5 sm:gap-4">

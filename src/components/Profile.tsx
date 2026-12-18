@@ -8,11 +8,28 @@ import { getAvatarById, AvatarCatalogItem } from '../data/avatarCatalog';
 import { UserProfile, MacroPreset, RestModeConfig } from '../types';
 import { RestModeSettingsCard } from './RestModeSettingsCard';
 import { resolveRestModeConfig } from '../lib/restModeScheduler';
+import {
+  calculateUnifiedDailyGoals,
+  resolveUnifiedDailyGoals,
+  normalizeActivityLevel,
+  normalizeGoalType,
+  getGoalDisplayLabel,
+  isOnboardingCompleted,
+} from '../lib/nutritionGoals';
+import { calculateLevelFromPoints } from '../lib/gamificationUtils';
+import {
+  MALU_CLEAN_PRESET_AVATARS,
+  USER_CLEAN_PRESET_AVATARS,
+  getUserInitials,
+  sanitizeMaluAvatarStyle,
+  sanitizeMaluAvatarUrl,
+  sanitizeUserAvatarUrl,
+} from '../lib/maluAvatar';
 import { 
   Check, LogOut, Cloud, Bell, BellOff, Fingerprint, ScanFace, 
   ShieldCheck, Trash2, Sparkles, Volume2, Camera, Upload, 
   User, RefreshCw, X, Image as ImageIcon, Droplets, Contrast, Eye, Database, Compass,
-  Clock, Trophy, Target, Smartphone, Flame, AlertCircle, CheckCircle2, Zap, Cpu, Layers, Store, Mic, MicOff,
+  Clock, Trophy, Target, Smartphone, Flame, AlertCircle, CheckCircle2, Zap, Cpu, Layers, Store, Mic, MicOff, Wheat,
   FileSpreadsheet, Stethoscope, FileText, Sliders, Scale, PieChart, TrendingUp, HelpCircle,
   Calendar, Sun, Moon
 } from 'lucide-react';
@@ -58,17 +75,7 @@ interface ProfileProps {
   addNotification?: (notif: { title: string; message: string; type: 'achievement' | 'point' | 'streak' | 'info' | 'success' | 'warning' | 'error' }) => void;
 }
 
-const PRESET_AVATARS = [
-  { id: 'robot-humanoid', label: 'Robô Humanóide 3D', url: '/assets/robot_avatar_portrait.jpg' },
-  { id: 'chef', label: 'Chef Saudável', url: 'https://images.unsplash.com/photo-1577219491135-ce391730fb2c?auto=format&fit=crop&q=80&w=300&h=300' },
-  { id: 'fitness-woman', label: 'Atleta Fitness', url: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=300&h=300' },
-  { id: 'fitness-man', label: 'Treino & Força', url: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&q=80&w=300&h=300' },
-  { id: 'wellness', label: 'Zen & Bem-Estar', url: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&q=80&w=300&h=300' },
-  { id: 'runner', label: 'Corrida & Energia', url: 'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&q=80&w=300&h=300' },
-  { id: 'nature', label: 'Vitalidade Natural', url: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&q=80&w=300&h=300' },
-  { id: 'nutrition', label: 'Nutrição & Vida', url: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&q=80&w=300&h=300' },
-  { id: 'modern', label: 'Estilo & Foco', url: 'https://images.unsplash.com/photo-1522075469751-3a6694fb2f61?auto=format&fit=crop&q=80&w=300&h=300' }
-];
+const PRESET_AVATARS = USER_CLEAN_PRESET_AVATARS;
 
 export const AVATAR_OPTIONS = [
   { id: 'cyberfit-biomechanic', name: 'Robô Humanóide 3D', gender: 'Unissex', category: 'Futurista 3D', description: 'Robô Humanóide Glossy com Luvas Glowing Orange-Red' },
@@ -303,9 +310,12 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
     }
   };
 
+  const initialOnboardingDone = isOnboardingCompleted(profile);
+  const initialUnified = resolveUnifiedDailyGoals(profile);
+
   const [formData, setFormData] = useState({
     name: profile?.name || '',
-    photoURL: profile?.photoURL || '',
+    photoURL: sanitizeUserAvatarUrl(profile?.photoURL) || '',
     email: profile?.email || auth.currentUser?.email || '',
     phone: profile?.phone || '',
     birthDate: profile?.birthDate || '',
@@ -321,56 +331,129 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
     bodyType: profile?.bodyType || '',
     metabolism: profile?.metabolism || '',
     routine: profile?.routine || '',
-    waterGoal: profile?.waterGoal?.toString() || '2500',
+    waterGoal: profile?.waterGoal?.toString() || (initialOnboardingDone ? String(initialUnified.waterMl) : ''),
+    fiberGoal: profile?.fiberGoal?.toString() || (initialOnboardingDone ? String(initialUnified.fiberG) : ''),
     restrictions: profile?.restrictions?.join(', ') || '',
     allergies: profile?.allergies?.join(', ') || '',
     goals: profile?.goals || '',
     preferences: profile?.preferences || '',
     equipment: profile?.equipment?.join(', ') || '',
-    dailyCalories: profile?.macroTargets?.calories?.toString() || profile?.masterPlan?.dailyCalories?.toString() || '2000',
-    proteinGoal: profile?.macroTargets?.protein?.toString() || profile?.masterPlan?.macros?.protein?.toString() || '130',
-    carbsGoal: profile?.macroTargets?.carbs?.toString() || profile?.masterPlan?.macros?.carbs?.toString() || '210',
-    fatGoal: profile?.macroTargets?.fat?.toString() || profile?.masterPlan?.macros?.fat?.toString() || '65',
+    dailyCalories:
+      profile?.dailyGoals?.kcal?.toString() ||
+      profile?.macroTargets?.calories?.toString() ||
+      profile?.masterPlan?.dailyCalories?.toString() ||
+      (initialOnboardingDone ? String(initialUnified.kcal) : ''),
+    proteinGoal:
+      profile?.dailyGoals?.proteinG?.toString() ||
+      profile?.macroTargets?.protein?.toString() ||
+      profile?.masterPlan?.macros?.protein?.toString() ||
+      (initialOnboardingDone ? String(initialUnified.proteinG) : ''),
+    carbsGoal:
+      profile?.macroTargets?.carbs?.toString() ||
+      profile?.masterPlan?.macros?.carbs?.toString() ||
+      (initialOnboardingDone ? String(initialUnified.carbsG) : ''),
+    fatGoal:
+      profile?.macroTargets?.fat?.toString() ||
+      profile?.masterPlan?.macros?.fat?.toString() ||
+      (initialOnboardingDone ? String(initialUnified.fatG) : ''),
     macroPreset: (profile?.macroTargets?.preset || 'balanced') as MacroPreset,
     themePreference: (profile?.themePreference || 'auto') as 'light' | 'dark' | 'auto',
   });
 
-  // Keep form data in sync if profile updates asynchronously (e.g. initial Firestore load)
+  const lastSyncedProfileIdRef = useRef<string | undefined>(profile?.id);
+
+  // Keep form data in sync if profile updates asynchronously or switches account
   useEffect(() => {
-    if (profile) {
-      setFormData(prev => ({
-        ...prev,
-        name: profile.name || prev.name || '',
-        photoURL: profile.photoURL !== undefined ? (profile.photoURL || '') : prev.photoURL,
-        email: profile.email || auth.currentUser?.email || prev.email || '',
-        phone: profile.phone || prev.phone || '',
-        birthDate: profile.birthDate || prev.birthDate || '',
-        gender: profile.gender || prev.gender || '',
-        avatarId: profile.avatarId || prev.avatarId || 'athletic-01',
-        age: profile.age !== undefined && profile.age !== null ? profile.age.toString() : prev.age,
-        weight: profile.weight !== undefined && profile.weight !== null ? profile.weight.toString() : prev.weight,
-        targetWeight: profile.targetWeight !== undefined && profile.targetWeight !== null ? profile.targetWeight.toString() : prev.targetWeight,
-        height: profile.height !== undefined && profile.height !== null ? profile.height.toString() : prev.height,
-        activityLevel: profile.activityLevel || prev.activityLevel || '',
-        skinTone: profile.skinTone || prev.skinTone || '',
-        hairColor: profile.hairColor || prev.hairColor || '',
-        bodyType: profile.bodyType || prev.bodyType || '',
-        metabolism: profile.metabolism || prev.metabolism || '',
-        routine: profile.routine || prev.routine || '',
-        waterGoal: profile.waterGoal ? profile.waterGoal.toString() : prev.waterGoal,
-        restrictions: profile.restrictions ? profile.restrictions.join(', ') : prev.restrictions,
-        allergies: profile.allergies ? profile.allergies.join(', ') : prev.allergies,
-        goals: profile.goals || prev.goals || '',
-        preferences: profile.preferences || prev.preferences || '',
-        equipment: profile.equipment ? profile.equipment.join(', ') : prev.equipment,
-        dailyCalories: profile.macroTargets?.calories?.toString() || profile.masterPlan?.dailyCalories?.toString() || prev.dailyCalories || '2000',
-        proteinGoal: profile.macroTargets?.protein?.toString() || profile.masterPlan?.macros?.protein?.toString() || prev.proteinGoal || '130',
-        carbsGoal: profile.macroTargets?.carbs?.toString() || profile.masterPlan?.macros?.carbs?.toString() || prev.carbsGoal || '210',
-        fatGoal: profile.macroTargets?.fat?.toString() || profile.masterPlan?.macros?.fat?.toString() || prev.fatGoal || '65',
-        macroPreset: (profile.macroTargets?.preset || prev.macroPreset || 'balanced') as MacroPreset,
-        themePreference: (profile.themePreference || prev.themePreference || 'auto') as 'light' | 'dark' | 'auto',
-      }));
-    }
+    if (!profile) return;
+    const isAccountSwitch = lastSyncedProfileIdRef.current !== profile.id;
+    lastSyncedProfileIdRef.current = profile.id;
+    const onboardingDone = isOnboardingCompleted(profile);
+    const resolved = resolveUnifiedDailyGoals(profile);
+
+    setFormData((prev) => {
+      const base = isAccountSwitch
+        ? {
+            name: '',
+            photoURL: '',
+            email: '',
+            phone: '',
+            birthDate: '',
+            gender: '',
+            avatarId: 'athletic-01',
+            age: '',
+            weight: '',
+            targetWeight: '',
+            height: '',
+            activityLevel: '',
+            skinTone: '',
+            hairColor: '',
+            bodyType: '',
+            metabolism: '',
+            routine: '',
+            waterGoal: '',
+            fiberGoal: '',
+            restrictions: '',
+            allergies: '',
+            goals: '',
+            preferences: '',
+            equipment: '',
+            dailyCalories: '',
+            proteinGoal: '',
+            carbsGoal: '',
+            fatGoal: '',
+            macroPreset: 'balanced' as MacroPreset,
+            themePreference: 'auto' as 'light' | 'dark' | 'auto',
+          }
+        : prev;
+
+      return {
+        ...base,
+        name: profile.name || base.name || '',
+        photoURL: profile.photoURL !== undefined ? (sanitizeUserAvatarUrl(profile.photoURL) || '') : (sanitizeUserAvatarUrl(base.photoURL) || ''),
+        email: profile.email || auth.currentUser?.email || base.email || '',
+        phone: profile.phone || base.phone || '',
+        birthDate: profile.birthDate || base.birthDate || '',
+        gender: profile.gender || base.gender || '',
+        avatarId: profile.avatarId || base.avatarId || 'athletic-01',
+        age: profile.age !== undefined && profile.age !== null ? profile.age.toString() : base.age,
+        weight: profile.weight !== undefined && profile.weight !== null ? profile.weight.toString() : base.weight,
+        targetWeight: profile.targetWeight !== undefined && profile.targetWeight !== null ? profile.targetWeight.toString() : base.targetWeight,
+        height: profile.height !== undefined && profile.height !== null ? profile.height.toString() : base.height,
+        activityLevel: profile.activityLevel || base.activityLevel || '',
+        skinTone: profile.skinTone || base.skinTone || '',
+        hairColor: profile.hairColor || base.hairColor || '',
+        bodyType: profile.bodyType || base.bodyType || '',
+        metabolism: profile.metabolism || base.metabolism || '',
+        routine: profile.routine || base.routine || '',
+        waterGoal: profile.waterGoal ? profile.waterGoal.toString() : onboardingDone ? String(resolved.waterMl) : '',
+        fiberGoal: profile.fiberGoal ? profile.fiberGoal.toString() : onboardingDone ? String(resolved.fiberG) : '',
+        restrictions: profile.restrictions ? profile.restrictions.join(', ') : base.restrictions,
+        allergies: profile.allergies ? profile.allergies.join(', ') : base.allergies,
+        goals: profile.goals || base.goals || '',
+        preferences: profile.preferences || base.preferences || '',
+        equipment: profile.equipment ? profile.equipment.join(', ') : base.equipment,
+        dailyCalories:
+          profile.dailyGoals?.kcal?.toString() ||
+          profile.macroTargets?.calories?.toString() ||
+          profile.masterPlan?.dailyCalories?.toString() ||
+          (onboardingDone ? String(resolved.kcal) : ''),
+        proteinGoal:
+          profile.dailyGoals?.proteinG?.toString() ||
+          profile.macroTargets?.protein?.toString() ||
+          profile.masterPlan?.macros?.protein?.toString() ||
+          (onboardingDone ? String(resolved.proteinG) : ''),
+        carbsGoal:
+          profile.macroTargets?.carbs?.toString() ||
+          profile.masterPlan?.macros?.carbs?.toString() ||
+          (onboardingDone ? String(resolved.carbsG) : ''),
+        fatGoal:
+          profile.macroTargets?.fat?.toString() ||
+          profile.masterPlan?.macros?.fat?.toString() ||
+          (onboardingDone ? String(resolved.fatG) : ''),
+        macroPreset: (profile.macroTargets?.preset || base.macroPreset || 'balanced') as MacroPreset,
+        themePreference: (profile.themePreference || base.themePreference || 'auto') as 'light' | 'dark' | 'auto',
+      };
+    });
   }, [profile]);
 
   const [isSaved, setIsSaved] = useState(false);
@@ -530,24 +613,22 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
   const maluAvatarFileInputRef = useRef<HTMLInputElement>(null);
   const [voices, setVoices] = useState<{ voice_id: string; name: string }[]>([]);
   const [selectedVoice, setSelectedVoice] = useState(profile?.elevenLabsVoiceId || 'Aoede');
-  const [maluAvatarStyle, setMaluAvatarStyle] = useState<'artistic' | 'photo' | 'cyber'>(() => {
-    return (profile as any)?.maluAvatarConfig?.style || 'artistic';
+  const [maluAvatarStyle, setMaluAvatarStyle] = useState<'icon' | 'photo'>(() => {
+    return sanitizeMaluAvatarStyle((profile as any)?.maluAvatarConfig?.style);
   });
   const [maluAvatarUrl, setMaluAvatarUrl] = useState<string>(() => {
-    return (profile as any)?.maluAvatarConfig?.url || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=300&h=300';
+    return sanitizeMaluAvatarUrl((profile as any)?.maluAvatarConfig?.url);
   });
   const [maluSpeechSpeed, setMaluSpeechSpeed] = useState<number>(() => {
     return (profile as any)?.maluSpeechSpeed || 1.0;
   });
 
-  const MALU_PRESET_AVATARS = [
-    { id: 'robot', label: 'Robô Humanóide 3D', url: '/assets/robot_avatar_portrait.jpg' },
-    { id: 'chef', label: 'Chef Malu', url: 'https://images.unsplash.com/photo-1577219491135-ce391730fb2c?auto=format&fit=crop&q=80&w=300&h=300' },
-    { id: 'fitness', label: 'Atleta Fitness', url: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=300&h=300' },
-    { id: 'zen', label: 'Zen & Bem-Estar', url: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&q=80&w=300&h=300' },
-    { id: 'cyber', label: 'Cyber AI', url: 'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&q=80&w=300&h=300' },
-    { id: 'vitality', label: 'Vitalidade Natural', url: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&q=80&w=300&h=300' }
-  ];
+  useEffect(() => {
+    setMaluAvatarStyle(sanitizeMaluAvatarStyle((profile as any)?.maluAvatarConfig?.style));
+    setMaluAvatarUrl(sanitizeMaluAvatarUrl((profile as any)?.maluAvatarConfig?.url));
+  }, [profile?.maluAvatarConfig?.style, profile?.maluAvatarConfig?.url]);
+
+  const MALU_PRESET_AVATARS = MALU_CLEAN_PRESET_AVATARS;
 
   const handleMaluFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -561,14 +642,14 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
     reader.readAsDataURL(file);
   };
 
-  const handleSaveMaluCustomization = (updates: { style?: 'artistic' | 'photo' | 'cyber'; url?: string; speed?: number; voiceId?: string }) => {
-    const nextStyle = updates.style !== undefined ? updates.style : maluAvatarStyle;
-    const nextUrl = updates.url !== undefined ? updates.url : maluAvatarUrl;
+  const handleSaveMaluCustomization = (updates: { style?: 'icon' | 'photo'; url?: string; speed?: number; voiceId?: string }) => {
+    const nextStyle = sanitizeMaluAvatarStyle(updates.style !== undefined ? updates.style : maluAvatarStyle);
+    const nextUrl = sanitizeMaluAvatarUrl(updates.url !== undefined ? updates.url : maluAvatarUrl);
     const nextSpeed = updates.speed !== undefined ? updates.speed : maluSpeechSpeed;
     const nextVoice = updates.voiceId !== undefined ? updates.voiceId : selectedVoice;
 
-    if (updates.style !== undefined) setMaluAvatarStyle(updates.style);
-    if (updates.url !== undefined) setMaluAvatarUrl(updates.url);
+    if (updates.style !== undefined) setMaluAvatarStyle(nextStyle);
+    if (updates.url !== undefined) setMaluAvatarUrl(nextUrl);
     if (updates.speed !== undefined) setMaluSpeechSpeed(updates.speed);
     if (updates.voiceId !== undefined) setSelectedVoice(updates.voiceId);
 
@@ -592,9 +673,9 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
 
   useEffect(() => {
     fetch('/api/elevenlabs/voices')
-      .then(res => res.json())
+      .then(res => (res.ok ? res.json() : null))
       .then(data => {
-        if (data.voices) {
+        if (data?.voices) {
           setVoices(data.voices);
         }
       })
@@ -1167,16 +1248,39 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
   };
 
   const handleChange = (field: string, value: string) => {
-    setFormData((prev) => ({ ...prev, [field]: value }));
+    setFormData((prev) => {
+      const next = { ...prev, [field]: value };
+      if (['weight', 'height', 'age', 'activityLevel', 'goals'].includes(field)) {
+        const w = Number(next.weight);
+        const h = Number(next.height);
+        const a = Number(next.age);
+        if (w >= 30 && h >= 100 && a >= 12) {
+          const recalculated = calculateUnifiedDailyGoals({
+            weight: w,
+            height: h,
+            age: a,
+            activityLevel: next.activityLevel,
+            goalsText: next.goals,
+          });
+          next.dailyCalories = String(recalculated.kcal);
+          next.proteinGoal = String(recalculated.proteinG);
+          next.carbsGoal = String(recalculated.carbsG);
+          next.fatGoal = String(recalculated.fatG);
+          next.waterGoal = String(recalculated.waterMl);
+        }
+      }
+      return next;
+    });
     setIsSaved(false);
   };
 
   const applyMacroPreset = (preset: MacroPreset) => {
     playSfx('tap');
     vibrate(15);
+    const unifiedFallback = resolveUnifiedDailyGoals(profile);
     const weight = Number(formData.weight) || (profile?.weight ? Number(profile.weight) : 70);
-    let baseCalories = Number(formData.dailyCalories) || 2000;
-    if (baseCalories < 1000) baseCalories = 2000;
+    let baseCalories = Number(formData.dailyCalories) || unifiedFallback.kcal;
+    if (baseCalories < 1000) baseCalories = unifiedFallback.kcal;
 
     let c = 200;
     let p = 130;
@@ -1221,10 +1325,12 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
   };
 
   const handleQuickSaveMacros = () => {
+    const unifiedFallback = resolveUnifiedDailyGoals(profile);
     const carbs = Math.max(0, Number(formData.carbsGoal) || 0);
     const protein = Math.max(0, Number(formData.proteinGoal) || 0);
     const fat = Math.max(0, Number(formData.fatGoal) || 0);
-    const calories = Number(formData.dailyCalories) || (carbs * 4 + protein * 4 + fat * 9);
+    const calories = Number(formData.dailyCalories) || (carbs * 4 + protein * 4 + fat * 9) || unifiedFallback.kcal;
+    const waterMl = Number(formData.waterGoal) || unifiedFallback.waterMl;
 
     const updatedProfile: UserProfile = {
       ...(profile || {}),
@@ -1233,6 +1339,12 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
       allergies: profile?.allergies || [],
       goals: profile?.goals || '',
       equipment: profile?.equipment || [],
+      waterGoal: waterMl,
+      dailyGoals: {
+        kcal: Math.round(calories),
+        proteinG: Math.round(protein),
+        waterMl: Math.round(waterMl),
+      },
       macroTargets: {
         carbs,
         protein,
@@ -1267,11 +1379,24 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    
+    const resolvedUnified = calculateUnifiedDailyGoals({
+      weight: formData.weight ? Number(formData.weight) : profile?.weight,
+      height: formData.height ? Number(formData.height) : profile?.height,
+      age: formData.age ? Number(formData.age) : profile?.age,
+      activityLevel: formData.activityLevel || profile?.activityLevel,
+      goalsText: formData.goals || profile?.goals,
+    });
+    const goalTypeNormalized = normalizeGoalType(profile?.goalType, formData.goals || profile?.goals);
+    const savedCalories = Number(formData.dailyCalories) || resolvedUnified.kcal;
+    const savedProtein = Math.max(0, Number(formData.proteinGoal) || resolvedUnified.proteinG);
+    const savedCarbs = Math.max(0, Number(formData.carbsGoal) || resolvedUnified.carbsG);
+    const savedFat = Math.max(0, Number(formData.fatGoal) || resolvedUnified.fatG);
+    const savedWater = formData.waterGoal ? Number(formData.waterGoal) : resolvedUnified.waterMl;
+
     const processedProfile: UserProfile = {
       ...(profile || {}),
       name: formData.name.trim() || 'Usuário NutriAI',
-      photoURL: formData.photoURL || undefined,
+      photoURL: sanitizeUserAvatarUrl(formData.photoURL) || undefined,
       email: formData.email.trim() || undefined,
       phone: formData.phone.trim() || undefined,
       birthDate: formData.birthDate || undefined,
@@ -1281,16 +1406,24 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
       weight: formData.weight ? Number(formData.weight) : undefined,
       targetWeight: formData.targetWeight ? Number(formData.targetWeight) : undefined,
       height: formData.height ? Number(formData.height) : undefined,
-      activityLevel: formData.activityLevel || undefined,
+      activityLevel: formData.activityLevel ? normalizeActivityLevel(formData.activityLevel) : undefined,
       skinTone: formData.skinTone || undefined,
       hairColor: formData.hairColor || undefined,
       bodyType: formData.bodyType as any || undefined,
       metabolism: formData.metabolism as any || undefined,
       routine: formData.routine.trim() || undefined,
-      waterGoal: formData.waterGoal ? Number(formData.waterGoal) : 2500,
+      waterGoal: savedWater,
+      fiberGoal: formData.fiberGoal ? Number(formData.fiberGoal) : 25,
       restrictions: formData.restrictions.split(',').map((s) => s.trim()).filter(Boolean),
       allergies: formData.allergies.split(',').map((s) => s.trim()).filter(Boolean),
-      goals: formData.goals.trim() || undefined,
+      goals: formData.goals.trim() || getGoalDisplayLabel(goalTypeNormalized),
+      goalType: goalTypeNormalized,
+      onboardingCompleted: true,
+      dailyGoals: {
+        kcal: Math.round(savedCalories),
+        proteinG: Math.round(savedProtein),
+        waterMl: Math.round(savedWater),
+      },
       preferences: formData.preferences.trim() || undefined,
       equipment: formData.equipment.split(',').map((s) => s.trim()).filter(Boolean),
       highContrast: highContrastEnabled,
@@ -1302,20 +1435,20 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
       backupDestination: backupDestination as 'google_drive' | 'dropbox' | 'onedrive' || undefined,
       elevenLabsVoiceId: selectedVoice || undefined,
       macroTargets: {
-        carbs: Math.max(0, Number(formData.carbsGoal) || 0),
-        protein: Math.max(0, Number(formData.proteinGoal) || 0),
-        fat: Math.max(0, Number(formData.fatGoal) || 0),
-        calories: Number(formData.dailyCalories) || ((Math.max(0, Number(formData.carbsGoal) || 0) * 4) + (Math.max(0, Number(formData.proteinGoal) || 0) * 4) + (Math.max(0, Number(formData.fatGoal) || 0) * 9)),
+        carbs: savedCarbs,
+        protein: savedProtein,
+        fat: savedFat,
+        calories: savedCalories,
         preset: formData.macroPreset,
         enabled: true,
         updatedAt: new Date().toISOString()
       },
       masterPlan: {
-        dailyCalories: Number(formData.dailyCalories) || ((Math.max(0, Number(formData.carbsGoal) || 0) * 4) + (Math.max(0, Number(formData.proteinGoal) || 0) * 4) + (Math.max(0, Number(formData.fatGoal) || 0) * 9)),
+        dailyCalories: savedCalories,
         macros: {
-          protein: Math.max(0, Number(formData.proteinGoal) || 0),
-          carbs: Math.max(0, Number(formData.carbsGoal) || 0),
-          fat: Math.max(0, Number(formData.fatGoal) || 0),
+          protein: savedProtein,
+          carbs: savedCarbs,
+          fat: savedFat,
         },
         workoutFocus: profile?.masterPlan?.workoutFocus || '',
         nutritionFocus: profile?.masterPlan?.nutritionFocus || '',
@@ -1338,7 +1471,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
     setTimeout(() => setIsSaved(false), 4000);
   };
 
-  const userInitial = (formData.name || profile?.name || 'U').charAt(0).toUpperCase();
+  const userInitial = getUserInitials(formData.name || profile?.name);
 
   const circadianChartData = React.useMemo(() => {
     const hydration = profile?.hydrationLogs || [];
@@ -1419,14 +1552,29 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
           <span className="bg-white/20 text-white text-[10px] px-2 py-0.5 rounded-full font-bold">Nutricionista</span>
         </button>
 
-        <button onClick={() => window.dispatchEvent(new CustomEvent("navigate", { detail: "admin_library" }))} className="flex items-center gap-2 bg-slate-900 dark:bg-slate-800 text-white px-5 py-2.5 rounded-full font-medium shadow-md hover:bg-slate-800 transition-colors text-xs sm:text-sm cursor-pointer">
-          <Database className="w-4 h-4 shrink-0" />
-          <span>Área Admin: Biblioteca Científica</span>
+        <button
+          type="button"
+          onClick={() => {
+            playSfx('tap');
+            vibrate(15);
+            window.dispatchEvent(new CustomEvent('app:openOnboarding'));
+          }}
+          className="flex items-center gap-2 bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 dark:hover:bg-slate-700 text-white px-5 py-2.5 rounded-full font-bold shadow-md active:scale-95 transition-all text-xs sm:text-sm cursor-pointer border border-emerald-500/40"
+        >
+          <Sparkles className="w-4 h-4 shrink-0 text-emerald-400" />
+          <span>Refazer Questionário Inicial</span>
         </button>
+
+        {typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('admin') === '1' && (
+          <button onClick={() => window.dispatchEvent(new CustomEvent("navigate", { detail: "admin_library" }))} className="flex items-center gap-2 bg-slate-900 dark:bg-slate-800 text-white px-5 py-2.5 rounded-full font-medium shadow-md hover:bg-slate-800 transition-colors text-xs sm:text-sm cursor-pointer">
+            <Database className="w-4 h-4 shrink-0" />
+            <span>Área Admin: Biblioteca Científica</span>
+          </button>
+        )}
       </div>
 
       {/* Main Form Card */}
-      <form id="profile-main-form" onSubmit={handleSubmit} className="clay-card p-4 sm:p-8 md:p-10 w-full overflow-hidden bg-white/60 dark:bg-slate-800/60 shadow-xl rounded-3xl space-y-6">
+      <div id="profile-main-form" className="clay-card p-4 sm:p-8 md:p-10 w-full overflow-hidden bg-white/60 dark:bg-slate-800/60 shadow-xl rounded-3xl space-y-6">
         {/* Photo & Identity Hero Section */}
         <div className="mb-10 pb-8 border-b border-slate-100 dark:border-slate-700/80 w-full">
           <div className="flex flex-col items-center text-center gap-6 w-full">
@@ -1721,17 +1869,19 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
         {/* 3D Interactive Avatar with Micro-Animations */}
         <div className="w-full mb-6">
           <Profile3DAvatar
-            points={profile?.points || 1250}
-            streak={profile?.streak || 7}
-            level={profile?.level || 4}
+            points={profile?.points ?? 0}
+            streak={profile?.streak ?? 0}
+            level={profile?.level ?? calculateLevelFromPoints(profile?.points)}
             avatarId={profile?.avatarId || 'cyberfit-biomechanic'}
             userSkinTone={formData.skinTone || profile?.skinTone}
             onOpenGallery={() => setShow3DAvatarGallery(true)}
             onAwardPoints={(earned) => {
               if (profile) {
+                const nextPoints = (profile.points ?? 0) + earned;
                 const updated = {
                   ...profile,
-                  points: (profile.points || 1250) + earned
+                  points: nextPoints,
+                  level: calculateLevelFromPoints(nextPoints),
                 };
                 onSaveProfile(updated);
               }
@@ -1840,11 +1990,10 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
               </div>
 
               {/* Style Category selector */}
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 gap-2">
                 {[
-                  { id: 'artistic' as const, label: '🎨 Artístico 3D' },
-                  { id: 'photo' as const, label: '📸 Foto Real' },
-                  { id: 'cyber' as const, label: '🤖 Cyber AI' }
+                  { id: 'icon' as const, label: '🌿 Ícone NutriAI' },
+                  { id: 'photo' as const, label: '🥗 Foto Culinária' }
                 ].map((s) => {
                   const isSelected = maluAvatarStyle === s.id;
                   return (
@@ -2233,46 +2382,159 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                 </select>
             </div>
 
-            <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <label className="block font-sans text-xs font-bold tracking-wide uppercase text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-                      <Droplets className="w-3.5 h-3.5 text-cyan-500" />
-                      Meta de Água Diária (ml)
-                  </label>
-                  {formData.weight && (
+            <div className="space-y-4 md:col-span-3">
+                <div className="p-4 bg-cyan-500/10 dark:bg-cyan-500/10 border border-cyan-500/20 rounded-2xl space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <Droplets className="w-5 h-5 text-cyan-500 animate-pulse" />
+                      <div>
+                        <h4 className="text-sm font-bold text-slate-900 dark:text-white">Atalho Rápido de Meta Diária de Água</h4>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400">Ajuste instantaneamente sua meta de hidratação com 1 clique</p>
+                      </div>
+                    </div>
+                    <span className="text-base font-black text-cyan-600 dark:text-cyan-400 bg-white/90 dark:bg-slate-800/90 px-3 py-1 rounded-xl shadow-sm border border-cyan-500/20">
+                      {formData.waterGoal || initialUnified.waterMl} ml
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
                     <button
                       type="button"
-                      onClick={() => handleChange('waterGoal', String(Math.round(Number(formData.weight) * 35)))}
-                      className="text-[11px] text-cyan-600 dark:text-cyan-400 hover:underline normal-case font-medium cursor-pointer"
+                      onClick={() => {
+                        const current = Number(formData.waterGoal) || initialUnified.waterMl;
+                        handleChange('waterGoal', String(Math.max(1000, current - 250)));
+                      }}
+                      className="px-3 py-1.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition cursor-pointer shadow-xs"
                     >
-                      Sugerir pelo peso (~{Math.round(Number(formData.weight) * 35)}ml)
+                      -250 ml
                     </button>
-                  )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const current = Number(formData.waterGoal) || initialUnified.waterMl;
+                        handleChange('waterGoal', String(current + 250));
+                      }}
+                      className="px-3 py-1.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition cursor-pointer shadow-xs"
+                    >
+                      +250 ml
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const current = Number(formData.waterGoal) || initialUnified.waterMl;
+                        handleChange('waterGoal', String(current + 500));
+                      }}
+                      className="px-3 py-1.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition cursor-pointer shadow-xs"
+                    >
+                      +500 ml
+                    </button>
+                    <div className="h-4 w-[1px] bg-cyan-500/20 mx-1 hidden sm:block" />
+                    {[2000, 2500, 3000, 3500, 4000].map((goalVal) => (
+                      <button
+                        key={goalVal}
+                        type="button"
+                        onClick={() => handleChange('waterGoal', String(goalVal))}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                          Number(formData.waterGoal) === goalVal
+                            ? 'bg-cyan-600 text-white shadow-sm shadow-cyan-600/30'
+                            : 'bg-white/80 dark:bg-slate-800/80 text-cyan-700 dark:text-cyan-300 hover:bg-cyan-100 dark:hover:bg-slate-700 border border-cyan-500/20'
+                        }`}
+                      >
+                        {goalVal >= 1000 ? `${(goalVal / 1000).toFixed(1).replace('.0', '')}L` : `${goalVal}ml`}
+                      </button>
+                    ))}
+                    {formData.weight && (
+                      <button
+                        type="button"
+                        onClick={() => handleChange('waterGoal', String(Math.round(Number(formData.weight) * 35)))}
+                        className="ml-auto px-3 py-1.5 bg-cyan-600/10 hover:bg-cyan-600/20 text-cyan-700 dark:text-cyan-300 border border-cyan-500/30 rounded-xl text-xs font-semibold transition cursor-pointer"
+                      >
+                        Peso (~{Math.round(Number(formData.weight) * 35)}ml)
+                      </button>
+                    )}
+                  </div>
                 </div>
-                <input
-                    type="number"
-                    step="100"
-                    value={formData.waterGoal}
-                    onChange={(e) => handleChange('waterGoal', e.target.value)}
-                    placeholder="Ex: 2500"
-                    className="w-full p-4 bg-white/60 dark:bg-slate-800/60 backdrop-blur-md border border-slate-200 dark:border-slate-700 rounded-2xl outline-none focus:ring-2 focus:ring-emerald-500/30 font-sans text-slate-700 dark:text-slate-200 shadow-sm transition-all"
-                />
-                <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                  <span className="text-[11px] text-slate-400 dark:text-slate-500 font-medium mr-1">Metas comuns:</span>
-                  {[2000, 2500, 3000, 3500].map((val) => (
+
+                <div className="space-y-2 pt-2">
+                  <div className="flex items-center justify-between">
+                    <label className="block font-sans text-xs font-bold tracking-wide uppercase text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                        <Droplets className="w-3.5 h-3.5 text-cyan-500" />
+                        Meta de Água Diária Exata (ml)
+                    </label>
+                  </div>
+                  <input
+                      type="number"
+                      step="100"
+                      value={formData.waterGoal}
+                      onChange={(e) => handleChange('waterGoal', e.target.value)}
+                      placeholder="Ex: 2500"
+                      className="w-full p-4 bg-white/60 dark:bg-slate-800/60 backdrop-blur-md border border-slate-200 dark:border-slate-700 rounded-2xl outline-none focus:ring-2 focus:ring-emerald-500/30 font-sans text-slate-700 dark:text-slate-200 shadow-sm transition-all"
+                  />
+                </div>
+            </div>
+
+            {/* Meta de Fibras Diária */}
+            <div className="space-y-4 md:col-span-3 pt-4 border-t border-slate-200 dark:border-slate-800">
+                <div className="p-4 bg-emerald-500/10 dark:bg-emerald-500/10 border border-emerald-500/20 rounded-2xl space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <Wheat className="w-5 h-5 text-emerald-500 animate-pulse" />
+                      <div>
+                        <h4 className="text-sm font-bold text-slate-900 dark:text-white">Meta Diária de Fibras Alimentares (g)</h4>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400">Essencial para saciedade, saúde intestinal e regulação glicêmica</p>
+                      </div>
+                    </div>
+                    <span className="text-base font-black text-emerald-600 dark:text-emerald-400 bg-white/90 dark:bg-slate-800/90 px-3 py-1 rounded-xl shadow-sm border border-emerald-500/20">
+                      {formData.fiberGoal || 25} g
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
                     <button
-                      key={val}
                       type="button"
-                      onClick={() => handleChange('waterGoal', String(val))}
-                      className={`px-2.5 py-1 rounded-xl text-xs font-semibold transition cursor-pointer ${
-                        Number(formData.waterGoal) === val
-                          ? 'bg-cyan-600 text-white shadow-sm'
-                          : 'bg-slate-100 dark:bg-slate-700/60 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
-                      }`}
+                      onClick={() => {
+                        const current = Number(formData.fiberGoal) || 25;
+                        handleChange('fiberGoal', String(Math.max(10, current - 5)));
+                      }}
+                      className="px-3 py-1.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition cursor-pointer shadow-xs"
                     >
-                      {val} ml
+                      -5g
                     </button>
-                  ))}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const current = Number(formData.fiberGoal) || 25;
+                        handleChange('fiberGoal', String(current + 5));
+                      }}
+                      className="px-3 py-1.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition cursor-pointer shadow-xs"
+                    >
+                      +5g
+                    </button>
+                    <div className="h-4 w-[1px] bg-emerald-500/20 mx-1 hidden sm:block" />
+                    {[20, 25, 30, 35, 40].map((goalVal) => (
+                      <button
+                        key={goalVal}
+                        type="button"
+                        onClick={() => handleChange('fiberGoal', String(goalVal))}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                          Number(formData.fiberGoal) === goalVal
+                            ? 'bg-emerald-600 text-white shadow-sm shadow-emerald-600/30'
+                            : 'bg-white/80 dark:bg-slate-800/80 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-slate-700 border border-emerald-500/20'
+                        }`}
+                      >
+                        {goalVal}g
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-2 pt-2">
+                  <input
+                      type="number"
+                      step="1"
+                      value={formData.fiberGoal}
+                      onChange={(e) => handleChange('fiberGoal', e.target.value)}
+                      placeholder="Ex: 25"
+                      className="w-full p-4 bg-white/60 dark:bg-slate-800/60 backdrop-blur-md border border-slate-200 dark:border-slate-700 rounded-2xl outline-none focus:ring-2 focus:ring-emerald-500/30 font-sans text-slate-700 dark:text-slate-200 shadow-sm transition-all"
+                  />
                 </div>
             </div>
           </div>
@@ -2367,6 +2629,98 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                   <Sparkles className="w-3.5 h-3.5 text-emerald-500 animate-pulse" />
                   Sincronizado com a IA
                 </span>
+              </div>
+            </div>
+
+            {/* Quick Configuration Panel for Daily Calories, Proteins & Carbs */}
+            <div data-testid="quick-goals-config-panel" className="p-5 sm:p-6 rounded-3xl bg-gradient-to-r from-emerald-950/90 via-slate-900 to-teal-950/90 border border-emerald-500/40 shadow-xl text-white space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-800">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-2xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center font-bold">
+                    ⚡
+                  </div>
+                  <div>
+                    <h4 className="font-bold text-sm sm:text-base text-white">Painel de Configuração Rápida de Metas</h4>
+                    <p className="text-xs text-slate-400">Ajuste instantâneo de calorias, proteínas e carboidratos</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  data-testid="btn-quick-save-goals"
+                  onClick={handleQuickSaveMacros}
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold text-xs shadow-md transition-all cursor-pointer"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>Aplicar e Salvar Metas</span>
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {/* Calories Quick Input */}
+                <div className="p-3.5 rounded-2xl bg-slate-800/80 border border-slate-700/80 flex items-center justify-between">
+                  <div>
+                    <span className="text-[10px] uppercase font-bold text-slate-400 block">Calorias Diárias</span>
+                    <div className="flex items-center gap-1 mt-1">
+                      <input
+                        type="number"
+                        min="1000"
+                        max="5000"
+                        step="50"
+                        value={formData.dailyCalories}
+                        onChange={(e) => handleChange('dailyCalories', e.target.value)}
+                        className="w-20 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-white font-bold text-sm outline-none focus:border-emerald-500"
+                      />
+                      <span className="text-xs text-slate-400 font-semibold">kcal</span>
+                    </div>
+                  </div>
+                  <Flame className="w-6 h-6 text-orange-400 opacity-80" />
+                </div>
+
+                {/* Protein Quick Input */}
+                <div className="p-3.5 rounded-2xl bg-slate-800/80 border border-slate-700/80 flex items-center justify-between">
+                  <div>
+                    <span className="text-[10px] uppercase font-bold text-slate-400 block">Proteínas Diárias</span>
+                    <div className="flex items-center gap-1 mt-1">
+                      <input
+                        type="number"
+                        min="30"
+                        max="400"
+                        step="5"
+                        value={formData.proteinGoal}
+                        onChange={(e) => {
+                          handleChange('proteinGoal', e.target.value);
+                          handleChange('macroPreset', 'custom');
+                        }}
+                        className="w-20 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-white font-bold text-sm outline-none focus:border-emerald-500"
+                      />
+                      <span className="text-xs text-slate-400 font-semibold">g</span>
+                    </div>
+                  </div>
+                  <span className="text-xl">🥩</span>
+                </div>
+
+                {/* Carbs Quick Input */}
+                <div className="p-3.5 rounded-2xl bg-slate-800/80 border border-slate-700/80 flex items-center justify-between">
+                  <div>
+                    <span className="text-[10px] uppercase font-bold text-slate-400 block">Carboidratos Diários</span>
+                    <div className="flex items-center gap-1 mt-1">
+                      <input
+                        type="number"
+                        min="20"
+                        max="600"
+                        step="10"
+                        value={formData.carbsGoal}
+                        onChange={(e) => {
+                          handleChange('carbsGoal', e.target.value);
+                          handleChange('macroPreset', 'custom');
+                        }}
+                        className="w-20 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-white font-bold text-sm outline-none focus:border-emerald-500"
+                      />
+                      <span className="text-xs text-slate-400 font-semibold">g</span>
+                    </div>
+                  </div>
+                  <span className="text-xl">🍞</span>
+                </div>
               </div>
             </div>
 
@@ -2740,10 +3094,9 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                 <Sparkles className="w-4 h-4" />
                 <span>Salvar Metas de Macros para IA</span>
               </button>
-            </div>
           </div>
         </div>
-      </form>
+      </div>
 
       {/* Sibling Card Sections outside Form container for responsive safety */}
       <div className="w-full flex flex-col gap-8 items-center">
@@ -3884,41 +4237,43 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
           </div>
 
           {/* Painel Administrativo & Integridade do Banco */}
-          <div className="w-full p-4 sm:p-5 rounded-3xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white border border-indigo-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-lg">
-            <div className="flex items-center gap-3">
-              <div className="p-3 rounded-2xl bg-indigo-500 text-white shadow-md shrink-0">
-                <Database className="w-5 h-5" />
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <h4 className="font-bold text-sm text-slate-100">
-                    Painel Admin & Integridade do Banco
-                  </h4>
-                  <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-bold text-[10px] uppercase tracking-wider border border-emerald-500/40">
-                    Online
-                  </span>
+          {typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('admin') === '1' && (
+            <div className="w-full p-4 sm:p-5 rounded-3xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white border border-indigo-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-lg">
+              <div className="flex items-center gap-3">
+                <div className="p-3 rounded-2xl bg-indigo-500 text-white shadow-md shrink-0">
+                  <Database className="w-5 h-5" />
                 </div>
-                <p className="text-xs text-slate-400 mt-0.5">
-                  Monitoramento em tempo real do Firestore, integridade de tabelas, índices e gerador de migrações.
-                </p>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h4 className="font-bold text-sm text-slate-100">
+                      Painel Admin & Integridade do Banco
+                    </h4>
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-bold text-[10px] uppercase tracking-wider border border-emerald-500/40">
+                      Online
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-400 mt-0.5">
+                    Monitoramento em tempo real do Firestore, integridade de tabelas, índices e gerador de migrações.
+                  </p>
+                </div>
               </div>
-            </div>
 
-            <button
-              type="button"
-              onClick={() => {
-                playSfx('pop');
-                vibrate(15);
-                window.dispatchEvent(new CustomEvent('navigate', { detail: 'admin' }));
-              }}
-              className="px-4 py-2.5 rounded-full bg-gradient-to-r from-indigo-500 to-blue-600 hover:from-indigo-600 hover:to-blue-700 active:scale-95 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition-all cursor-pointer w-full sm:w-auto text-center shrink-0"
-              id="btn-open-admin-db-dashboard"
-              title="Abrir Painel Administrativo do Banco de Dados"
-            >
-              <Database className="w-3.5 h-3.5" />
-              <span>Abrir Admin Dashboard</span>
-            </button>
-          </div>
+              <button
+                type="button"
+                onClick={() => {
+                  playSfx('pop');
+                  vibrate(15);
+                  window.dispatchEvent(new CustomEvent('navigate', { detail: 'admin' }));
+                }}
+                className="px-4 py-2.5 rounded-full bg-gradient-to-r from-indigo-500 to-blue-600 hover:from-indigo-600 hover:to-blue-700 active:scale-95 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition-all cursor-pointer w-full sm:w-auto text-center shrink-0"
+                id="btn-open-admin-db-dashboard"
+                title="Abrir Painel Administrativo do Banco de Dados"
+              >
+                <Database className="w-3.5 h-3.5" />
+                <span>Abrir Admin Dashboard</span>
+              </button>
+            </div>
+          )}
 
           <LanguageSwitcher profile={profile} onSaveProfile={onSaveProfile} />
 
@@ -4038,7 +4393,17 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                 ))}
               </div>
 
-              <div className="pt-2 flex justify-end">
+              <div className="pt-2 flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    handleRemovePhoto();
+                    setShowAvatarPicker(false);
+                  }}
+                  className="px-4 py-2.5 rounded-xl border border-emerald-500/40 bg-emerald-50 dark:bg-emerald-950/30 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 font-bold text-xs transition-colors cursor-pointer"
+                >
+                  Usar iniciais ({userInitial})
+                </button>
                 <button
                   type="button"
                   onClick={() => setShowAvatarPicker(false)}
@@ -4250,6 +4615,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
         profile={profile}
         onUpdateProfile={onSaveProfile as any}
       />
+      </div>
     </div>
   );
 }

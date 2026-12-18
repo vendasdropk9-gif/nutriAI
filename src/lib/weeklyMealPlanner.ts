@@ -1,4 +1,5 @@
 import { MealPlan, PantryItem, Recipe, UserProfile } from '../types';
+import { resolveUnifiedDailyGoals } from './nutritionGoals';
 
 export const WEEKLY_DAYS = [
   'Segunda-feira',
@@ -619,30 +620,34 @@ export function buildWeeklyMealPlanFallback(
       };
     };
 
-    const breakfast = toRecipe(bCand, 1);
-    const lunch = toRecipe(lCand, 2);
-    const dinner = toRecipe(dCand, 3);
+    const baseDayMeals: Record<string, Recipe> = {
+      breakfast: toRecipe(bCand, 1),
+      lunch: toRecipe(lCand, 2),
+      dinner: toRecipe(dCand, 3),
+    };
 
-    const totalCal =
-      (breakfast.nutrition?.calories || 0) +
-      (lunch.nutrition?.calories || 0) +
-      (dinner.nutrition?.calories || 0);
+    const adjustedDayMeals = adjustDayPlanToGoals(baseDayMeals, profile, {
+      availableIngredients: cleanAvailable,
+      dietaryOverrides: options?.dietaryOverrides,
+      daySeed: idx,
+    });
+
+    const breakfast = (adjustedDayMeals.breakfast || baseDayMeals.breakfast) as WeeklyPlannedRecipe;
+    const lunch = (adjustedDayMeals.lunch || baseDayMeals.lunch) as WeeklyPlannedRecipe;
+    const dinner = (adjustedDayMeals.dinner || baseDayMeals.dinner) as WeeklyPlannedRecipe;
+    const adjustedTotals = calculateDayMealTotals(adjustedDayMeals);
 
     days.push({
       day,
       breakfast,
       lunch,
       dinner,
-      summaryNote: `~${totalCal} kcal · Equilíbrio de café da manhã, almoço e jantar saudáveis`,
+      summaryNote: `~${adjustedTotals.calories} kcal · ${adjustedTotals.protein}g proteína · Ajustado à sua meta diária`,
     });
 
     mealPlan[day] = {
       date: day,
-      meals: {
-        breakfast,
-        lunch,
-        dinner,
-      },
+      meals: adjustedDayMeals as any,
     };
   });
 
@@ -703,4 +708,273 @@ export function loadAvailablePantryIngredients(): string[] {
     }
   } catch {}
   return Array.from(names);
+}
+
+export const HEALTHY_SNACK_POOL: PoolCandidate[] = [
+  {
+    idBase: 'sn-yogurt-chia-berries',
+    mealType: 'breakfast',
+    name: 'Iogurte Natural com Frutas Vermelhas e Sementes de Chia',
+    description: 'Lanche proteico intermediário rico em antioxidantes e probióticos.',
+    prepTime: '5 min',
+    ingredients: ['170g de iogurte natural', '80g de morangos picados', '1 colher de sopa de sementes de chia', '1 pitada de canela'],
+    instructions: ['Misture o iogurte com as frutas frescas picadas.', 'Polvilhe as sementes de chia e a canela e sirva gelado.'],
+    nutrition: { calories: 230, protein: 18, carbs: 22, fat: 8, fiber: 5, vitamins: ['Vitamina C', 'Cálcio'], minerals: ['Cálcio', 'Magnésio'] },
+    tags: ['Vegetariano', 'Sem Glúten', 'Sem Açúcar'],
+  },
+  {
+    idBase: 'sn-eggs-cherry-tomatoes',
+    mealType: 'breakfast',
+    name: 'Ovos Cozidos com Tomates-Cereja e Fio de Azeite',
+    description: 'Lanche cetogênico e de baixo carboidrato com saciedade duradoura.',
+    prepTime: '8 min',
+    ingredients: ['2 ovos cozidos', '6 tomates-cereja', '1 colher de chá de azeite extravirgem', 'Orégano e sal a gosto'],
+    instructions: ['Corte os ovos ao meio e disponha os tomates-cereja.', 'Tempere com azeite, orégano e sal marinho.'],
+    nutrition: { calories: 210, protein: 16, carbs: 4, fat: 15, fiber: 1, vitamins: ['Vitamina A', 'Licopeno'], minerals: ['Ferro', 'Selênio'] },
+    tags: ['Low Carb', 'Sem Glúten', 'Sem Lactose', 'Sem Açúcar'],
+  },
+  {
+    idBase: 'sn-homus-veggie-sticks',
+    mealType: 'breakfast',
+    name: 'Homus Artesanal com Palitos de Cenoura e Pepino',
+    description: 'Snack 100% vegetal crocante, rico em fibras prebióticas e baixo índice glicêmico.',
+    prepTime: '6 min',
+    ingredients: ['4 colheres de sopa de homus de grão-de-bico', '1 cenoura média em palitos', '1 pepino em palitos', 'Fio de azeite de oliva'],
+    instructions: ['Corte os vegetais em palitos uniformes.', 'Sirva acompanhados do homus com azeite extravirgem.'],
+    nutrition: { calories: 195, protein: 7, carbs: 24, fat: 9, fiber: 7, vitamins: ['Vitamina A', 'Vitamina K'], minerals: ['Potássio', 'Ferro'] },
+    tags: ['Vegano', 'Sem Glúten', 'Sem Lactose', 'Sem Açúcar'],
+  },
+  {
+    idBase: 'sn-protein-smoothie-vegan',
+    mealType: 'breakfast',
+    name: 'Smoothie Proteico de Frutas Vermelhas com Leite Vegetal',
+    description: 'Vitamina vegetal densa em nutrientes e proteínas sem glúten e sem lactose.',
+    prepTime: '5 min',
+    ingredients: ['200ml de leite vegetal', '100g de frutas vermelhas', '2 colheres de sopa de proteína vegetal ou sementes de abóbora', '1 colher de sopa de farelo de aveia'],
+    instructions: ['Bata todos os ingredientes no liquidificador até obter textura sedosa.', 'Sirva imediatamente com cubos de gelo.'],
+    nutrition: { calories: 240, protein: 20, carbs: 26, fat: 6, fiber: 6, vitamins: ['Vitamina C', 'Complexo B'], minerals: ['Magnésio', 'Zinco'] },
+    tags: ['Vegano', 'Sem Lactose', 'Sem Glúten', 'Sem Açúcar'],
+  },
+  {
+    idBase: 'sn-nuts-apple-cinnamon',
+    mealType: 'breakfast',
+    name: 'Mix de Castanhas com Maçã e Canela',
+    description: 'Combinação energética de gorduras nobres e fibras solúveis.',
+    prepTime: '3 min',
+    ingredients: ['1 maçã média fatiada', '30g de castanhas-do-pará ou nozes', 'Canela em pó a gosto'],
+    instructions: ['Fatie a maçã em lâminas finas.', 'Polvilhe canela em pó e acompanhe com as castanhas in natura.'],
+    nutrition: { calories: 235, protein: 5, carbs: 25, fat: 14, fiber: 5, vitamins: ['Vitamina E'], minerals: ['Selênio', 'Magnésio'] },
+    tags: ['Vegano', 'Sem Glúten', 'Sem Lactose', 'Sem Açúcar'],
+  },
+];
+
+export function calculateDayMealTotals(meals: Record<string, any>): {
+  calories: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+  fiber: number;
+} {
+  let calories = 0;
+  let protein = 0;
+  let carbs = 0;
+  let fat = 0;
+  let fiber = 0;
+
+  if (!meals || typeof meals !== 'object') {
+    return { calories, protein, carbs, fat, fiber };
+  }
+
+  ['breakfast', 'lunch', 'snack', 'dinner'].forEach((key) => {
+    const meal = meals[key];
+    if (meal) {
+      const nut = meal.nutrition || meal;
+      calories += Number(nut.calories || meal.calories || 0);
+      protein += Number(nut.protein || meal.protein || 0);
+      carbs += Number(nut.carbs || meal.carbs || 0);
+      fat += Number(nut.fat || meal.fat || 0);
+      fiber += Number(nut.fiber || meal.fiber || 0);
+    }
+  });
+
+  return {
+    calories: Math.round(calories),
+    protein: Math.round(protein),
+    carbs: Math.round(carbs),
+    fat: Math.round(fat),
+    fiber: Math.round(fiber),
+  };
+}
+
+export function adjustDayPlanToGoals(
+  mealsInput: Record<string, any>,
+  profile?: UserProfile | null,
+  options?: {
+    availableIngredients?: string[];
+    dietaryOverrides?: string[];
+    daySeed?: number;
+  }
+): Record<'breakfast' | 'lunch' | 'snack' | 'dinner', WeeklyPlannedRecipe> {
+  const goals = resolveUnifiedDailyGoals(profile);
+  const targetKcal = Math.max(1200, Math.round(goals.kcal));
+  const targetProtein = Math.max(50, Math.round(goals.proteinG));
+
+  const constraints = extractDietaryConstraints(profile, options?.dietaryOverrides);
+
+  const safeBreakfastPool = HEALTHY_RECIPE_POOL.filter(
+    (c) => c.mealType === 'breakfast' && isRecipeAllowedForUser({ name: c.name, ingredients: c.ingredients }, constraints)
+  );
+  const safeLunchPool = HEALTHY_RECIPE_POOL.filter(
+    (c) => c.mealType === 'lunch' && isRecipeAllowedForUser({ name: c.name, ingredients: c.ingredients }, constraints)
+  );
+  const safeDinnerPool = HEALTHY_RECIPE_POOL.filter(
+    (c) => c.mealType === 'dinner' && isRecipeAllowedForUser({ name: c.name, ingredients: c.ingredients }, constraints)
+  );
+  const safeSnackPool = HEALTHY_SNACK_POOL.filter(
+    (c) => isRecipeAllowedForUser({ name: c.name, ingredients: c.ingredients }, constraints)
+  );
+
+  const seed = options?.daySeed ?? 0;
+
+  const fallbackFromCandidate = (cand: PoolCandidate, slot: string): WeeklyPlannedRecipe => ({
+    id: `auto-${cand.idBase}-${seed}-${slot}`,
+    name: cand.name,
+    title: cand.name,
+    description: cand.description,
+    prepTime: cand.prepTime,
+    ingredients: [...cand.ingredients],
+    instructions: [...cand.instructions],
+    calories: cand.nutrition.calories,
+    protein: cand.nutrition.protein,
+    carbs: cand.nutrition.carbs,
+    fat: cand.nutrition.fat,
+    nutrition: { ...cand.nutrition },
+    tags: cand.tags,
+    dietaryTags: cand.tags,
+  });
+
+  const rawBreakfast: WeeklyPlannedRecipe =
+    mealsInput?.breakfast && (mealsInput.breakfast.calories || mealsInput.breakfast.nutrition?.calories)
+      ? { ...mealsInput.breakfast }
+      : fallbackFromCandidate(safeBreakfastPool[seed % Math.max(1, safeBreakfastPool.length)] || HEALTHY_RECIPE_POOL[0], 'breakfast');
+
+  const rawLunch: WeeklyPlannedRecipe =
+    mealsInput?.lunch && (mealsInput.lunch.calories || mealsInput.lunch.nutrition?.calories)
+      ? { ...mealsInput.lunch }
+      : fallbackFromCandidate(safeLunchPool[seed % Math.max(1, safeLunchPool.length)] || HEALTHY_RECIPE_POOL[1], 'lunch');
+
+  const rawSnack: WeeklyPlannedRecipe =
+    mealsInput?.snack && (mealsInput.snack.calories || mealsInput.snack.nutrition?.calories)
+      ? { ...mealsInput.snack }
+      : fallbackFromCandidate(safeSnackPool[seed % Math.max(1, safeSnackPool.length)] || HEALTHY_SNACK_POOL[0], 'snack');
+
+  const rawDinner: WeeklyPlannedRecipe =
+    mealsInput?.dinner && (mealsInput.dinner.calories || mealsInput.dinner.nutrition?.calories)
+      ? { ...mealsInput.dinner }
+      : fallbackFromCandidate(safeDinnerPool[seed % Math.max(1, safeDinnerPool.length)] || HEALTHY_RECIPE_POOL[2], 'dinner');
+
+  // Proportionally allocate daily calories:
+  // Breakfast: 25%, Lunch: 35%, Snack: 15%, Dinner: 25% (total 100%)
+  const slotRatios = {
+    breakfast: 0.25,
+    lunch: 0.35,
+    snack: 0.15,
+    dinner: 0.25,
+  };
+
+  const slotKcalTargets = {
+    breakfast: Math.round(targetKcal * slotRatios.breakfast),
+    lunch: Math.round(targetKcal * slotRatios.lunch),
+    snack: Math.round(targetKcal * slotRatios.snack),
+    dinner: Math.round(targetKcal * slotRatios.dinner),
+  };
+
+  // Reconcile rounding diff onto lunch so sum is strictly targetKcal
+  const sumAllocated = slotKcalTargets.breakfast + slotKcalTargets.lunch + slotKcalTargets.snack + slotKcalTargets.dinner;
+  slotKcalTargets.lunch += targetKcal - sumAllocated;
+
+  const scaleRecipe = (recipe: WeeklyPlannedRecipe, slotTargetKcal: number): WeeklyPlannedRecipe => {
+    const curKcal = Number(recipe.nutrition?.calories || recipe.calories || 350);
+    const factor = curKcal > 0 ? slotTargetKcal / curKcal : 1;
+
+    const curProtein = Number(recipe.nutrition?.protein || recipe.protein || 20);
+    const curCarbs = Number(recipe.nutrition?.carbs || recipe.carbs || 30);
+    const curFat = Number(recipe.nutrition?.fat || recipe.fat || 10);
+    const curFiber = Number(recipe.nutrition?.fiber || 4);
+
+    const scaledProtein = Math.max(4, Math.round(curProtein * factor));
+    const scaledCarbs = Math.max(5, Math.round(curCarbs * factor));
+    const scaledFat = Math.max(2, Math.round(curFat * factor));
+    const scaledFiber = Math.max(1, Math.round(curFiber * factor));
+
+    return {
+      ...recipe,
+      calories: slotTargetKcal,
+      protein: scaledProtein,
+      carbs: scaledCarbs,
+      fat: scaledFat,
+      nutrition: {
+        ...(recipe.nutrition || {}),
+        calories: slotTargetKcal,
+        protein: scaledProtein,
+        carbs: scaledCarbs,
+        fat: scaledFat,
+        fiber: scaledFiber,
+      },
+    };
+  };
+
+  const scaledBreakfast = scaleRecipe(rawBreakfast, slotKcalTargets.breakfast);
+  const scaledLunch = scaleRecipe(rawLunch, slotKcalTargets.lunch);
+  const scaledSnack = scaleRecipe(rawSnack, slotKcalTargets.snack);
+  const scaledDinner = scaleRecipe(rawDinner, slotKcalTargets.dinner);
+
+  // Check protein requirement
+  const currentProteinTotal =
+    scaledBreakfast.protein + scaledLunch.protein + scaledSnack.protein + scaledDinner.protein;
+
+  if (currentProteinTotal < targetProtein) {
+    const proteinDeficit = targetProtein - currentProteinTotal;
+    // Distribute deficit between lunch (60%) and dinner (40%)
+    const lunchAdd = Math.ceil(proteinDeficit * 0.6);
+    const dinnerAdd = proteinDeficit - lunchAdd;
+
+    // 1g protein = 4 kcal, 1g carb = 4 kcal. Trade carbs for protein to maintain EXACT calories!
+    scaledLunch.protein += lunchAdd;
+    scaledLunch.carbs = Math.max(5, scaledLunch.carbs - lunchAdd);
+    scaledLunch.nutrition = {
+      ...(scaledLunch.nutrition || {}),
+      calories: scaledLunch.calories,
+      protein: scaledLunch.protein,
+      carbs: scaledLunch.carbs,
+      fat: scaledLunch.fat,
+      fiber: scaledLunch.nutrition?.fiber || 5,
+    };
+
+    scaledDinner.protein += dinnerAdd;
+    scaledDinner.carbs = Math.max(5, scaledDinner.carbs - dinnerAdd);
+    scaledDinner.nutrition = {
+      ...(scaledDinner.nutrition || {}),
+      calories: scaledDinner.calories,
+      protein: scaledDinner.protein,
+      carbs: scaledDinner.carbs,
+      fat: scaledDinner.fat,
+      fiber: scaledDinner.nutrition?.fiber || 5,
+    };
+
+    const boosterLabel = constraints.isVegan
+      ? `Ajustado à meta: +porção de tofu/quinoa (${proteinDeficit}g proteína total compensada)`
+      : `Ajustado à meta: +porção proteica magra (${proteinDeficit}g proteína total compensada)`;
+
+    if (!scaledLunch.description?.includes('Ajustado à meta')) {
+      scaledLunch.description = `${scaledLunch.description || ''} • ${boosterLabel}`.trim();
+    }
+  }
+
+  return {
+    breakfast: scaledBreakfast,
+    lunch: scaledLunch,
+    snack: scaledSnack,
+    dinner: scaledDinner,
+  };
 }

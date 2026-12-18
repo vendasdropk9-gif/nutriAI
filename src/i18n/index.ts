@@ -69,31 +69,51 @@ for (const [phraseKey, translations] of Object.entries(STATIC_APP_PHRASES)) {
 
 // Helper to normalize any incoming locale code strictly to supported options: pt-BR (Português) or en-US (English)
 export const normalizeToSupportedLocale = (input?: string | null): SupportedLocale => {
-  if (!input) return 'en-US';
+  if (!input) return 'pt-BR';
   const clean = input.trim().toLowerCase();
 
-  // 1. English
-  if (clean.startsWith('en')) {
-    return 'en-US';
-  }
-
-  // 2. Portuguese
+  // 1. Portuguese
   if (clean.startsWith('pt') || clean.startsWith('portug')) {
     return 'pt-BR';
   }
 
-  // Fallback to English (en-US)
-  return 'en-US';
+  // 2. English (only when explicitly chosen)
+  if (clean.startsWith('en')) {
+    return 'en-US';
+  }
+
+  // Fallback strictly to Portuguese (pt-BR)
+  return 'pt-BR';
 };
 
-// Safe helper to determine initial language based on strict priority:
-// 1. Next.js style route query (?lang=... or ?locale=...)
-// 2. Saved localStorage 'nutriai_language' (or legacy keys)
-// 3. Browser navigator.language
-// 4. Fallback to en-US
+const LOCALE_MIGRATION_FLAG = 'nutriai_locale_migrated_v2';
+
+// Migrate stale English values saved by older browser-detector versions so the app opens in pt-BR by default
+function runOneTimeLocaleMigration(): void {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    if (localStorage.getItem(LOCALE_MIGRATION_FLAG) === '1') return;
+
+    const currentSaved = localStorage.getItem('nutriai_language') || localStorage.getItem('i18nextLng') || '';
+    if (!currentSaved || currentSaved.toLowerCase().startsWith('en')) {
+      localStorage.setItem('nutriai_language', 'pt-BR');
+      localStorage.setItem('i18nextLng', 'pt-BR');
+      localStorage.setItem('language', 'pt-BR');
+    }
+    localStorage.setItem(LOCALE_MIGRATION_FLAG, '1');
+  } catch (e) {
+    // ignore
+  }
+}
+
+runOneTimeLocaleMigration();
+
+// Safe helper to determine initial language:
+// 1. Explicit URL param (?lang=... or ?locale=...)
+// 2. Saved localStorage 'nutriai_language' (after v2 migration)
+// 3. Default strictly to pt-BR
 export const getInitialLanguage = (): SupportedLocale => {
   try {
-    // 0. Route parameter check
     if (typeof window !== 'undefined' && window.location && window.location.search) {
       const urlParams = new URLSearchParams(window.location.search);
       const urlLang = urlParams.get('lang') || urlParams.get('locale');
@@ -102,7 +122,6 @@ export const getInitialLanguage = (): SupportedLocale => {
       }
     }
 
-    // 1. LocalStorage check - strictly for deliberate user preference
     if (typeof localStorage !== 'undefined') {
       const saved = localStorage.getItem('nutriai_language');
       if (saved) {
@@ -112,8 +131,7 @@ export const getInitialLanguage = (): SupportedLocale => {
   } catch (e) {
     // ignore
   }
-  // Default strictly to English (en-US)
-  return 'en-US';
+  return 'pt-BR';
 };
 
 const initialLanguage = getInitialLanguage();
@@ -128,9 +146,9 @@ i18n
     fallbackLng: {
       'en-US': ['en', 'pt-BR'],
       'en': ['en-US', 'pt-BR'],
-      'pt-BR': ['pt', 'en-US'],
-      'pt': ['pt-BR', 'en-US'],
-      'default': ['en-US']
+      'pt-BR': ['pt', 'pt-BR'],
+      'pt': ['pt-BR'],
+      'default': ['pt-BR']
     },
     ns: ['common', 'translation'],
     defaultNS: 'common',
@@ -143,7 +161,7 @@ i18n
       bindI18nStore: 'added removed',
     },
     detection: {
-      order: ['localStorage', 'navigator'],
+      order: ['localStorage'],
       caches: ['localStorage'],
       lookupLocalStorage: 'nutriai_language',
     }

@@ -873,3 +873,139 @@ export async function triggerNutritionalTipPushNotification(
   return false;
 }
 
+/**
+ * Dispara notificação push matinal lembrando o usuário de registrar a qualidade do sono
+ */
+export async function triggerMorningSleepQualityNotification(
+  title: string = '☀️ Bom dia! Como você dormiu?',
+  body: string = 'Registre agora a qualidade e duração do seu sono no Monitor de Sono NutriAI.',
+  tagSuffix?: string
+): Promise<boolean> {
+  if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
+    try {
+      const perm = await Notification.requestPermission();
+      if (perm !== 'granted') return false;
+    } catch {
+      return false;
+    }
+  } else if (typeof Notification !== 'undefined' && Notification.permission !== 'granted') {
+    return false;
+  }
+
+  playSfx('notification');
+  vibrate([100, 60, 120]);
+
+  const tag = `morning-sleep-reminder-${tagSuffix || Date.now()}`;
+
+  if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+    try {
+      const registration = await navigator.serviceWorker.ready;
+      if (registration && registration.showNotification) {
+        await registration.showNotification(title, {
+          body,
+          icon: '/pwa-192x192.png',
+          badge: '/icon-192.png',
+          vibrate: [120, 60, 120],
+          tag,
+          renotify: true,
+          data: {
+            url: '/?tab=habits',
+            type: 'morning_sleep_reminder',
+          },
+          actions: [
+            { action: 'log_sleep', title: 'Registrar Sono 🌙' },
+            { action: 'dismiss', title: 'Depois' },
+          ],
+        } as any);
+        return true;
+      }
+    } catch (swErr) {
+      console.warn('[PushScheduler] Fallback de lembrete de sono fora do Service Worker:', swErr);
+    }
+  }
+
+  if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+    try {
+      new Notification(title, {
+        body,
+        icon: '/pwa-192x192.png',
+        tag,
+      });
+      return true;
+    } catch (e) {
+      console.warn('[PushScheduler] Fallback Notification de sono falhou:', e);
+    }
+  }
+
+  return false;
+}
+
+/**
+ * Dispara notificação para o horário de preparação para dormir sugerindo atividades relaxantes
+ */
+export async function triggerSleepWindDownNotification(
+  title: string = '🌙 Hora da Preparação para Dormir',
+  body: string = 'Desacelere agora: experimente meditação guiada ou leitura leve enquanto o brilho da tela reduz suavemente.',
+  tagSuffix?: string
+): Promise<boolean> {
+  if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
+    try {
+      const perm = await Notification.requestPermission();
+      if (perm !== 'granted') return false;
+    } catch {
+      return false;
+    }
+  } else if (typeof Notification !== 'undefined' && Notification.permission !== 'granted') {
+    return false;
+  }
+
+  playSfx('crystal');
+  vibrate([80, 40, 80]);
+
+  const tag = `sleep-winddown-${tagSuffix || Date.now()}`;
+
+  if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+    try {
+      const registration = await navigator.serviceWorker.ready;
+      if (registration && registration.showNotification) {
+        await registration.showNotification(title, {
+          body,
+          icon: '/pwa-192x192.png',
+          badge: '/icon-192.png',
+          vibrate: [80, 40, 80],
+          tag,
+          renotify: true,
+          data: {
+            url: '/?tab=habits',
+            type: 'sleep_winddown',
+          },
+          actions: [
+            { action: 'open_sleep_monitor', title: 'Ver Atividades 🌙' },
+            { action: 'dismiss', title: 'Agora não' },
+          ],
+        } as any);
+        return true;
+      }
+    } catch (swErr) {
+      console.warn('[PushScheduler] Fallback de preparação para dormir fora do Service Worker:', swErr);
+    }
+  }
+
+  if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+    try {
+      new Notification(title, {
+        body,
+        icon: '/pwa-192x192.png',
+        tag,
+      });
+      return true;
+    } catch (e) {
+      console.warn('[PushScheduler] Fallback Notification de preparação para dormir falhou:', e);
+    }
+  }
+
+  return false;
+}
+
+
+

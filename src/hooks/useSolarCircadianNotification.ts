@@ -28,6 +28,12 @@ export const useSolarCircadianNotification = (
   const profileRef = useRef<UserProfile | null>(profile);
   profileRef.current = profile;
 
+  const addNotificationRef = useRef(addNotification);
+  addNotificationRef.current = addNotification;
+
+  const updateProfileRef = useRef(updateProfile);
+  updateProfileRef.current = updateProfile;
+
   const waterConfig = resolveWaterPushConfig(profile);
   const isSolarEnabled = Boolean(profile?.circadianNotificationConfig?.enabled);
   const isWaterCircadianActive = Boolean(waterConfig.enabled);
@@ -123,7 +129,7 @@ export const useSolarCircadianNotification = (
                   updatedAt: new Date().toISOString(),
                 };
                 saveLocalWaterPushConfig(nextWaterConfig);
-                updateProfile((prev) =>
+                updateProfileRef.current((prev) =>
                   prev
                     ? {
                         ...prev,
@@ -155,13 +161,13 @@ export const useSolarCircadianNotification = (
     };
 
     const triggerSunriseGreeting = (todayIso: string) => {
-      addNotification({
+      addNotificationRef.current({
         title: 'Bom Dia Solar! ☀️',
         message: 'Seu ciclo circadiano está começando. Ajustando a iluminação para um despertar produtivo.',
         type: 'info',
       });
 
-      updateProfile((prev) =>
+      updateProfileRef.current((prev) =>
         prev
           ? {
               ...prev,
@@ -197,8 +203,6 @@ export const useSolarCircadianNotification = (
     isSolarEnabled,
     isWaterCircadianActive,
     waterConfig.circadianSyncEnabled,
-    addNotification,
-    updateProfile,
   ]);
 
   // 2. Sincronização de Agendamentos de Hidratação Circadiana com o Service Worker & Disparo no Prazo
@@ -250,7 +254,7 @@ export const useSolarCircadianNotification = (
       const dedupeKey = `${todayStr}-${dueSlot.id}`;
       notifiedWaterSlotsRef.current.add(dedupeKey);
 
-      addNotification({
+      addNotificationRef.current({
         title: dueSlot.title,
         message: dueSlot.message,
         type: 'info',
@@ -272,7 +276,7 @@ export const useSolarCircadianNotification = (
       };
       saveLocalWaterPushConfig(updatedWaterConfig);
 
-      updateProfile((prev) =>
+      updateProfileRef.current((prev) =>
         prev
           ? {
               ...prev,
@@ -296,7 +300,5 @@ export const useSolarCircadianNotification = (
     profile?.circadianNotificationConfig,
     profile?.chronotype,
     profile?.waterPushSchedule,
-    addNotification,
-    updateProfile,
   ]);
 };

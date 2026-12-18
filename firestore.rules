@@ -1,31 +1,32 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    
+
     // =========================================================================
-    // NUTRIAI - FIRESTORE SECURITY RULES & THREAT MODEL MITIGATION
+    // NUTRIAI - HARDENED FIRESTORE SECURITY RULES & ACCESS CONTROL
     // =========================================================================
-    // Este arquivo define as políticas de controle de acesso (Access Control)
-    // para todas as coleções do Firestore. O modelo de ameaça mitigado inclui:
-    // 1. Vazamento de dados cross-user (leitura não autorizada de perfis/logs alheios).
-    // 2. Spoofing de identidade (criação de registros em nome de outro UID).
-    // 3. Vandalismo ou modificação indevida de dados públicos e privados.
+    // - Default-deny catch-all at bottom
+    // - Strict UID isolation (isOwner) & verified admin bootstrap (isAdmin)
+    // - Path ID poisoning guard (isValidId)
+    // - Explicit subcollection isolation for billing/subscriptions (no wildcard bypass)
     // =========================================================================
 
-    // --- Security Helper Functions ---
     function isSignedIn() {
       return request.auth != null;
     }
-    
-    // Função utilitária 'isOwner': reutilizada em todas as coleções para garantir
-    // que apenas o proprietário autenticado (cujo auth.uid coincide com o ID do documento ou do campo)
-    // possua privilégios de leitura, escrita, atualização e exclusão.
+
     function isOwner(userId) {
       return isSignedIn() && request.auth.uid == userId;
     }
-    
+
+    function isAdmin() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'vendasdropk9@gmail.com';
+    }
+
     function isValidId(id) {
-      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
     function createsOwnDoc() {
@@ -39,90 +40,218 @@ service cloud.firestore {
       );
     }
 
+    // Health check document (startup diagnostics)
+    match /test/connection {
+      allow read: if true;
+      allow write: if false;
+    }
+
     // =========================================================================
-    // SEÇÃO 1: PERFIS DE USUÁRIOS (users)
-    // -------------------------------------------------------------------------
-    // Modelo de Ameaça Mitigado: Roubo de identidade e exposição de dados cadastrais.
-    // Lógica de Acesso: Restrito estritamente ao próprio usuário (isOwner). Ninguém mais
-    // pode ler, atualizar ou excluir o documento raiz do perfil ou suas subcoleções.
+    // SEÇÃO 1: PERFIS DE USUÁRIOS E ASSINATURAS (users)
     // =========================================================================
+    function isValidSubscription(data, userId) {
+      return data.keys().hasAll(['txid', 'provider', 'paymentMethod', 'planId', 'billingCycle', 'status', 'userId', 'updatedAt'])
+        && data.keys().hasOnly([
+          'txid', 'provider', 'paymentMethod', 'planId', 'billingCycle',
+          'amountBrl', 'currency', 'status', 'stripeCustomerId',
+          'stripeSubscriptionId', 'stripePaymentIntentId', 'stripeSessionId',
+          'currentPeriodEnd', 'userId', 'updatedAt'
+        ])
+        && data.userId == userId
+        && data.txid is string && data.txid.size() > 0 && data.txid.size() <= 128
+        && data.provider in ['stripe']
+        && data.paymentMethod in ['card', 'pix']
+        && data.planId in ['premium', 'pro']
+        && data.billingCycle in ['monthly', 'annual']
+        && data.status in ['pending', 'active', 'trialing', 'failed', 'canceled', 'expired']
+        && (!('amountBrl' in data) || (data.amountBrl is number && data.amountBrl >= 0))
+        && (!('currency' in data) || data.currency in ['brl'])
+        && data.updatedAt is string && data.updatedAt.size() <= 64;
+    }
+
     match /users/{userId} {
-      allow read, write: if isValidId(userId) && isOwner(userId);
-      
-      match /{allSubcollections=**} {
-        allow read, write: if isValidId(userId) && isOwner(userId);
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isOwner(userId)
+        && (!('role' in request.resource.data) || request.resource.data.role != 'admin' || isAdmin());
+      allow update: if isValidId(userId) && (
+        isAdmin() || (
+          isOwner(userId)
+          && (
+            !('role' in request.resource.data)
+            || request.resource.data.role != 'admin'
+            || (resource != null && 'role' in resource.data && request.resource.data.role == resource.data.role)
+          )
+        )
+      );
+      allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+
+      match /subscriptions/{subscriptionId} {
+        allow get, list: if isOwner(userId) || isAdmin();
+        allow create: if isValidId(userId) && isValidId(subscriptionId) && isOwner(userId)
+          && isValidSubscription(request.resource.data, userId);
+        allow update: if isValidId(userId) && isValidId(subscriptionId) && (
+          isAdmin() || (
+            isOwner(userId)
+            && isValidSubscription(request.resource.data, userId)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'status', 'currentPeriodEnd', 'stripeSubscriptionId', 'stripeCustomerId', 'updatedAt'
+            ])
+          )
+        );
+        allow delete: if false;
+      }
+
+      // All other user-owned subcollections (explicitly excluding 'subscriptions' so strict rules cannot be bypassed)
+      match /{subCol}/{docId} {
+        allow read, write: if subCol != 'subscriptions' && isValidId(userId) && isOwner(userId);
+
+        match /{nestedPath=**} {
+          allow read, write: if subCol != 'subscriptions' && isValidId(userId) && isOwner(userId);
+        }
       }
     }
 
     // =========================================================================
-    // SEÇÃO 2: LOGS DE CONSUMO (intakeLogs)
-    // -------------------------------------------------------------------------
-    // Modelo de Ameaça Mitigado: Injeção de registros nutricionais em contas de terceiros
-    // e espionagem de histórico alimentar.
-    // Lógica de Acesso: O campo 'userId' deve corresponder obrigatoriamente a request.auth.uid.
-    // Apenas o proprietário pode criar, ler, atualizar ou excluir seus próprios logs.
+    // SEÇÃO 2: LOGS E INVENTÁRIO ISOLADOS POR PROPRIETÁRIO
     // =========================================================================
     match /intakeLogs/{logId} {
-      allow read: if isSignedIn() && (resource == null || resource.data.userId == request.auth.uid);
+      allow get: if isSignedIn() && isValidId(logId) && (resource == null || resource.data.userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
       allow create: if isSignedIn() && isValidId(logId) && createsOwnDoc();
       allow update, delete: if isSignedIn() && isValidId(logId) && isOwner(resource.data.userId) && maintainsOwnership();
     }
 
-    // =========================================================================
-    // SEÇÃO 3: DADOS DE DESPERDÍCIO E RASTREADOR (wasteRecords)
-    // -------------------------------------------------------------------------
-    // Modelo de Ameaça Mitigado: Modificação maliciosa ou vazamento de métricas
-    // financeiras e histórico de perdas de alimentos da despensa.
-    // Lógica de Acesso: Acesso restrito exclusivamente ao proprietário do registro.
-    // Impede que usuários não autenticados ou externos leiam ou alterem perdas.
-    // =========================================================================
     match /wasteRecords/{recordId} {
-      allow read: if isSignedIn() && (resource == null || resource.data.userId == request.auth.uid);
+      allow get: if isSignedIn() && isValidId(recordId) && (resource == null || resource.data.userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
       allow create: if isSignedIn() && isValidId(recordId) && createsOwnDoc();
       allow update, delete: if isSignedIn() && isValidId(recordId) && isOwner(resource.data.userId) && maintainsOwnership();
     }
 
-    // =========================================================================
-    // SEÇÃO 4: ITENS DE DESPENSA E GELADEIRA (pantryItems / fridgeItems)
-    // -------------------------------------------------------------------------
-    // Modelo de Ameaça Mitigado: Invasão de inventário e manipulação de validades.
-    // Lógica de Acesso: Isolamento por UID do proprietário em cada item.
-    // =========================================================================
     match /pantryItems/{id} {
-      allow read: if isSignedIn() && (resource == null || resource.data.userId == request.auth.uid);
+      allow get: if isSignedIn() && isValidId(id) && (resource == null || resource.data.userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
       allow create: if isSignedIn() && isValidId(id) && createsOwnDoc();
       allow update, delete: if isSignedIn() && isValidId(id) && isOwner(resource.data.userId) && maintainsOwnership();
     }
 
     match /fridgeItems/{id} {
-      allow read: if isSignedIn() && (resource == null || resource.data.userId == request.auth.uid);
+      allow get: if isSignedIn() && isValidId(id) && (resource == null || resource.data.userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
       allow create: if isSignedIn() && isValidId(id) && createsOwnDoc();
       allow update, delete: if isSignedIn() && isValidId(id) && isOwner(resource.data.userId) && maintainsOwnership();
     }
 
     // =========================================================================
+    // SEÇÃO 3: PRESENÇA, FEEDBACK, AVALIAÇÕES E CACHE
+    // =========================================================================
+    match /presence/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isValidId(userId) && isOwner(userId)
+        && (!('userId' in request.resource.data) || request.resource.data.userId == request.auth.uid);
+      allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+    }
+
+    match /feedbacks/{feedbackId} {
+      allow get: if isValidId(feedbackId) && (isAdmin() || (isSignedIn() && resource != null && resource.data.userId == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isSignedIn() && isValidId(feedbackId)
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.rating is number && request.resource.data.rating >= 1 && request.resource.data.rating <= 5
+        && request.resource.data.comment is string && request.resource.data.comment.size() > 0 && request.resource.data.comment.size() <= 2000;
+      allow update, delete: if isValidId(feedbackId) && isAdmin();
+    }
+
+    match /recipeReviews/{reviewId} {
+      allow read: if true;
+      allow create: if isSignedIn() && isValidId(reviewId)
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.recipeId is string && request.resource.data.recipeId.size() <= 128
+        && request.resource.data.rating is number && request.resource.data.rating >= 1 && request.resource.data.rating <= 5
+        && request.resource.data.comment is string && request.resource.data.comment.size() > 0 && request.resource.data.comment.size() <= 2000;
+      allow update, delete: if isSignedIn() && isValidId(reviewId)
+        && (resource.data.userId == request.auth.uid || isAdmin());
+    }
+
+    match /productCache/{productId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(productId)
+        && (!('userId' in request.resource.data) || request.resource.data.userId == request.auth.uid);
+      allow update, delete: if isValidId(productId) && isAdmin();
+    }
+
+    // =========================================================================
+    // SEÇÃO 4: TELEMETRIA, DELIVERY, E-MAILS E BACKUPS
+    // =========================================================================
+    match /adTelemetry/{telemetryId} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn() && isValidId(telemetryId);
+    }
+
+    match /adTelemetryLogs/{logId} {
+      allow read: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isSignedIn() && isValidId(logId) && request.resource.data.userId == request.auth.uid;
+      allow update, delete: if isValidId(logId) && isAdmin();
+    }
+
+    match /adABTests/{experimentId} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn() && isValidId(experimentId);
+    }
+
+    match /buttonStates/{buttonId} {
+      allow read: if isSignedIn();
+      allow write: if isValidId(buttonId) && isAdmin();
+    }
+
+    match /couriers/{courierId} {
+      allow read: if isSignedIn();
+      allow write: if isValidId(courierId) && isAdmin();
+    }
+
+    match /deliveries/{deliveryId} {
+      allow get: if isValidId(deliveryId) && (isAdmin() || (isSignedIn() && resource != null && resource.data.userId == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isSignedIn() && isValidId(deliveryId) && request.resource.data.userId == request.auth.uid;
+      allow update, delete: if isValidId(deliveryId) && isAdmin();
+    }
+
+    match /mail/{mailId} {
+      allow read: if isAdmin();
+      allow create: if isSignedIn() && isValidId(mailId)
+        && request.resource.data.to is string && request.resource.data.to.size() > 3 && request.resource.data.to.size() <= 254
+        && (isAdmin() || (request.auth.token.email_verified == true && request.resource.data.to == request.auth.token.email));
+      allow update, delete: if isValidId(mailId) && isAdmin();
+    }
+
+    match /system_backups/{backupId} {
+      allow get: if isValidId(backupId) && (isAdmin() || (isSignedIn() && resource != null && resource.data.userEmail == request.auth.token.email));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userEmail == request.auth.token.email);
+      allow create: if isSignedIn() && isValidId(backupId)
+        && (isAdmin() || !('userEmail' in request.resource.data) || request.resource.data.userEmail == request.auth.token.email);
+      allow update, delete: if isValidId(backupId) && isAdmin();
+    }
+
+    // =========================================================================
     // SEÇÃO 5: COLEÇÕES PÚBLICAS (recipes, medicinalHerbs, academies)
-    // -------------------------------------------------------------------------
-    // Modelo de Ameaça Mitigado: Bloqueio de escrita por usuários não autenticados
-    // e proteção contra vandalismo na enciclopédia pública.
-    // Lógica de Acesso: Leitura pública permitida para todos. Escrita restrita
-    // ao autor original da receita ou usuários autenticados.
     // =========================================================================
     match /recipes/{recipeId} {
       allow read: if true;
       allow create: if isSignedIn() && isValidId(recipeId) &&
         ('authorId' in request.resource.data && request.resource.data.authorId == request.auth.uid);
-      allow update, delete: if isSignedIn() && isValidId(recipeId) && resource.data.authorId == request.auth.uid;
+      allow update, delete: if isSignedIn() && isValidId(recipeId) && (resource.data.authorId == request.auth.uid || isAdmin());
     }
 
     match /medicinalHerbs/{herbId} {
       allow read: if true;
-      allow write: if isSignedIn();
+      allow write: if isValidId(herbId) && isAdmin();
     }
 
     match /academies/{academyId} {
       allow read: if true;
-      allow write: if isSignedIn();
+      allow write: if isValidId(academyId) && isAdmin();
     }
 
     // Catch-All Default Deny (Princípio de Privilégio Mínimo)

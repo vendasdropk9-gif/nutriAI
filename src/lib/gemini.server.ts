@@ -13,6 +13,10 @@ import {
   normalizePantryCategory,
   inferStorageLocation,
 } from "./pantryPackaging";
+import {
+  filterPhotoAnalysisByRestrictions,
+  PhotoIngredientRecipeAnalysis,
+} from "./photoRecipeFilter";
 
 // Safe btoa and atob for server environment (Node.js)
 const safeBtoa = (str: string): string => {
@@ -8672,6 +8676,108 @@ TAREFAS DE VISÃO COMPUTACIONAL:
         : 'Item identificado com validade média estimada pela categoria.'),
   };
 };
+
+export const analyzeIngredientsPhotoForExclusiveRecipes = async (
+  base64Image: string,
+  mimeType: string = 'image/jpeg',
+  profile: UserProfile | null = null,
+  extraRestrictions: string[] = []
+): Promise<PhotoIngredientRecipeAnalysis> => {
+  const ai = getGenAI();
+  const { cleanBase64, activeMime } = cleanImageInput(base64Image, mimeType || 'image/jpeg');
+
+  const mergedRestrictions = Array.from(
+    new Set([...(profile?.restrictions || []), ...(extraRestrictions || [])].filter(Boolean))
+  );
+  const allergies = (profile?.allergies || []).filter(Boolean);
+
+  if (!ai) {
+    return filterPhotoAnalysisByRestrictions([], [], profile, extraRestrictions);
+  }
+
+  const recipeSchema: Schema = {
+    type: Type.OBJECT,
+    properties: {
+      name: { type: Type.STRING },
+      description: { type: Type.STRING },
+      prepTime: { type: Type.STRING },
+      ingredients: { type: Type.ARRAY, items: { type: Type.STRING } },
+      instructions: { type: Type.ARRAY, items: { type: Type.STRING } },
+      usedPhotoIngredients: { type: Type.ARRAY, items: { type: Type.STRING } },
+      dietaryNotes: { type: Type.ARRAY, items: { type: Type.STRING } },
+      nutrition: {
+        type: Type.OBJECT,
+        properties: {
+          calories: { type: Type.NUMBER },
+          protein: { type: Type.NUMBER },
+          carbs: { type: Type.NUMBER },
+          fat: { type: Type.NUMBER },
+          fiber: { type: Type.NUMBER },
+        },
+        required: ['calories', 'protein', 'carbs', 'fat'],
+      },
+    },
+    required: ['name', 'description', 'prepTime', 'ingredients', 'instructions', 'nutrition'],
+  };
+
+  const schema: Schema = {
+    type: Type.OBJECT,
+    properties: {
+      detectedIngredients: {
+        type: Type.ARRAY,
+        items: { type: Type.STRING },
+      },
+      recipes: {
+        type: Type.ARRAY,
+        items: recipeSchema,
+      },
+    },
+    required: ['detectedIngredients', 'recipes'],
+  };
+
+  const prompt = `Analise cuidadosamente a imagem fornecida pelo usuário para identificar TODOS os ingredientes alimentícios visíveis.
+REGRAS ESTRITAS:
+1. Em "detectedIngredients", liste cada ingrediente claramente identificado na foto em português (ex: ["tomate", "frango", "espinafre"]).
+2. Em "recipes", sugira até 3 receitas SAUDÁVEIS baseadas EXCLUSIVAMENTE nos ingredientes que estão visíveis na foto (você pode considerar apenas água filtrada, sal e pimenta-do-reino como temperos básicos — NÃO adicione nenhum outro ingrediente externo que não esteja na foto!).
+3. RESPEITE RIGOROSAMENTE as restrições alimentares e alergias do usuário:
+   - Restrições: ${mergedRestrictions.length > 0 ? mergedRestrictions.join(', ') : 'Nenhuma restrição específica'}
+   - Alergias proibidas: ${allergies.length > 0 ? allergies.join(', ') : 'Nenhuma alergia cadastrada'}
+   - Objetivo nutricional: ${profile?.goals || 'Alimentação saudável e equilibrada'}
+   Se algum item visível na foto violar as restrições ou alergias, você PODE identificá-lo em "detectedIngredients", mas NUNCA deve usá-lo nas receitas!
+4. ${getLanguagePromptDirective(profile?.language)} Responda APENAS com JSON válido.`;
+
+  try {
+    const response = await ai.models.generateContent({
+      model: 'gemini-4-hydrogen',
+      contents: [
+        {
+          inlineData: {
+            data: cleanBase64,
+            mimeType: activeMime,
+          },
+        },
+        prompt,
+      ],
+      config: {
+        responseMimeType: 'application/json',
+        responseSchema: schema,
+      },
+    });
+
+    const parsed = JSON.parse(response.text || '{}');
+    const rawDetected = Array.isArray(parsed?.detectedIngredients)
+      ? parsed.detectedIngredients.map((x: any) => String(x || '').trim()).filter(Boolean)
+      : [];
+    const rawRecipes = Array.isArray(parsed?.recipes) ? parsed.recipes : [];
+
+    return filterPhotoAnalysisByRestrictions(rawDetected, rawRecipes, profile, extraRestrictions);
+  } catch (err) {
+    console.warn('[analyzeIngredientsPhotoForExclusiveRecipes] fallback:', err);
+    const scanned = await scanIngredients(base64Image, activeMime).catch(() => []);
+    return filterPhotoAnalysisByRestrictions(scanned, [], profile, extraRestrictions);
+  }
+};
+
 
 
 

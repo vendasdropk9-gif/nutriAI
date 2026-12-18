@@ -133,7 +133,7 @@ export const LanguageProvider: React.FC<LanguageProviderProps> = ({ children, in
 const LanguageProviderInner: React.FC<LanguageProviderProps> = ({ children, initialLang }) => {
   // Single source of truth for app-wide language state
   const [language, setLanguageState] = useState<string>(() => {
-    return initialLang || i18n.language || getInitialLanguage() || 'en-US';
+    return initialLang || i18n.language || getInitialLanguage() || 'pt-BR';
   });
 
   const [renderCount, setRenderCount] = useState(0);
@@ -182,6 +182,12 @@ const LanguageProviderInner: React.FC<LanguageProviderProps> = ({ children, init
     const normalized = normalizeToSupportedLocale(targetLng);
     const targetIsRtl = normalized.startsWith('ar');
 
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem('nutriai_locale_explicit', '1');
+      }
+    } catch (e) {}
+
     // 1. Synchronously update state and render key so all components re-render immediately
     setLanguageState(normalized);
     setRenderCount((c) => c + 1);
@@ -223,7 +229,7 @@ const LanguageProviderInner: React.FC<LanguageProviderProps> = ({ children, init
     const defaultValue = typeof defaultValueOrParams === 'string' ? defaultValueOrParams : undefined;
     const interpolationParams = typeof defaultValueOrParams === 'object' ? defaultValueOrParams : params;
 
-    const currentLang = language || 'en-US';
+    const currentLang = language || 'pt-BR';
     const isEn = currentLang.startsWith('en');
     const targetBundleKey = isEn ? 'en-US' : 'pt-BR';
     const flatBundle = flattenedLocales[targetBundleKey] || flattenedLocales[currentLang] || {};

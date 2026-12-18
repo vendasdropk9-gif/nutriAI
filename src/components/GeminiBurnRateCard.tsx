@@ -146,7 +146,7 @@ export function GeminiBurnRateCard({ burnRateData, isLoading }: GeminiBurnRateCa
               />
             </div>
             <p className="text-xs text-slate-400 font-medium">
-              Aproximadamente <strong className="text-slate-200">${(projectedMonthEnd / 5.60).toFixed(2)} USD</strong> calculado com base no Burn Rate diário atual.
+              Estimativa mensal em reais calculada com base no consumo diário atual.
             </p>
           </div>
 

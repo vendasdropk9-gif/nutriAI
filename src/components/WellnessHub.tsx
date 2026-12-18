@@ -16,6 +16,7 @@ import { speak, stopSpeech } from '../lib/speech';
 import { SmartWellnessDashboard } from './SmartWellnessDashboard';
 import { HydrationProPanel } from './HydrationProPanel';
 import { SleepActivityAdvisor } from './SleepActivityAdvisor';
+import { SleepMonitor } from './SleepMonitor';
 import { WeeklyNutritionChart } from './WeeklyNutritionChart';
 import { RestModeSettingsCard } from './RestModeSettingsCard';
 import { saveLocalRestModeConfig } from '../lib/restModeScheduler';
@@ -221,6 +222,11 @@ export function WellnessHub({ profile, onUpdateProfile }: WellnessHubProps) {
           
 
           <SleepActivityAdvisor />
+          <SleepMonitor
+            variant="dashboard"
+            profile={profile}
+            onUpdateProfile={onUpdateProfile}
+          />
           <RestModeSettingsCard
             profile={profile}
             compact

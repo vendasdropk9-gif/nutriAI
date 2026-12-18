@@ -24,23 +24,22 @@ const supabaseAnonKey = getEnvVar('SUPABASE_ANON_KEY');
 // A valid Supabase anon key must be present, must NOT equal the URL, and must start with "eyJ" (classic JWT) or "sb_" (new publishable key format)
 export const isSupabaseConfigured = Boolean(
   supabaseUrl &&
+  !supabaseUrl.includes('your-supabase-project') &&
+  !supabaseUrl.includes('placeholder-project') &&
   supabaseAnonKey &&
   !supabaseAnonKey.startsWith('http') &&
   (supabaseAnonKey.startsWith('eyJ') || supabaseAnonKey.startsWith('sb_'))
 );
 
-if (!isSupabaseConfigured) {
-  if (supabaseUrl && supabaseAnonKey && (supabaseAnonKey.startsWith('http') || (!supabaseAnonKey.startsWith('eyJ') && !supabaseAnonKey.startsWith('sb_')))) {
-    console.error(
-      'CRITICAL CONFIGURATION ERROR: The Supabase API key (SUPABASE_ANON_KEY) is INVALID.\n' +
-      'It should start with "eyJ" (standard JWT) but is currently set to a URL or a placeholder.\n' +
-      'Please check your project Secrets/Environment variables settings.\n' +
-      'To prevent crashes, the application will automatically fall back to an in-memory/localStorage database.'
-    );
-  } else {
+if (!isSupabaseConfigured && typeof console.debug === 'function') {
+  if (
+    supabaseUrl &&
+    supabaseAnonKey &&
+    !supabaseUrl.includes('your-supabase-project') &&
+    (supabaseAnonKey.startsWith('http') || (!supabaseAnonKey.startsWith('eyJ') && !supabaseAnonKey.startsWith('sb_')))
+  ) {
     console.warn(
-      'Supabase environment variables (SUPABASE_URL / SUPABASE_ANON_KEY) are not set.\n' +
-      'The application will automatically fall back to an in-memory/localStorage database.'
+      'Supabase API key (SUPABASE_ANON_KEY) format check failed; falling back to Firestore/local storage.'
     );
   }
 }
