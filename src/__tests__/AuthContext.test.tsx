@@ -135,4 +135,23 @@ describe('AuthContext - Firebase Authentication Flow', () => {
     expect(mockSignInWithEmailAndPassword).toHaveBeenCalled();
     expect(mockCreateUserWithEmailAndPassword).toHaveBeenCalled();
   });
+
+  it('does not expose guest/demo login and purges legacy bypass/guest localStorage keys', () => {
+    localStorage.setItem('nutri-guest-mode', 'true');
+    localStorage.setItem('nutri-email-bypass-user-123', 'true');
+
+    let renderedAuth: any;
+    render(
+      <AuthProvider>
+        <TestConsumer onRender={(auth) => { renderedAuth = auth; }} />
+      </AuthProvider>
+    );
+
+    expect(renderedAuth.loginAsGuest).toBeUndefined();
+    expect(renderedAuth.isGuest).toBeUndefined();
+    expect(renderedAuth.user).toBeNull();
+    expect(renderedAuth.emailVerified).toBe(false);
+    expect(localStorage.getItem('nutri-guest-mode')).toBeNull();
+    expect(localStorage.getItem('nutri-email-bypass-user-123')).toBeNull();
+  });
 });

@@ -57,8 +57,7 @@ export function OnboardingModal({
     const initialName =
       initialProfile?.name &&
       initialProfile.name !== 'Visitante' &&
-      initialProfile.name !== 'Usuário NutriAI' &&
-      initialProfile.name !== 'Usuário de Teste (Demo)'
+      initialProfile.name !== 'Usuário NutriAI'
         ? initialProfile.name
         : '';
     setName(initialName);

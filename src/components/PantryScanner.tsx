@@ -490,15 +490,45 @@ export const PantryScanner: React.FC<PantryScannerProps> = ({ profile, onCookRec
     }
   };
 
+  const getPantryStorageKey = () => {
+    const uid = auth.currentUser?.uid || profile?.id;
+    return uid ? `nutri_pantry_items_${uid}` : 'nutri_pantry_items_anon';
+  };
+
   const loadPantryItems = async () => {
     setLoading(true);
     let items: PantryItem[] = [];
+    const pantryKey = getPantryStorageKey();
 
-    // Check localStorage fallback
-    const local = localStorage.getItem('nutri_pantry_items');
+    // Clean up untouched global legacy demo seed if present
+    try {
+      const legacyGlobal = localStorage.getItem('nutri_pantry_items');
+      if (legacyGlobal) {
+        const parsedLegacy = JSON.parse(legacyGlobal);
+        if (
+          Array.isArray(parsedLegacy) &&
+          parsedLegacy.length > 0 &&
+          parsedLegacy.every((it: any) => typeof it?.id === 'string' && it.id.startsWith('item-demo-'))
+        ) {
+          localStorage.removeItem('nutri_pantry_items');
+        }
+      }
+    } catch {}
+
+    // Check UID-scoped localStorage fallback
+    const local = localStorage.getItem(pantryKey);
     if (local) {
       try {
-        items = JSON.parse(local);
+        const parsed = JSON.parse(local);
+        if (Array.isArray(parsed)) {
+          const isOnlyDemoSeed =
+            parsed.length > 0 &&
+            parsed.every((it: any) => typeof it?.id === 'string' && it.id.startsWith('item-demo-'));
+          items = isOnlyDemoSeed ? [] : parsed;
+          if (isOnlyDemoSeed) {
+            localStorage.removeItem(pantryKey);
+          }
+        }
       } catch (e) {}
     }
 
@@ -508,7 +538,11 @@ export const PantryScanner: React.FC<PantryScannerProps> = ({ profile, onCookRec
       if (user) {
         const snap = await getDocs(collection(db, `users/${user.uid}/pantryItems`));
         if (!snap.empty) {
-          items = snap.docs.map(d => ({ id: d.id, ...d.data() } as PantryItem));
+          const remoteItems = snap.docs.map(d => ({ id: d.id, ...d.data() } as PantryItem));
+          const isOnlyDemoSeed =
+            remoteItems.length > 0 &&
+            remoteItems.every((it) => typeof it?.id === 'string' && it.id.startsWith('item-demo-'));
+          items = isOnlyDemoSeed ? [] : remoteItems;
         }
       }
     } catch (e) {
@@ -525,77 +559,16 @@ export const PantryScanner: React.FC<PantryScannerProps> = ({ profile, onCookRec
       };
     }).sort((a, b) => a.daysRemaining - b.daysRemaining);
 
-    // If completely empty, seed with helpful starter demo items
-    if (updated.length === 0) {
-      const demoItems: PantryItem[] = [
-        {
-          id: 'item-demo-1',
-          name: 'Peito de Frango Resfriado',
-          quantity: '600g',
-          category: 'Proteínas & Carnes',
-          expirationDate: new Date(Date.now() + 2 * 86400000).toISOString().split('T')[0],
-          daysRemaining: 2,
-          status: 'perto_vencimento',
-          storageLocation: 'geladeira',
-          addedAt: new Date().toISOString()
-        },
-        {
-          id: 'item-demo-2',
-          name: 'Iogurte Grego Natural',
-          quantity: '2 potes (340g)',
-          category: 'Laticínios & Ovos',
-          expirationDate: new Date(Date.now() + 3 * 86400000).toISOString().split('T')[0],
-          daysRemaining: 3,
-          status: 'perto_vencimento',
-          storageLocation: 'geladeira',
-          addedAt: new Date().toISOString()
-        },
-        {
-          id: 'item-demo-3',
-          name: 'Tomates Maduros',
-          quantity: '4 unidades',
-          category: 'Vegetais & Frutas',
-          expirationDate: new Date(Date.now() + 3 * 86400000).toISOString().split('T')[0],
-          daysRemaining: 3,
-          status: 'perto_vencimento',
-          storageLocation: 'geladeira',
-          addedAt: new Date().toISOString()
-        },
-        {
-          id: 'item-demo-4',
-          name: 'Creme de Leite Leve',
-          quantity: '1 caixa (200g)',
-          category: 'Laticínios & Ovos',
-          expirationDate: new Date(Date.now() + 30 * 86400000).toISOString().split('T')[0],
-          daysRemaining: 30,
-          status: 'fresco',
-          storageLocation: 'despensa',
-          addedAt: new Date().toISOString()
-        },
-        {
-          id: 'item-demo-5',
-          name: 'Macarrão Integral Penne',
-          quantity: '500g',
-          category: 'Grãos & Massas',
-          expirationDate: new Date(Date.now() + 180 * 86400000).toISOString().split('T')[0],
-          daysRemaining: 180,
-          status: 'fresco',
-          storageLocation: 'despensa',
-          addedAt: new Date().toISOString()
-        }
-      ];
-      setPantryItems(demoItems);
-      saveItems(demoItems);
-      checkAndNotifyExpiringStaples(demoItems);
-    } else {
-      setPantryItems(updated);
+    setPantryItems(updated);
+    if (updated.length > 0) {
       checkAndNotifyExpiringStaples(updated);
     }
     setLoading(false);
   };
 
   const saveItems = async (items: PantryItem[]) => {
-    localStorage.setItem('nutri_pantry_items', JSON.stringify(items));
+    const pantryKey = getPantryStorageKey();
+    localStorage.setItem(pantryKey, JSON.stringify(items));
     checkAndNotifyExpiringStaples(items);
     try {
       const user = auth.currentUser || (profile?.id ? { uid: profile.id } : null);

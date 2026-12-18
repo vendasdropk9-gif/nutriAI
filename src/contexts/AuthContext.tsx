@@ -1,7 +1,7 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
-import { 
-  User, 
-  onAuthStateChanged, 
+import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import {
+  User,
+  onAuthStateChanged,
   signOut as firebaseSignOut,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword
@@ -9,89 +9,61 @@ import {
 import { auth, signInWithGoogle as firebaseSignInWithGoogle } from '../lib/firebase';
 import { clearUnscopedProfileCache } from '../lib/profileStorageIDB';
 
-export const TEST_GUEST_USER: any = {
-  uid: 'guest-test-user-nutri-ai',
-  email: '',
-  displayName: 'Visitante',
-  emailVerified: false,
-  isAnonymous: true,
-  isGuest: true,
-  photoURL: null,
-  phoneNumber: null,
-  providerId: 'guest',
-  providerData: [],
-  metadata: {
-    creationTime: new Date().toISOString(),
-    lastSignInTime: new Date().toISOString()
-  },
-  getIdToken: async () => 'mock-guest-token',
-  getIdTokenResult: async () => ({ token: 'mock-guest-token', claims: {} }),
-  reload: async () => {},
-  delete: async () => {}
-};
-
 interface AuthContextType {
   user: User | null;
   loading: boolean;
+  emailVerified: boolean;
   logout: () => Promise<void>;
   signInWithEmail: (email: string, pass: string) => Promise<any>;
   signUpWithEmail: (email: string, pass: string) => Promise<any>;
   signInWithGoogle: () => Promise<any>;
-  loginAsGuest: () => void;
-  isGuest: boolean;
+  refreshUser: () => Promise<boolean>;
 }
 
 const AuthContext = createContext<AuthContextType>({
   user: null,
   loading: true,
+  emailVerified: false,
   logout: async () => {},
   signInWithEmail: async () => {},
   signUpWithEmail: async () => {},
   signInWithGoogle: async () => {},
-  loginAsGuest: () => {},
-  isGuest: false,
+  refreshUser: async () => false,
 });
 
 export const useAuth = () => useContext(AuthContext);
 
-export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [isGuest, setIsGuest] = useState<boolean>(() => {
-    try {
-      return typeof window !== 'undefined' && localStorage.getItem('nutri-guest-mode') === 'true';
-    } catch {
-      return false;
-    }
-  });
-
-  const [user, setUser] = useState<User | null>(() => {
-    try {
-      if (typeof window !== 'undefined' && localStorage.getItem('nutri-guest-mode') === 'true') {
-        return TEST_GUEST_USER as User;
+function purgeLegacyGuestAndBypassKeys() {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.removeItem('nutri-guest-mode');
+    const keysToRemove: string[] = [];
+    for (let i = 0; i < window.localStorage.length; i++) {
+      const k = window.localStorage.key(i);
+      if (k && k.startsWith('nutri-email-bypass-')) {
+        keysToRemove.push(k);
       }
-    } catch {}
-    return null;
-  });
+    }
+    keysToRemove.forEach((k) => window.localStorage.removeItem(k));
+  } catch {}
+}
+
+export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const [emailVerifiedState, setEmailVerifiedState] = useState(false);
 
   useEffect(() => {
+    purgeLegacyGuestAndBypassKeys();
+
     const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
+      purgeLegacyGuestAndBypassKeys();
       if (firebaseUser) {
         setUser(firebaseUser);
-        setIsGuest(false);
-        try { localStorage.removeItem('nutri-guest-mode'); } catch (e) {}
+        setEmailVerifiedState(Boolean(firebaseUser.emailVerified));
       } else {
-        try {
-          if (localStorage.getItem('nutri-guest-mode') === 'true') {
-            setUser(TEST_GUEST_USER as User);
-            setIsGuest(true);
-          } else {
-            setUser(null);
-            setIsGuest(false);
-          }
-        } catch (e) {
-          setUser(null);
-          setIsGuest(false);
-        }
+        setUser(null);
+        setEmailVerifiedState(false);
       }
       setLoading(false);
     });
@@ -99,23 +71,30 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return () => unsubscribe();
   }, []);
 
-  const loginAsGuest = () => {
-    clearUnscopedProfileCache();
+  const refreshUser = useCallback(async (): Promise<boolean> => {
+    const current = auth.currentUser;
+    if (!current) {
+      setUser(null);
+      setEmailVerifiedState(false);
+      return false;
+    }
     try {
-      localStorage.setItem('nutri-guest-mode', 'true');
-    } catch (e) {}
-    setIsGuest(true);
-    setUser(TEST_GUEST_USER as User);
-    setLoading(false);
-  };
+      await current.reload();
+    } catch (err) {
+      console.warn('Error reloading Firebase user:', err);
+    }
+    const refreshed = auth.currentUser;
+    const isVerified = Boolean(refreshed?.emailVerified);
+    setUser(refreshed);
+    setEmailVerifiedState(isVerified);
+    return isVerified;
+  }, []);
 
   const logout = async () => {
     clearUnscopedProfileCache();
-    try {
-      localStorage.removeItem('nutri-guest-mode');
-    } catch (e) {}
-    setIsGuest(false);
+    purgeLegacyGuestAndBypassKeys();
     setUser(null);
+    setEmailVerifiedState(false);
     try {
       await firebaseSignOut(auth);
     } catch (e) {}
@@ -123,33 +102,40 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const signInWithEmail = async (email: string, pass: string) => {
     clearUnscopedProfileCache();
-    try {
-      localStorage.removeItem('nutri-guest-mode');
-    } catch (e) {}
-    setIsGuest(false);
+    purgeLegacyGuestAndBypassKeys();
+    setEmailVerifiedState(false);
     return signInWithEmailAndPassword(auth, email, pass);
   };
 
   const signUpWithEmail = async (email: string, pass: string) => {
     clearUnscopedProfileCache();
-    try {
-      localStorage.removeItem('nutri-guest-mode');
-    } catch (e) {}
-    setIsGuest(false);
+    purgeLegacyGuestAndBypassKeys();
+    setEmailVerifiedState(false);
     return createUserWithEmailAndPassword(auth, email, pass);
   };
 
   const signInWithGoogle = async () => {
     clearUnscopedProfileCache();
-    try {
-      localStorage.removeItem('nutri-guest-mode');
-    } catch (e) {}
-    setIsGuest(false);
+    purgeLegacyGuestAndBypassKeys();
+    setEmailVerifiedState(false);
     return firebaseSignInWithGoogle();
   };
 
+  const emailVerified = Boolean(user && (user.emailVerified || emailVerifiedState));
+
   return (
-    <AuthContext.Provider value={{ user, loading, logout, signInWithEmail, signUpWithEmail, signInWithGoogle, loginAsGuest, isGuest }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        loading,
+        emailVerified,
+        logout,
+        signInWithEmail,
+        signUpWithEmail,
+        signInWithGoogle,
+        refreshUser,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

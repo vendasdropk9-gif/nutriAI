@@ -3,9 +3,11 @@ import { motion, AnimatePresence } from 'motion/react';
 import { Mail, RefreshCw, LogOut, CheckCircle2, AlertCircle, ArrowRight, Sparkles } from 'lucide-react';
 import { auth } from '../lib/firebase';
 import { sendEmailVerification } from 'firebase/auth';
+import { useAuth } from '../contexts/AuthContext';
 import { playSfx } from '../lib/sensory';
 
-export function VerifyEmailScreen({ user, onVerified }: { user: any; onVerified: () => void }) {
+export function VerifyEmailScreen({ user, onVerified }: { user: any; onVerified: () => void | Promise<void> }) {
+  const { logout } = useAuth();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -191,29 +193,16 @@ export function VerifyEmailScreen({ user, onVerified }: { user: any; onVerified:
           </button>
         </div>
 
-        <div className="flex justify-between items-center text-xs pt-4 border-t border-slate-100 dark:border-slate-800">
-          <button 
+        <div className="flex justify-center items-center text-xs pt-4 border-t border-slate-100 dark:border-slate-800">
+          <button
             type="button"
             onClick={async () => {
-              await auth.signOut();
-              window.location.reload();
+              await logout();
             }}
-            className="text-slate-400 hover:text-red-500 font-bold flex items-center gap-1 bg-transparent border-none outline-none"
+            className="text-slate-400 hover:text-red-500 font-bold flex items-center gap-1.5 bg-transparent border-none outline-none cursor-pointer"
           >
             <LogOut className="w-4 h-4" />
             Sair / Outra Conta
-          </button>
-
-          <button 
-            type="button"
-            onClick={() => {
-              playSfx('success');
-              onVerified();
-            }}
-            className="text-emerald-500 hover:text-emerald-600 font-bold border-none bg-transparent outline-none underline"
-            title="Ignora a confirmação para fins de teste no AI Studio Preview"
-          >
-            Bypass de Teste (Demo)
           </button>
         </div>
       </motion.div>

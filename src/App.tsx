@@ -141,7 +141,7 @@ const TAB_ORDER = [
 ];
 
 function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient] = useState('');
-  const { user, loading: authLoading } = useAuth();
+  const { user, loading: authLoading, emailVerified, refreshUser } = useAuth();
   const { language, changeLanguage, t, renderKey } = useLanguage();
   const currentAppLang = language;
   const [showSplash, setShowSplash] = useState(true);
@@ -648,7 +648,7 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
       awardPoints(15, 'Refeição registrada no plano');
     }
 
-    if (user && !((user as any)?.isGuest || user?.uid?.startsWith('guest-'))) {
+    if (user) {
       logIntakeToFirestore(logWithId).catch(err => {
         console.warn('Syncing intake log directly to Firestore warning:', err);
       });
@@ -800,26 +800,6 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
     }
   }, [effectiveAuthLoading]);
 
-  const [emailBypassed, setEmailBypassed] = useState(() => {
-    try {
-      return typeof window !== 'undefined' && user?.uid && localStorage.getItem(`nutri-email-bypass-${user?.uid}`) === 'true';
-    } catch (e) {
-      return false;
-    }
-  });
-
-  // Keep emailBypassed in sync if user changes
-  useEffect(() => {
-    if (user?.uid) {
-      try {
-        const val = localStorage.getItem(`nutri-email-bypass-${user.uid}`) === 'true';
-        setEmailBypassed(val);
-      } catch (e) {}
-    } else {
-      setEmailBypassed(false);
-    }
-  }, [user?.uid]);
-
   // Safety timeout while waiting for initial profile hydration of authenticated UID
   const [profileWaitTimedOut, setProfileWaitTimedOut] = useState(false);
   useEffect(() => {
@@ -846,20 +826,14 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
       return <Login />;
     }
 
-    // Enforce email verification (if not Google and not Guest/Test and not locally bypassed for this specific UID)
-    const isGoogleProvider = user?.providerData?.some(p => p.providerId === 'google.com');
-    const isGuestUser = (user as any)?.isGuest || user?.uid?.startsWith('guest-');
-
-    if (!user.emailVerified && !isGoogleProvider && !isGuestUser && !emailBypassed) {
+    // Strict email verification enforcement across all environments
+    if (!emailVerified && !user.emailVerified) {
       return (
-        <VerifyEmailScreen 
-          user={user} 
-          onVerified={() => {
-            try {
-              localStorage.setItem(`nutri-email-bypass-${user?.uid}`, 'true');
-            } catch (e) {}
-            setEmailBypassed(true);
-          }} 
+        <VerifyEmailScreen
+          user={user}
+          onVerified={async () => {
+            await refreshUser();
+          }}
         />
       );
     }

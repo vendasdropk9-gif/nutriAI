@@ -65,34 +65,6 @@ export function useProfileSync(
   useEffect(() => {
     if (!user) return;
 
-    // Check if user is in guest / demo mode
-    if ((user as any)?.isGuest || user?.uid?.startsWith('guest-')) {
-      if (!localProfile || localProfile.email === 'teste@nutriai.app' || (localProfile.isPremium === true && !localProfile.stripeSubscriptionId)) {
-        setLocalProfile({
-          id: user.uid,
-          name: user.displayName && user.displayName !== 'Usuário de Teste (Demo)' ? user.displayName : 'Visitante',
-          firstName: 'Visitante',
-          lastName: '',
-          email: user.email && user.email !== 'teste@nutriai.app' ? user.email : '',
-          goals: '',
-          restrictions: [],
-          allergies: [],
-          equipment: [],
-          plan: 'Free',
-          isPremium: false,
-          subscriptionStatus: 'inactive',
-          language: 'pt-BR',
-          country: 'Brasil',
-          points: 0,
-          streak: 0,
-          maluAvatarConfig: { style: 'icon', url: DEFAULT_MALU_AVATAR_URL },
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString()
-        });
-      }
-      return;
-    }
-
     // Check user ID - ensure valid document path segment
     const userId = user.uid || (user as any).id || 'current-user';
     const sameUserLocalProfile = localProfile?.id === userId ? localProfile : null;
@@ -570,9 +542,6 @@ export function useProfileSync(
   // Sync profile changes back to Firestore AND Supabase
   const syncToFirestore = useCallback(async (newProfile: UserProfile) => {
     if (!user) return;
-    if ((user as any)?.isGuest || user?.uid?.startsWith('guest-')) {
-      return;
-    }
     const userId = user.uid || (user as any).id || 'current-user';
 
     setIsSyncing(true);
@@ -756,9 +725,6 @@ export function useProfileSync(
   // Direct single-log mutations for immediate cross-device broadcast
   const logIntakeToFirestore = useCallback(async (log: IntakeLog) => {
     if (!user) return;
-    if ((user as any)?.isGuest || user?.uid?.startsWith('guest-')) {
-      return;
-    }
     const userId = user.uid || (user as any).id || 'current-user';
     const logId = log.id || `intake_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
     const logRef = doc(db, 'users', userId, 'intakeLogs', logId);
@@ -782,7 +748,7 @@ export function useProfileSync(
   }, [user]);
 
   const deleteIntakeFromFirestore = useCallback(async (logId: string) => {
-    if (!user || (user as any)?.isGuest || user?.uid?.startsWith('guest-')) return;
+    if (!user) return;
     const userId = user.uid || (user as any).id || 'current-user';
     const logRef = doc(db, 'users', userId, 'intakeLogs', logId);
     await deleteDoc(logRef);
