@@ -49,7 +49,7 @@ const ALL_MODULES_LIST = [
   { id: 'gamification', label: 'Conquistas & Níveis', icon: <Trophy className="w-5 h-5 text-amber-500" />, desc: 'XP e status lendário' },
   { id: 'prediction', label: 'Previsão de Resultados', icon: <TrendingUp className="w-5 h-5 text-blue-400" />, desc: 'Projeção metabólica matemática' },
   { id: 'notes', label: 'Notas & Diário', icon: <BookOpen className="w-5 h-5 text-amber-300" />, desc: 'Anotações pessoais' },
-  { id: 'pricing', label: 'Assinatura Premium', icon: <Crown className="w-5 h-5 text-amber-400" />, desc: 'Edições sem anúncios' },
+  { id: 'pricing', label: 'Assinatura', icon: <Crown className="w-5 h-5 text-amber-400" />, desc: 'Planos Essencial, Pro e Elite' },
   { id: 'profile', label: 'Perfil & Metas', icon: <User className="w-5 h-5 text-slate-300" />, desc: 'Seus dados e preferências' }
 ];
 

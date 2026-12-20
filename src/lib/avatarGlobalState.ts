@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { UserProfile } from '../types';
 
 export type AvatarGenderType = 'male' | 'female';
-export type AvatarCameraViewType = 'front' | 'side' | 'detail' | 'back';
+export type AvatarCameraViewType = 'front' | 'side' | 'detail' | 'back' | 'top';
 export type MuscleHighlightMode = 'all' | 'primary-only' | 'secondary-only' | 'none';
 
 export type MicroExpressionType = 'none' | 'smile' | 'wink' | 'double_blink' | 'joy_nod' | 'eyebrow_raise' | 'celebrate';
@@ -248,6 +248,15 @@ class AvatarGlobalStateStore {
 
   public syncWithUserProfile(profile?: UserProfile | null) {
     if (!profile) return;
+    // Respect explicit user choice already saved via the Homem / Mulher selector
+    if (typeof window !== 'undefined') {
+      try {
+        const stored = localStorage.getItem(STORAGE_GENDER_KEY);
+        if (stored === 'male' || stored === 'female') return;
+      } catch {
+        // ignore storage errors
+      }
+    }
     const g = (profile.gender || '').toLowerCase();
     if (g) {
       const norm: AvatarGenderType =

@@ -121,6 +121,11 @@ export interface UserProfile {
   birthDate?: string;
   plan?: 'Free' | 'Premium';
   isPremium?: boolean;
+  planLevel?: 'free' | 'essencial' | 'pro' | 'elite';
+  billingCycle?: 'monthly' | 'annual' | null;
+  entitlementStatus?: 'active' | 'late' | 'canceled' | 'refunded' | 'chargeback' | 'revoked' | 'none' | 'expired';
+  accessUntil?: string | null;
+  entitlementSource?: 'kiwify' | null;
   subscriptionStatus?: 'active' | 'inactive' | 'trial';
   stripeCustomerId?: string;
   stripeSubscriptionId?: string;

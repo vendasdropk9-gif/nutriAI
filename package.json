@@ -16,7 +16,7 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@google/genai": "latest",
+    "@google/genai": "^2.22.0",
     "@mediapipe/camera_utils": "^0.3.1675466862",
     "@mediapipe/pose": "^0.5.1675469404",
     "@react-three/drei": "^9.121.4",
@@ -30,6 +30,7 @@
     "esbuild": "^0.28.2",
     "express": "^4.21.2",
     "firebase": "^11.3.1",
+    "firebase-admin": "^14.7.0",
     "html-to-image": "^1.11.11",
     "html5-qrcode": "^2.3.8",
     "i18next": "^24.2.2",

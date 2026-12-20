@@ -214,12 +214,13 @@ export function InteractiveAvatarStudioModal({
   const [selectedExerciseId, setSelectedExerciseId] = useState<string>(initialExerciseId);
   const [isSpecialPoseActive, setIsSpecialPoseActive] = useState(true);
 
-  // 3D Viewport Controls
-  const [cameraView, setCameraView] = useState<'front' | 'side' | 'back' | 'detail'>('front');
-  const [gender, setGender] = useState<'male' | 'female'>(() => {
-    const pGender = profile?.gender?.toLowerCase() || '';
-    return pGender.includes('fem') || pGender.includes('mulher') ? 'female' : 'male';
-  });
+  // 3D Viewport Controls (gender synced & persisted via avatarGlobalStore)
+  const [cameraView, setCameraView] = useState<'front' | 'side' | 'back' | 'detail' | 'top'>('front');
+  const gender = globalAvatarState.gender;
+  const setGender = (next: 'male' | 'female' | ((prev: 'male' | 'female') => 'male' | 'female')) => {
+    const resolved = typeof next === 'function' ? next(globalAvatarState.gender) : next;
+    avatarGlobalStore.setGender(resolved);
+  };
   const [playbackSpeed, setPlaybackSpeed] = useState<number>(1.0);
   const [isPlaying, setIsPlaying] = useState<boolean>(true);
   const [activeGlowPreset, setActiveGlowPreset] = useState(GLOW_PRESETS[1]); // Emerald
@@ -473,13 +474,50 @@ export function InteractiveAvatarStudioModal({
           />
         </div>
 
-        {/* Floating Perspective Angles Pill Overlay (Top Right) */}
+        {/* Floating Perspective Angles & Character Pill Overlay (Top Right) */}
         <div className="absolute top-20 right-4 md:right-8 z-20 flex flex-col items-end gap-1.5 pointer-events-auto">
+          {/* Homem / Mulher quick switch (David / Jody) */}
+          <div className="bg-slate-950/85 backdrop-blur-md p-1 rounded-2xl border border-emerald-500/35 shadow-2xl flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => {
+                playSfx('tap');
+                vibrate(10);
+                setGender('male');
+              }}
+              className={`px-2.5 py-1 rounded-xl text-[11px] font-bold transition-all cursor-pointer ${
+                gender === 'male'
+                  ? 'bg-emerald-500 text-slate-950 shadow-sm'
+                  : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
+              }`}
+              title="Selecionar modelo masculino (David)"
+            >
+              Homem
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                playSfx('tap');
+                vibrate(10);
+                setGender('female');
+              }}
+              className={`px-2.5 py-1 rounded-xl text-[11px] font-bold transition-all cursor-pointer ${
+                gender === 'female'
+                  ? 'bg-emerald-500 text-slate-950 shadow-sm'
+                  : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
+              }`}
+              title="Selecionar modelo feminino (Jody)"
+            >
+              Mulher
+            </button>
+          </div>
+
           <div className="bg-slate-950/85 backdrop-blur-md p-1.5 rounded-2xl border border-slate-700/60 shadow-2xl flex flex-col gap-1">
             {([
               { id: 'front' as const, label: 'Frente', icon: Eye },
-              { id: 'side' as const, label: 'Lateral', icon: Compass },
+              { id: 'side' as const, label: 'Lado', icon: Compass },
               { id: 'back' as const, label: 'Costas', icon: RotateCcw },
+              { id: 'top' as const, label: 'Cima', icon: Maximize2 },
               { id: 'detail' as const, label: 'Zoom', icon: ZoomIn },
             ]).map(({ id, label, icon: Icon }) => (
               <button

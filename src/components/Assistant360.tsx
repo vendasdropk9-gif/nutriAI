@@ -10,6 +10,8 @@ import {
   Bell, Clock, Volume2
 } from 'lucide-react';
 import { UserProfile, IntakeLog } from '../types';
+import { PLAN_AI_LIMITS } from '../lib/entitlements';
+import { getMonthlyAiUsageCount, incrementMonthlyAiUsageCount } from '../lib/entitlementClient';
 import { playSfx, vibrate } from '../lib/sensory';
 import { speak, stopSpeech } from '../lib/speech';
 import { safeGet } from '../lib/storage';
@@ -290,7 +292,9 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
     avatarGlobalStore.setMaluEmotion(mood);
   };
 
-  const isPremium = (profile as any)?.isPremium ?? false;
+  const activePlanLevel = profile?.planLevel || 'free';
+  const activePlanLimits = PLAN_AI_LIMITS[activePlanLevel] || PLAN_AI_LIMITS.free;
+  const isPremium = activePlanLimits.isPaid;
 
   const [isVoiceActive, setIsVoiceActive] = useState(false);
   const [isShortcutsOpen, setIsShortcutsOpen] = useState(false);
@@ -305,6 +309,32 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
   const [isNextDayPlanSaved, setIsNextDayPlanSaved] = useState(false);
 
   const handleGenerateNextDayMealPlan = async () => {
+    const usedAdjustments = getMonthlyAiUsageCount(profile?.id, 'meal_plan_adjust');
+    if (activePlanLimits.mealPlanAdjustmentsPerMonth <= 0) {
+      window.dispatchEvent(new CustomEvent('app:notification', {
+        detail: {
+          title: 'Recurso dos planos pagos',
+          message: 'Os ajustes do plano com IA estão disponíveis a partir do plano Essencial (até 4/mês).',
+          type: 'warning',
+          actionLabel: 'Ver planos',
+          onAction: () => window.dispatchEvent(new CustomEvent('navigate', { detail: 'pricing' })),
+        },
+      }));
+      return;
+    }
+    if (usedAdjustments >= activePlanLimits.mealPlanAdjustmentsPerMonth) {
+      window.dispatchEvent(new CustomEvent('app:notification', {
+        detail: {
+          title: 'Limite mensal atingido',
+          message: `Você atingiu o limite de ${activePlanLimits.mealPlanAdjustmentsPerMonth} ajustes do plano com IA neste mês (${activePlanLimits.label}).`,
+          type: 'warning',
+          actionLabel: 'Ver planos',
+          onAction: () => window.dispatchEvent(new CustomEvent('navigate', { detail: 'pricing' })),
+        },
+      }));
+      return;
+    }
+
     setIsGeneratingNextDayPlan(true);
     playSfx('tap');
     vibrate(20);
@@ -322,6 +352,7 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
 
       const data = await res.json();
       if (data.success && data.plan) {
+        incrementMonthlyAiUsageCount(profile?.id, 'meal_plan_adjust');
         setNextDayPlan(data.plan);
         setIsNextDayPlanModalOpen(true);
         setIsNextDayPlanSaved(false);

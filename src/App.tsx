@@ -1,8 +1,10 @@
-import React, { useState, useEffect, useRef, useContext, useCallback, Suspense, lazy } from 'react';
+import React, { useState, useEffect, useRef, useContext, useCallback, useMemo, Suspense, lazy } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useLocalStorage } from './hooks/useLocalStorage';
 import { Recipe, MealPlan, UserProfile } from './types';
 import { useAuth } from './contexts/AuthContext';
+import { type EffectiveEntitlement, resolveEffectiveEntitlement } from './lib/entitlements';
+import { fetchUserEntitlement } from './lib/entitlementClient';
 import { Login } from './components/Login';
 import { LockScreen } from './components/LockScreen';
 import { VerifyEmailScreen } from './components/VerifyEmailScreen';
@@ -177,7 +179,55 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
   const [isDarkMode, setIsDarkMode] = useLocalStorage<boolean>('nutri-dark-mode', false);
   const [isReadingMode, setIsReadingMode] = useLocalStorage<boolean>('nutri-reading-mode', false);
   const profileStorageKey = user?.uid ? `nutri-profile-${user.uid}` : 'nutri-profile-anon';
-  const [profile, setProfile] = useLocalStorage<UserProfile | null>(profileStorageKey, null);
+  const [rawProfile, setProfile] = useLocalStorage<UserProfile | null>(profileStorageKey, null);
+  const [effectiveEntitlement, setEffectiveEntitlement] = useState<EffectiveEntitlement>(() =>
+    resolveEffectiveEntitlement(null)
+  );
+  const lastEntitlementFetchRef = useRef<number>(0);
+
+  const refreshEntitlement = useCallback(async () => {
+    if (!user?.uid || !user?.email) {
+      setEffectiveEntitlement(resolveEffectiveEntitlement(null));
+      return;
+    }
+    lastEntitlementFetchRef.current = Date.now();
+    const resolved = await fetchUserEntitlement({
+      email: user.email,
+      emailVerified,
+    });
+    setEffectiveEntitlement(resolved);
+  }, [user?.uid, user?.email, emailVerified]);
+
+  useEffect(() => {
+    refreshEntitlement();
+  }, [refreshEntitlement]);
+
+  useEffect(() => {
+    if (!user?.uid || !user?.email) return;
+    const handleFocus = () => {
+      if (Date.now() - lastEntitlementFetchRef.current > 5000) {
+        refreshEntitlement();
+      }
+    };
+    window.addEventListener('focus', handleFocus);
+    return () => window.removeEventListener('focus', handleFocus);
+  }, [user?.uid, user?.email, refreshEntitlement]);
+
+  // Authoritative in-memory profile: plan/limits strictly reflect verified Firestore entitlement (never localStorage/users.isPremium)
+  const profile = useMemo<UserProfile | null>(() => {
+    if (!rawProfile) return null;
+    return {
+      ...rawProfile,
+      plan: effectiveEntitlement.isPaidActive ? 'Premium' : 'Free',
+      isPremium: effectiveEntitlement.isPaidActive,
+      planLevel: effectiveEntitlement.planLevel,
+      billingCycle: effectiveEntitlement.billingCycle,
+      entitlementStatus: effectiveEntitlement.status,
+      accessUntil: effectiveEntitlement.accessUntil,
+      entitlementSource: effectiveEntitlement.source,
+      subscriptionStatus: effectiveEntitlement.isPaidActive ? 'active' : 'inactive',
+    };
+  }, [rawProfile, effectiveEntitlement]);
 
   // Dark Mode based on sun
   useEffect(() => {
@@ -1430,47 +1480,8 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
                 {activeTab === 'pricing' && (
                   <Pricing
                     profile={profile}
-                    onPremiumStatusChange={(nextIsPremium) => {
-                      setProfile((prev) => {
-                        const baseProfile: UserProfile = prev || {
-                          name: user?.displayName || 'Usuário',
-                          restrictions: [],
-                          allergies: [],
-                          goals: 'Saúde, Longevidade e IA',
-                          equipment: []
-                        };
-                        return {
-                          ...baseProfile,
-                          plan: nextIsPremium ? 'Premium' : 'Free',
-                          isPremium: nextIsPremium,
-                          subscriptionStatus: nextIsPremium ? 'active' : 'inactive'
-                        };
-                      });
-                    }}
-                    onUpgradeSuccess={(planId) => {
-                      const planTitle = planId === 'pro' ? 'NutriAI Elite PRO' : 'NutriAI Premium';
-                      const updatedProfile: UserProfile = {
-                        ...(profile || {
-                          name: user?.displayName || 'Usuário',
-                          restrictions: [],
-                          allergies: [],
-                          goals: 'Saúde, Longevidade e IA',
-                          equipment: []
-                        }),
-                        plan: 'Premium',
-                        isPremium: true,
-                        subscriptionStatus: 'active'
-                      };
-                      setProfile(updatedProfile);
-                      if (user) {
-                        syncToFirestore(updatedProfile);
-                      }
-                      addNotification({
-                        title: 'Assinatura VIP Ativada!',
-                        message: `Parabéns! Seu plano ${planTitle} foi ativado com sucesso e a experiência sem anúncios já está ativa.`,
-                        type: 'success'
-                      });
-                    }}
+                    effectiveEntitlement={effectiveEntitlement}
+                    onRefreshEntitlement={refreshEntitlement}
                   />
                 )}
                 {activeTab === 'partner' && (

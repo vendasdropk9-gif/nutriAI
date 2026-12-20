@@ -1,672 +1,962 @@
-import React, { useState, useEffect } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Check, Star, Zap, Crown, ShieldCheck, ArrowRight, Volume2, Info, Sparkles, TrendingUp, Lock, CheckCircle2, Ban, ExternalLink, Loader2 } from 'lucide-react';
+import {
+  Activity,
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  ChevronDown,
+  CreditCard,
+  Droplets,
+  ExternalLink,
+  Flame,
+  Info,
+  Mail,
+  QrCode,
+  RefreshCw,
+  ShieldCheck,
+  Sparkles,
+  Target,
+  Volume2,
+  X,
+  Zap,
+  Crown,
+  Layers,
+} from 'lucide-react';
 import { speak } from '../lib/speech';
-import { CheckoutModal, VerifiedSubscriptionReceipt } from './CheckoutModal';
 import { PWAInstallButton } from './PWAInstallButton';
 import { UserProfile } from '../types';
-import { useTranslation } from '../contexts/LanguageContext';
-import { db, auth, doc, setDoc, serverTimestamp } from '../lib/firebase';
-
-enum OperationType {
-  CREATE = 'create',
-  UPDATE = 'update',
-  DELETE = 'delete',
-  LIST = 'list',
-  GET = 'get',
-  WRITE = 'write',
-}
-
-interface FirestoreErrorInfo {
-  error: string;
-  operationType: OperationType;
-  path: string | null;
-  authInfo: {
-    userId: string | undefined;
-    email: string | null | undefined;
-    emailVerified: boolean | undefined;
-    isAnonymous: boolean | undefined;
-    tenantId: string | null | undefined;
-    providerInfo: {
-      providerId: string;
-      displayName: string | null;
-      email: string | null;
-      photoUrl: string | null;
-    }[];
-  };
-}
-
-function handleFirestoreError(error: unknown, operationType: OperationType, path: string | null) {
-  const errInfo: FirestoreErrorInfo = {
-    error: error instanceof Error ? error.message : String(error),
-    authInfo: {
-      userId: auth?.currentUser?.uid,
-      email: auth?.currentUser?.email,
-      emailVerified: auth?.currentUser?.emailVerified,
-      isAnonymous: auth?.currentUser?.isAnonymous,
-      tenantId: auth?.currentUser?.tenantId,
-      providerInfo:
-        auth?.currentUser?.providerData?.map((provider) => ({
-          providerId: provider.providerId,
-          displayName: provider.displayName,
-          email: provider.email,
-          photoUrl: provider.photoURL,
-        })) || [],
-    },
-    operationType,
-    path,
-  };
-  console.error('Firestore Error: ', JSON.stringify(errInfo));
-  throw new Error(JSON.stringify(errInfo));
-}
+import {
+  getGoalDisplayLabel,
+  GoalTypeKey,
+  isOnboardingCompleted,
+  resolveUnifiedDailyGoals,
+} from '../lib/nutritionGoals';
+import {
+  type EffectiveEntitlement,
+  formatEntitlementDateBr,
+  getKiwifyCheckoutUrl,
+  PLAN_AI_LIMITS,
+} from '../lib/entitlements';
 
 interface PricingProps {
   profile?: UserProfile | null;
+  effectiveEntitlement?: EffectiveEntitlement;
+  onRefreshEntitlement?: () => Promise<void> | void;
   onUpgradeSuccess?: (planId: string, cycle: 'monthly' | 'annual') => void;
   onPremiumStatusChange?: (isPremium: boolean) => void;
 }
 
-const PLANS = [
+type PlanId = 'essencial' | 'pro' | 'elite';
+type BillingCycle = 'monthly' | 'annual';
+
+interface PlanSpec {
+  id: PlanId;
+  name: string;
+  shortName: string;
+  subtitle: string;
+  monthlyPrice: number;
+  annualPrice: number;
+  monthlyPriceLabel: string;
+  annualPriceLabel: string;
+  annualMonthlyEquivalent: string;
+  recommendedBadge?: string;
+  icon: React.ComponentType<{ className?: string }>;
+  accent: 'slate' | 'emerald' | 'gold';
+  summary: string;
+  features: { label: string; included: boolean }[];
+  aiLimits: { label: string; value: string; included: boolean }[];
+  voiceSummary: string;
+}
+
+const FIRST_MONTH_PRICE_LABEL = 'R$ 5,90';
+
+const PLANS: PlanSpec[] = [
   {
-    id: 'premium',
-    name: 'NutriAI Premium',
-    description: 'Transformação de saúde guiada por Inteligência Artificial',
-    price: { monthly: 34.90, annual: 297 },
-    icon: Zap,
-    color: 'emerald',
-    badge: 'Mais Recomendado',
+    id: 'essencial',
+    name: 'NutriAI Essencial',
+    shortName: 'Essencial',
+    subtitle: 'Organização diária de alimentação, treino e registros básicos.',
+    monthlyPrice: 19.9,
+    annualPrice: 199,
+    monthlyPriceLabel: '19,90',
+    annualPriceLabel: '199',
+    annualMonthlyEquivalent: '16,58',
+    icon: Layers,
+    accent: 'slate',
+    summary: 'Plano alimentar + treino + registro de peso e água.',
     features: [
-      'Plano alimentar personalizado com IA',
-      'Avatar 3D com evolução e simulação corporal',
-      'Análise de pratos e caloria por foto',
-      'Coach Nutricional disponível 24/7',
-      'Alertas inteligentes de hidratação e sono',
-      'Lista de compras automática sincronizada',
-      'Receitas exclusivas de chefs & fitoterapia',
-      'Experiência 100% sem anúncios (Ad-Free)'
+      { label: 'Plano alimentar estruturado conforme sua meta', included: true },
+      { label: 'Plano de treino integrado', included: true },
+      { label: 'Registro diário de peso e água', included: true },
+      { label: 'Ajustes do plano com IA (até 4 por mês)', included: true },
+      { label: 'Chef Malu IA', included: false },
+      { label: 'Analisador de prato por foto', included: false },
     ],
-    cta: 'Assinar NutriAI Premium',
-    popular: true,
-    trial: '7 dias de teste grátis • Cancele quando quiser',
-    tip: 'O plano Premium é a escolha recomendada para quem busca resultados consistentes com acompanhamento em tempo real.'
+    aiLimits: [
+      { label: 'Ajustes do plano com IA', value: 'até 4 por mês', included: true },
+      { label: 'Chef Malu IA', value: 'Não incluso', included: false },
+      { label: 'Analisador de prato', value: 'Não incluso', included: false },
+    ],
+    voiceSummary:
+      'Plano Essencial: plano alimentar, treino, registro de peso e água, e até 4 ajustes do plano com inteligência artificial por mês. Não inclui Chef Malu IA nem analisador de prato.',
   },
   {
     id: 'pro',
-    name: 'NutriAI Elite PRO',
-    description: 'A experiência definitiva para alta performance humana',
-    price: { monthly: 59.90, annual: 497 },
-    icon: Crown,
-    color: 'gold',
-    badge: 'Edição Exclusiva',
+    name: 'NutriAI Pro',
+    shortName: 'Pro',
+    subtitle: 'Tudo do Essencial com acompanhamento por IA e ajustes semanais.',
+    monthlyPrice: 34.9,
+    annualPrice: 349,
+    monthlyPriceLabel: '34,90',
+    annualPriceLabel: '349',
+    annualMonthlyEquivalent: '29,08',
+    recommendedBadge: 'RECOMENDADO PARA O SEU OBJETIVO',
+    icon: Zap,
+    accent: 'emerald',
+    summary: 'Tudo do Essencial + Chef Malu IA, analisador de prato, ajustes semanais e desafios.',
     features: [
-      'Todas as funcionalidades do Plano Premium',
-      'Ajustes de dieta dinâmicos em tempo real',
-      'Projeção preditiva de resultados metabólicos',
-      'Suporte VIP prioritário e nutricionista dedicado',
-      'Receitas Gourmet exclusivas preparadas com IA',
-      'Análise de Bioimpedância Virtual Pro',
-      'Experiência 100% sem anúncios (Ad-Free)'
+      { label: 'Tudo do plano Essencial', included: true },
+      { label: 'Chef Malu IA (até 100 mensagens/mês)', included: true },
+      { label: 'Analisador de prato por foto (até 60 fotos/mês)', included: true },
+      { label: 'Ajustes semanais do plano', included: true },
+      { label: 'Desafios e metas de hábitos', included: true },
     ],
-    cta: 'Acessar Edição Elite PRO',
-    popular: false,
-    trial: '7 dias de teste grátis • Cancele a qualquer momento',
-    tip: 'A edição Elite PRO combina o estado da arte em IA metabólica com atendimento VIP exclusivo.'
-  }
+    aiLimits: [
+      { label: 'Chef Malu IA', value: 'até 100 mensagens/mês', included: true },
+      { label: 'Analisador de prato', value: 'até 60 fotos/mês', included: true },
+    ],
+    voiceSummary:
+      'Plano Pro, recomendado para o seu objetivo: inclui tudo do Essencial, Chef Malu IA com até 100 mensagens por mês, analisador de prato com até 60 fotos por mês, ajustes semanais e desafios.',
+  },
+  {
+    id: 'elite',
+    name: 'NutriAI Elite',
+    shortName: 'Elite',
+    subtitle: 'Limites ampliados de IA, relatórios de evolução e suporte prioritário.',
+    monthlyPrice: 54.9,
+    annualPrice: 549,
+    monthlyPriceLabel: '54,90',
+    annualPriceLabel: '549',
+    annualMonthlyEquivalent: '45,75',
+    icon: Crown,
+    accent: 'gold',
+    summary: 'Tudo do Pro + limites maiores de IA, relatórios de evolução e suporte prioritário.',
+    features: [
+      { label: 'Tudo do plano Pro', included: true },
+      { label: 'Chef Malu IA (até 300 mensagens/mês)', included: true },
+      { label: 'Analisador de prato por foto (até 200 fotos/mês)', included: true },
+      { label: 'Relatórios de evolução', included: true },
+      { label: 'Suporte prioritário', included: true },
+    ],
+    aiLimits: [
+      { label: 'Chef Malu IA', value: 'até 300 mensagens/mês', included: true },
+      { label: 'Analisador de prato', value: 'até 200 fotos/mês', included: true },
+    ],
+    voiceSummary:
+      'Plano Elite: inclui tudo do Pro com até 300 mensagens por mês na Chef Malu IA, até 200 fotos por mês no analisador de prato, relatórios de evolução e suporte prioritário.',
+  },
 ];
 
-export function Pricing({ profile, onUpgradeSuccess, onPremiumStatusChange }: PricingProps) {
-  const { t } = useTranslation();
-  const [billingCycle, setBillingCycle] = useState<'monthly' | 'annual'>('annual');
+function getGoalRecommendationText(goalType: GoalTypeKey): string {
+  if (goalType === 'ganhar') {
+    return 'Combina plano alimentar, treino, Chef Malu IA e ajustes semanais para organizar sua ingestão diária.';
+  }
+  if (goalType === 'manter') {
+    return 'Reúne cardápio, registro diário, analisador de prato e ajustes semanais para apoiar a consistência da rotina.';
+  }
+  return 'Integra plano alimentar, registro diário, Chef Malu IA e analisador de prato para acompanhar suas refeições no dia a dia.';
+}
+
+function getPlanCyclePriceText(plan: PlanSpec, cycle: BillingCycle): string {
+  return cycle === 'annual'
+    ? `R$ ${plan.annualPriceLabel}/ano`
+    : `R$ ${plan.monthlyPriceLabel}/mês`;
+}
+
+function formatWaterLabel(waterMl: number): string {
+  const liters = (waterMl / 1000).toFixed(2).replace('.', ',');
+  return `${liters} L/dia`;
+}
+
+export function Pricing({ profile, effectiveEntitlement, onRefreshEntitlement }: PricingProps) {
+  const [billingCycle, setBillingCycle] = useState<BillingCycle>('annual');
+  const [selectedPlanId, setSelectedPlanId] = useState<PlanId>('pro');
+  const [expandedPlanId, setExpandedPlanId] = useState<PlanId>('pro');
+  const [view, setView] = useState<'plans' | 'checkout'>('plans');
+  const [isRefreshingEntitlement, setIsRefreshingEntitlement] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
-  const [selectedPlanForCheckout, setSelectedPlanForCheckout] = useState<typeof PLANS[0] | null>(null);
-  const [showCheckout, setShowCheckout] = useState(false);
-  const [optimisticIsPremium, setOptimisticIsPremium] = useState<boolean>(profile?.isPremium === true);
-  const [isUpdatingPremium, setIsUpdatingPremium] = useState(false);
-  const [premiumUpdateError, setPremiumUpdateError] = useState<string | null>(null);
-  const [isOpeningPortal, setIsOpeningPortal] = useState(false);
-  const [stripePortalUrl, setStripePortalUrl] = useState<string | null>(null);
-  const [portalError, setPortalError] = useState<string | null>(null);
+  const topRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    setOptimisticIsPremium(profile?.isPremium === true);
-  }, [profile?.isPremium]);
+  const goals = useMemo(() => resolveUnifiedDailyGoals(profile), [profile]);
+  const goalLabel = getGoalDisplayLabel(goals.goalType);
+  const hasCompletedOnboarding = useMemo(() => isOnboardingCompleted(profile), [profile]);
 
-  const isUserPremium = optimisticIsPremium || profile?.isPremium === true;
-  const currentPlanName = profile?.plan || (isUserPremium ? 'NutriAI Premium' : 'Plano Gratuito');
+  const selectedPlan = useMemo(
+    () => PLANS.find((p) => p.id === selectedPlanId) || PLANS[1],
+    [selectedPlanId]
+  );
 
-  const updatePremiumStatusInFirestore = async (
-    nextIsPremium: boolean,
-    planId?: string,
-    cycle?: 'monthly' | 'annual'
-  ) => {
-    setIsUpdatingPremium(true);
-    setPremiumUpdateError(null);
-    setOptimisticIsPremium(nextIsPremium);
+  const recommendedPlan = PLANS[1]; // NutriAI Pro
+  const activePlanLevel = effectiveEntitlement?.planLevel ?? profile?.planLevel ?? 'free';
+  const activeStatus = effectiveEntitlement?.status ?? profile?.entitlementStatus ?? 'none';
+  const activeAccessUntil = effectiveEntitlement?.accessUntil ?? profile?.accessUntil ?? null;
+  const isRealActiveSubscriber =
+    effectiveEntitlement?.isPaidActive === true ||
+    (activePlanLevel !== 'free' &&
+      (activeStatus === 'active' || activeStatus === 'late' || activeStatus === 'canceled') &&
+      Boolean(activeAccessUntil) &&
+      Date.parse(activeAccessUntil as string) > Date.now());
+  const activeAccessUntilLabel = formatEntitlementDateBr(activeAccessUntil);
+  const activePlanLabel = PLAN_AI_LIMITS[activePlanLevel]?.label || 'Gratuito';
 
-    const uid = auth?.currentUser?.uid || profile?.id;
+  const scrollToTop = () => {
     try {
-      if (uid && db) {
-        const userDocRef = doc(db, 'users', uid);
-        await setDoc(
-          userDocRef,
-          {
-            isPremium: nextIsPremium,
-            plan: nextIsPremium ? 'Premium' : 'Free',
-            subscriptionStatus: nextIsPremium ? 'active' : 'inactive',
-            adFree: nextIsPremium,
-            ...(planId ? { activePlanId: planId } : {}),
-            ...(cycle ? { billingCycle: cycle } : {}),
-            updatedAt: serverTimestamp(),
-          },
-          { merge: true }
-        );
-      }
-      if (onPremiumStatusChange) {
-        onPremiumStatusChange(nextIsPremium);
-      }
-    } catch (err) {
-      setOptimisticIsPremium(profile?.isPremium === true);
-      setPremiumUpdateError('Não foi possível atualizar sua flag Ad-Free no Firestore. Tente novamente.');
-      try {
-        handleFirestoreError(err, OperationType.UPDATE, uid ? `users/${uid}` : null);
-      } catch {
-        // Error logged with structured Firestore context
-      }
-    } finally {
-      setIsUpdatingPremium(false);
-    }
-  };
-
-  const handleOpenCheckout = (plan: typeof PLANS[0]) => {
-    setSelectedPlanForCheckout(plan);
-    setShowCheckout(true);
-  };
-
-  const saveVerifiedReceiptToFirestore = async (receipt?: VerifiedSubscriptionReceipt) => {
-    const uid = auth?.currentUser?.uid || profile?.id;
-    if (!uid || !db || !receipt?.txid) return;
-
-    const safeDocId = receipt.txid.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 128);
-    if (!safeDocId) return;
-
-    const payload: Record<string, any> = {
-      txid: receipt.txid.slice(0, 128),
-      provider: 'stripe',
-      paymentMethod: receipt.paymentMethod === 'card' ? 'card' : 'pix',
-      planId: receipt.planId === 'pro' ? 'pro' : 'premium',
-      billingCycle: receipt.billingCycle === 'monthly' ? 'monthly' : 'annual',
-      status: receipt.status || 'active',
-      userId: uid,
-      updatedAt: new Date().toISOString(),
-    };
-
-    if (typeof receipt.amountBrl === 'number') payload.amountBrl = receipt.amountBrl;
-    if (receipt.currency === 'brl') payload.currency = 'brl';
-    if (receipt.stripeCustomerId) payload.stripeCustomerId = receipt.stripeCustomerId.slice(0, 128);
-    if (receipt.stripeSubscriptionId) payload.stripeSubscriptionId = receipt.stripeSubscriptionId.slice(0, 128);
-    if (receipt.stripePaymentIntentId) payload.stripePaymentIntentId = receipt.stripePaymentIntentId.slice(0, 128);
-    if (receipt.stripeSessionId) payload.stripeSessionId = receipt.stripeSessionId.slice(0, 128);
-    if (receipt.currentPeriodEnd) payload.currentPeriodEnd = receipt.currentPeriodEnd;
-
-    const subDocRef = doc(db, `users/${uid}/subscriptions`, safeDocId);
-    await setDoc(subDocRef, payload, { merge: true });
-  };
-
-  const handleCheckoutSuccess = async (
-    planId: string,
-    cycle: 'monthly' | 'annual',
-    receipt?: VerifiedSubscriptionReceipt
-  ) => {
-    await updatePremiumStatusInFirestore(true, planId, cycle);
-    if (receipt) {
-      try {
-        await saveVerifiedReceiptToFirestore(receipt);
-      } catch (err) {
-        console.warn('Aviso ao gravar recibo de assinatura no Firestore:', err);
-      }
-    }
-    if (onUpgradeSuccess) {
-      onUpgradeSuccess(planId, cycle);
-    }
-  };
-
-  // Verify Stripe Checkout return URL (?checkout_status=success&session_id=...)
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const params = new URLSearchParams(window.location.search);
-    const checkoutStatus = params.get('checkout_status');
-    const sessionId = params.get('session_id');
-    if (checkoutStatus !== 'success' || !sessionId) return;
-
-    const currentUser = auth?.currentUser as any;
-    if (!currentUser || typeof currentUser.getIdToken !== 'function') return;
-
-    let cancelled = false;
-    (async () => {
-      try {
-        const token = await currentUser.getIdToken();
-        if (!token || token === 'mock-guest-token') return;
-        const res = await fetch(`/api/checkout/status/${encodeURIComponent(sessionId)}`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        const data = await res.json();
-        if (!cancelled && res.ok && data?.verified === true) {
-          await handleCheckoutSuccess(
-            data.planId || params.get('plan_id') || 'premium',
-            data.billingCycle || (params.get('cycle') === 'monthly' ? 'monthly' : 'annual'),
-            {
-              txid: data.txid || sessionId,
-              provider: 'stripe',
-              paymentMethod: 'card',
-              planId: data.planId === 'pro' ? 'pro' : 'premium',
-              billingCycle: data.billingCycle === 'monthly' ? 'monthly' : 'annual',
-              amountBrl: data.amountBrl,
-              currency: 'brl',
-              status: data.status || 'active',
-              stripeCustomerId: data.stripeCustomerId,
-              stripeSubscriptionId: data.stripeSubscriptionId,
-              stripeSessionId: sessionId,
-              currentPeriodEnd: data.currentPeriodEnd,
-            }
-          );
-          window.history.replaceState({}, '', window.location.pathname);
-        }
-      } catch (err) {
-        console.warn('Não foi possível validar o retorno do Stripe Checkout:', err);
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  const handleOpenBillingPortal = async () => {
-    setPortalError(null);
-    const currentUser = auth?.currentUser as any;
-    if (!currentUser || typeof currentUser.getIdToken !== 'function') {
-      setPortalError('Faça login para gerenciar sua assinatura no portal Stripe.');
-      return;
-    }
-
-    setIsOpeningPortal(true);
-    try {
-      const token = await currentUser.getIdToken();
-      if (!token || token === 'mock-guest-token') {
-        setPortalError('Modo visitante não possui assinatura vinculada no Stripe.');
-        return;
-      }
-      const res = await fetch('/api/checkout/portal', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-      });
-      const data = await res.json();
-      if (!res.ok || !data?.portalUrl) {
-        setPortalError(data?.error || 'Não foi possível abrir o portal de assinaturas Stripe.');
-        return;
-      }
-      setStripePortalUrl(data.portalUrl);
+      topRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch {
-      setPortalError('Erro de conexão ao acessar o portal Stripe.');
-    } finally {
-      setIsOpeningPortal(false);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   };
 
-  const handleSpeak = async (text: string) => {
+  const handleSelectPlan = (planId: PlanId) => {
+    setSelectedPlanId(planId);
+    setExpandedPlanId(planId);
+  };
+
+  const handleOpenCheckout = (planId: PlanId, e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
+    setSelectedPlanId(planId);
+    setExpandedPlanId(planId);
+    setView('checkout');
+    scrollToTop();
+  };
+
+  const handleBackToPlans = () => {
+    setView('plans');
+    scrollToTop();
+  };
+
+  const handleRefreshStatus = async () => {
+    if (!onRefreshEntitlement || isRefreshingEntitlement) return;
+    setIsRefreshingEntitlement(true);
+    try {
+      await onRefreshEntitlement();
+    } finally {
+      setIsRefreshingEntitlement(false);
+    }
+  };
+
+  const handleSpeak = async (text: string, e: React.MouseEvent) => {
+    e.stopPropagation();
     if (isPlaying) return;
     setIsPlaying(true);
     try {
       await speak(text, { voice: 'Aoede', onEnded: () => setIsPlaying(false) });
-    } catch (e) {
+    } catch {
       setIsPlaying(false);
     }
   };
 
-  const getPriceDisplay = (plan: typeof PLANS[0]) => {
-    const p = plan.price[billingCycle];
-    
-    if (billingCycle === 'annual') {
-      const monthlyEquivalent = (p / 12).toFixed(2).replace('.', ',');
-      const monthlyPrice = plan.price.monthly;
-      const annualTotalMonthlyWithoutDiscount = monthlyPrice * 12;
-      const discountPercent = Math.round(((annualTotalMonthlyWithoutDiscount - p) / annualTotalMonthlyWithoutDiscount) * 100);
-      const formattedAnnual = p.toFixed(2).replace('.', ',');
-      return (
-        <div className="flex flex-col items-center justify-center text-center w-full">
-          <div className="flex items-baseline gap-1 justify-center">
-            <span className="text-sm font-medium text-[#B5BDC9]">R$</span>
-            <span className="text-4xl sm:text-5xl font-display font-black tracking-tight text-white">{monthlyEquivalent}</span>
-            <span className="text-sm font-medium text-[#B5BDC9]">/mês</span>
-          </div>
-          <div className="mt-2 flex flex-col items-center justify-center gap-1 select-none">
-            <span className="text-[10px] text-[#D8B14A] bg-[#D8B14A]/10 border border-[#D8B14A]/30 px-3 py-1 rounded-full font-bold uppercase tracking-widest">
-              {discountPercent}% OFF (Anual)
-            </span>
-            <span className="text-[11px] text-[#B5BDC9] font-medium mt-1">Faturado R$ {formattedAnnual}/ano</span>
-          </div>
-        </div>
-      );
-    }
+  const cycleLabel = billingCycle === 'annual' ? 'Anual' : 'Mensal';
+  const selectedPriceText = getPlanCyclePriceText(selectedPlan, billingCycle);
+  const selectedCheckoutUrl = getKiwifyCheckoutUrl(selectedPlanId, billingCycle);
+  const checkoutSummaryText =
+    billingCycle === 'annual'
+      ? `${selectedPriceText}, renovação automática. Cancele quando quiser.`
+      : `${FIRST_MONTH_PRICE_LABEL} no primeiro mês, depois ${selectedPriceText}. Cancele quando quiser.`;
 
+  if (view === 'checkout') {
     return (
-      <div className="flex items-baseline gap-1 justify-center text-center w-full">
-        <span className="text-sm font-medium text-[#B5BDC9]">R$</span>
-        <span className="text-4xl sm:text-5xl font-display font-black tracking-tight text-white">{p.toFixed(2).replace('.', ',')}</span>
-        <span className="text-sm font-medium text-[#B5BDC9]">/mês</span>
-      </div>
-    );
-  };
+      <div
+        ref={topRef}
+        data-testid="internal-checkout-screen"
+        className="max-w-3xl mx-auto px-4 pt-6 pb-36 space-y-6 animate-in fade-in duration-300"
+      >
+        {/* Top Navigation */}
+        <div className="flex items-center justify-between gap-4">
+          <button
+            type="button"
+            data-testid="checkout-back-button"
+            onClick={handleBackToPlans}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#151B23] hover:bg-[#1C2430] border border-[#232C39] text-slate-200 text-xs font-bold transition-colors cursor-pointer"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span>Voltar aos planos</span>
+          </button>
 
-  return (
-    <div className="max-w-6xl mx-auto px-4 pt-8 pb-36 space-y-12 animate-in fade-in duration-700">
-      
-      {/* Active VIP Status if already subscribed */}
-      {isUserPremium && (
-        <div
-          data-testid="pricing-vip-active-banner"
-          className="p-5 rounded-3xl bg-gradient-to-r from-amber-950/40 via-slate-900/60 to-slate-900/40 border border-[#D8B14A]/40 flex flex-col sm:flex-row items-center justify-between gap-4 backdrop-blur-md shadow-xl"
-        >
-          <div className="flex items-center gap-3.5">
-            <div className="w-12 h-12 rounded-2xl bg-[#D8B14A]/20 border border-[#D8B14A]/40 flex items-center justify-center text-[#D8B14A]">
-              <Crown className="w-6 h-6" />
+          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#16C784]/10 border border-[#16C784]/30 text-[#16C784] text-[11px] font-semibold">
+            <ShieldCheck className="w-3.5 h-3.5" />
+            <span>Pagamento seguro Kiwify</span>
+          </span>
+        </div>
+
+        {/* Main Checkout Card */}
+        <div className="rounded-[28px] bg-[#151B23] border border-[#232C39] shadow-2xl overflow-hidden">
+          <div className="p-6 sm:p-8 border-b border-[#232C39] bg-gradient-to-br from-[#151B23] via-[#1A222C] to-[#0B0F14] space-y-4">
+            <div className="flex items-start justify-between gap-4">
+              <div className="flex items-center gap-3.5">
+                <div
+                  className={`p-3 rounded-2xl border ${
+                    selectedPlan.accent === 'gold'
+                      ? 'bg-[#D8B14A]/15 border-[#D8B14A]/35 text-[#D8B14A]'
+                      : selectedPlan.accent === 'emerald'
+                      ? 'bg-[#16C784]/15 border-[#16C784]/35 text-[#16C784]'
+                      : 'bg-slate-700/30 border-slate-600/40 text-slate-200'
+                  }`}
+                >
+                  <selectedPlan.icon className="w-6 h-6" />
+                </div>
+                <div>
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-[#B5BDC9]">
+                    Resumo da assinatura
+                  </p>
+                  <h1 className="text-2xl font-display font-bold text-white">
+                    {selectedPlan.name}
+                  </h1>
+                </div>
+              </div>
+
+              <span className="px-3 py-1 rounded-full bg-[#0B0F14] border border-[#232C39] text-xs font-bold text-slate-200 shrink-0">
+                Ciclo {cycleLabel}
+                {billingCycle === 'annual' ? ' • 2 meses grátis' : ''}
+              </span>
             </div>
-            <div>
-              <h4 className="text-base font-bold text-white flex items-center gap-2">
-                Sua Assinatura VIP está Ativa!
-              </h4>
+
+            {/* Dynamic Entry & Renewal Summary (exact format required) */}
+            <div className="p-4 sm:p-5 rounded-2xl bg-[#0B0F14] border border-[#16C784]/30 space-y-2">
+              <p
+                data-testid="checkout-dynamic-summary"
+                className="text-base sm:text-lg font-bold text-white leading-snug"
+              >
+                {checkoutSummaryText}
+              </p>
               <p className="text-xs text-[#B5BDC9]">
-                Plano atual: <strong className="text-[#D8B14A]">{currentPlanName}</strong> • Experiência Sem Anúncios (Ad-Free) Ativa
+                {billingCycle === 'annual' ? (
+                  <>
+                    Cobrança de hoje: <strong className="text-[#16C784]">R$ {selectedPlan.annualPriceLabel}</strong> • Renovação anual de <strong className="text-white">R$ {selectedPlan.annualPriceLabel}</strong> ({selectedPlan.shortName}, anual).
+                  </>
+                ) : (
+                  <>
+                    Cobrança de hoje: <strong className="text-[#16C784]">{FIRST_MONTH_PRICE_LABEL}</strong> • Depois: <strong className="text-white">{selectedPriceText}</strong> ({selectedPlan.shortName}, mensal).
+                  </>
+                )}
               </p>
             </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="flex items-center gap-2 px-4 py-2 rounded-full bg-[#D8B14A]/15 border border-[#D8B14A]/30 text-[#D8B14A] text-xs font-bold">
-              <CheckCircle2 className="w-4 h-4" />
-              <span>Membro Ativo</span>
+
+            {/* Plan AI limits recap */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+              {selectedPlan.aiLimits.map((limit) => (
+                <div
+                  key={limit.label}
+                  className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-[#0B0F14]/80 border border-[#232C39] text-xs"
+                >
+                  <span className="text-[#B5BDC9]">{limit.label}</span>
+                  <span
+                    className={`font-bold ${
+                      limit.included ? 'text-[#16C784]' : 'text-slate-400'
+                    }`}
+                  >
+                    {limit.value}
+                  </span>
+                </div>
+              ))}
             </div>
-            {stripePortalUrl ? (
+          </div>
+
+          <div className="p-6 sm:p-8 space-y-6">
+            {/* Accepted Payment Methods (Informational only — chosen inside Kiwify checkout) */}
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-sm font-bold text-white uppercase tracking-wider">
+                  Formas aceitas na Kiwify
+                </h2>
+                <span className="text-[11px] text-[#B5BDC9]">Escolha na página da Kiwify</span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div
+                  data-testid="payment-info-pix"
+                  className="p-4 rounded-2xl border bg-[#0B0F14] border-[#232C39] flex items-center gap-3.5"
+                >
+                  <div className="p-2.5 rounded-xl bg-[#16C784]/15 text-[#16C784]">
+                    <QrCode className="w-5 h-5" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="text-sm font-bold text-white">Pix Automático</div>
+                    <div className="text-[11px] text-[#B5BDC9]">
+                      Disponível diretamente no checkout da Kiwify
+                    </div>
+                  </div>
+                </div>
+
+                <div
+                  data-testid="payment-info-card"
+                  className="p-4 rounded-2xl border bg-[#0B0F14] border-[#232C39] flex items-center gap-3.5"
+                >
+                  <div className="p-2.5 rounded-xl bg-[#16C784]/15 text-[#16C784]">
+                    <CreditCard className="w-5 h-5" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="text-sm font-bold text-white">Cartão</div>
+                    <div className="text-[11px] text-[#B5BDC9]">
+                      Crédito recorrente processado pela Kiwify
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Required buyer email matching instruction */}
+            <div
+              data-testid="checkout-email-instruction"
+              className="p-4 rounded-2xl bg-[#16C784]/10 border border-[#16C784]/35 flex items-start gap-3"
+            >
+              <Mail className="w-5 h-5 text-[#16C784] shrink-0 mt-0.5" />
+              <div className="space-y-1 text-xs leading-relaxed text-emerald-50">
+                <p className="font-bold text-white">
+                  Use o mesmo e-mail da sua conta do NutriAI na compra para liberar o plano automaticamente.
+                </p>
+                {profile?.email && (
+                  <p className="text-emerald-100/85">
+                    E-mail da conta atual: <strong className="text-white">{profile.email}</strong>
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {/* Primary CTA: Opens exact Kiwify checkout link in a new tab */}
+            <div className="space-y-3">
               <a
-                href={stripePortalUrl}
+                href={selectedCheckoutUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-white/10 hover:bg-white/15 border border-white/15 text-white text-xs font-bold transition-colors"
+                data-testid="kiwify-checkout-link"
+                className="w-full py-4 px-6 rounded-full bg-gradient-to-r from-[#16C784] to-[#10B981] text-slate-950 font-display font-extrabold text-sm tracking-wide shadow-[0_8px_28px_rgba(22,199,132,0.28)] hover:opacity-95 transition-opacity flex items-center justify-center gap-2 cursor-pointer"
               >
-                <ExternalLink className="w-3.5 h-3.5" />
-                <span>Abrir Portal Stripe</span>
+                <span>Ir para o pagamento seguro na Kiwify</span>
+                <ExternalLink className="w-4 h-4" />
               </a>
-            ) : (
+
               <button
                 type="button"
-                data-testid="manage-stripe-portal-btn"
-                disabled={isOpeningPortal}
-                onClick={handleOpenBillingPortal}
-                className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-white/5 hover:bg-white/10 border border-white/15 text-slate-200 text-xs font-bold transition-colors cursor-pointer disabled:opacity-50"
+                onClick={handleBackToPlans}
+                className="w-full py-3 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 text-xs font-bold transition-colors cursor-pointer"
               >
-                {isOpeningPortal ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ExternalLink className="w-3.5 h-3.5" />}
-                <span>Gerenciar Assinatura</span>
+                Voltar e alterar plano ou ciclo
               </button>
-            )}
-          </div>
-          {portalError && (
-            <p className="text-xs text-rose-400 w-full sm:w-auto" role="alert">
-              {portalError}
-            </p>
-          )}
-        </div>
-      )}
 
-      {/* Ad-Free Experience Status & Control Card */}
-      <div
-        data-testid="pricing-ad-free-card"
-        data-is-premium={isUserPremium ? 'true' : 'false'}
-        className={`p-5 rounded-3xl border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 backdrop-blur-md shadow-lg transition-all ${
-          isUserPremium
-            ? 'bg-emerald-950/30 border-[#16C784]/40'
-            : 'bg-[#151B23] border-[#232C39]'
-        }`}
-      >
-        <div className="flex items-center gap-3.5">
-          <div
-            className={`w-11 h-11 rounded-2xl border flex items-center justify-center shrink-0 ${
-              isUserPremium
-                ? 'bg-[#16C784]/20 border-[#16C784]/40 text-[#16C784]'
-                : 'bg-slate-800/80 border-slate-700 text-slate-300'
-            }`}
-          >
-            <Ban className="w-5 h-5" />
-          </div>
-          <div>
-            <h4 className="text-sm sm:text-base font-bold text-white flex items-center gap-2">
-              Experiência Sem Anúncios (Ad-Free)
-            </h4>
-            <p className="text-xs text-[#B5BDC9] mt-0.5">
-              {isUserPremium
-                ? 'Flag Premium ativa no seu perfil: todos os banners e vídeos patrocinados são removidos automaticamente.'
-                : 'Assine o plano Premium para ativar o modo sem anúncios (Ad-Free) e remover banners em todo o aplicativo.'}
-            </p>
-            {premiumUpdateError && (
-              <p className="text-xs text-rose-400 mt-1" role="alert">
-                {premiumUpdateError}
+              {onRefreshEntitlement && (
+                <button
+                  type="button"
+                  data-testid="refresh-entitlement-btn"
+                  onClick={handleRefreshStatus}
+                  disabled={isRefreshingEntitlement}
+                  className="w-full py-2.5 rounded-full bg-transparent hover:bg-white/5 border border-[#232C39] text-[#B5BDC9] hover:text-white text-[11px] font-semibold transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${isRefreshingEntitlement ? 'animate-spin' : ''}`} />
+                  <span>Já concluí o pagamento? Atualizar status do plano</span>
+                </button>
+              )}
+            </div>
+
+            {/* Renewal, Cancellation & Refund Terms */}
+            <div className="p-4 rounded-2xl bg-[#0B0F14] border border-[#232C39] text-[11px] sm:text-xs text-[#B5BDC9] space-y-1.5 leading-relaxed">
+              <p>
+                {billingCycle === 'annual' ? (
+                  <>
+                    • Valor cheio de <strong className="text-white">{selectedPriceText}</strong> com renovação automática anual ({selectedPlan.shortName}, ciclo anual), sem desconto de entrada.
+                  </>
+                ) : (
+                  <>
+                    • Primeiro mês por <strong className="text-white">{FIRST_MONTH_PRICE_LABEL}</strong>, depois cobra automaticamente <strong className="text-white">{selectedPriceText}</strong> ({selectedPlan.shortName}, ciclo mensal).
+                  </>
+                )}
               </p>
-            )}
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2.5 shrink-0">
-          {isUserPremium ? (
-            <button
-              type="button"
-              data-testid="toggle-ad-free-btn"
-              disabled={isUpdatingPremium}
-              onClick={() => updatePremiumStatusInFirestore(false)}
-              className="px-4 py-2 rounded-full text-xs font-bold border border-white/15 bg-white/5 text-slate-200 hover:bg-white/10 transition-colors cursor-pointer disabled:opacity-50"
-            >
-              {isUpdatingPremium ? 'Atualizando...' : 'Pausar Ad-Free'}
-            </button>
-          ) : (
-            <button
-              type="button"
-              data-testid="activate-ad-free-btn"
-              disabled={isUpdatingPremium}
-              onClick={() => handleOpenCheckout(PLANS[0])}
-              className="px-5 py-2.5 rounded-full text-xs font-bold bg-gradient-to-r from-[#16C784] to-[#10B981] text-white shadow-md hover:opacity-95 transition-all cursor-pointer disabled:opacity-50"
-            >
-              Ativar Experiência Ad-Free
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* Header Banner - Dark Luxury Atmosphere */}
-      <div className="relative rounded-[32px] p-8 sm:p-12 bg-gradient-to-br from-[#151B23] via-[#1A222C] to-[#0B0F14] border border-[#232C39] text-center space-y-6 overflow-hidden shadow-2xl">
-        <div className="absolute -top-24 -right-24 w-80 h-80 bg-[#D8B14A]/10 rounded-full blur-[100px] pointer-events-none" />
-        <div className="absolute -bottom-24 -left-24 w-80 h-80 bg-[#16C784]/10 rounded-full blur-[100px] pointer-events-none" />
-
-        <div className="relative z-10 max-w-3xl mx-auto space-y-4">
-          <motion.div
-             initial={{ opacity: 0, scale: 0.9 }}
-             animate={{ opacity: 1, scale: 1 }}
-             className="inline-flex items-center gap-2 px-4 py-1.5 bg-[#D8B14A]/15 border border-[#D8B14A]/30 rounded-full text-[#D8B14A] text-xs font-bold uppercase tracking-widest"
-          >
-            <Crown className="w-4 h-4 text-[#D8B14A]" />
-            <span>Assinatura de Alta Performance</span>
-          </motion.div>
-          
-          <h1 className="text-3xl sm:text-5xl font-display font-bold text-white tracking-tight leading-tight">
-            Desbloqueie Todo o Poder da <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#16C784] via-[#34D399] to-[#D8B14A]">Inteligência Artificial</span>
-          </h1>
-          
-          <p className="text-sm sm:text-base text-[#B5BDC9] max-w-xl mx-auto font-sans leading-relaxed">
-            Experimente a tecnologia de nutrição e saúde mais exclusiva e personalizada. 
-            Resultados visíveis com acompanhamento em tempo real.
-          </p>
-
-          {/* Billing Cycle Selector */}
-          <div className="pt-4 flex justify-center">
-            <div className="bg-[#0B0F14] p-1.5 rounded-full flex items-center border border-[#232C39]">
-              <button
-                onClick={() => setBillingCycle('monthly')}
-                className={`px-6 py-2.5 rounded-full text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${
-                  billingCycle === 'monthly'
-                    ? 'bg-[#151B23] text-white shadow-md border border-[#232C39]'
-                    : 'text-[#B5BDC9] hover:text-white'
-                }`}
-              >
-                Mensal
-              </button>
-              
-              <button
-                onClick={() => setBillingCycle('annual')}
-                className={`relative px-6 py-2.5 rounded-full text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${
-                  billingCycle === 'annual'
-                    ? 'bg-gradient-to-r from-[#D8B14A] to-[#B8860B] text-slate-950 font-extrabold shadow-lg'
-                    : 'text-[#D8B14A] hover:text-white'
-                }`}
-              >
-                Anual
-                <span className="ml-1.5 text-[9px] bg-slate-950 text-[#D8B14A] px-2 py-0.5 rounded-full border border-[#D8B14A]/40">
-                  Até 31% OFF
-                </span>
-              </button>
+              <p>
+                • Cancele quando quiser pelo <strong className="text-white">link de gerenciar assinatura</strong> e pelo caminho <strong className="text-white">Perfil &gt; Assinatura</strong>.
+              </p>
+              <p>• Acesso mantido até o fim do ciclo já pago.</p>
+              <p>• Garantia de reembolso em até 7 dias da primeira cobrança.</p>
             </div>
           </div>
         </div>
       </div>
+    );
+  }
 
-      {/* Pricing Cards Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-stretch">
-        {PLANS.map((plan, i) => {
-          const isGold = plan.color === 'gold';
-          return (
-            <motion.div
-              key={plan.id}
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: i * 0.15 }}
-              className={`rounded-[32px] p-8 flex flex-col justify-between relative overflow-hidden transition-all duration-500 ${
-                isGold 
-                  ? 'bg-gradient-to-b from-[#151B23] via-[#1A222C] to-[#0B0F14] border-2 border-[#D8B14A]/60 shadow-[0_16px_50px_rgba(216,177,74,0.15)]' 
-                  : 'bg-[#151B23] border border-[#232C39] shadow-[0_16px_40px_rgba(0,0,0,0.4)]'
-              }`}
+  return (
+    <div
+      ref={topRef}
+      data-testid="pricing-screen"
+      className="max-w-6xl mx-auto px-4 pt-6 pb-36 space-y-8 animate-in fade-in duration-500"
+    >
+      {/* Verified active subscription status from Firestore entitlement */}
+      {isRealActiveSubscriber && (
+        <div
+          data-testid="pricing-active-status"
+          className="p-4 rounded-2xl bg-emerald-950/35 border border-[#16C784]/40 flex flex-wrap items-center justify-between gap-3 text-xs text-emerald-100"
+        >
+          <div className="flex items-center gap-3">
+            <ShieldCheck className="w-5 h-5 text-[#16C784] shrink-0" />
+            <span>
+              Plano <strong>NutriAI {activePlanLabel}</strong>{' '}
+              {activeStatus === 'canceled'
+                ? 'cancelado'
+                : activeStatus === 'late'
+                ? 'com pagamento em atraso'
+                : 'ativo'}
+              {activeAccessUntilLabel ? ` (acesso até ${activeAccessUntilLabel}).` : '.'}{' '}
+              Você pode gerenciar ou cancelar em <strong>Perfil &gt; Assinatura</strong>.
+            </span>
+          </div>
+          {onRefreshEntitlement && (
+            <button
+              type="button"
+              onClick={handleRefreshStatus}
+              disabled={isRefreshingEntitlement}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/15 text-white text-[11px] font-semibold cursor-pointer"
             >
-              {/* Top Accent Badge */}
-              <div className="flex items-center justify-between mb-6">
-                <span className={`px-4 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider ${
-                  isGold 
-                    ? 'bg-[#D8B14A]/20 text-[#D8B14A] border border-[#D8B14A]/40' 
-                    : 'bg-[#16C784]/20 text-[#16C784] border border-[#16C784]/40'
-                }`}>
-                  {t(plan.badge)}
-                </span>
-
-                <button 
-                  data-malu-voice-id="Aoede"
-                  onClick={() => handleSpeak(plan.tip)}
-                  disabled={isPlaying}
-                  className="w-9 h-9 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-[#B5BDC9] hover:text-white hover:bg-white/10 transition-colors"
-                  title={t('listen_details', 'Ouvir detalhes')}
-                >
-                  <Volume2 className="w-4 h-4" />
-                </button>
-              </div>
-
-              {/* Plan Title & Info */}
-              <div className="space-y-2 mb-6">
-                <div className="flex items-center gap-3">
-                  <div className={`p-3 rounded-2xl ${isGold ? 'bg-[#D8B14A]/10 text-[#D8B14A]' : 'bg-[#16C784]/10 text-[#16C784]'}`}>
-                    <plan.icon className="w-6 h-6" />
-                  </div>
-                  <div>
-                    <h3 className="text-2xl font-display font-bold text-white">{plan.name}</h3>
-                    <p className="text-xs text-[#B5BDC9]">{t(plan.description)}</p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Price Box */}
-              <div className="p-6 rounded-2xl bg-[#0B0F14] border border-[#232C39] mb-8 text-center">
-                {getPriceDisplay(plan)}
-                <div className="mt-3 text-[11px] text-[#16C784] font-semibold flex items-center justify-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5" />
-                  <span>{t(plan.trial)}</span>
-                </div>
-              </div>
-
-              {/* Features List */}
-              <div className="space-y-3.5 mb-8 flex-1">
-                <div className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">{t('included_in_subscription', 'Incluso nesta assinatura:')}</div>
-                {plan.features.map((feat, j) => (
-                  <div key={j} className="flex items-start gap-3 text-sm text-slate-200">
-                    <div className={`mt-0.5 p-1 rounded-full ${isGold ? 'bg-[#D8B14A]/20 text-[#D8B14A]' : 'bg-[#16C784]/20 text-[#16C784]'}`}>
-                      <Check className="w-3.5 h-3.5" />
-                    </div>
-                    <span className="leading-snug">{t(feat)}</span>
-                  </div>
-                ))}
-              </div>
-
-              {/* CTA Button */}
-              <motion.button
-                onClick={() => handleOpenCheckout(plan)}
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
-                className={`w-full py-4 rounded-full font-display font-extrabold text-sm uppercase tracking-wider shadow-xl flex items-center justify-center gap-3 cursor-pointer transition-all ${
-                  isGold
-                    ? 'bg-gradient-to-r from-[#D8B14A] via-[#F3E5AB] to-[#B8860B] text-slate-950 shadow-[0_8px_30px_rgba(216,177,74,0.35)] hover:opacity-95'
-                    : 'bg-gradient-to-r from-[#16C784] to-[#10B981] text-white shadow-[0_8px_30px_rgba(22,199,132,0.35)] hover:opacity-95'
-                }`}
-              >
-                <span>{isUserPremium ? t('change_subscription', 'Alterar Assinatura') : t(plan.cta)}</span>
-                <ArrowRight className="w-4 h-4" />
-              </motion.button>
-            </motion.div>
-          );
-        })}
-      </div>
-
-      {/* PWA App Install Callout */}
-      <PWAInstallButton variant="banner" />
-
-      {/* Trust & Guarantee Section */}
-      <div className="pt-8 border-t border-[#232C39]">
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 text-center">
-          <div className="p-5 rounded-2xl bg-[#151B23] border border-[#232C39] space-y-2">
-            <ShieldCheck className="w-6 h-6 text-[#16C784] mx-auto" />
-            <h4 className="text-xs font-bold text-white uppercase tracking-wider">Cancelamento Flexível</h4>
-            <p className="text-xs text-[#B5BDC9]">Cancele com apenas um clique nas suas configurações sem multas.</p>
-          </div>
-
-          <div className="p-5 rounded-2xl bg-[#151B23] border border-[#232C39] space-y-2">
-            <TrendingUp className="w-6 h-6 text-[#D8B14A] mx-auto" />
-            <h4 className="text-xs font-bold text-white uppercase tracking-wider">Metodologia Nutricional</h4>
-            <p className="text-xs text-[#B5BDC9]">Acompanhamento baseado em metas nutricionais e hábitos saudáveis.</p>
-          </div>
-
-          <div className="p-5 rounded-2xl bg-[#151B23] border border-[#232C39] space-y-2">
-            <Lock className="w-6 h-6 text-[#16C784] mx-auto" />
-            <h4 className="text-xs font-bold text-white uppercase tracking-wider">Pagamento Criptografado</h4>
-            <p className="text-xs text-[#B5BDC9]">Transação de alta segurança protegida por protocolos SSL.</p>
-          </div>
+              <RefreshCw className={`w-3 h-3 ${isRefreshingEntitlement ? 'animate-spin' : ''}`} />
+              <span>Atualizar</span>
+            </button>
+          )}
         </div>
-      </div>
-
-      {/* Checkout Modal */}
-      {selectedPlanForCheckout && (
-        <CheckoutModal
-          isOpen={showCheckout}
-          onClose={() => setShowCheckout(false)}
-          plan={selectedPlanForCheckout}
-          billingCycle={billingCycle}
-          userEmail={profile?.email}
-          userName={profile?.name}
-          onSuccess={handleCheckoutSuccess}
-        />
       )}
 
+      {/* 1. RESULTADO DE DIAGNÓSTICO */}
+      <section
+        data-testid="diagnosis-result-card"
+        className="relative rounded-[28px] p-6 sm:p-8 bg-gradient-to-br from-[#151B23] via-[#1A222C] to-[#0B0F14] border border-[#232C39] overflow-hidden shadow-2xl space-y-6"
+      >
+        <div className="absolute -top-24 -right-24 w-72 h-72 bg-[#16C784]/10 rounded-full blur-[100px] pointer-events-none" />
+        <div className="absolute -bottom-24 -left-24 w-72 h-72 bg-[#D8B14A]/10 rounded-full blur-[100px] pointer-events-none" />
+
+        <div className="relative z-10 flex flex-col lg:flex-row lg:items-start lg:justify-between gap-5">
+          <div className="space-y-2.5 max-w-2xl">
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#16C784]/15 border border-[#16C784]/30 text-[#16C784] text-[11px] font-bold uppercase tracking-wider">
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Resultado do seu diagnóstico</span>
+            </div>
+
+            <h1 className="text-2xl sm:text-4xl font-display font-bold text-white tracking-tight leading-tight">
+              Suas metas diárias estimadas e o plano ideal para o seu objetivo
+            </h1>
+
+            <p className="text-xs sm:text-sm text-[#B5BDC9] leading-relaxed">
+              Objetivo registrado no perfil: <strong className="text-white">{goalLabel}</strong>.
+              {!hasCompletedOnboarding && (
+                <span className="block mt-1 text-amber-200/90">
+                  Usando valores de referência do app até você concluir peso, altura, idade e objetivo no perfil.
+                </span>
+              )}
+            </p>
+          </div>
+
+          <div className="rounded-2xl bg-[#0B0F14]/90 border border-[#16C784]/35 p-4 lg:max-w-xs w-full space-y-1.5 shrink-0">
+            <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[#16C784]">
+              <Target className="w-3.5 h-3.5" />
+              <span>Plano recomendado</span>
+            </div>
+            <div className="text-lg font-display font-bold text-white">
+              {recommendedPlan.name}
+            </div>
+            <p className="text-[11px] text-[#B5BDC9] leading-relaxed">
+              {getGoalRecommendationText(goals.goalType)}
+            </p>
+          </div>
+        </div>
+
+        {/* Unified Daily Goals Metrics (same source of truth as Onboarding/Profile/Home) */}
+        <div className="relative z-10 grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+          <div className="p-4 rounded-2xl bg-[#0B0F14]/85 border border-[#232C39] flex items-center gap-3.5">
+            <div className="w-11 h-11 rounded-2xl bg-amber-500/15 border border-amber-400/25 flex items-center justify-center text-amber-300 shrink-0">
+              <Flame className="w-5 h-5" />
+            </div>
+            <div>
+              <p className="text-[11px] text-[#B5BDC9] font-medium">Calorias estimadas</p>
+              <p data-testid="diagnosis-kcal" className="text-xl font-display font-bold text-white">
+                {goals.kcal.toLocaleString('pt-BR')} <span className="text-xs font-medium text-[#B5BDC9]">kcal/dia</span>
+              </p>
+            </div>
+          </div>
+
+          <div className="p-4 rounded-2xl bg-[#0B0F14]/85 border border-[#232C39] flex items-center gap-3.5">
+            <div className="w-11 h-11 rounded-2xl bg-[#16C784]/15 border border-[#16C784]/25 flex items-center justify-center text-[#16C784] shrink-0">
+              <Activity className="w-5 h-5" />
+            </div>
+            <div>
+              <p className="text-[11px] text-[#B5BDC9] font-medium">Proteína estimada</p>
+              <p data-testid="diagnosis-protein" className="text-xl font-display font-bold text-white">
+                {goals.proteinG} <span className="text-xs font-medium text-[#B5BDC9]">g/dia</span>
+              </p>
+            </div>
+          </div>
+
+          <div className="p-4 rounded-2xl bg-[#0B0F14]/85 border border-[#232C39] flex items-center gap-3.5">
+            <div className="w-11 h-11 rounded-2xl bg-sky-500/15 border border-sky-400/25 flex items-center justify-center text-sky-300 shrink-0">
+              <Droplets className="w-5 h-5" />
+            </div>
+            <div>
+              <p className="text-[11px] text-[#B5BDC9] font-medium">Água estimada</p>
+              <p data-testid="diagnosis-water" className="text-xl font-display font-bold text-white">
+                {formatWaterLabel(goals.waterMl)}{' '}
+                <span className="text-xs font-medium text-[#B5BDC9]">
+                  ({goals.waterMl.toLocaleString('pt-BR')} ml)
+                </span>
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Required Medical Disclaimer */}
+        <p
+          data-testid="diagnosis-disclaimer"
+          className="relative z-10 text-xs text-[#B5BDC9] bg-white/[0.03] border border-white/10 rounded-xl px-4 py-2.5 flex items-start gap-2.5"
+        >
+          <Info className="w-4 h-4 text-slate-300 shrink-0 mt-0.5" />
+          <span>Estimativa com base nas suas respostas. Não substitui a avaliação de um profissional de saúde.</span>
+        </p>
+      </section>
+
+      {/* 2. ALTERNÂNCIA MENSAL / ANUAL */}
+      <section className="space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div>
+            <h2 className="text-xl sm:text-2xl font-display font-bold text-white">
+              Escolha o seu plano
+            </h2>
+            <p className="text-xs sm:text-sm text-[#B5BDC9]">
+              Toque em um plano para selecionar e ver todos os recursos e limites de IA.
+            </p>
+          </div>
+
+          <div className="bg-[#0B0F14] p-1.5 rounded-full inline-flex items-center border border-[#232C39] self-start sm:self-auto">
+            <button
+              type="button"
+              data-testid="cycle-monthly-btn"
+              onClick={() => setBillingCycle('monthly')}
+              className={`px-5 py-2.5 rounded-full text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${
+                billingCycle === 'monthly'
+                  ? 'bg-[#151B23] text-white shadow-md border border-[#232C39]'
+                  : 'text-[#B5BDC9] hover:text-white'
+              }`}
+            >
+              Mensal
+            </button>
+
+            <button
+              type="button"
+              data-testid="cycle-annual-btn"
+              onClick={() => setBillingCycle('annual')}
+              className={`px-5 py-2.5 rounded-full text-xs font-bold uppercase tracking-wider transition-all cursor-pointer flex items-center gap-2 ${
+                billingCycle === 'annual'
+                  ? 'bg-gradient-to-r from-[#16C784] to-[#10B981] text-slate-950 font-extrabold shadow-lg'
+                  : 'text-[#16C784] hover:text-white'
+              }`}
+            >
+              <span>Anual</span>
+              <span className="text-[9px] bg-slate-950 text-[#16C784] px-2 py-0.5 rounded-full border border-[#16C784]/40 whitespace-nowrap">
+                2 meses grátis
+              </span>
+            </button>
+          </div>
+        </div>
+
+        {/* 3. TRÊS PLANOS (accordion/expandable cards; Pro pre-selected & expanded) */}
+        <div className="space-y-4">
+          {PLANS.map((plan) => {
+            const isSelected = selectedPlanId === plan.id;
+            const isExpanded = expandedPlanId === plan.id;
+            const isGold = plan.accent === 'gold';
+            const isEmerald = plan.accent === 'emerald';
+            const planCyclePriceText = getPlanCyclePriceText(plan, billingCycle);
+
+            return (
+              <motion.div
+                key={plan.id}
+                layout
+                data-testid={`plan-card-${plan.id}`}
+                data-selected={isSelected ? 'true' : 'false'}
+                data-expanded={isExpanded ? 'true' : 'false'}
+                onClick={() => handleSelectPlan(plan.id)}
+                className={`rounded-[26px] border transition-all cursor-pointer overflow-hidden ${
+                  isSelected
+                    ? isGold
+                      ? 'bg-gradient-to-b from-[#171E28] to-[#0F141B] border-[#D8B14A]/70 shadow-[0_12px_36px_rgba(216,177,74,0.14)]'
+                      : isEmerald
+                      ? 'bg-gradient-to-b from-[#15201D] to-[#0E1513] border-[#16C784]/70 shadow-[0_12px_36px_rgba(22,199,132,0.14)]'
+                      : 'bg-[#171E28] border-slate-400/60 shadow-[0_12px_32px_rgba(0,0,0,0.35)]'
+                    : 'bg-[#151B23] border-[#232C39] hover:border-slate-600/80'
+                }`}
+              >
+                {/* Plan Header (always visible) */}
+                <div className="p-5 sm:p-6 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {plan.recommendedBadge && (
+                        <span
+                          data-testid="recommended-goal-badge"
+                          className="px-3 py-1 rounded-full bg-[#16C784]/20 border border-[#16C784]/45 text-[#16C784] text-[10px] font-extrabold uppercase tracking-wider"
+                        >
+                          {plan.recommendedBadge}
+                        </span>
+                      )}
+                      {isSelected && (
+                        <span className="px-2.5 py-1 rounded-full bg-white/10 text-white text-[10px] font-bold uppercase tracking-wider">
+                          Selecionado
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        data-malu-voice-id="Aoede"
+                        onClick={(e) => handleSpeak(plan.voiceSummary, e)}
+                        disabled={isPlaying}
+                        className="w-8 h-8 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-[#B5BDC9] hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+                        title="Ouvir detalhes do plano"
+                      >
+                        <Volume2 className="w-3.5 h-3.5" />
+                      </button>
+
+                      <div
+                        className={`w-8 h-8 rounded-full border flex items-center justify-center transition-transform duration-300 ${
+                          isExpanded ? 'rotate-180 border-white/25 text-white' : 'border-white/10 text-[#B5BDC9]'
+                        }`}
+                      >
+                        <ChevronDown className="w-4 h-4" />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="flex items-start gap-3.5">
+                      <div
+                        className={`p-3 rounded-2xl border shrink-0 ${
+                          isGold
+                            ? 'bg-[#D8B14A]/15 border-[#D8B14A]/30 text-[#D8B14A]'
+                            : isEmerald
+                            ? 'bg-[#16C784]/15 border-[#16C784]/30 text-[#16C784]'
+                            : 'bg-slate-700/30 border-slate-600/40 text-slate-200'
+                        }`}
+                      >
+                        <plan.icon className="w-6 h-6" />
+                      </div>
+                      <div className="space-y-1">
+                        <h3 className="text-xl sm:text-2xl font-display font-bold text-white">
+                          {plan.shortName}
+                        </h3>
+                        <p className="text-xs sm:text-sm text-[#B5BDC9] leading-snug max-w-xl">
+                          {plan.summary}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Price Display */}
+                    <div className="sm:text-right shrink-0 pl-14 sm:pl-0">
+                      {billingCycle === 'annual' ? (
+                        <div>
+                          <div className="flex items-baseline sm:justify-end gap-1">
+                            <span className="text-sm text-[#B5BDC9] font-medium">R$</span>
+                            <span className="text-3xl sm:text-4xl font-display font-black text-white tracking-tight">
+                              {plan.annualPriceLabel}
+                            </span>
+                            <span className="text-xs text-[#B5BDC9] font-medium">/ano</span>
+                          </div>
+                          <p className="text-[11px] text-[#16C784] font-semibold">
+                            2 meses grátis • eq. R$ {plan.annualMonthlyEquivalent}/mês
+                          </p>
+                          <p className="text-[10px] text-[#B5BDC9]">
+                            Valor cheio • renovação automática anual
+                          </p>
+                        </div>
+                      ) : (
+                        <div>
+                          <div className="flex items-baseline sm:justify-end gap-1">
+                            <span className="text-sm text-[#B5BDC9] font-medium">R$</span>
+                            <span className="text-3xl sm:text-4xl font-display font-black text-white tracking-tight">
+                              {plan.monthlyPriceLabel}
+                            </span>
+                            <span className="text-xs text-[#B5BDC9] font-medium">/mês</span>
+                          </div>
+                          <p className="text-[11px] text-[#16C784] font-semibold">
+                            Primeiro mês por {FIRST_MONTH_PRICE_LABEL}, depois {planCyclePriceText}
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Expanded Details, AI Limits & Paid Trial CTA */}
+                <AnimatePresence initial={false}>
+                  {isExpanded && (
+                    <motion.div
+                      initial={{ opacity: 0, height: 0 }}
+                      animate={{ opacity: 1, height: 'auto' }}
+                      exit={{ opacity: 0, height: 0 }}
+                      transition={{ duration: 0.24 }}
+                      className="overflow-hidden"
+                    >
+                      <div className="px-5 sm:px-6 pb-6 pt-1 border-t border-[#232C39]/80 space-y-5">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-5 pt-4">
+                          {/* Features list */}
+                          <div className="space-y-2.5">
+                            <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                              O que está incluído
+                            </h4>
+                            <ul className="space-y-2">
+                              {plan.features.map((feat) => (
+                                <li
+                                  key={feat.label}
+                                  className={`flex items-start gap-2.5 text-xs sm:text-sm ${
+                                    feat.included ? 'text-slate-100' : 'text-slate-500'
+                                  }`}
+                                >
+                                  <span
+                                    className={`mt-0.5 p-0.5 rounded-full shrink-0 ${
+                                      feat.included
+                                        ? isGold
+                                          ? 'bg-[#D8B14A]/20 text-[#D8B14A]'
+                                          : 'bg-[#16C784]/20 text-[#16C784]'
+                                        : 'bg-slate-800 text-slate-500'
+                                    }`}
+                                  >
+                                    {feat.included ? (
+                                      <Check className="w-3.5 h-3.5" />
+                                    ) : (
+                                      <X className="w-3.5 h-3.5" />
+                                    )}
+                                  </span>
+                                  <span className={feat.included ? '' : 'line-through decoration-slate-600'}>
+                                    {feat.label}
+                                  </span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+
+                          {/* Explicit AI Limits */}
+                          <div className="space-y-2.5">
+                            <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                              Limites mensais de IA
+                            </h4>
+                            <div className="space-y-2">
+                              {plan.aiLimits.map((limit) => (
+                                <div
+                                  key={limit.label}
+                                  className="px-3.5 py-2.5 rounded-xl bg-[#0B0F14] border border-[#232C39] flex items-center justify-between gap-3 text-xs"
+                                >
+                                  <span className="text-[#B5BDC9]">{limit.label}</span>
+                                  <span
+                                    className={`font-bold whitespace-nowrap ${
+                                      limit.included
+                                        ? isGold
+                                          ? 'text-[#D8B14A]'
+                                          : 'text-[#16C784]'
+                                        : 'text-slate-400'
+                                    }`}
+                                  >
+                                    {limit.value}
+                                  </span>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* CTA + Clear Renewal Notice */}
+                        <div className="space-y-3 pt-1">
+                          <div className="text-xs font-semibold text-white text-center sm:text-left">
+                            {billingCycle === 'annual' ? (
+                              <>
+                                Valor cheio: <span className="text-[#16C784]">{planCyclePriceText}</span>, renovação automática anual (sem desconto de entrada).
+                              </>
+                            ) : (
+                              <>
+                                Primeiro mês por <span className="text-[#16C784]">{FIRST_MONTH_PRICE_LABEL}</span>, depois {planCyclePriceText}.
+                              </>
+                            )}
+                          </div>
+
+                          <button
+                            type="button"
+                            data-testid={`cta-plan-${plan.id}`}
+                            onClick={(e) => handleOpenCheckout(plan.id, e)}
+                            className={`w-full py-4 px-6 rounded-full font-display font-extrabold text-sm tracking-wide shadow-xl flex items-center justify-center gap-2.5 cursor-pointer transition-opacity hover:opacity-95 ${
+                              isGold
+                                ? 'bg-gradient-to-r from-[#D8B14A] via-[#F3E5AB] to-[#B8860B] text-slate-950'
+                                : 'bg-gradient-to-r from-[#16C784] to-[#10B981] text-slate-950'
+                            }`}
+                          >
+                            <span>
+                              {billingCycle === 'annual'
+                                ? 'Assinar o anual'
+                                : `Começar por ${FIRST_MONTH_PRICE_LABEL}`}
+                            </span>
+                            <ArrowRight className="w-4 h-4" />
+                          </button>
+
+                          <p className="text-[11px] sm:text-xs text-[#B5BDC9] leading-relaxed text-center sm:text-left">
+                            {billingCycle === 'annual' ? (
+                              <>
+                                Cobrança anual de <strong className="text-white">{planCyclePriceText}</strong> com renovação automática ({plan.shortName} • ciclo anual).
+                              </>
+                            ) : (
+                              <>
+                                Primeiro mês por <strong className="text-white">{FIRST_MONTH_PRICE_LABEL}</strong>; depois cobra automaticamente <strong className="text-white">{planCyclePriceText}</strong> ({plan.shortName} • ciclo mensal).
+                              </>
+                            )}{' '}
+                            Cancele quando quiser pelo <strong className="text-white">link de gerenciar assinatura</strong> e pelo caminho <strong className="text-white">Perfil &gt; Assinatura</strong>. Acesso mantido até o fim do ciclo já pago. Garantia de reembolso em até 7 dias da primeira cobrança.
+                          </p>
+                        </div>
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </motion.div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Regras transparentes da assinatura */}
+      <section className="pt-6 border-t border-[#232C39]">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-center sm:text-left">
+          <div className="p-4 rounded-2xl bg-[#151B23] border border-[#232C39] space-y-1.5">
+            <ShieldCheck className="w-5 h-5 text-[#16C784] mx-auto sm:mx-0" />
+            <h4 className="text-xs font-bold text-white uppercase tracking-wider">
+              Cancelamento simples
+            </h4>
+            <p className="text-xs text-[#B5BDC9] leading-relaxed">
+              Cancele quando quiser pelo link de gerenciar assinatura e pelo caminho Perfil &gt; Assinatura. Seu acesso continua até o fim do ciclo já pago.
+            </p>
+          </div>
+
+          <div className="p-4 rounded-2xl bg-[#151B23] border border-[#232C39] space-y-1.5">
+            <Info className="w-5 h-5 text-[#D8B14A] mx-auto sm:mx-0" />
+            <h4 className="text-xs font-bold text-white uppercase tracking-wider">
+              Reembolso de 7 dias
+            </h4>
+            <p className="text-xs text-[#B5BDC9] leading-relaxed">
+              Garantia de reembolso em até 7 dias da primeira cobrança do ciclo escolhido.
+            </p>
+          </div>
+
+          <div className="p-4 rounded-2xl bg-[#151B23] border border-[#232C39] space-y-1.5">
+            <Mail className="w-5 h-5 text-[#16C784] mx-auto sm:mx-0" />
+            <h4 className="text-xs font-bold text-white uppercase tracking-wider">
+              Ativação automática
+            </h4>
+            <p className="text-xs text-[#B5BDC9] leading-relaxed">
+              Use o mesmo e-mail da sua conta do NutriAI na compra pela Kiwify para liberar o plano automaticamente.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <PWAInstallButton variant="banner" />
     </div>
   );
 }

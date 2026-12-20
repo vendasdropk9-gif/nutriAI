@@ -15,6 +15,8 @@ import { exportElementAsImage, downloadBlobUrl, copyBlobToClipboard, shareFileOr
 import { FoodPhotoSalesFeedback } from './FoodPhotoSalesFeedback';
 import { LabelHistory } from './LabelHistory';
 import { addDoc, collection, serverTimestamp, db, auth } from '../lib/firebase';
+import { PLAN_AI_LIMITS } from '../lib/entitlements';
+import { getMonthlyAiUsageCount, incrementMonthlyAiUsageCount } from '../lib/entitlementClient';
 
 interface PlateAnalyzerProps {
   profile?: UserProfile | null;
@@ -411,6 +413,36 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
   };
 
   const processPlateAnalysis = async (base64Data: string, mimeType: string) => {
+    const activePlan = profile?.planLevel || 'free';
+    const planLimits = PLAN_AI_LIMITS[activePlan] || PLAN_AI_LIMITS.free;
+    const usedPhotos = getMonthlyAiUsageCount(profile?.id || auth.currentUser?.uid, 'plate_analyzer');
+
+    if (!planLimits.hasPlateAnalyzer) {
+      window.dispatchEvent(new CustomEvent('app:notification', {
+        detail: {
+          title: 'Recurso dos planos Pro e Elite',
+          message: 'O analisador de prato por foto está disponível nos planos NutriAI Pro (até 60 fotos/mês) e Elite (até 200 fotos/mês).',
+          type: 'warning',
+          actionLabel: 'Ver planos',
+          onAction: () => window.dispatchEvent(new CustomEvent('navigate', { detail: 'pricing' })),
+        },
+      }));
+      return;
+    }
+
+    if (usedPhotos >= planLimits.plateAnalyzerPhotosPerMonth) {
+      window.dispatchEvent(new CustomEvent('app:notification', {
+        detail: {
+          title: 'Limite mensal atingido',
+          message: `Você atingiu o limite de ${planLimits.plateAnalyzerPhotosPerMonth} fotos neste mês no plano ${planLimits.label}.`,
+          type: 'warning',
+          actionLabel: 'Ver planos',
+          onAction: () => window.dispatchEvent(new CustomEvent('navigate', { detail: 'pricing' })),
+        },
+      }));
+      return;
+    }
+
     try {
       setIsScanning(true);
       setAnalysisResult(null);
@@ -432,6 +464,7 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
       clearTimeout(stepTimer2);
 
       if (data && data.nutrition) {
+        incrementMonthlyAiUsageCount(profile?.id || auth.currentUser?.uid, 'plate_analyzer');
         setAnalysisResult(data);
         if (data.assistantMessage) {
           playTTS(data.assistantMessage);

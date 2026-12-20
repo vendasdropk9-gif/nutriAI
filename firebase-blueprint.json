@@ -736,6 +736,40 @@
         "userEmail": { "type": "string" }
       },
       "required": ["id", "timestamp", "status"]
+    },
+    "Entitlement": {
+      "title": "Plan Entitlement",
+      "description": "Server-authoritative subscription entitlement keyed by normalized buyer email (written exclusively by Kiwify webhook via Firebase Admin)",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "maxLength": 254 },
+        "planLevel": { "type": "string", "enum": ["essencial", "pro", "elite"] },
+        "billingCycle": { "type": "string", "enum": ["monthly", "annual"] },
+        "status": { "type": "string", "enum": ["active", "late", "canceled", "refunded", "chargeback", "revoked"] },
+        "accessUntil": { "type": ["string", "null"], "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "source": { "type": "string", "enum": ["kiwify"] },
+        "orderId": { "type": "string", "maxLength": 128 },
+        "lastEventType": { "type": "string", "maxLength": 64 },
+        "lastEventAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "planLevel", "billingCycle", "status", "updatedAt", "source"]
+    },
+    "KiwifyWebhookEvent": {
+      "title": "Kiwify Webhook Event (Idempotency Log)",
+      "description": "Server-only deduplication record keyed by order_id + canonical event type",
+      "type": "object",
+      "properties": {
+        "eventKey": { "type": "string", "maxLength": 180 },
+        "orderId": { "type": "string", "maxLength": 128 },
+        "eventType": { "type": "string", "maxLength": 64 },
+        "email": { "type": "string", "maxLength": 254 },
+        "planLevel": { "type": ["string", "null"], "enum": ["essencial", "pro", "elite", null] },
+        "billingCycle": { "type": ["string", "null"], "enum": ["monthly", "annual", null] },
+        "processedAt": { "type": "string", "format": "date-time" },
+        "source": { "type": "string", "enum": ["kiwify"] }
+      },
+      "required": ["eventKey", "orderId", "eventType", "email", "processedAt", "source"]
     }
   },
   "firestore": {
@@ -906,6 +940,14 @@
     "/system_backups/{backupId}": {
       "schema": "SystemBackup",
       "description": "User/admin snapshot metadata and checksum backups"
+    },
+    "/entitlements/{emailDocId}": {
+      "schema": "Entitlement",
+      "description": "Verified Kiwify plan entitlement readable only by the matching verified email owner or admin; writable only by server Admin SDK"
+    },
+    "/kiwifyWebhookEvents/{eventKey}": {
+      "schema": "KiwifyWebhookEvent",
+      "description": "Server-only idempotency log for processed Kiwify webhook deliveries"
     }
   }
 }

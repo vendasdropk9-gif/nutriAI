@@ -27,6 +27,7 @@ import { speak, stopSpeech } from '../lib/speech';
 import type { MuscleHighlightMode } from './AvatarAnatomico';
 import { MuscleHighlightsLegend } from './MuscleHighlightsLegend';
 import { InteractiveAvatarStudioModal } from './InteractiveAvatarStudioModal';
+import { avatarGlobalStore, useAvatarGlobalState } from '../lib/avatarGlobalState';
 
 // Lazy load the 3D Anatomical Avatar
 const AvatarAnatomico = lazy(() => import('./AvatarAnatomico'));
@@ -68,9 +69,13 @@ export function NutriAiExerciseDetailCard({
     return exercise || EXERCISE_DATABASE[0];
   }, [exercise]);
 
-  // Camera perspective view ('back' | 'side' | 'front')
-  // The reference image has 'side' (Lateral) selected with the bright glowing orange border
-  const [selectedAngle, setSelectedAngle] = useState<'back' | 'side' | 'front'>('side');
+  // Synced avatar character (Homem = David / Mulher = Jody), persisted in localStorage via avatarGlobalStore
+  const globalAvatar = useAvatarGlobalState();
+  const selectedGender = globalAvatar.gender;
+
+  // Camera perspective view ('back' | 'side' | 'front' | 'top')
+  // Starts on 'front' (3/4 frontal view) so the avatar's face, clothes, and dumbbells are clearly visible
+  const [selectedAngle, setSelectedAngle] = useState<'back' | 'side' | 'front' | 'top'>('front');
 
   // Interactive Workout Steppers State
   const [sets, setSets] = useState<number>(currentExercise.suggestedSets || 3);
@@ -435,6 +440,7 @@ export function NutriAiExerciseDetailCard({
           >
             <AvatarAnatomico
               profile={profile}
+              gender={selectedGender}
               exercise={currentExercise}
               cameraView={selectedAngle}
               highlightMode={muscleHighlightMode}
@@ -445,6 +451,112 @@ export function NutriAiExerciseDetailCard({
               showOverlayBadges={false}
             />
           </Suspense>
+
+          {/* Compact Camera & Character Bar (non-intrusive strip under top controls) */}
+          <div className="absolute top-10 left-2.5 right-2.5 z-30 flex items-center justify-between gap-1.5 pointer-events-none">
+            {/* Homem / Mulher character switch */}
+            <div className="pointer-events-auto flex items-center p-0.5 rounded-full bg-slate-950/85 backdrop-blur-md border border-emerald-500/35 shadow-md">
+              <button
+                type="button"
+                onClick={() => {
+                  playSfx('tap');
+                  vibrate(10);
+                  avatarGlobalStore.setGender('male');
+                }}
+                className={`px-2 py-0.5 rounded-full text-[10px] font-bold transition-all cursor-pointer ${
+                  selectedGender === 'male'
+                    ? 'bg-emerald-500 text-slate-950 shadow-sm'
+                    : 'text-slate-300 hover:text-white'
+                }`}
+                title="Exibir modelo masculino (David)"
+              >
+                Homem
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  playSfx('tap');
+                  vibrate(10);
+                  avatarGlobalStore.setGender('female');
+                }}
+                className={`px-2 py-0.5 rounded-full text-[10px] font-bold transition-all cursor-pointer ${
+                  selectedGender === 'female'
+                    ? 'bg-emerald-500 text-slate-950 shadow-sm'
+                    : 'text-slate-300 hover:text-white'
+                }`}
+                title="Exibir modelo feminino (Jody)"
+              >
+                Mulher
+              </button>
+            </div>
+
+            {/* Play/Pause & Quick Angle Strip: Frente / Lado / Costas / Cima */}
+            <div className="pointer-events-auto flex items-center gap-1">
+              <div className="hidden sm:flex items-center p-0.5 rounded-full bg-slate-950/85 backdrop-blur-md border border-sky-500/30 shadow-md">
+                {([
+                  { id: 'front' as const, label: 'Frente' },
+                  { id: 'side' as const, label: 'Lado' },
+                  { id: 'back' as const, label: 'Costas' },
+                  { id: 'top' as const, label: 'Cima' },
+                ]).map((v) => (
+                  <button
+                    key={v.id}
+                    type="button"
+                    onClick={() => {
+                      playSfx('tap');
+                      vibrate(8);
+                      setSelectedAngle(v.id);
+                    }}
+                    className={`px-1.5 py-0.5 rounded-full text-[9px] font-mono font-bold transition-all cursor-pointer ${
+                      selectedAngle === v.id
+                        ? 'bg-sky-500 text-white'
+                        : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    {v.label}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  playSfx('tap');
+                  vibrate(8);
+                  setSelectedAngle(selectedAngle === 'top' ? 'front' : 'top');
+                }}
+                className={`sm:hidden px-2 py-0.5 rounded-full text-[10px] font-mono font-bold border backdrop-blur-md transition-all cursor-pointer ${
+                  selectedAngle === 'top'
+                    ? 'bg-sky-500 text-white border-sky-400'
+                    : 'bg-slate-950/85 text-sky-300 border-sky-500/35'
+                }`}
+                title="Alternar vista de cima"
+              >
+                Cima
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  playSfx('tap');
+                  vibrate(8);
+                  setIsPlaying((prev) => !prev);
+                }}
+                className="w-6 h-6 rounded-full bg-slate-950/85 border border-sky-500/35 text-sky-300 hover:text-white flex items-center justify-center backdrop-blur-md cursor-pointer"
+                title={isPlaying ? 'Pausar animação' : 'Reproduzir animação'}
+              >
+                {isPlaying ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3 fill-current" />}
+              </button>
+            </div>
+          </div>
+
+          {/* Subtle Activated Muscle Legend Badge */}
+          {(currentExercise.category === 'shoulders' ||
+            currentExercise.id?.toLowerCase().includes('lateral') ||
+            primaryMuscleName.toLowerCase().includes('delt')) && (
+            <div className="pointer-events-none absolute bottom-12 left-1/2 -translate-x-1/2 z-30 flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-slate-950/80 border border-red-500/40 text-[10px] font-medium text-red-100 backdrop-blur-sm whitespace-nowrap shadow-md">
+              <span className="w-1.5 h-1.5 rounded-full bg-red-500 shadow-[0_0_8px_#ef4444]" />
+              <span>Músculo Ativado: Deltóides Laterais</span>
+            </div>
+          )}
 
           {/* Interactive 3D Avatar Studio Trigger Button */}
           <button

@@ -254,6 +254,24 @@ service cloud.firestore {
       allow write: if isValidId(academyId) && isAdmin();
     }
 
+    // =========================================================================
+    // SEÇÃO 6: ENTITLEMENTS (Kiwify / Plano Efetivo) E EVENTOS DE WEBHOOK
+    // =========================================================================
+    match /entitlements/{emailDocId} {
+      allow get: if isAdmin() || (
+        isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email is string
+        && emailDocId == request.auth.token.email.lower()
+      );
+      allow list: if isAdmin();
+      allow create, update, delete: if false; // Somente servidor (Firebase Admin)
+    }
+
+    match /kiwifyWebhookEvents/{eventKey} {
+      allow read, write: if false; // Somente servidor (Firebase Admin)
+    }
+
     // Catch-All Default Deny (Princípio de Privilégio Mínimo)
     match /{document=**} {
       allow read, write: if false;

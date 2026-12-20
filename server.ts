@@ -79,6 +79,10 @@ import {
   GatewayConfigError,
   GatewayValidationError,
 } from "./src/lib/stripePaymentGateway";
+import {
+  handleKiwifyWebhookRequest,
+  isFirebaseAdminConfigured,
+} from "./src/lib/kiwifyWebhook.server";
 
 try {
   setLogLevel('silent');
@@ -510,6 +514,8 @@ async function startServer() {
         res.setHeader('Content-Type', 'audio/mpeg');
       } else if (lower.endsWith('.svg')) {
         res.setHeader('Content-Type', 'image/svg+xml');
+      } else if (lower.endsWith('.glb')) {
+        res.setHeader('Content-Type', 'model/gltf-binary');
       }
     }
   };
@@ -535,6 +541,17 @@ async function startServer() {
     }
   });
 
+  // Kiwify Webhook MUST receive the raw unparsed request body before express.json()
+  app.post("/api/kiwify-webhook", express.raw({ type: "*/*", limit: "2mb" }), async (req, res) => {
+    const rawSig = req.query?.signature;
+    const signatureQuery = typeof rawSig === "string" ? rawSig : undefined;
+    const result = await handleKiwifyWebhookRequest({
+      rawBody: req.body,
+      signatureQuery,
+    });
+    return res.status(result.statusCode).json(result.body);
+  });
+
   // Add JSON parsing middleware (increase limit for image base64 uploads)
   app.use(express.json({ limit: '50mb' }));
   app.use(express.urlencoded({ limit: '50mb', extended: true }));
@@ -555,6 +572,8 @@ async function startServer() {
       geminiConfigured: Boolean((process.env.GEMINI_API_KEY || "").trim()),
       stripeConfigured: isStripeConfigured(),
       stripeWebhookConfigured: Boolean((process.env.STRIPE_WEBHOOK_SECRET || "").trim()),
+      kiwifyWebhookConfigured: Boolean((process.env.KIWIFY_WEBHOOK_TOKEN || "").trim()),
+      firebaseAdminConfigured: isFirebaseAdminConfigured(),
       supabaseConfigured: Boolean(
         supabaseUrl &&
         !supabaseUrl.includes("placeholder") &&

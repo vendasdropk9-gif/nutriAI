@@ -63,6 +63,7 @@ import {
   MuscleHighlightMode,
 } from '../lib/avatarGlobalState';
 import { playSfx, vibrate } from '../lib/sensory';
+import { MixamoAvatar } from './MixamoAvatar';
 
 // Helper function to validate muscle raycast intersections
 function validateMuscleRaycast(raycaster: THREE.Raycaster, objects: THREE.Object3D[], muscleList: string[]): THREE.Intersection[] {
@@ -105,7 +106,7 @@ export interface AvatarAnatomicoRef {
   /** Set playback speed (e.g. 0.5, 1.0, 1.5) */
   setPlaybackSpeed: (speed: number) => void;
   /** Change active camera angle */
-  setCameraView: (view: 'front' | 'side' | 'detail' | 'back') => void;
+  setCameraView: (view: 'front' | 'side' | 'detail' | 'back' | 'top') => void;
   /** Set anatomical gender variant ('masculino' | 'feminino' | 'male' | 'female') */
   setGender: (gender: AvatarGender) => void;
   /** Toggle between male and female models */
@@ -178,7 +179,7 @@ export interface AvatarAnatomicoRef {
     gender: 'male' | 'female';
     isPlaying: boolean;
     playbackSpeed: number;
-    cameraView: 'front' | 'side' | 'detail' | 'back';
+    cameraView: 'front' | 'side' | 'detail' | 'back' | 'top';
     exerciseId: string;
     primaryMuscles: string[];
     secondaryMuscles: string[];
@@ -239,7 +240,7 @@ export interface AvatarAnatomicoProps {
   /** Catalog exercise reference (by object or ID string) */
   catalogExercise?: DetailedExercise | string;
   /** Active camera viewpoint */
-  cameraView?: 'front' | 'side' | 'detail' | 'back';
+  cameraView?: 'front' | 'side' | 'detail' | 'back' | 'top';
   /** Allow tactile/mouse 360° orbit rotation */
   enableOrbitControls?: boolean;
   /** Whether the biomechanical animation is active */
@@ -324,7 +325,7 @@ export interface AvatarAnatomicoProps {
 
 interface AvatarAnatomicoState {
   gender: 'male' | 'female';
-  cameraView: 'front' | 'side' | 'detail' | 'back';
+  cameraView: 'front' | 'side' | 'detail' | 'back' | 'top';
   isPlaying: boolean;
   playbackSpeed: number;
   exercise: DetailedExercise;
@@ -340,6 +341,9 @@ interface AvatarAnatomicoState {
   isZoomedLOD: boolean;
   cameraDistance: number;
   currentFps: number;
+  mixamoFailed: boolean;
+  mixamoLoading: boolean;
+  mixamoProgress: number;
 }
 
 // ============================================================================
@@ -360,108 +364,152 @@ function normalizeGender(g?: string): 'male' | 'female' {
 function CameraRig({
   cameraView,
   category,
-  enableOrbitControls
+  enableOrbitControls,
+  orbitControlsRef,
 }: {
-  cameraView: 'front' | 'side' | 'detail' | 'back';
+  cameraView: 'front' | 'side' | 'detail' | 'back' | 'top';
   category: string;
   enableOrbitControls?: boolean;
+  orbitControlsRef?: React.RefObject<any>;
 }) {
   const { camera } = useThree();
-  const currentLookAt = useRef(new THREE.Vector3(0, 0.85, 0));
+  const isTransitioning = useRef(false);
+  const lastViewRef = useRef<string | null>(null);
+  const targetPosVec = useRef(new THREE.Vector3(0.68, 0.82, 3.45));
+  const targetLookVec = useRef(new THREE.Vector3(0, 0.36, 0.08));
+  const targetFovRef = useRef(38);
 
   const target = useMemo(() => {
+    if (cameraView === 'top') {
+      return {
+        pos: [0.05, 3.35, 1.15] as [number, number, number],
+        lookAt: [0, 0.36, 0.08] as [number, number, number],
+        fov: 40,
+      };
+    }
     if (cameraView === 'back') {
       return {
-        pos: [0, 1.15, -3.2] as [number, number, number],
-        lookAt: [0, 0.85, 0] as [number, number, number],
+        pos: [0.58, 0.82, -3.45] as [number, number, number],
+        lookAt: [0, 0.36, 0.06] as [number, number, number],
         fov: 38,
       };
     }
     if (cameraView === 'side') {
       return {
-        pos: [3.2, 0.85, 0.2] as [number, number, number],
-        lookAt: [0, 0.85, 0] as [number, number, number],
+        pos: [3.45, 0.72, 0.22] as [number, number, number],
+        lookAt: [0, 0.36, 0.10] as [number, number, number],
         fov: 38,
       };
     }
     if (cameraView === 'detail') {
       if (category === 'shoulders') {
         return {
-          pos: [0, 1.25, 1.55] as [number, number, number],
-          lookAt: [0, 1.18, 0] as [number, number, number],
-          fov: 30,
+          pos: [0.42, 0.86, 2.05] as [number, number, number],
+          lookAt: [0, 0.62, 0.04] as [number, number, number],
+          fov: 36,
         };
       }
       if (category === 'chest') {
         return {
-          pos: [0, 1.15, 1.55] as [number, number, number],
-          lookAt: [0, 1.08, 0] as [number, number, number],
-          fov: 30,
+          pos: [0.36, 0.80, 2.02] as [number, number, number],
+          lookAt: [0, 0.58, 0.04] as [number, number, number],
+          fov: 36,
         };
       }
       if (category === 'biceps' || category === 'triceps') {
         return {
-          pos: [0.65, 1.05, 1.5] as [number, number, number],
-          lookAt: [0.25, 0.95, 0] as [number, number, number],
-          fov: 30,
+          pos: [0.80, 0.76, 1.95] as [number, number, number],
+          lookAt: [0.18, 0.56, 0.04] as [number, number, number],
+          fov: 36,
         };
       }
       if (category === 'legs' || category === 'glutes') {
         return {
-          pos: [0, 0.45, 1.75] as [number, number, number],
-          lookAt: [0, 0.45, 0] as [number, number, number],
-          fov: 30,
+          pos: [0.42, 0.30, 2.25] as [number, number, number],
+          lookAt: [0, 0.10, 0.12] as [number, number, number],
+          fov: 36,
         };
       }
       if (category === 'back') {
         return {
-          pos: [0, 1.2, -1.75] as [number, number, number],
-          lookAt: [0, 1.1, 0] as [number, number, number],
-          fov: 30,
+          pos: [0.42, 0.82, -2.15] as [number, number, number],
+          lookAt: [0, 0.58, 0.02] as [number, number, number],
+          fov: 36,
         };
       }
       return {
-        pos: [0, 1.1, 1.65] as [number, number, number],
-        lookAt: [0, 0.95, 0] as [number, number, number],
-        fov: 30,
+        pos: [0.42, 0.84, 2.15] as [number, number, number],
+        lookAt: [0, 0.56, 0.05] as [number, number, number],
+        fov: 36,
       };
     }
-    // Front view default matching reference image
+    // 3/4 front view calibrated with generous margin so head, raised dumbbells, and feet fit in mobile cards & desktop studio
     return {
-      pos: [0, 0.85, 3.4] as [number, number, number],
-      lookAt: [0, 0.85, 0] as [number, number, number],
+      pos: [0.68, 0.82, 3.45] as [number, number, number],
+      lookAt: [0, 0.36, 0.08] as [number, number, number],
       fov: 38,
     };
   }, [cameraView, category]);
 
-  const [{ pos, lookAt, fov }, api] = useSpring(() => ({
-    pos: target.pos,
-    lookAt: target.lookAt,
-    fov: target.fov,
-    config: { tension: 110, friction: 28, mass: 1 },
-  }));
+  useEffect(() => {
+    targetPosVec.current.set(...target.pos);
+    targetLookVec.current.set(...target.lookAt);
+    targetFovRef.current = target.fov;
+
+    if (lastViewRef.current === null) {
+      lastViewRef.current = `${cameraView}:${category}`;
+      camera.position.set(...target.pos);
+      if (orbitControlsRef?.current) {
+        orbitControlsRef.current.target.set(...target.lookAt);
+        orbitControlsRef.current.update();
+      } else {
+        camera.lookAt(targetLookVec.current);
+      }
+      isTransitioning.current = false;
+      return;
+    }
+
+    const nextKey = `${cameraView}:${category}`;
+    if (lastViewRef.current !== nextKey) {
+      lastViewRef.current = nextKey;
+      isTransitioning.current = true;
+    }
+  }, [target, cameraView, category, camera, orbitControlsRef]);
 
   useEffect(() => {
-    api.start({
-      pos: target.pos,
-      lookAt: target.lookAt,
-      fov: target.fov,
-      immediate: false,
-    });
-  }, [target, api]);
+    const controls = orbitControlsRef?.current;
+    if (!controls || typeof controls.addEventListener !== 'function') return;
+    const handleStart = () => {
+      // Immediately yield control to user drag/orbit so camera never fights manual input
+      isTransitioning.current = false;
+    };
+    controls.addEventListener('start', handleStart);
+    return () => {
+      controls.removeEventListener('start', handleStart);
+    };
+  }, [orbitControlsRef, enableOrbitControls]);
 
-  useFrame(() => {
-    if (!enableOrbitControls && pos.get && lookAt.get && fov.get) {
-      const p = pos.get();
-      const l = lookAt.get();
-      const f = fov.get();
-      camera.position.set(p[0], p[1], p[2]);
-      currentLookAt.current.set(l[0], l[1], l[2]);
-      camera.lookAt(currentLookAt.current);
-      if ('fov' in camera && typeof (camera as any).fov === 'number') {
-        (camera as any).fov = f;
-        camera.updateProjectionMatrix();
-      }
+  useFrame((_, delta) => {
+    if (!isTransitioning.current) return;
+    const dt = Math.min(delta, 0.05);
+    const alpha = 1 - Math.exp(-7 * dt);
+
+    camera.position.lerp(targetPosVec.current, alpha);
+    const controls = orbitControlsRef?.current;
+    if (controls && controls.target) {
+      controls.target.lerp(targetLookVec.current, alpha);
+      controls.update();
+    } else {
+      camera.lookAt(targetLookVec.current);
+    }
+
+    if ('fov' in camera && typeof (camera as any).fov === 'number') {
+      (camera as any).fov = THREE.MathUtils.lerp((camera as any).fov, targetFovRef.current, alpha);
+      camera.updateProjectionMatrix();
+    }
+
+    if (camera.position.distanceTo(targetPosVec.current) < 0.015) {
+      isTransitioning.current = false;
     }
   });
 
@@ -770,16 +818,43 @@ export function InstancedBilateralMusclePair({
 
 function StudioGymPlatform() {
   const matMat = useMemo(() => new THREE.MeshStandardMaterial({
-    color: '#1a2230',
-    roughness: 0.85,
-    metalness: 0.1,
+    color: '#1f2b3d',
+    roughness: 0.84,
+    metalness: 0.08,
   }), []);
+
+  const borderMat = useMemo(() => new THREE.MeshStandardMaterial({
+    color: '#10b981',
+    emissive: '#059669',
+    emissiveIntensity: 0.16,
+    roughness: 0.55,
+    metalness: 0.2,
+  }), []);
+
+  useEffect(() => {
+    return () => {
+      matMat.dispose();
+      borderMat.dispose();
+    };
+  }, [matMat, borderMat]);
 
   return (
     <group position={[0, -0.32, 0]}>
-      {/* Rectangular training mat exactly matching reference screenshots */}
-      <mesh material={matMat} position={[0, -0.01, 0]} receiveShadow>
-        <boxGeometry args={[1.65, 0.02, 1.85]} />
+      {/* Grounded rectangular training mat with subtle NutriAI emerald edge */}
+      <mesh material={matMat} position={[0, -0.012, 0]} receiveShadow>
+        <boxGeometry args={[1.68, 0.024, 1.88]} />
+      </mesh>
+      <mesh material={borderMat} position={[0, -0.002, 0.94]}>
+        <boxGeometry args={[1.68, 0.005, 0.014]} />
+      </mesh>
+      <mesh material={borderMat} position={[0, -0.002, -0.94]}>
+        <boxGeometry args={[1.68, 0.005, 0.014]} />
+      </mesh>
+      <mesh material={borderMat} position={[-0.84, -0.002, 0]}>
+        <boxGeometry args={[0.014, 0.005, 1.88]} />
+      </mesh>
+      <mesh material={borderMat} position={[0.84, -0.002, 0]}>
+        <boxGeometry args={[0.014, 0.005, 1.88]} />
       </mesh>
     </group>
   );
@@ -787,41 +862,61 @@ function StudioGymPlatform() {
 
 function GymBench({ position = 'seated' }: { position: string }) {
   const metalMat = useMemo(() => new THREE.MeshStandardMaterial({
-    color: '#090d16',
-    roughness: 0.35,
-    metalness: 0.85,
+    color: '#334155',
+    roughness: 0.34,
+    metalness: 0.80,
   }), []);
 
   const leatherMat = useMemo(() => new THREE.MeshPhysicalMaterial({
-    color: '#10141f',
-    roughness: 0.65,
-    metalness: 0.12,
-    clearcoat: 0.28,
-    clearcoatRoughness: 0.35,
+    color: '#1e293b',
+    roughness: 0.62,
+    metalness: 0.08,
+    clearcoat: 0.18,
+    clearcoatRoughness: 0.42,
   }), []);
+
+  const trimMat = useMemo(() => new THREE.MeshStandardMaterial({
+    color: '#0f172a',
+    roughness: 0.72,
+    metalness: 0.15,
+  }), []);
+
+  useEffect(() => {
+    return () => {
+      metalMat.dispose();
+      leatherMat.dispose();
+      trimMat.dispose();
+    };
+  }, [metalMat, leatherMat, trimMat]);
 
   if (position === 'seated') {
     return (
       <group position={[0, -0.32, -0.06]}>
-        {/* Contoured Ergonomic Seat Pad */}
-        <mesh material={leatherMat} position={[0, 0.44, 0.08]} castShadow receiveShadow>
-          <boxGeometry args={[0.38, 0.08, 0.42]} />
+        {/* Contoured Ergonomic Seat Pad (top sits at world y = +0.10 so sneakers rest flush at -0.32) */}
+        <mesh material={leatherMat} position={[0, 0.38, 0.10]} castShadow receiveShadow>
+          <boxGeometry args={[0.38, 0.075, 0.42]} />
         </mesh>
-        {/* High Anatomical Backrest with beveled profile */}
-        <mesh material={leatherMat} position={[0, 0.90, -0.14]} rotation={[0.06, 0, 0]} castShadow receiveShadow>
-          <boxGeometry args={[0.34, 0.82, 0.08]} />
+        <mesh material={trimMat} position={[0, 0.34, 0.10]} castShadow>
+          <boxGeometry args={[0.36, 0.02, 0.40]} />
+        </mesh>
+        {/* Supportive Anatomical Backrest cleanly behind avatar's back (zero torso clipping) */}
+        <mesh material={leatherMat} position={[0, 0.77, -0.145]} rotation={[-0.04, 0, 0]} castShadow receiveShadow>
+          <boxGeometry args={[0.33, 0.74, 0.07]} />
+        </mesh>
+        <mesh material={metalMat} position={[0, 0.60, -0.195]} rotation={[-0.04, 0, 0]} castShadow>
+          <boxGeometry args={[0.06, 0.56, 0.04]} />
         </mesh>
         {/* Central Heavy Steel Stanchion */}
-        <mesh material={metalMat} position={[0, 0.22, 0]} castShadow>
-          <cylinderGeometry args={[0.045, 0.045, 0.44, 20]} />
+        <mesh material={metalMat} position={[0, 0.18, 0.02]} castShadow>
+          <cylinderGeometry args={[0.042, 0.042, 0.36, 20]} />
         </mesh>
-        {/* Front T-Bar Stabilizer Foot & Leg Rest */}
-        <mesh material={metalMat} position={[0, 0.02, 0.26]} rotation={[0, 0, Math.PI / 2]} castShadow>
-          <cylinderGeometry args={[0.038, 0.038, 0.58, 20]} />
+        {/* Front T-Bar Stabilizer Foot (flush with studio mat) */}
+        <mesh material={metalMat} position={[0, 0.030, 0.28]} rotation={[0, 0, Math.PI / 2]} castShadow>
+          <cylinderGeometry args={[0.030, 0.030, 0.56, 20]} />
         </mesh>
-        {/* Rear T-Bar Stabilizer Foot */}
-        <mesh material={metalMat} position={[0, 0.02, -0.30]} rotation={[0, 0, Math.PI / 2]} castShadow>
-          <cylinderGeometry args={[0.038, 0.038, 0.58, 20]} />
+        {/* Rear T-Bar Stabilizer Foot (flush with studio mat) */}
+        <mesh material={metalMat} position={[0, 0.030, -0.28]} rotation={[0, 0, Math.PI / 2]} castShadow>
+          <cylinderGeometry args={[0.030, 0.030, 0.56, 20]} />
         </mesh>
       </group>
     );
@@ -848,45 +943,82 @@ function GymBench({ position = 'seated' }: { position: string }) {
 
 function DumbbellGrip({ position, rotation }: { position: [number, number, number]; rotation?: [number, number, number] }) {
   const chromeMat = useMemo(() => new THREE.MeshStandardMaterial({
-    color: '#f1f5f9',
-    roughness: 0.14,
-    metalness: 0.95,
+    color: '#e2e8f0',
+    roughness: 0.20,
+    metalness: 0.88,
   }), []);
 
   const plateMat = useMemo(() => new THREE.MeshStandardMaterial({
-    color: '#151d2f',
-    roughness: 0.45,
-    metalness: 0.72,
+    color: '#475569',
+    roughness: 0.46,
+    metalness: 0.55,
   }), []);
+
+  const plateRimMat = useMemo(() => new THREE.MeshStandardMaterial({
+    color: '#94a3b8',
+    roughness: 0.32,
+    metalness: 0.75,
+  }), []);
+
+  const accentMat = useMemo(() => new THREE.MeshStandardMaterial({
+    color: '#10b981',
+    emissive: '#059669',
+    emissiveIntensity: 0.18,
+    roughness: 0.42,
+    metalness: 0.20,
+  }), []);
+
+  useEffect(() => {
+    return () => {
+      chromeMat.dispose();
+      plateMat.dispose();
+      plateRimMat.dispose();
+      accentMat.dispose();
+    };
+  }, [chromeMat, plateMat, plateRimMat, accentMat]);
 
   return (
     <group position={position} rotation={rotation || [0, Math.PI / 2, 0]}>
-      {/* Knurled Chrome Center Handle */}
+      {/* Knurled Brushed-Steel Center Handle (clearly visible across the palm) */}
       <mesh material={chromeMat} rotation={[0, 0, Math.PI / 2]} castShadow>
-        <cylinderGeometry args={[0.014, 0.014, 0.20, 16]} />
+        <cylinderGeometry args={[0.013, 0.013, 0.25, 16]} />
       </mesh>
       {/* Locking Chrome Collars */}
-      <mesh material={chromeMat} position={[-0.052, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
-        <cylinderGeometry args={[0.022, 0.022, 0.014, 14]} />
+      <mesh material={chromeMat} position={[-0.068, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
+        <cylinderGeometry args={[0.020, 0.020, 0.014, 14]} />
       </mesh>
-      <mesh material={chromeMat} position={[0.052, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
-        <cylinderGeometry args={[0.022, 0.022, 0.014, 14]} />
-      </mesh>
-
-      {/* Left Tiered Cast Iron Plates (Proportional athletic scale) */}
-      <mesh material={plateMat} position={[-0.068, 0, 0]} rotation={[0, 0, Math.PI / 2]} castShadow>
-        <cylinderGeometry args={[0.068, 0.068, 0.020, 24]} />
-      </mesh>
-      <mesh material={plateMat} position={[-0.088, 0, 0]} rotation={[0, 0, Math.PI / 2]} castShadow>
-        <cylinderGeometry args={[0.058, 0.058, 0.018, 24]} />
+      <mesh material={chromeMat} position={[0.068, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
+        <cylinderGeometry args={[0.020, 0.020, 0.014, 14]} />
       </mesh>
 
-      {/* Right Tiered Cast Iron Plates */}
-      <mesh material={plateMat} position={[0.068, 0, 0]} rotation={[0, 0, Math.PI / 2]} castShadow>
-        <cylinderGeometry args={[0.068, 0.068, 0.020, 24]} />
+      {/* Left Proportional Hex Steel Plates (clear of the hand, legible on dark studio) */}
+      <mesh material={plateMat} position={[-0.092, 0, 0]} rotation={[0, 0, Math.PI / 2]} castShadow>
+        <cylinderGeometry args={[0.044, 0.044, 0.028, 8]} />
       </mesh>
-      <mesh material={plateMat} position={[0.088, 0, 0]} rotation={[0, 0, Math.PI / 2]} castShadow>
-        <cylinderGeometry args={[0.058, 0.058, 0.018, 24]} />
+      <mesh material={plateRimMat} position={[-0.107, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
+        <cylinderGeometry args={[0.036, 0.041, 0.006, 8]} />
+      </mesh>
+      <mesh material={accentMat} position={[-0.092, 0, 0]} rotation={[0, Math.PI / 2, 0]}>
+        <torusGeometry args={[0.040, 0.0032, 6, 8]} />
+      </mesh>
+
+      {/* Right Proportional Hex Steel Plates */}
+      <mesh material={plateMat} position={[0.092, 0, 0]} rotation={[0, 0, Math.PI / 2]} castShadow>
+        <cylinderGeometry args={[0.044, 0.044, 0.028, 8]} />
+      </mesh>
+      <mesh material={plateRimMat} position={[0.107, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
+        <cylinderGeometry args={[0.041, 0.036, 0.006, 8]} />
+      </mesh>
+      <mesh material={accentMat} position={[0.092, 0, 0]} rotation={[0, Math.PI / 2, 0]}>
+        <torusGeometry args={[0.040, 0.0032, 6, 8]} />
+      </mesh>
+
+      {/* Visible Chrome Bar Ends */}
+      <mesh material={chromeMat} position={[-0.118, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
+        <cylinderGeometry args={[0.015, 0.015, 0.016, 12]} />
+      </mesh>
+      <mesh material={chromeMat} position={[0.118, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
+        <cylinderGeometry args={[0.015, 0.015, 0.016, 12]} />
       </mesh>
     </group>
   );
@@ -1140,90 +1272,47 @@ const muscleHighlightFragmentShader = `
     // =========================================================================
     vec3 baseSkin = uSkinBaseColor;
     vec3 subSkin = uSkinSubsurfaceColor;
-    vec3 warmShadowSkin = mix(baseSkin * 0.36, subSkin * 0.52, 0.28);
+    vec3 warmShadowSkin = mix(baseSkin * 0.50, subSkin * 0.62, 0.22);
 
-    vec3 litSkinTone = mix(warmShadowSkin, baseSkin * 1.06, diffKey * 0.78 + diffFill * 0.34);
-    litSkinTone += baseSkin * hemiLight * 0.62;
-    litSkinTone += subSkin * (sss * 0.28);
+    vec3 litSkinTone = mix(warmShadowSkin, baseSkin * 1.04, clamp(diffKey * 0.72 + diffFill * 0.36, 0.0, 1.0));
+    litSkinTone += baseSkin * hemiLight * 0.56;
+    litSkinTone += subSkin * (sss * 0.20);
 
     // Subtle cool & warm studio rim separation on skin contours
-    float rimLeft = pow(max(0.0, dot(normal, L_rimL)), 2.2) * fresnel;
-    float rimRight = pow(max(0.0, dot(normal, L_rimR)), 2.2) * fresnel;
-    litSkinTone += vec3(0.45, 0.74, 0.96) * (rimLeft * 0.16);
-    litSkinTone += vec3(0.96, 0.78, 0.58) * (rimRight * 0.12);
+    float rimLeft = pow(max(0.0, dot(normal, L_rimL)), 2.4) * fresnel;
+    float rimRight = pow(max(0.0, dot(normal, L_rimR)), 2.4) * fresnel;
+    litSkinTone += vec3(0.45, 0.72, 0.94) * (rimLeft * 0.14);
+    litSkinTone += vec3(0.94, 0.80, 0.64) * (rimRight * 0.10);
 
-    vec3 skinSpecularColor = mix(vec3(1.0, 0.96, 0.92), baseSkin * 1.2, 0.20);
-    litSkinTone += skinSpecularColor * (specularGleam * 0.26);
+    vec3 skinSpecularColor = mix(vec3(1.0, 0.96, 0.92), baseSkin * 1.15, 0.20);
+    litSkinTone += skinSpecularColor * (specularGleam * 0.18);
 
     // Subtle fatigue warmth tint on exhausted muscles
-    litSkinTone = mix(litSkinTone, litSkinTone * vec3(1.06, 0.94, 0.92), clamp(uFatigueLevel, 0.0, 1.0) * 0.45);
+    litSkinTone = mix(litSkinTone, litSkinTone * vec3(1.04, 0.96, 0.94), clamp(uFatigueLevel, 0.0, 1.0) * 0.35);
 
     // =========================================================================
-    // ACTIVE MUSCLE HIGHLIGHT SHADING (Only where uIsHighlighted > 0)
+    // REFINED ANATOMICAL MUSCLE HIGHLIGHT (Soft contour glow over living skin —
+    // zero neon flat orange/pink blotches!)
     // =========================================================================
-    float cavity = smoothstep(-0.85, 0.75, fiberHeight);
-
-    float viewFactor = 1.0;
-    if (uCameraView < 0.5) {
-      viewFactor = 0.92 + 0.32 * max(0.0, normal.z);
-    } else if (uCameraView < 1.5) {
-      viewFactor = 0.92 + 0.42 * abs(normal.x);
-    } else if (uCameraView < 2.5) {
-      viewFactor = 1.22 + 0.35 * (1.0 - NdotV) + fiberHeight * 0.08;
-    } else {
-      viewFactor = 0.92 + 0.32 * max(0.0, -normal.z);
-    }
-
+    float cavity = smoothstep(-0.75, 0.75, fiberHeight);
     float effectivePace = max(0.1, uExercisePace);
-    float pulseFrequency = (uIsPrimary > 0.5 ? 4.2 : 2.6) * effectivePace;
+    float pulseFrequency = (uIsPrimary > 0.5 ? 2.6 : 1.9) * effectivePace;
     float periodicWave = sin(uTime * pulseFrequency) * 0.5 + 0.5;
-    float pulseShape = pow(periodicWave, uIsPrimary > 0.5 ? 2.2 : 1.4);
-    float paceIntensityFactor = clamp(0.65 + effectivePace * 0.45, 0.45, 2.0);
-    float pulseAmplitude = (uIsPrimary > 0.5 ? 0.36 : 0.20) * paceIntensityFactor;
-    float pulse = 0.88 + pulseShape * pulseAmplitude + uContraction * (0.32 * paceIntensityFactor);
+    float pulseShape = pow(periodicWave, 1.5);
+    float pulse = 0.86 + pulseShape * (uIsPrimary > 0.5 ? 0.22 : 0.12) + uContraction * 0.12;
 
     vec3 targetHighlight = mix(uHighlightColorSecondary, uHighlightColorPrimary, step(0.5, uIsPrimary));
-    vec3 deepCreviceColor = mix(vec3(0.32, 0.03, 0.06), uColorCore, 0.55);
-    vec3 illuminatedRidgeColor = mix(uColorGlow, uColorWarm, 0.48);
-    illuminatedRidgeColor = mix(illuminatedRidgeColor, targetHighlight, 0.65);
+    float contourShade = 0.62 + 0.38 * clamp(diffKey * 0.85 + diffFill * 0.40, 0.0, 1.0);
+    vec3 highlightTint = targetHighlight * (0.72 + 0.28 * cavity) * contourShade;
 
-    vec3 baseCore = mix(deepCreviceColor, targetHighlight, cavity * 0.78);
-    vec3 baseTone = mix(baseCore, illuminatedRidgeColor, (diffKey + diffFill + sss * 0.4) * 0.50);
+    // Preserve natural skin shading underneath and blend smoothly using a soft contour mask
+    float bellyStrength = (uIsPrimary > 0.5 ? 0.44 : 0.28) * pulse;
+    float contourRim = pow(1.0 - NdotV, 2.15) * (uIsPrimary > 0.5 ? 0.42 : 0.26) * pulse;
+    vec3 activeColor = mix(litSkinTone, highlightTint, clamp(bellyStrength, 0.0, 0.58));
+    activeColor += targetHighlight * contourRim * 0.78;
+    activeColor += skinSpecularColor * (specularGleam * 0.22);
 
-    vec3 activeColor = baseTone * (0.76 + 0.32 * diffKey);
-    activeColor += illuminatedRidgeColor * (sss * 0.45 * pulse);
-    activeColor += illuminatedRidgeColor * (fresnel * (0.48 + pulseShape * 0.28) * pulse);
-    activeColor += targetHighlight * (NdotV * (0.24 + pulseShape * 0.22) * pulse);
-
-    float pulseSpecularBoost = 1.0 + pulseShape * 0.75 * paceIntensityFactor + uContraction * 0.42;
-    vec3 specularColor = mix(vec3(1.0, 0.88, 0.75), vec3(1.0, 0.95, 0.90), step(0.5, uIsPrimary));
-    activeColor += specularColor * (specularGleam * 0.52 * pulseSpecularBoost);
-
-    if (uIsPrimary > 0.5) {
-      activeColor += uHighlightColorPrimary * (pulseShape * 0.22 * paceIntensityFactor);
-    } else {
-      activeColor += uHighlightColorSecondary * (pulseShape * 0.14 * paceIntensityFactor);
-    }
-
-    float vascularLine = getVascularity(vWorldPosition, uContraction, uIsPrimary, effectiveDef);
-    if (vascularLine > 0.01) {
-      vec3 veinGlowColor = mix(uHighlightColorPrimary, vec3(0.0, 0.95, 1.0), 0.35);
-      activeColor += veinGlowColor * (vascularLine * 0.45 * (0.8 + pulseShape * 0.4));
-    }
-
-    if (uCameraView > 1.5 && uCameraView < 2.5) {
-      activeColor *= 1.18;
-    }
-
-    if (uIsPrimary < 0.5) {
-      activeColor = mix(activeColor, uHighlightColorSecondary, 0.18);
-    }
-
-    vec3 cyanHalo = vec3(0.0, 0.92, 1.0);
-    float rimFactor = pow(1.0 - NdotV, 3.4);
-    activeColor += cyanHalo * (rimFactor * 0.38);
-
-    vec3 finalColor = mix(litSkinTone, activeColor * uIntensity * viewFactor, activeBlend);
+    vec3 finalColor = mix(litSkinTone, activeColor * uIntensity, activeBlend);
 
     // X-Ray Mode
     float alpha = 1.0 - uXRayMode * 0.7;
@@ -1333,7 +1422,7 @@ export class MuscleHighlightShaderMaterial extends THREE.ShaderMaterial {
         uColorWarm: { value: warmColor },
         uIsPrimary: { value: isPrimary ? 1.0 : 0.0 },
         uCameraView: { value: cameraViewNum },
-        uIntensity: { value: options?.intensity ?? (isPrimary ? 1.65 : 1.15) },
+        uIntensity: { value: options?.intensity ?? (isPrimary ? 1.02 : 0.96) },
         uContraction: { value: options?.contraction ?? 0.0 },
         uSweatIntensity: { value: 0.0 },
         uFatigueLevel: { value: options?.fatigueLevel ?? 0.0 },
@@ -2273,16 +2362,16 @@ function AnatomicalMuscleNode({
     solidMuscleMat.uniforms.uStretching.value = stretching ? 1.0 : 0.0;
     solidMuscleMat.transparent = xRayMode;
 
-    // Dynamic hypertrophic swelling & failure muscle expansion (physical mesh scaling)
+    // Gentle anatomical contraction swell (no ballooning shoulders)
     if (isPrimary && isPlaying) {
-      const contractionSwell = 1.0 + cycle * (0.12 * Math.max(0.1, effectiveDef)) + failureTremor + (0.04 * effectiveFatigue);
+      const contractionSwell = 1.0 + cycle * (0.028 * Math.min(1.2, Math.max(0.1, effectiveDef))) + failureTremor * 0.4;
       meshRef.current.scale.set(
         scale[0] * contractionSwell,
-        scale[1] * (1.0 + cycle * (0.04 * Math.max(0.1, effectiveDef))),
+        scale[1] * (1.0 + cycle * 0.012),
         scale[2] * contractionSwell
       );
     } else if (isSecondary && isPlaying) {
-      const synergistSwell = 1.0 + cycle * (0.05 * Math.max(0.1, effectiveDef)) + (0.03 * effectiveFatigue);
+      const synergistSwell = 1.0 + cycle * 0.014;
       meshRef.current.scale.set(
         scale[0] * synergistSwell,
         scale[1] * synergistSwell,
@@ -3617,8 +3706,1837 @@ function AnatomicalMarkerPoint({ marker }: { marker: any }) {
 }
 
 // ============================================================================
+// PROCEDURAL FINISHED HUMAN FEATURES, HAIR, WORKOUT APPAREL, HANDS & SNEAKERS
+// Zero external asset dependencies (100% procedural PBR geometries & textures)
+// ============================================================================
+
+function createTaperedTubeGeometry(
+  curve: THREE.CatmullRomCurve3,
+  tubularSegments: number,
+  radialSegments: number,
+  radiusFn: (t: number, angle: number) => number
+): THREE.BufferGeometry {
+  const frames = curve.computeFrenetFrames(tubularSegments, false);
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+  const pt = new THREE.Vector3();
+  const nVec = new THREE.Vector3();
+  const bVec = new THREE.Vector3();
+  const v = new THREE.Vector3();
+
+  for (let i = 0; i <= tubularSegments; i++) {
+    const t = i / tubularSegments;
+    curve.getPointAt(t, pt);
+    nVec.copy(frames.normals[i]);
+    bVec.copy(frames.binormals[i]);
+
+    for (let j = 0; j <= radialSegments; j++) {
+      const u = j / radialSegments;
+      const angle = u * Math.PI * 2;
+      const r = Math.max(0.0002, radiusFn(t, angle));
+      const sinA = Math.sin(angle);
+      const cosA = -Math.cos(angle);
+      v.copy(pt).addScaledVector(nVec, r * cosA).addScaledVector(bVec, r * sinA);
+      positions.push(v.x, v.y, v.z);
+      uvs.push(u, t);
+    }
+  }
+
+  for (let i = 0; i < tubularSegments; i++) {
+    for (let j = 0; j < radialSegments; j++) {
+      const a = i * (radialSegments + 1) + j;
+      const b = (i + 1) * (radialSegments + 1) + j;
+      const c = (i + 1) * (radialSegments + 1) + (j + 1);
+      const d = i * (radialSegments + 1) + (j + 1);
+      indices.push(a, b, d);
+      indices.push(b, c, d);
+    }
+  }
+
+  const geom = new THREE.BufferGeometry();
+  geom.setIndex(indices);
+  geom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geom.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geom.computeVertexNormals();
+  geom.computeBoundingSphere();
+  return geom;
+}
+
+function getRefinedHeadRadii(yNorm: number, sinTheta: number, cosTheta: number, isFemale: boolean) {
+  let rx = isFemale ? 0.112 : 0.118;
+  const ry = isFemale ? 0.150 : 0.154;
+  let rz = isFemale ? 0.132 : 0.138;
+
+  if (yNorm < 0) {
+    // Graceful jawline taper into soft rounded chin
+    const jawDrop = -yNorm;
+    const jawFactor = isFemale
+      ? Math.max(0.56, 1.0 - Math.pow(jawDrop, 1.28) * 0.44)
+      : Math.max(0.64, 1.0 - Math.pow(jawDrop, 1.45) * 0.36);
+    rx *= jawFactor;
+    rz *= Math.max(0.68, 1.0 - Math.pow(jawDrop, 1.3) * 0.30);
+
+    // Subtle mandibular corner definition for healthy human silhouette
+    if (yNorm > -0.58 && yNorm < -0.18 && Math.abs(cosTheta) > 0.55) {
+      const gonial = Math.sin(((yNorm + 0.58) / 0.40) * Math.PI) * (isFemale ? 0.018 : 0.042);
+      rx *= 1.0 + gonial;
+    }
+    // Soft chin projection forward
+    if (yNorm < -0.58 && sinTheta > 0.55) {
+      const chin = Math.sin(Math.min(1, (-yNorm - 0.58) / 0.34) * Math.PI) * Math.pow(sinTheta, 2);
+      rz *= 1.0 + chin * (isFemale ? 0.055 : 0.072);
+    }
+  } else {
+    // Balanced cranial dome
+    const parietal = 1.0 + Math.sin(yNorm * Math.PI * 0.5) * 0.048;
+    rx *= parietal;
+    rz *= parietal;
+  }
+
+  // Subtle sculpted cheekbones (zygomatic arch) & brow plane
+  if (sinTheta > 0.15) {
+    const front = Math.pow(sinTheta, 1.4);
+    if (yNorm > -0.26 && yNorm < 0.06) {
+      const cheek = Math.sin(((yNorm + 0.26) / 0.32) * Math.PI) * Math.sin(Math.abs(cosTheta) * Math.PI);
+      rx *= 1.0 + cheek * front * (isFemale ? 0.048 : 0.036);
+      rz *= 1.0 + cheek * front * 0.022;
+    }
+    // Gentle brow ridge & subtle orbital softening so eyes sit naturally inside the face
+    if (yNorm > 0.20 && yNorm < 0.40) {
+      const brow = Math.sin(((yNorm - 0.20) / 0.20) * Math.PI) * front;
+      rz *= 1.0 + brow * (isFemale ? 0.012 : 0.026);
+    }
+    if (yNorm > -0.02 && yNorm < 0.22 && Math.abs(cosTheta) > 0.16 && Math.abs(cosTheta) < 0.56) {
+      const orbit = Math.sin(((yNorm + 0.02) / 0.24) * Math.PI) * front;
+      rz *= 1.0 - orbit * 0.028;
+    }
+    // Clean facial plane softening across lower face
+    if (yNorm < 0.16 && yNorm > -0.58) {
+      rz *= 0.965;
+    }
+  }
+
+  return { rx, ry, rz };
+}
+
+function getSculptedHeadSurfaceZ(x: number, y: number, isFemale = false): number {
+  const ry = isFemale ? 0.150 : 0.154;
+  const yNorm = THREE.MathUtils.clamp(y / ry, -0.98, 0.98);
+  const sinPhi = Math.sqrt(Math.max(0.0001, 1 - yNorm * yNorm));
+  // One refinement pass with approximate cosTheta so features hug the sculpted face seamlessly
+  const approxRx = isFemale ? 0.112 : 0.118;
+  const cosApprox = THREE.MathUtils.clamp(x / (approxRx * sinPhi), -0.99, 0.99);
+  const sinApprox = Math.sqrt(Math.max(0, 1 - cosApprox * cosApprox));
+  const { rx, rz } = getRefinedHeadRadii(yNorm, sinApprox, cosApprox, isFemale);
+  const cosTheta = THREE.MathUtils.clamp(x / (rx * sinPhi), -0.99, 0.99);
+  const sinTheta = Math.sqrt(Math.max(0, 1 - cosTheta * cosTheta));
+  return rz * sinPhi * sinTheta;
+}
+
+function createRefinedPortraitHeadGeometry(isFemale: boolean, lodScale = 1.0): THREE.BufferGeometry {
+  const uSegs = Math.max(28, Math.round(44 * Math.max(0.6, lodScale)));
+  const vSegs = Math.max(24, Math.round(36 * Math.max(0.6, lodScale)));
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+
+  for (let i = 0; i <= vSegs; i++) {
+    const v = i / vSegs;
+    const phi = v * Math.PI;
+    const yNorm = Math.cos(phi);
+    const sinPhi = Math.sin(phi);
+    for (let j = 0; j <= uSegs; j++) {
+      const u = j / uSegs;
+      const theta = u * Math.PI * 2; // 0 = +X, PI/2 = +Z (front)
+      const cosTheta = Math.cos(theta);
+      const sinTheta = Math.sin(theta);
+      const { rx, ry, rz } = getRefinedHeadRadii(yNorm, sinTheta, cosTheta, isFemale);
+      positions.push(rx * sinPhi * cosTheta, ry * yNorm, rz * sinPhi * sinTheta);
+      uvs.push(u, v);
+    }
+  }
+
+  for (let i = 0; i < vSegs; i++) {
+    for (let j = 0; j < uSegs; j++) {
+      const a = i * (uSegs + 1) + j;
+      const b = (i + 1) * (uSegs + 1) + j;
+      const c = (i + 1) * (uSegs + 1) + (j + 1);
+      const d = i * (uSegs + 1) + (j + 1);
+      indices.push(a, d, b);
+      indices.push(b, d, c);
+    }
+  }
+
+  const geom = new THREE.BufferGeometry();
+  geom.setIndex(indices);
+  geom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geom.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geom.computeVertexNormals();
+  geom.computeBoundingSphere();
+  return geom;
+}
+
+function createFacialSkinTexture(baseHex: string, isFemale: boolean): THREE.CanvasTexture | null {
+  if (typeof document === 'undefined') return null;
+  try {
+    const w = 256;
+    const h = 256;
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+
+    ctx.fillStyle = baseHex;
+    ctx.fillRect(0, 0, w, h);
+
+    // Note: In our UV mapping, u = 0.25 is straight front (+Z), v = 0 is top (crown) -> y = 0, v = 1 is chin -> y = h
+    const drawRadial = (cx: number, cy: number, r: number, color: string) => {
+      const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+      grad.addColorStop(0, color);
+      grad.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fill();
+    };
+
+    const frontX = w * 0.25;
+    // Soft natural healthy blush across cheeks
+    const blushColor = isFemale ? 'rgba(218, 122, 114, 0.22)' : 'rgba(202, 118, 108, 0.13)';
+    drawRadial(frontX - 21, h * 0.56, 17, blushColor);
+    drawRadial(frontX + 21, h * 0.56, 17, blushColor);
+    // Gentle warm glow on nose bridge & forehead center
+    drawRadial(frontX, h * 0.50, 14, 'rgba(255, 224, 200, 0.12)');
+    drawRadial(frontX, h * 0.36, 20, 'rgba(255, 232, 214, 0.10)');
+    // Subtle soft ambient darkening around eye sockets & under chin for portrait depth
+    drawRadial(frontX - 11, h * 0.48, 11, 'rgba(58, 30, 22, 0.14)');
+    drawRadial(frontX + 11, h * 0.48, 11, 'rgba(58, 30, 22, 0.14)');
+    drawRadial(frontX, h * 0.67, 13, 'rgba(55, 28, 20, 0.12)');
+    // Subtle warm neck/jaw transition shadow so chin defines clearly
+    const jawGrad = ctx.createLinearGradient(0, h * 0.72, 0, h * 0.96);
+    jawGrad.addColorStop(0, 'rgba(0,0,0,0)');
+    jawGrad.addColorStop(1, 'rgba(42, 24, 18, 0.22)');
+    ctx.fillStyle = jawGrad;
+    ctx.fillRect(0, h * 0.72, w, h * 0.28);
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.flipY = false;
+    tex.needsUpdate = true;
+    return tex;
+  } catch {
+    return null;
+  }
+}
+
+function createHairTextures(baseHex: string): {
+  map: THREE.CanvasTexture;
+  bumpMap: THREE.CanvasTexture;
+} | null {
+  if (typeof document === 'undefined') return null;
+  try {
+    const size = 256;
+    const cCanvas = document.createElement('canvas');
+    cCanvas.width = size;
+    cCanvas.height = size;
+    const cCtx = cCanvas.getContext('2d');
+
+    const bCanvas = document.createElement('canvas');
+    bCanvas.width = size;
+    bCanvas.height = size;
+    const bCtx = bCanvas.getContext('2d');
+    if (!cCtx || !bCtx) return null;
+
+    cCtx.fillStyle = baseHex;
+    cCtx.fillRect(0, 0, size, size);
+    bCtx.fillStyle = '#808080';
+    bCtx.fillRect(0, 0, size, size);
+
+    // Layered directional hair strands with gentle tonal richness
+    for (let x = 0; x < size; x += 2) {
+      const n = Math.sin(x * 0.42) * 0.5 + Math.cos(x * 1.13) * 0.35 + Math.sin(x * 2.7) * 0.15;
+      const light = Math.max(0, n);
+      const dark = Math.max(0, -n);
+      cCtx.fillStyle = light > 0
+        ? `rgba(142, 108, 86, ${(light * 0.19).toFixed(3)})`
+        : `rgba(10, 6, 4, ${(dark * 0.24).toFixed(3)})`;
+      cCtx.fillRect(x, 0, 2, size);
+
+      const bv = Math.round(128 + n * 70);
+      bCtx.fillStyle = `rgb(${bv},${bv},${bv})`;
+      bCtx.fillRect(x, 0, 2, size);
+    }
+
+    const map = new THREE.CanvasTexture(cCanvas);
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.wrapS = THREE.RepeatWrapping;
+    map.wrapT = THREE.RepeatWrapping;
+    map.repeat.set(3, 1.5);
+    map.needsUpdate = true;
+
+    const bumpMap = new THREE.CanvasTexture(bCanvas);
+    bumpMap.wrapS = THREE.RepeatWrapping;
+    bumpMap.wrapT = THREE.RepeatWrapping;
+    bumpMap.repeat.set(3, 1.5);
+    bumpMap.needsUpdate = true;
+
+    return { map, bumpMap };
+  } catch {
+    return null;
+  }
+}
+
+function createAthleticFabricTextures(baseHex: string): {
+  map: THREE.CanvasTexture;
+  bumpMap: THREE.CanvasTexture;
+} | null {
+  if (typeof document === 'undefined') return null;
+  try {
+    const size = 256;
+    const colorCanvas = document.createElement('canvas');
+    colorCanvas.width = size;
+    colorCanvas.height = size;
+    const cCtx = colorCanvas.getContext('2d');
+
+    const bumpCanvas = document.createElement('canvas');
+    bumpCanvas.width = size;
+    bumpCanvas.height = size;
+    const bCtx = bumpCanvas.getContext('2d');
+
+    if (!cCtx || !bCtx) return null;
+
+    cCtx.fillStyle = baseHex;
+    cCtx.fillRect(0, 0, size, size);
+    bCtx.fillStyle = '#808080';
+    bCtx.fillRect(0, 0, size, size);
+
+    // Fine breathable athletic performance dry-fit diagonal knit weave
+    for (let y = 0; y < size; y += 4) {
+      for (let x = 0; x < size; x += 4) {
+        const checker = ((x + y) / 4) % 2 === 0;
+        const stripe = x % 16 === 0;
+        cCtx.fillStyle = stripe
+          ? 'rgba(255,255,255,0.038)'
+          : checker
+            ? 'rgba(255,255,255,0.025)'
+            : 'rgba(0,0,0,0.05)';
+        cCtx.fillRect(x, y, 2, 2);
+        bCtx.fillStyle = stripe ? '#aaaaaa' : checker ? '#969696' : '#686868';
+        bCtx.fillRect(x, y, 2, 2);
+      }
+    }
+
+    const map = new THREE.CanvasTexture(colorCanvas);
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.wrapS = THREE.RepeatWrapping;
+    map.wrapT = THREE.RepeatWrapping;
+    map.repeat.set(7, 7);
+    map.needsUpdate = true;
+
+    const bumpMap = new THREE.CanvasTexture(bumpCanvas);
+    bumpMap.wrapS = THREE.RepeatWrapping;
+    bumpMap.wrapT = THREE.RepeatWrapping;
+    bumpMap.repeat.set(7, 7);
+    bumpMap.needsUpdate = true;
+
+    return { map, bumpMap };
+  } catch {
+    return null;
+  }
+}
+
+function createSculptedHairCapGeometry(isFemale: boolean, lodScale = 1.0): THREE.BufferGeometry {
+  const uSegs = Math.max(28, Math.round(44 * Math.max(0.6, lodScale)));
+  const vSegs = Math.max(22, Math.round(32 * Math.max(0.6, lodScale)));
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+
+  for (let i = 0; i <= vSegs; i++) {
+    const v = i / vSegs;
+    for (let j = 0; j <= uSegs; j++) {
+      const u = j / uSegs;
+      const theta = u * Math.PI * 2; // 0 = +X, PI/2 = +Z (front)
+      const sinTheta = Math.sin(theta);
+      const cosTheta = Math.cos(theta);
+
+      const frontWeight = Math.max(0, sinTheta);
+      const backWeight = Math.max(0, -sinTheta);
+      const sideWeight = Math.abs(cosTheta);
+
+      // Natural asymmetrical hairline dip at temples + subtle side part wave
+      const partWave = Math.sin(cosTheta * 3.2 - 0.55) * 0.045 * frontWeight;
+      const maxPhiFront = (isFemale ? 0.90 : 0.86) + partWave;
+      const maxPhiSide = isFemale ? 1.54 : 1.44;
+      const maxPhiBack = isFemale ? 2.24 : 2.12;
+
+      const maxPhi =
+        maxPhiSide +
+        frontWeight * frontWeight * (maxPhiFront - maxPhiSide) +
+        backWeight * backWeight * (maxPhiBack - maxPhiSide) +
+        sideWeight * 0.05;
+
+      const phi = v * maxPhi;
+      const yNorm = Math.cos(phi);
+      const sinPhi = Math.sin(phi);
+
+      const { rx, ry, rz } = getRefinedHeadRadii(yNorm, sinTheta, cosTheta, isFemale);
+
+      // Smooth tapered thickness near hairline edge + natural crown volume & layered strand ridges
+      const edgeTaper = Math.sin(Math.min(1, (1 - v) / 0.16) * Math.PI * 0.5);
+      const topLift = yNorm > 0.22 ? (isFemale ? 0.018 : 0.022) * Math.pow(yNorm, 0.72) : 0;
+      const partOffset = Math.exp(-Math.pow((cosTheta + 0.30) * 5.2, 2)) * frontWeight * Math.max(0, yNorm - 0.35);
+      const strandWave =
+        (Math.sin(theta * 18.0 + v * 5.0) * 0.0022 + Math.cos(theta * 9.0 - v * 3.0) * 0.0018) *
+        edgeTaper;
+      const radialThick =
+        (isFemale ? 0.015 : 0.014) * edgeTaper + 0.0045 + strandWave - partOffset * 0.009;
+
+      const x = (rx + radialThick * 0.88) * sinPhi * cosTheta;
+      const y = (ry + radialThick * 0.85 + topLift) * yNorm;
+      const z = (rz + radialThick) * sinPhi * sinTheta;
+
+      positions.push(x, y, z);
+      uvs.push(u, v);
+    }
+  }
+
+  for (let i = 0; i < vSegs; i++) {
+    for (let j = 0; j < uSegs; j++) {
+      const a = i * (uSegs + 1) + j;
+      const b = (i + 1) * (uSegs + 1) + j;
+      const c = (i + 1) * (uSegs + 1) + (j + 1);
+      const d = i * (uSegs + 1) + (j + 1);
+      indices.push(a, d, b);
+      indices.push(b, d, c);
+    }
+  }
+
+  const geom = new THREE.BufferGeometry();
+  geom.setIndex(indices);
+  geom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geom.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geom.computeVertexNormals();
+  geom.computeBoundingSphere();
+  return geom;
+}
+
+function AvatarFaceAndHair({
+  isFemale,
+  skinMaterial,
+  skinColor,
+  positiveFeedback = false,
+  motivationalSmile = 0,
+  lodScale = 1,
+}: {
+  isFemale: boolean;
+  skinMaterial: THREE.Material;
+  skinColor: string;
+  positiveFeedback?: boolean;
+  motivationalSmile?: number;
+  lodScale?: number;
+}) {
+  const hairColor = isFemale ? '#4d3324' : '#3a271d';
+  const smileBoost = Math.max(positiveFeedback ? 1 : 0, motivationalSmile || 0);
+
+  const hairTex = useMemo(() => createHairTextures(hairColor), [hairColor]);
+
+  const materials = useMemo(() => {
+    const lipBase = new THREE.Color(skinColor).lerp(
+      new THREE.Color(isFemale ? '#c86e6c' : '#b57268'),
+      isFemale ? 0.56 : 0.42
+    );
+    const lipUpperCol = lipBase.clone().multiplyScalar(0.90);
+    const earInnerCol = new THREE.Color(skinColor).multiplyScalar(0.78);
+    const nostrilCol = new THREE.Color(skinColor).multiplyScalar(0.45);
+    const lidCol = new THREE.Color(skinColor).multiplyScalar(0.92);
+
+    return {
+      hair: new THREE.MeshPhysicalMaterial({
+        color: '#ffffff',
+        map: hairTex?.map ?? null,
+        bumpMap: hairTex?.bumpMap ?? null,
+        bumpScale: 0.0032,
+        roughness: 0.52,
+        metalness: 0.04,
+        sheen: 0.85,
+        sheenColor: new THREE.Color('#9c7860'),
+        sheenRoughness: 0.42,
+        side: THREE.DoubleSide,
+      }),
+      brow: new THREE.MeshStandardMaterial({
+        color: isFemale ? '#3b261b' : '#2d1e16',
+        roughness: 0.86,
+      }),
+      sclera: new THREE.MeshPhysicalMaterial({
+        color: '#f3f1ed',
+        roughness: 0.16,
+        metalness: 0.0,
+        clearcoat: 0.55,
+        clearcoatRoughness: 0.12,
+      }),
+      limbal: new THREE.MeshStandardMaterial({
+        color: isFemale ? '#241710' : '#1b110c',
+        roughness: 0.25,
+      }),
+      iris: new THREE.MeshPhysicalMaterial({
+        color: isFemale ? '#5a3a26' : '#422a1b',
+        roughness: 0.14,
+        metalness: 0.02,
+        clearcoat: 0.85,
+        clearcoatRoughness: 0.08,
+      }),
+      pupil: new THREE.MeshBasicMaterial({ color: '#090b10' }),
+      catchlight: new THREE.MeshBasicMaterial({ color: '#ffffff' }),
+      lash: new THREE.MeshStandardMaterial({ color: '#18110e', roughness: 0.82 }),
+      eyelid: new THREE.MeshPhysicalMaterial({
+        color: lidCol,
+        roughness: 0.62,
+        metalness: 0.0,
+      }),
+      upperLip: new THREE.MeshPhysicalMaterial({
+        color: lipUpperCol,
+        roughness: isFemale ? 0.36 : 0.50,
+        metalness: 0.0,
+        clearcoat: isFemale ? 0.18 : 0.04,
+      }),
+      lips: new THREE.MeshPhysicalMaterial({
+        color: lipBase,
+        roughness: isFemale ? 0.32 : 0.46,
+        metalness: 0.0,
+        clearcoat: isFemale ? 0.24 : 0.06,
+      }),
+      mouthLine: new THREE.MeshStandardMaterial({
+        color: new THREE.Color(skinColor).lerp(new THREE.Color('#4a201d'), 0.72),
+        roughness: 0.82,
+      }),
+      earInner: new THREE.MeshStandardMaterial({ color: earInnerCol, roughness: 0.72 }),
+      nostril: new THREE.MeshStandardMaterial({ color: nostrilCol, roughness: 0.88 }),
+      hairTie: new THREE.MeshPhysicalMaterial({
+        color: '#10b981',
+        roughness: 0.72,
+        metalness: 0.04,
+        sheen: 0.35,
+      }),
+    };
+  }, [hairTex, skinColor, isFemale]);
+
+  const geos = useMemo(() => {
+    const hairCap = createSculptedHairCapGeometry(isFemale, lodScale);
+
+    // Gracefully tapered arched eyebrows (fuller inner, fine tapered outer tail)
+    const createBrowGeo = (sign: number) => {
+      const xIn = sign * 0.015;
+      const xMid = sign * 0.039;
+      const xOut = sign * 0.062;
+      const yBase = isFemale ? 0.044 : 0.043;
+      const arch = isFemale ? 0.011 : 0.006;
+      const c = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(xIn, yBase, getSculptedHeadSurfaceZ(xIn, yBase, isFemale) + 0.0035),
+        new THREE.Vector3(xMid, yBase + arch, getSculptedHeadSurfaceZ(xMid, yBase + arch, isFemale) + 0.0045),
+        new THREE.Vector3(xOut, yBase - 0.0025, getSculptedHeadSurfaceZ(xOut, yBase - 0.0025, isFemale) + 0.0028),
+      ]);
+      return createTaperedTubeGeometry(c, 16, 8, (t) => {
+        const base = isFemale ? 0.0048 : 0.0058;
+        return base * (1.0 - Math.pow(t, 1.8) * 0.62) * (0.72 + Math.sin(t * Math.PI * 0.85) * 0.34);
+      });
+    };
+
+    // Sculpted upper & lower eyelids cradling the eyes naturally
+    const createLidGeo = (sign: number, isUpper: boolean) => {
+      const yEye = 0.017;
+      const xC = sign * 0.037;
+      const yMid = isUpper ? yEye + 0.0085 : yEye - 0.0075;
+      const c = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(sign * 0.022, yEye + (isUpper ? 0.0005 : -0.001), getSculptedHeadSurfaceZ(sign * 0.022, yEye, isFemale) + 0.003),
+        new THREE.Vector3(xC, yMid, getSculptedHeadSurfaceZ(xC, yMid, isFemale) + 0.0075),
+        new THREE.Vector3(sign * 0.053, yEye + (isUpper ? 0.0005 : -0.001), getSculptedHeadSurfaceZ(sign * 0.053, yEye, isFemale) + 0.002),
+      ]);
+      return createTaperedTubeGeometry(c, 14, 8, (t) => {
+        const thick = isUpper ? 0.0038 : 0.0026;
+        return thick * Math.sin(t * Math.PI * 0.92 + 0.12);
+      });
+    };
+
+    const createLashGeo = (sign: number) => {
+      const yEye = 0.017;
+      const xC = sign * 0.037;
+      const c = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(sign * 0.023, yEye + 0.002, getSculptedHeadSurfaceZ(sign * 0.023, yEye, isFemale) + 0.0042),
+        new THREE.Vector3(xC, yEye + 0.0088, getSculptedHeadSurfaceZ(xC, yEye + 0.008, isFemale) + 0.0094),
+        new THREE.Vector3(sign * 0.054, yEye + 0.0025, getSculptedHeadSurfaceZ(sign * 0.054, yEye, isFemale) + 0.0036),
+      ]);
+      return createTaperedTubeGeometry(c, 14, 6, (t) => {
+        const w = isFemale ? 0.0026 : 0.0020;
+        return w * (0.45 + Math.sin(t * Math.PI) * 0.72);
+      });
+    };
+
+    // Smoothly tapered nose bridge (narrow at glabella, gently widening to sculpted tip)
+    const zTop = getSculptedHeadSurfaceZ(0, 0.024, isFemale);
+    const zTip = getSculptedHeadSurfaceZ(0, -0.024, isFemale) + 0.020;
+    const noseBridge = createTaperedTubeGeometry(
+      new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0, 0.026, zTop + 0.001),
+        new THREE.Vector3(0, 0.002, zTop + 0.011),
+        new THREE.Vector3(0, -0.020, zTip - 0.005),
+      ]),
+      12,
+      10,
+      (t) => THREE.MathUtils.lerp(isFemale ? 0.0068 : 0.0080, isFemale ? 0.0102 : 0.0114, Math.pow(t, 0.9))
+    );
+
+    // Sculpted proportional lips with Cupid's bow & gentle tapered smile corners
+    const smileLift = 0.0025 + smileBoost * 0.0065;
+    const yMouth = -0.065;
+    const halfW = isFemale ? 0.024 : 0.026;
+    const zC = getSculptedHeadSurfaceZ(0, yMouth, isFemale);
+    const zM = getSculptedHeadSurfaceZ(halfW * 0.42, yMouth, isFemale);
+    const zEdge = getSculptedHeadSurfaceZ(halfW, yMouth, isFemale);
+
+    const upperLip = createTaperedTubeGeometry(
+      new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-halfW, yMouth + smileLift, zEdge + 0.001),
+        new THREE.Vector3(-halfW * 0.36, yMouth + 0.0058, zM + 0.0062),
+        new THREE.Vector3(0, yMouth + 0.0036, zC + 0.0078),
+        new THREE.Vector3(halfW * 0.36, yMouth + 0.0058, zM + 0.0062),
+        new THREE.Vector3(halfW, yMouth + smileLift, zEdge + 0.001),
+      ]),
+      18,
+      8,
+      (t) => {
+        const taper = Math.pow(Math.sin(t * Math.PI), 0.72);
+        return (isFemale ? 0.0056 : 0.0050) * (0.28 + taper * 0.85);
+      }
+    );
+
+    const lowerLip = createTaperedTubeGeometry(
+      new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-halfW * 0.90, yMouth + smileLift - 0.0012, zEdge + 0.0005),
+        new THREE.Vector3(-halfW * 0.40, yMouth - 0.0046, zM + 0.0072),
+        new THREE.Vector3(0, yMouth - 0.0054, zC + 0.0086),
+        new THREE.Vector3(halfW * 0.40, yMouth - 0.0046, zM + 0.0072),
+        new THREE.Vector3(halfW * 0.90, yMouth + smileLift - 0.0012, zEdge + 0.0005),
+      ]),
+      18,
+      8,
+      (t) => {
+        const taper = Math.pow(Math.sin(t * Math.PI), 0.68);
+        return (isFemale ? 0.0066 : 0.0058) * (0.25 + taper * 0.88);
+      }
+    );
+
+    const mouthCrease = createTaperedTubeGeometry(
+      new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-halfW * 0.96, yMouth + smileLift + 0.0002, zEdge + 0.0018),
+        new THREE.Vector3(0, yMouth - 0.0006, zC + 0.0092),
+        new THREE.Vector3(halfW * 0.96, yMouth + smileLift + 0.0002, zEdge + 0.0018),
+      ]),
+      14,
+      6,
+      (t) => 0.0013 * Math.sin(t * Math.PI)
+    );
+
+    // Layered tapered hair locks for Male modern side-part athletic cut
+    const maleLocks = [
+      { pts: [[-0.072, 0.092, 0.062], [-0.045, 0.130, 0.094], [0.015, 0.136, 0.098], [0.064, 0.114, 0.072]], r: 0.024 },
+      { pts: [[-0.056, 0.106, 0.036], [-0.012, 0.148, 0.072], [0.044, 0.138, 0.068], [0.082, 0.108, 0.040]], r: 0.022 },
+      { pts: [[-0.038, 0.120, 0.004], [0.014, 0.156, 0.034], [0.068, 0.134, 0.028], [0.096, 0.098, 0.008]], r: 0.020 },
+      { pts: [[-0.082, 0.082, 0.052], [-0.094, 0.106, 0.018], [-0.084, 0.102, -0.048]], r: 0.017 },
+      { pts: [[0.036, 0.114, 0.086], [0.068, 0.106, 0.082], [0.084, 0.084, 0.062]], r: 0.015 },
+    ].map((lock) =>
+      createTaperedTubeGeometry(
+        new THREE.CatmullRomCurve3(lock.pts.map((p) => new THREE.Vector3(p[0], p[1], p[2]))),
+        16,
+        10,
+        (t) => lock.r * (0.45 + Math.sin(t * Math.PI * 0.92 + 0.1) * 0.65)
+      )
+    );
+
+    // Sculpted layered Female ponytail (3 flowing tapered strands clear of bench backrest)
+    const femalePonyStrands = [
+      { xOff: 0, zShift: 0, yEnd: -0.095, r: 0.034 },
+      { xOff: -0.018, zShift: -0.008, yEnd: -0.072, r: 0.020 },
+      { xOff: 0.018, zShift: -0.008, yEnd: -0.072, r: 0.020 },
+    ].map((st) =>
+      createTaperedTubeGeometry(
+        new THREE.CatmullRomCurve3([
+          new THREE.Vector3(st.xOff * 0.4, 0.094, -0.128),
+          new THREE.Vector3(st.xOff * 0.85, 0.084, -0.182 + st.zShift),
+          new THREE.Vector3(st.xOff * 1.15, 0.012, -0.218 + st.zShift),
+          new THREE.Vector3(st.xOff * 0.55, st.yEnd, -0.206 + st.zShift),
+        ]),
+        18,
+        12,
+        (t) => st.r * (1.0 - Math.pow(t, 1.35) * 0.72) * (t < 0.15 ? 0.8 + t * 1.3 : 1.0)
+      )
+    );
+
+    // Soft layered female front framing locks (swept side part framing temples & cheekbones)
+    const femaleFrontLocks = [
+      { pts: [[-0.026, 0.132, 0.084], [-0.068, 0.104, 0.088], [-0.094, 0.048, 0.064], [-0.092, -0.008, 0.044]], r: 0.016 },
+      { pts: [[-0.020, 0.134, 0.086], [0.034, 0.118, 0.096], [0.078, 0.082, 0.082], [0.094, 0.022, 0.056]], r: 0.017 },
+      { pts: [[0.032, 0.124, 0.074], [0.076, 0.092, 0.068], [0.096, 0.036, 0.048], [0.092, -0.012, 0.036]], r: 0.014 },
+    ].map((lock) =>
+      createTaperedTubeGeometry(
+        new THREE.CatmullRomCurve3(lock.pts.map((p) => new THREE.Vector3(p[0], p[1], p[2]))),
+        14,
+        10,
+        (t) => lock.r * (0.35 + Math.sin(t * Math.PI) * 0.72)
+      )
+    );
+
+    return {
+      hairCap,
+      browL: createBrowGeo(-1),
+      browR: createBrowGeo(1),
+      upperLidL: createLidGeo(-1, true),
+      upperLidR: createLidGeo(1, true),
+      lowerLidL: createLidGeo(-1, false),
+      lowerLidR: createLidGeo(1, false),
+      lashL: createLashGeo(-1),
+      lashR: createLashGeo(1),
+      noseBridge,
+      upperLip,
+      lowerLip,
+      mouthCrease,
+      maleLocks,
+      femalePonyStrands,
+      femaleFrontLocks,
+    };
+  }, [isFemale, lodScale, smileBoost]);
+
+  useEffect(() => {
+    return () => {
+      hairTex?.map.dispose();
+      hairTex?.bumpMap.dispose();
+    };
+  }, [hairTex]);
+
+  useEffect(() => {
+    return () => {
+      Object.values(materials).forEach((m) => m.dispose());
+    };
+  }, [materials]);
+
+  useEffect(() => {
+    return () => {
+      geos.hairCap.dispose();
+      geos.browL.dispose();
+      geos.browR.dispose();
+      geos.upperLidL.dispose();
+      geos.upperLidR.dispose();
+      geos.lowerLidL.dispose();
+      geos.lowerLidR.dispose();
+      geos.lashL.dispose();
+      geos.lashR.dispose();
+      geos.noseBridge.dispose();
+      geos.upperLip.dispose();
+      geos.lowerLip.dispose();
+      geos.mouthCrease.dispose();
+      geos.maleLocks.forEach((g) => g.dispose());
+      geos.femalePonyStrands.forEach((g) => g.dispose());
+      geos.femaleFrontLocks.forEach((g) => g.dispose());
+    };
+  }, [geos]);
+
+  const eyeX = isFemale ? 0.036 : 0.038;
+  const eyeY = 0.017;
+  const zEyeL = getSculptedHeadSurfaceZ(-eyeX, eyeY, isFemale);
+  const zEyeR = getSculptedHeadSurfaceZ(eyeX, eyeY, isFemale);
+  const zNoseTip = getSculptedHeadSurfaceZ(0, -0.024, isFemale) + 0.015;
+  const earX = isFemale ? 0.109 : 0.114;
+
+  return (
+    <group position={[0, 0.12, 0.015]}>
+      {/* Full Hair Cap with natural side part & tapered hairline */}
+      <mesh geometry={geos.hairCap} material={materials.hair} castShadow receiveShadow />
+
+      {!isFemale ? (
+        <>
+          {/* Layered Textured Male Athletic Side-Part Cut */}
+          {geos.maleLocks.map((lockGeo, idx) => (
+            <mesh key={idx} geometry={lockGeo} material={materials.hair} castShadow receiveShadow />
+          ))}
+          {/* Clean Tapered Sideburns framing ears */}
+          <mesh material={materials.hair} position={[-0.107, 0.014, 0.020]} rotation={[0.10, 0.05, 0.08]} castShadow>
+            <capsuleGeometry args={[0.0085, 0.034, 6, 8]} />
+          </mesh>
+          <mesh material={materials.hair} position={[0.107, 0.014, 0.020]} rotation={[0.10, -0.05, -0.08]} castShadow>
+            <capsuleGeometry args={[0.0085, 0.034, 6, 8]} />
+          </mesh>
+        </>
+      ) : (
+        <>
+          {/* Soft Matte Emerald Scrunchie Hair Tie & Layered 3-Strand High Ponytail */}
+          <mesh material={materials.hairTie} position={[0, 0.094, -0.128]} rotation={[Math.PI / 2 - 0.32, 0, 0]} castShadow>
+            <torusGeometry args={[0.034, 0.011, 12, 24]} />
+          </mesh>
+          {geos.femalePonyStrands.map((sg, idx) => (
+            <mesh key={`pony-${idx}`} geometry={sg} material={materials.hair} castShadow receiveShadow />
+          ))}
+          {/* Soft Side-Parted Front Framing Locks */}
+          {geos.femaleFrontLocks.map((fg, idx) => (
+            <mesh key={`front-${idx}`} geometry={fg} material={materials.hair} castShadow receiveShadow />
+          ))}
+        </>
+      )}
+
+      {/* Left Eye (-X) nested seamlessly inside orbital recess */}
+      <group position={[-eyeX, eyeY, zEyeL - 0.004]}>
+        <mesh material={materials.sclera} scale={[1.15, 0.72, 0.56]}>
+          <sphereGeometry args={[0.0150, 16, 14]} />
+        </mesh>
+        <mesh material={materials.limbal} position={[0, 0, 0.0068]} scale={[1, 1, 0.42]}>
+          <sphereGeometry args={[0.0088, 14, 12]} />
+        </mesh>
+        <mesh material={materials.iris} position={[0, 0, 0.0078]} scale={[1, 1, 0.40]}>
+          <sphereGeometry args={[0.0076, 14, 12]} />
+        </mesh>
+        <mesh material={materials.pupil} position={[0, 0, 0.0102]} scale={[1, 1, 0.28]}>
+          <sphereGeometry args={[0.0041, 10, 10]} />
+        </mesh>
+        {/* Dual natural catchlights for life & expression */}
+        <mesh material={materials.catchlight} position={[0.0028, 0.0028, 0.0118]}>
+          <sphereGeometry args={[0.0016, 8, 8]} />
+        </mesh>
+        <mesh material={materials.catchlight} position={[-0.0022, -0.0022, 0.0114]}>
+          <sphereGeometry args={[0.0008, 6, 6]} />
+        </mesh>
+      </group>
+      <mesh geometry={geos.upperLidL} material={materials.eyelid} />
+      <mesh geometry={geos.lowerLidL} material={materials.eyelid} />
+      <mesh geometry={geos.lashL} material={materials.lash} />
+
+      {/* Right Eye (+X) nested seamlessly inside orbital recess */}
+      <group position={[eyeX, eyeY, zEyeR - 0.004]}>
+        <mesh material={materials.sclera} scale={[1.15, 0.72, 0.56]}>
+          <sphereGeometry args={[0.0150, 16, 14]} />
+        </mesh>
+        <mesh material={materials.limbal} position={[0, 0, 0.0068]} scale={[1, 1, 0.42]}>
+          <sphereGeometry args={[0.0088, 14, 12]} />
+        </mesh>
+        <mesh material={materials.iris} position={[0, 0, 0.0078]} scale={[1, 1, 0.40]}>
+          <sphereGeometry args={[0.0076, 14, 12]} />
+        </mesh>
+        <mesh material={materials.pupil} position={[0, 0, 0.0102]} scale={[1, 1, 0.28]}>
+          <sphereGeometry args={[0.0041, 10, 10]} />
+        </mesh>
+        <mesh material={materials.catchlight} position={[0.0028, 0.0028, 0.0118]}>
+          <sphereGeometry args={[0.0016, 8, 8]} />
+        </mesh>
+        <mesh material={materials.catchlight} position={[-0.0022, -0.0022, 0.0114]}>
+          <sphereGeometry args={[0.0008, 6, 6]} />
+        </mesh>
+      </group>
+      <mesh geometry={geos.upperLidR} material={materials.eyelid} />
+      <mesh geometry={geos.lowerLidR} material={materials.eyelid} />
+      <mesh geometry={geos.lashR} material={materials.lash} />
+
+      {/* Tapered Arched Eyebrows */}
+      <mesh geometry={geos.browL} material={materials.brow} />
+      <mesh geometry={geos.browR} material={materials.brow} />
+
+      {/* Sculpted Proportional Nose (tapered bridge, soft tip, alar wings & nostrils) */}
+      <mesh geometry={geos.noseBridge} material={skinMaterial} castShadow />
+      <mesh material={skinMaterial} position={[0, -0.023, zNoseTip]} scale={[0.92, 0.74, 0.90]} castShadow>
+        <sphereGeometry args={[isFemale ? 0.0138 : 0.0150, 16, 14]} />
+      </mesh>
+      <mesh material={skinMaterial} position={[-0.011, -0.027, zNoseTip - 0.006]} scale={[0.85, 0.68, 0.85]}>
+        <sphereGeometry args={[isFemale ? 0.0086 : 0.0094, 12, 10]} />
+      </mesh>
+      <mesh material={skinMaterial} position={[0.011, -0.027, zNoseTip - 0.006]} scale={[0.85, 0.68, 0.85]}>
+        <sphereGeometry args={[isFemale ? 0.0086 : 0.0094, 12, 10]} />
+      </mesh>
+      <mesh material={materials.nostril} position={[-0.0072, -0.0305, zNoseTip - 0.003]} scale={[1.2, 0.50, 0.75]}>
+        <sphereGeometry args={[0.0034, 8, 8]} />
+      </mesh>
+      <mesh material={materials.nostril} position={[0.0072, -0.0305, zNoseTip - 0.003]} scale={[1.2, 0.50, 0.75]}>
+        <sphereGeometry args={[0.0034, 8, 8]} />
+      </mesh>
+
+      {/* Tapered Sculpted Lips with Cupid's Bow & Subtle Warm Smile */}
+      <mesh geometry={geos.upperLip} material={materials.upperLip} />
+      <mesh geometry={geos.lowerLip} material={materials.lips} />
+      <mesh geometry={geos.mouthCrease} material={materials.mouthLine} />
+
+      {/* Sculpted Proportional Ears (helix rim, inner concha, soft earlobe) */}
+      <group position={[-earX, 0.004, -0.006]} rotation={[0.05, -0.18, 0.06]}>
+        <mesh material={skinMaterial} scale={[0.38, 1.06, 0.70]} castShadow>
+          <sphereGeometry args={[0.028, 14, 12]} />
+        </mesh>
+        <mesh material={materials.earInner} position={[-0.005, 0.001, 0.003]} scale={[0.24, 0.64, 0.42]}>
+          <sphereGeometry args={[0.024, 10, 10]} />
+        </mesh>
+        <mesh material={skinMaterial} position={[0.001, -0.022, 0.003]} scale={[0.45, 0.52, 0.58]}>
+          <sphereGeometry args={[0.015, 10, 8]} />
+        </mesh>
+      </group>
+      <group position={[earX, 0.004, -0.006]} rotation={[0.05, 0.18, -0.06]}>
+        <mesh material={skinMaterial} scale={[0.38, 1.06, 0.70]} castShadow>
+          <sphereGeometry args={[0.028, 14, 12]} />
+        </mesh>
+        <mesh material={materials.earInner} position={[0.005, 0.001, 0.003]} scale={[0.24, 0.64, 0.42]}>
+          <sphereGeometry args={[0.024, 10, 10]} />
+        </mesh>
+        <mesh material={skinMaterial} position={[-0.001, -0.022, 0.003]} scale={[0.45, 0.52, 0.58]}>
+          <sphereGeometry args={[0.015, 10, 8]} />
+        </mesh>
+      </group>
+    </group>
+  );
+}
+
+function getTankTopPoint(u: number, v: number, isFemale: boolean, radialBias = 0): THREE.Vector3 {
+  const height = isFemale ? 0.49 : 0.53;
+  const theta = u * Math.PI * 2;
+  const cosT = Math.cos(theta);
+  const sinT = Math.sin(theta);
+
+  // Sculpted athletic V-taper / hourglass torso contour (not boxy)
+  const waistRx = (isFemale ? 0.116 : 0.136) + radialBias;
+  const waistRz = (isFemale ? 0.094 : 0.106) + radialBias;
+  const chestRx = (isFemale ? 0.156 : 0.184) + radialBias;
+  const chestRz = (isFemale ? 0.122 : 0.138) + radialBias;
+  const hipRx = (isFemale ? 0.148 : 0.156) + radialBias;
+  const hipRz = (isFemale ? 0.112 : 0.118) + radialBias;
+
+  let rx: number;
+  let rz: number;
+  if (v >= 0.34) {
+    const t = (v - 0.34) / 0.66;
+    const ease = t * t * (3 - 2 * t);
+    rx = THREE.MathUtils.lerp(waistRx, chestRx, Math.pow(ease, 0.82));
+    rz = THREE.MathUtils.lerp(waistRz, chestRz, Math.pow(ease, 0.82));
+  } else {
+    const t = 1 - v / 0.34;
+    const ease = t * t * (3 - 2 * t);
+    rx = THREE.MathUtils.lerp(waistRx, hipRx, ease);
+    rz = THREE.MathUtils.lerp(waistRz, hipRz, ease);
+  }
+
+  // Natural curved scoop neckline (+Z), racer-inspired dip (-Z), curved armholes (±X)
+  const frontScoop = Math.max(0, sinT) ** 2 * (isFemale ? 0.088 : 0.072);
+  const backScoop = Math.max(0, -sinT) ** 2 * (isFemale ? 0.052 : 0.042);
+  const armCutout = Math.abs(cosT) ** 2.2 * (isFemale ? 0.122 : 0.116);
+  const maxYTop = height * 0.5 - frontScoop - backScoop - armCutout;
+  const minYBot = -height * 0.5;
+
+  const y = THREE.MathUtils.lerp(minYBot, maxYTop, v);
+  const x = rx * cosT;
+  let z = rz * sinT;
+
+  // Sculpted anterior chest fullness & subtle lumbar hollow in back
+  if (sinT > 0.15 && v > 0.42 && v < 0.90) {
+    const pecBoost = Math.sin(((v - 0.42) / 0.48) * Math.PI) * sinT * (isFemale ? 0.026 : 0.022);
+    z += pecBoost;
+  }
+  if (sinT < -0.2 && v > 0.18 && v < 0.56) {
+    const lumbarHollow = Math.sin(((v - 0.18) / 0.38) * Math.PI) * (-sinT) * 0.012;
+    z += lumbarHollow;
+  }
+  return new THREE.Vector3(x, y, z);
+}
+
+function createTankTopShellGeometry(isFemale: boolean, lodScale = 1.0): THREE.BufferGeometry {
+  const uSegs = Math.max(28, Math.round(44 * Math.max(0.6, lodScale)));
+  const vSegs = Math.max(22, Math.round(32 * Math.max(0.6, lodScale)));
+
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+
+  for (let i = 0; i <= vSegs; i++) {
+    const v = i / vSegs;
+    for (let j = 0; j <= uSegs; j++) {
+      const u = j / uSegs;
+      const p = getTankTopPoint(u, v, isFemale, 0);
+      positions.push(p.x, p.y, p.z);
+      uvs.push(u, v);
+    }
+  }
+
+  for (let i = 0; i < vSegs; i++) {
+    for (let j = 0; j < uSegs; j++) {
+      const a = i * (uSegs + 1) + j;
+      const b = (i + 1) * (uSegs + 1) + j;
+      const c = (i + 1) * (uSegs + 1) + (j + 1);
+      const d = i * (uSegs + 1) + (j + 1);
+      indices.push(a, d, b);
+      indices.push(b, d, c);
+    }
+  }
+
+  const geom = new THREE.BufferGeometry();
+  geom.setIndex(indices);
+  geom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geom.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geom.computeVertexNormals();
+  geom.computeBoundingSphere();
+  return geom;
+}
+
+function IntegratedHighlightZone({
+  geometry,
+  position,
+  rotation = [0, 0, 0],
+  scale = [1, 1, 1],
+  color,
+  isPrimary,
+  isPlaying,
+  playbackSpeed,
+  muscleTag,
+}: {
+  geometry: THREE.BufferGeometry;
+  position: [number, number, number];
+  rotation?: [number, number, number];
+  scale?: [number, number, number];
+  color: string;
+  isPrimary: boolean;
+  isPlaying: boolean;
+  playbackSpeed: number;
+  muscleTag: string;
+}) {
+  const matRef = useRef<THREE.MeshStandardMaterial>(null);
+
+  useFrame((state) => {
+    if (!matRef.current) return;
+    const t = state.clock.getElapsedTime() * (isPlaying ? playbackSpeed : 0.4);
+    const pulse = (Math.sin(t * (isPrimary ? 2.6 : 1.9)) + 1) / 2;
+    matRef.current.emissiveIntensity = (isPrimary ? 0.48 : 0.34) + pulse * 0.24;
+    matRef.current.opacity = (isPrimary ? 0.38 : 0.28) + pulse * 0.10;
+  });
+
+  return (
+    <mesh
+      geometry={geometry}
+      position={position}
+      rotation={rotation}
+      scale={scale}
+      userData={{ muscleTag }}
+      renderOrder={2}
+    >
+      <meshStandardMaterial
+        ref={matRef}
+        color={color}
+        emissive={color}
+        emissiveIntensity={isPrimary ? 0.55 : 0.38}
+        transparent
+        opacity={isPrimary ? 0.42 : 0.32}
+        depthWrite={false}
+        polygonOffset
+        polygonOffsetFactor={-1}
+        polygonOffsetUnits={-2}
+        roughness={0.48}
+        metalness={0.04}
+      />
+    </mesh>
+  );
+}
+
+function AvatarTankTop({
+  isFemale,
+  lodScale,
+  chestActive,
+  absActive,
+  latActive,
+  trapsActive,
+  primaryColor,
+  secondaryColor,
+  isPlaying,
+  playbackSpeed,
+}: {
+  isFemale: boolean;
+  lodScale: number;
+  chestActive: 'none' | 'primary' | 'secondary';
+  absActive: 'none' | 'primary' | 'secondary';
+  latActive: 'none' | 'primary' | 'secondary';
+  trapsActive: 'none' | 'primary' | 'secondary';
+  primaryColor: string;
+  secondaryColor: string;
+  isPlaying: boolean;
+  playbackSpeed: number;
+}) {
+  const fabricTex = useMemo(() => createAthleticFabricTextures(isFemale ? '#2b3f58' : '#25374e'), [isFemale]);
+
+  const mats = useMemo(() => {
+    const body = new THREE.MeshPhysicalMaterial({
+      color: '#ffffff',
+      map: fabricTex?.map ?? null,
+      bumpMap: fabricTex?.bumpMap ?? null,
+      bumpScale: 0.0022,
+      roughness: 0.84,
+      metalness: 0.03,
+      sheen: 0.32,
+      sheenColor: new THREE.Color('#64748b'),
+      sheenRoughness: 0.72,
+      side: THREE.DoubleSide,
+    });
+    const trim = new THREE.MeshStandardMaterial({
+      color: '#0f172a',
+      roughness: 0.68,
+      metalness: 0.06,
+    });
+    const accent = new THREE.MeshStandardMaterial({
+      color: '#10b981',
+      emissive: '#059669',
+      emissiveIntensity: 0.14,
+      roughness: 0.46,
+      metalness: 0.10,
+    });
+    return { body, trim, accent };
+  }, [fabricTex]);
+
+  const geos = useMemo(() => {
+    const shell = createTankTopShellGeometry(isFemale, lodScale);
+
+    // Finished closed binding along the exact top neckline & armhole edge
+    const edgePts: THREE.Vector3[] = [];
+    for (let i = 0; i < 40; i++) {
+      edgePts.push(getTankTopPoint(i / 40, 1.0, isFemale, 0.002));
+    }
+    const topBinding = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(edgePts, true), 52, 0.0075, 8, true);
+
+    // Surface-hugging bottom hem band & thin emerald stitch line
+    const botPts: THREE.Vector3[] = [];
+    const stitchPts: THREE.Vector3[] = [];
+    for (let i = 0; i < 40; i++) {
+      botPts.push(getTankTopPoint(i / 40, 0.0, isFemale, 0.002));
+      stitchPts.push(getTankTopPoint(i / 40, 0.04, isFemale, 0.0038));
+    }
+    const hemBand = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(botPts, true), 48, 0.0085, 8, true);
+    const hemStitch = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(stitchPts, true), 48, 0.0026, 6, true);
+
+    // Surface-hugging curved lateral seam piping (replaces protruding boxes!)
+    const makeSideSeam = (uPos: number) => {
+      const pts: THREE.Vector3[] = [];
+      for (let i = 0; i <= 14; i++) {
+        pts.push(getTankTopPoint(uPos, (i / 14) * 0.90, isFemale, 0.0032));
+      }
+      return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 18, 0.0036, 6, false);
+    };
+
+    // Tailored sculpted shoulder straps arching naturally over trapezius slope (leaving deltoids fully exposed)
+    const makeStrap = (sign: number) => {
+      const sx = isFemale ? 0.104 : 0.122;
+      const sz = isFemale ? 0.088 : 0.102;
+      const c = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(sign * (sx + 0.012), 0.184, sz),
+        new THREE.Vector3(sign * sx, 0.252, 0.028),
+        new THREE.Vector3(sign * (sx - 0.004), 0.256, -0.024),
+        new THREE.Vector3(sign * (sx + 0.010), 0.194, -sz + 0.010),
+      ]);
+      return createTaperedTubeGeometry(c, 18, 10, () => (isFemale ? 0.018 : 0.023));
+    };
+
+    const pecOverlay = new THREE.SphereGeometry(isFemale ? 0.062 : 0.074, 20, 16);
+    const absOverlay = new THREE.CapsuleGeometry(isFemale ? 0.056 : 0.066, isFemale ? 0.13 : 0.15, 10, 16);
+    const latOverlay = new THREE.CapsuleGeometry(isFemale ? 0.052 : 0.062, isFemale ? 0.13 : 0.16, 10, 16);
+
+    return {
+      shell,
+      topBinding,
+      hemBand,
+      hemStitch,
+      sideSeamL: makeSideSeam(0.5),
+      sideSeamR: makeSideSeam(0.0),
+      strapL: makeStrap(-1),
+      strapR: makeStrap(1),
+      pecOverlay,
+      absOverlay,
+      latOverlay,
+    };
+  }, [isFemale, lodScale]);
+
+  useEffect(() => {
+    return () => {
+      fabricTex?.map.dispose();
+      fabricTex?.bumpMap.dispose();
+    };
+  }, [fabricTex]);
+
+  useEffect(() => {
+    return () => {
+      Object.values(mats).forEach((m) => m.dispose());
+    };
+  }, [mats]);
+
+  useEffect(() => {
+    return () => {
+      Object.values(geos).forEach((g) => g.dispose());
+    };
+  }, [geos]);
+
+  const chestZ = isFemale ? 0.118 : 0.132;
+  const absZ = isFemale ? 0.102 : 0.114;
+  const backZ = isFemale ? -0.106 : -0.118;
+
+  return (
+    <group position={[0, 0.255, 0]}>
+      {/* Main Fitted Dry-Fit Athletic Tank Top */}
+      <mesh geometry={geos.shell} material={mats.body} castShadow receiveShadow />
+
+      {/* Finished Neckline & Armhole Binding (viés) */}
+      <mesh geometry={geos.topBinding} material={mats.trim} />
+
+      {/* Tailored Ribbon Shoulder Straps (flattened cleanly for authentic fabric strap read) */}
+      <mesh geometry={geos.strapL} material={mats.body} scale={[1, 0.56, 1.0]} castShadow />
+      <mesh geometry={geos.strapR} material={mats.body} scale={[1, 0.56, 1.0]} castShadow />
+
+      {/* Surface-hugging Bottom Hem Band & Emerald Stitch Line */}
+      <mesh geometry={geos.hemBand} material={mats.trim} />
+      <mesh geometry={geos.hemStitch} material={mats.accent} />
+
+      {/* Surface-hugging Curved Lateral Accent Stripes */}
+      <mesh geometry={geos.sideSeamL} material={mats.accent} />
+      <mesh geometry={geos.sideSeamR} material={mats.accent} />
+
+      {/* Subtle Minimalist Chest Micro-Badge */}
+      <mesh
+        material={mats.accent}
+        position={[isFemale ? 0.060 : 0.072, 0.114, isFemale ? 0.130 : 0.144]}
+        rotation={[-0.14, 0.24, 0]}
+      >
+        <capsuleGeometry args={[0.0032, 0.024, 4, 8]} />
+      </mesh>
+
+      {/* Integrated Fabric Muscle Highlights (clear & readable over clothing) */}
+      {chestActive !== 'none' && (
+        <>
+          <IntegratedHighlightZone
+            geometry={geos.pecOverlay}
+            position={[isFemale ? -0.062 : -0.074, 0.095, chestZ]}
+            scale={[1.14, 0.82, 0.38]}
+            color={chestActive === 'primary' ? primaryColor : secondaryColor}
+            isPrimary={chestActive === 'primary'}
+            isPlaying={isPlaying}
+            playbackSpeed={playbackSpeed}
+            muscleTag="chest"
+          />
+          <IntegratedHighlightZone
+            geometry={geos.pecOverlay}
+            position={[isFemale ? 0.062 : 0.074, 0.095, chestZ]}
+            scale={[1.14, 0.82, 0.38]}
+            color={chestActive === 'primary' ? primaryColor : secondaryColor}
+            isPrimary={chestActive === 'primary'}
+            isPlaying={isPlaying}
+            playbackSpeed={playbackSpeed}
+            muscleTag="chest"
+          />
+        </>
+      )}
+
+      {absActive !== 'none' && (
+        <IntegratedHighlightZone
+          geometry={geos.absOverlay}
+          position={[0, -0.075, absZ]}
+          scale={[1.12, 0.90, 0.32]}
+          color={absActive === 'primary' ? primaryColor : secondaryColor}
+          isPrimary={absActive === 'primary'}
+          isPlaying={isPlaying}
+          playbackSpeed={playbackSpeed}
+          muscleTag="abs"
+        />
+      )}
+
+      {latActive !== 'none' && (
+        <>
+          <IntegratedHighlightZone
+            geometry={geos.latOverlay}
+            position={[isFemale ? -0.082 : -0.098, 0.04, backZ]}
+            rotation={[0, 0, -0.22]}
+            scale={[1.02, 0.92, 0.34]}
+            color={latActive === 'primary' ? primaryColor : secondaryColor}
+            isPrimary={latActive === 'primary'}
+            isPlaying={isPlaying}
+            playbackSpeed={playbackSpeed}
+            muscleTag="lat"
+          />
+          <IntegratedHighlightZone
+            geometry={geos.latOverlay}
+            position={[isFemale ? 0.082 : 0.098, 0.04, backZ]}
+            rotation={[0, 0, 0.22]}
+            scale={[1.02, 0.92, 0.34]}
+            color={latActive === 'primary' ? primaryColor : secondaryColor}
+            isPrimary={latActive === 'primary'}
+            isPlaying={isPlaying}
+            playbackSpeed={playbackSpeed}
+            muscleTag="lat"
+          />
+        </>
+      )}
+
+      {trapsActive !== 'none' && (
+        <IntegratedHighlightZone
+          geometry={geos.absOverlay}
+          position={[0, 0.175, backZ + 0.012]}
+          rotation={[0, 0, Math.PI / 2]}
+          scale={[0.78, 0.82, 0.32]}
+          color={trapsActive === 'primary' ? primaryColor : secondaryColor}
+          isPrimary={trapsActive === 'primary'}
+          isPlaying={isPlaying}
+          playbackSpeed={playbackSpeed}
+          muscleTag="trapezius"
+        />
+      )}
+    </group>
+  );
+}
+
+function AvatarShortsPelvis({
+  isFemale,
+  gluteActive,
+  primaryColor,
+  secondaryColor,
+  isPlaying,
+  playbackSpeed,
+}: {
+  isFemale: boolean;
+  gluteActive: 'none' | 'primary' | 'secondary';
+  primaryColor: string;
+  secondaryColor: string;
+  isPlaying: boolean;
+  playbackSpeed: number;
+}) {
+  const fabricTex = useMemo(() => createAthleticFabricTextures('#1d2a3d'), []);
+
+  const mats = useMemo(() => {
+    return {
+      shorts: new THREE.MeshPhysicalMaterial({
+        color: '#ffffff',
+        map: fabricTex?.map ?? null,
+        bumpMap: fabricTex?.bumpMap ?? null,
+        bumpScale: 0.0020,
+        roughness: 0.82,
+        metalness: 0.03,
+        sheen: 0.26,
+        sheenColor: new THREE.Color('#475569'),
+        sheenRoughness: 0.78,
+        side: THREE.DoubleSide,
+      }),
+      waistband: new THREE.MeshStandardMaterial({
+        color: '#0b101b',
+        roughness: 0.68,
+        metalness: 0.06,
+      }),
+      accent: new THREE.MeshStandardMaterial({
+        color: '#10b981',
+        roughness: 0.45,
+        metalness: 0.1,
+      }),
+      aglet: new THREE.MeshStandardMaterial({
+        color: '#e2e8f0',
+        roughness: 0.22,
+        metalness: 0.85,
+      }),
+    };
+  }, [fabricTex]);
+
+  const rx = isFemale ? 0.166 : 0.164;
+  const rz = isFemale ? 0.124 : 0.126;
+
+  const geos = useMemo(() => {
+    const gluteOverlay = new THREE.SphereGeometry(isFemale ? 0.098 : 0.090, 18, 14);
+    const frontZ = rz * 0.96;
+    const cordL = createTaperedTubeGeometry(
+      new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-0.015, 0.078, frontZ),
+        new THREE.Vector3(-0.020, 0.026, frontZ + 0.010),
+        new THREE.Vector3(-0.022, -0.016, frontZ + 0.004),
+      ]),
+      10,
+      6,
+      () => 0.0038
+    );
+    const cordR = createTaperedTubeGeometry(
+      new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0.015, 0.078, frontZ),
+        new THREE.Vector3(0.020, 0.030, frontZ + 0.010),
+        new THREE.Vector3(0.021, -0.010, frontZ + 0.004),
+      ]),
+      10,
+      6,
+      () => 0.0038
+    );
+    return { gluteOverlay, cordL, cordR };
+  }, [isFemale, rz]);
+
+  useEffect(() => {
+    return () => {
+      fabricTex?.map.dispose();
+      fabricTex?.bumpMap.dispose();
+    };
+  }, [fabricTex]);
+
+  useEffect(() => {
+    return () => {
+      Object.values(mats).forEach((m) => m.dispose());
+      Object.values(geos).forEach((g) => g.dispose());
+    };
+  }, [mats, geos]);
+
+  return (
+    <group position={[0, 0.015, 0]}>
+      {/* Tailored Pelvic Shorts Body enclosing waist, hips & glutes */}
+      <mesh material={mats.shorts} scale={[rx, 0.125, rz]} position={[0, -0.012, -0.008]} castShadow receiveShadow>
+        <sphereGeometry args={[1, 28, 22]} />
+      </mesh>
+      <mesh material={mats.shorts} position={[0, 0.026, 0]} scale={[1.0, 1.0, rz / rx]} castShadow receiveShadow>
+        <cylinderGeometry args={[rx * 0.94, rx * 1.01, 0.132, 28]} />
+      </mesh>
+      {/* Structured Elastic Waistband + Thin Emerald Stitching */}
+      <mesh material={mats.waistband} position={[0, 0.084, 0]} scale={[1.0, 1.0, rz / rx]}>
+        <cylinderGeometry args={[rx * 0.96, rx * 0.96, 0.040, 28]} />
+      </mesh>
+      <mesh
+        material={mats.accent}
+        position={[0, 0.068, 0]}
+        rotation={[Math.PI / 2, 0, 0]}
+        scale={[1.0, rz / rx, 1.0]}
+      >
+        <torusGeometry args={[rx * 0.968, 0.0028, 6, 36]} />
+      </mesh>
+      {/* Front Drawstring Cords + Metallic Aglets */}
+      <mesh geometry={geos.cordL} material={mats.accent} />
+      <mesh geometry={geos.cordR} material={mats.accent} />
+      <mesh material={mats.aglet} position={[-0.022, -0.019, rz * 0.96 + 0.004]}>
+        <cylinderGeometry args={[0.0042, 0.0038, 0.014, 8]} />
+      </mesh>
+      <mesh material={mats.aglet} position={[0.021, -0.013, rz * 0.96 + 0.004]}>
+        <cylinderGeometry args={[0.0042, 0.0038, 0.014, 8]} />
+      </mesh>
+
+      {/* Integrated Glute Muscle Highlight Overlay */}
+      {gluteActive !== 'none' && (
+        <>
+          <IntegratedHighlightZone
+            geometry={geos.gluteOverlay}
+            position={[isFemale ? -0.080 : -0.076, -0.02, isFemale ? -0.100 : -0.094]}
+            scale={[0.98, 0.92, 0.54]}
+            color={gluteActive === 'primary' ? primaryColor : secondaryColor}
+            isPrimary={gluteActive === 'primary'}
+            isPlaying={isPlaying}
+            playbackSpeed={playbackSpeed}
+            muscleTag="glute"
+          />
+          <IntegratedHighlightZone
+            geometry={geos.gluteOverlay}
+            position={[isFemale ? 0.080 : 0.076, -0.02, isFemale ? -0.100 : -0.094]}
+            scale={[0.98, 0.92, 0.54]}
+            color={gluteActive === 'primary' ? primaryColor : secondaryColor}
+            isPrimary={gluteActive === 'primary'}
+            isPlaying={isPlaying}
+            playbackSpeed={playbackSpeed}
+            muscleTag="glute"
+          />
+        </>
+      )}
+    </group>
+  );
+}
+
+function AvatarShortsLegSleeve({
+  isLeft,
+  isFemale,
+  quadActive,
+  hamActive,
+  primaryColor,
+  secondaryColor,
+  isPlaying,
+  playbackSpeed,
+}: {
+  isLeft: boolean;
+  isFemale: boolean;
+  quadActive: 'none' | 'primary' | 'secondary';
+  hamActive: 'none' | 'primary' | 'secondary';
+  primaryColor: string;
+  secondaryColor: string;
+  isPlaying: boolean;
+  playbackSpeed: number;
+}) {
+  const sign = isLeft ? -1 : 1;
+  const topR = isFemale ? 0.102 : 0.104;
+  const botR = isFemale ? 0.084 : 0.086;
+
+  const fabricTex = useMemo(() => createAthleticFabricTextures('#1d2a3d'), []);
+
+  const mats = useMemo(() => {
+    return {
+      fabric: new THREE.MeshPhysicalMaterial({
+        color: '#ffffff',
+        map: fabricTex?.map ?? null,
+        bumpMap: fabricTex?.bumpMap ?? null,
+        bumpScale: 0.0020,
+        roughness: 0.82,
+        metalness: 0.03,
+        sheen: 0.26,
+        sheenColor: new THREE.Color('#475569'),
+        sheenRoughness: 0.78,
+        side: THREE.DoubleSide,
+      }),
+      hem: new THREE.MeshStandardMaterial({ color: '#0b101b', roughness: 0.68, metalness: 0.06 }),
+      accent: new THREE.MeshStandardMaterial({ color: '#10b981', roughness: 0.45, metalness: 0.1 }),
+    };
+  }, [fabricTex]);
+
+  const geos = useMemo(() => {
+    const overlay = new THREE.CapsuleGeometry(isFemale ? 0.058 : 0.062, 0.13, 8, 14);
+    const sideStripe = createTaperedTubeGeometry(
+      new THREE.CatmullRomCurve3([
+        new THREE.Vector3(sign * (topR + 0.002), 0.095, 0),
+        new THREE.Vector3(sign * ((topR + botR) * 0.5 + 0.002), -0.015, 0),
+        new THREE.Vector3(sign * (botR + 0.002), -0.118, 0),
+      ]),
+      10,
+      6,
+      () => 0.0038
+    );
+    return { overlay, sideStripe };
+  }, [isFemale, sign, topR, botR]);
+
+  useEffect(() => {
+    return () => {
+      fabricTex?.map.dispose();
+      fabricTex?.bumpMap.dispose();
+    };
+  }, [fabricTex]);
+
+  useEffect(() => {
+    return () => {
+      Object.values(mats).forEach((m) => m.dispose());
+      geos.overlay.dispose();
+      geos.sideStripe.dispose();
+    };
+  }, [mats, geos]);
+
+  return (
+    <group position={[0, -0.075, -0.004]}>
+      {/* Smooth hip-joint cap sealing leg-to-pelvis bending seam in seated/squat poses */}
+      <mesh material={mats.fabric} position={[0, 0.085, 0]} scale={[1.0, 0.80, 1.0]} castShadow receiveShadow>
+        <sphereGeometry args={[topR, 22, 16]} />
+      </mesh>
+      {/* Articulated Thigh Short Sleeve */}
+      <mesh material={mats.fabric} position={[0, -0.015, 0]} castShadow receiveShadow>
+        <cylinderGeometry args={[topR, botR, 0.23, 26]} />
+      </mesh>
+      {/* Reinforced Hem Cuff */}
+      <mesh material={mats.hem} position={[0, -0.125, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[botR, 0.0085, 10, 28]} />
+      </mesh>
+      {/* Surface-hugging Outer Side Piping Stripe */}
+      <mesh geometry={geos.sideStripe} material={mats.accent} />
+
+      {/* Integrated Quadriceps Highlight over shorts sleeve */}
+      {quadActive !== 'none' && (
+        <IntegratedHighlightZone
+          geometry={geos.overlay}
+          position={[0, -0.02, botR * 0.84]}
+          scale={[0.92, 1.0, 0.34]}
+          color={quadActive === 'primary' ? primaryColor : secondaryColor}
+          isPrimary={quadActive === 'primary'}
+          isPlaying={isPlaying}
+          playbackSpeed={playbackSpeed}
+          muscleTag="quad"
+        />
+      )}
+      {/* Integrated Hamstring Highlight over back of shorts sleeve */}
+      {hamActive !== 'none' && (
+        <IntegratedHighlightZone
+          geometry={geos.overlay}
+          position={[0, -0.02, -botR * 0.84]}
+          scale={[0.92, 1.0, 0.34]}
+          color={hamActive === 'primary' ? primaryColor : secondaryColor}
+          isPrimary={hamActive === 'primary'}
+          isPlaying={isPlaying}
+          playbackSpeed={playbackSpeed}
+          muscleTag="hamstring"
+        />
+      )}
+    </group>
+  );
+}
+
+function AvatarHand({
+  isLeft,
+  isFemale,
+  skinMaterial,
+  skinColor,
+  holdingWeight,
+}: {
+  isLeft: boolean;
+  isFemale: boolean;
+  skinMaterial: THREE.Material;
+  skinColor: string;
+  holdingWeight: boolean;
+}) {
+  const sign = isLeft ? -1 : 1;
+  const s = isFemale ? 0.90 : 0.98;
+
+  const extraMats = useMemo(() => {
+    const nailColor = new THREE.Color(skinColor).lerp(new THREE.Color('#f4dcd6'), 0.65);
+    return {
+      strap: new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.62, metalness: 0.12 }),
+      bezel: new THREE.MeshStandardMaterial({ color: '#475569', roughness: 0.28, metalness: 0.82 }),
+      screen: new THREE.MeshStandardMaterial({
+        color: '#064e3b',
+        emissive: '#10b981',
+        emissiveIntensity: 0.42,
+        roughness: 0.16,
+        metalness: 0.65,
+      }),
+      nail: new THREE.MeshPhysicalMaterial({
+        color: nailColor,
+        roughness: 0.28,
+        metalness: 0.0,
+        clearcoat: 0.45,
+        clearcoatRoughness: 0.22,
+      }),
+    };
+  }, [skinColor]);
+
+  useEffect(() => {
+    return () => {
+      Object.values(extraMats).forEach((m) => m.dispose());
+    };
+  }, [extraMats]);
+
+  const fingerCurl = holdingWeight ? 1.12 : 0.26;
+  const fingers = [
+    { z: 0.020, len: 0.036, r: 0.0076 },
+    { z: 0.007, len: 0.042, r: 0.0080 },
+    { z: -0.007, len: 0.038, r: 0.0075 },
+    { z: -0.020, len: 0.030, r: 0.0066 },
+  ];
+
+  return (
+    <group position={[0, -0.214, 0]} scale={[s, s, s]}>
+      {/* Smooth Wrist Joint Transition bridging forearm -> palm */}
+      <mesh material={skinMaterial} position={[0, 0.010, 0]} scale={[0.82, 1, 1.02]} castShadow>
+        <cylinderGeometry args={[0.026, 0.023, 0.042, 16]} />
+      </mesh>
+
+      {/* Minimalist Fitness Smartwatch on Left Wrist */}
+      {isLeft && (
+        <group position={[0, 0.016, 0]}>
+          <mesh material={extraMats.strap} scale={[0.86, 1, 1.10]}>
+            <cylinderGeometry args={[0.029, 0.028, 0.016, 18]} />
+          </mesh>
+          <mesh material={extraMats.bezel} position={[-0.025, 0, 0]} rotation={[0, Math.PI / 2, 0]}>
+            <boxGeometry args={[0.020, 0.022, 0.005]} />
+          </mesh>
+          <mesh material={extraMats.screen} position={[-0.0272, 0, 0]} rotation={[0, Math.PI / 2, 0]}>
+            <boxGeometry args={[0.016, 0.018, 0.002]} />
+          </mesh>
+        </group>
+      )}
+
+      {/* Sculpted Palm + Thenar Thumb Pad + Knuckle Ridge */}
+      <mesh material={skinMaterial} position={[0, -0.037, 0.002]} scale={[0.52, 1.04, 1.02]} castShadow>
+        <sphereGeometry args={[0.036, 16, 14]} />
+      </mesh>
+      <mesh material={skinMaterial} position={[-sign * 0.006, -0.036, 0.026]} scale={[0.62, 0.88, 0.72]}>
+        <sphereGeometry args={[0.018, 12, 10]} />
+      </mesh>
+
+      {/* 4 Tapered 2-Segment Fingers with Subtle Natural Fingernails */}
+      {fingers.map((f, idx) => (
+        <group key={idx} position={[0, -0.068, f.z]} rotation={[0, 0, -sign * fingerCurl]}>
+          <mesh material={skinMaterial} position={[0, -f.len * 0.44, 0]} castShadow>
+            <cylinderGeometry args={[f.r, f.r * 0.86, f.len * 0.88, 10]} />
+          </mesh>
+          {/* Smooth knuckle/PIP joint cap */}
+          <mesh material={skinMaterial} position={[0, -f.len * 0.86, 0]}>
+            <sphereGeometry args={[f.r * 0.85, 8, 8]} />
+          </mesh>
+          <group
+            position={[0, -f.len * 0.88, 0]}
+            rotation={[0, 0, -sign * (holdingWeight ? 1.02 : 0.28)]}
+          >
+            <mesh material={skinMaterial} position={[0, -f.len * 0.30, 0]} castShadow>
+              <cylinderGeometry args={[f.r * 0.84, f.r * 0.68, f.len * 0.56, 10]} />
+            </mesh>
+            <mesh material={skinMaterial} position={[0, -f.len * 0.58, 0]}>
+              <sphereGeometry args={[f.r * 0.68, 8, 8]} />
+            </mesh>
+            {/* Subtle Natural Fingernail on Dorsal Tip */}
+            <mesh
+              material={extraMats.nail}
+              position={[sign * f.r * 0.52, -f.len * 0.50, 0]}
+              scale={[0.35, 0.85, 0.72]}
+            >
+              <sphereGeometry args={[f.r * 0.66, 8, 8]} />
+            </mesh>
+          </group>
+        </group>
+      ))}
+
+      {/* Angled Opposable Thumb */}
+      <group
+        position={[-sign * 0.012, -0.032, 0.032]}
+        rotation={[holdingWeight ? -0.32 : 0.30, 0, -sign * (holdingWeight ? 0.96 : 0.38)]}
+      >
+        <mesh material={skinMaterial} position={[0, -0.018, 0]} castShadow>
+          <cylinderGeometry args={[0.0092, 0.0076, 0.032, 10]} />
+        </mesh>
+        <mesh material={skinMaterial} position={[0, -0.035, 0]}>
+          <sphereGeometry args={[0.0076, 8, 8]} />
+        </mesh>
+        <mesh material={extraMats.nail} position={[-sign * 0.0046, -0.031, 0.003]} scale={[0.38, 0.82, 0.70]}>
+          <sphereGeometry args={[0.0062, 8, 8]} />
+        </mesh>
+      </group>
+    </group>
+  );
+}
+
+function createRoundedSoleGeometry(width: number, length: number, thickness: number, bevel = 0.006): THREE.ExtrudeGeometry {
+  const hw = width * 0.5;
+  const shape = new THREE.Shape();
+  // Anatomical sneaker footprint: slightly narrower sculpted heel (-Z), fuller rounded forefoot (+Z)
+  shape.moveTo(-hw * 0.72, -length * 0.44);
+  shape.bezierCurveTo(-hw * 0.78, -length * 0.52, hw * 0.78, -length * 0.52, hw * 0.72, -length * 0.44);
+  shape.bezierCurveTo(hw * 0.84, -length * 0.14, hw * 1.04, length * 0.14, hw * 0.94, length * 0.34);
+  shape.bezierCurveTo(hw * 0.84, length * 0.54, -hw * 0.84, length * 0.54, -hw * 0.94, length * 0.34);
+  shape.bezierCurveTo(-hw * 1.04, length * 0.14, -hw * 0.84, -length * 0.14, -hw * 0.72, -length * 0.44);
+
+  const geom = new THREE.ExtrudeGeometry(shape, {
+    depth: Math.max(0.004, thickness - bevel * 2),
+    bevelEnabled: true,
+    bevelThickness: bevel,
+    bevelSize: bevel,
+    bevelSegments: 3,
+    curveSegments: 16,
+  });
+  // Lay flat in XZ with bottom flush at y = 0.0 and toe pointing toward +Z
+  geom.rotateX(Math.PI / 2);
+  geom.computeBoundingBox();
+  if (geom.boundingBox) {
+    geom.translate(0, -geom.boundingBox.min.y, 0);
+  }
+  geom.computeVertexNormals();
+  geom.computeBoundingSphere();
+  return geom;
+}
+
+function AvatarAthleticSneaker({
+  isLeft,
+  isFemale,
+}: {
+  isLeft: boolean;
+  isFemale: boolean;
+}) {
+  const sign = isLeft ? -1 : 1;
+  const s = isFemale ? 0.90 : 0.98;
+
+  const mats = useMemo(() => ({
+    sock: new THREE.MeshStandardMaterial({ color: '#e2e8f0', roughness: 0.92, metalness: 0.0 }),
+    sockBand: new THREE.MeshStandardMaterial({ color: '#10b981', roughness: 0.82, metalness: 0.05 }),
+    upper: new THREE.MeshPhysicalMaterial({
+      color: '#1e293b',
+      roughness: 0.76,
+      metalness: 0.05,
+      sheen: 0.30,
+      sheenColor: new THREE.Color('#64748b'),
+    }),
+    collar: new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.65, metalness: 0.08 }),
+    midsole: new THREE.MeshStandardMaterial({ color: '#f1f5f9', roughness: 0.56, metalness: 0.02 }),
+    outsole: new THREE.MeshStandardMaterial({ color: '#0b0f19', roughness: 0.90, metalness: 0.04 }),
+    accent: new THREE.MeshStandardMaterial({ color: '#10b981', roughness: 0.42, metalness: 0.14 }),
+    lace: new THREE.MeshStandardMaterial({ color: '#f1f5f9', roughness: 0.88 }),
+  }), []);
+
+  const geos = useMemo(() => {
+    const outsole = createRoundedSoleGeometry(0.100, 0.232, 0.015, 0.003);
+    const midsole = createRoundedSoleGeometry(0.098, 0.228, 0.026, 0.005);
+    const stripeCurve = (sideSign: number) =>
+      createTaperedTubeGeometry(
+        new THREE.CatmullRomCurve3([
+          new THREE.Vector3(sideSign * 0.044, 0.068, -0.052),
+          new THREE.Vector3(sideSign * 0.049, 0.050, 0.004),
+          new THREE.Vector3(sideSign * 0.048, 0.044, 0.058),
+        ]),
+        12,
+        6,
+        (t) => 0.0045 * (0.45 + Math.sin(t * Math.PI) * 0.65)
+      );
+    return {
+      outsole,
+      midsole,
+      stripeOuter: stripeCurve(sign),
+      stripeInner: stripeCurve(-sign),
+    };
+  }, [sign]);
+
+  useEffect(() => {
+    return () => {
+      Object.values(mats).forEach((m) => m.dispose());
+      Object.values(geos).forEach((g) => g.dispose());
+    };
+  }, [mats, geos]);
+
+  // Local y = 0.0 is strictly the bottom of the rubber outsole (flush on studio mat at world y = -0.320)
+  return (
+    <group position={[0, -0.497, 0.042]} scale={[s, s, s]}>
+      {/* Ribbed Ankle Athletic Crew Sock bridging seamlessly into calf */}
+      <mesh material={mats.sock} position={[0, 0.118, -0.042]} castShadow receiveShadow>
+        <cylinderGeometry args={[0.041, 0.043, 0.108, 20]} />
+      </mesh>
+      <mesh material={mats.sockBand} position={[0, 0.158, -0.042]}>
+        <cylinderGeometry args={[0.0425, 0.0425, 0.013, 20]} />
+      </mesh>
+
+      {/* Rounded Anatomical Dark Rubber Outsole (bottom flush at y = 0.0) */}
+      <mesh geometry={geos.outsole} material={mats.outsole} position={[0, 0, 0.012]} castShadow receiveShadow />
+
+      {/* Sculpted Cushioned Midsole */}
+      <mesh geometry={geos.midsole} material={mats.midsole} position={[0, 0.013, 0.010]} castShadow receiveShadow />
+
+      {/* Contoured Athletic Mesh Upper & Sleek Toe Box */}
+      <mesh material={mats.upper} position={[0, 0.056, 0.018]} scale={[0.88, 0.60, 1.94]} castShadow receiveShadow>
+        <sphereGeometry args={[0.055, 22, 16]} />
+      </mesh>
+      <mesh material={mats.upper} position={[0, 0.072, -0.036]} castShadow receiveShadow>
+        <cylinderGeometry args={[0.045, 0.049, 0.056, 20]} />
+      </mesh>
+
+      {/* Padded Ankle Collar & Shaped Tongue */}
+      <mesh material={mats.collar} position={[0, 0.094, -0.038]} rotation={[Math.PI / 2 - 0.12, 0, 0]}>
+        <torusGeometry args={[0.043, 0.0105, 10, 22]} />
+      </mesh>
+      <mesh material={mats.collar} position={[0, 0.090, 0.004]} rotation={[-0.45, 0, 0]} castShadow>
+        <capsuleGeometry args={[0.016, 0.028, 6, 10]} />
+      </mesh>
+
+      {/* Sculpted Heel Stabilizer Clip */}
+      <mesh material={mats.accent} position={[0, 0.050, -0.092]} scale={[1.0, 0.80, 0.42]}>
+        <sphereGeometry args={[0.045, 14, 10]} />
+      </mesh>
+
+      {/* Flat Criss-Cross Shoelaces */}
+      {[0.018, 0.038, 0.058].map((lz, i) => (
+        <mesh
+          key={i}
+          material={mats.lace}
+          position={[0, 0.086 - i * 0.007, lz]}
+          rotation={[0, 0, Math.PI / 2]}
+          scale={[0.55, 1.0, 1.0]}
+        >
+          <capsuleGeometry args={[0.0040, 0.042 - i * 0.004, 4, 6]} />
+        </mesh>
+      ))}
+
+      {/* Surface-hugging Lateral Emerald Sport Stripes */}
+      <mesh geometry={geos.stripeOuter} material={mats.accent} />
+      <mesh geometry={geos.stripeInner} material={mats.accent} />
+    </group>
+  );
+}
+
+// ============================================================================
 // ANATOMICALLY CORRECT REALISTIC HUMAN BODY (Male & Female Variants)
-// Zero robotic parts, organic muscle contours, and natural skeletal rig
+// Complete finished face, hair, athletic workout outfit, hands, sneakers & highlights
 // ============================================================================
 function AnatomicalAvatarModel({
   profile,
@@ -3691,19 +5609,20 @@ function AnatomicalAvatarModel({
 
   const isFemale = gender === 'female';
 
-  // Morphological parameters tailored for Male vs Female variants
-  const shoulderOffset = isFemale ? 0.225 : 0.258;
-  const hipOffset = isFemale ? 0.17 : 0.15;
-  const torsoScale: [number, number, number] = isFemale ? [0.88, 1.0, 0.86] : [1.08, 1.0, 1.05];
-  const chestScale: [number, number, number] = isFemale ? [0.88, 0.95, 0.92] : [1.06, 1.02, 1.04];
-  const gluteScale: [number, number, number] = isFemale ? [1.14, 1.12, 1.18] : [1.0, 1.0, 1.0];
-  const armThickness = isFemale ? 0.9 : 1.08;
-  const legThickness = isFemale ? 0.96 : 1.06;
+  // Refined athletic fitness proportions (~7.2 heads tall, balanced arms & natural taper)
+  const headScale = isFemale ? 0.79 : 0.82;
+  const shoulderOffset = isFemale ? 0.186 : 0.208;
+  const hipOffset = isFemale ? 0.138 : 0.126;
+  const torsoScale: [number, number, number] = isFemale ? [0.80, 1.0, 0.78] : [0.90, 1.0, 0.88];
+  const chestScale: [number, number, number] = isFemale ? [0.80, 0.92, 0.84] : [0.88, 0.94, 0.86];
+  const deltoidScale: [number, number, number] = isFemale ? [0.64, 0.72, 0.66] : [0.70, 0.78, 0.72];
+  const armThickness = isFemale ? 0.90 : 0.98;
+  const legThickness = isFemale ? 0.90 : 0.92;
 
-  // Sculpted anatomical geometries (Organic human atlas proportions matching reference image with dynamic LOD scaling)
+  // Sculpted anatomical geometries (Organic human atlas proportions with dynamic LOD scaling)
   const geo = useMemo(() => ({
-    // Head with natural cranial dome and jawline
-    head: createSculptedHeadGeometry(lodScale),
+    // Refined portrait head with sculpted cheekbones, soft brow, jawline & chin
+    head: createRefinedPortraitHeadGeometry(isFemale, lodScale),
     neck: createSculptedNeckGeometry(isFemale, lodScale),
     clavicles: createSculptedClaviclesGeometry(isFemale, lodScale),
     // Pectorals with organic sternal & clavicular sweep (left & right)
@@ -3858,30 +5777,63 @@ function AnatomicalAvatarModel({
     };
   }, [dermalMicroMaps]);
 
-  // Athletic studio living skin material for skeletal, cranial, and non-muscular landmarks
+  // Natural satin human living skin (no plastic glare, no oversaturated orange)
+  const subtleSubColor = useMemo(
+    () => new THREE.Color(skinColor).lerp(new THREE.Color(subColor), 0.35),
+    [skinColor, subColor]
+  );
+
+  const facialSkinTex = useMemo(
+    () => createFacialSkinTexture(skinColor, isFemale),
+    [skinColor, isFemale]
+  );
+
+  useEffect(() => {
+    return () => {
+      facialSkinTex?.dispose();
+    };
+  }, [facialSkinTex]);
+
   const inactiveMat = useMemo(() => new THREE.MeshPhysicalMaterial({
     color: skinColor,
-    roughness: Math.max(0.36, 0.48 - (skinTexture ?? 0.5) * 0.10),
+    roughness: Math.max(0.56, 0.66 - (skinTexture ?? 0.5) * 0.08),
     metalness: 0.0,
     normalMap: dermalMicroMaps?.normalMap ?? null,
-    normalScale: new THREE.Vector2(0.14, 0.14),
+    normalScale: new THREE.Vector2(0.06, 0.06),
     roughnessMap: dermalMicroMaps?.roughnessMap ?? null,
-    clearcoat: 0.18,
-    clearcoatRoughness: 0.34,
-    sheen: 0.65,
-    sheenColor: subColor,
-    sheenRoughness: 0.45,
-    specularIntensity: 0.65,
+    clearcoat: 0.0,
+    sheen: 0.34,
+    sheenColor: subtleSubColor,
+    sheenRoughness: 0.72,
+    specularIntensity: 0.28,
     side: THREE.DoubleSide,
     transparent: xRayMode ?? false,
     opacity: (xRayMode ?? false) ? 0.35 : 1.0,
-  }), [skinColor, subColor, skinTexture, xRayMode, dermalMicroMaps]);
+  }), [skinColor, subtleSubColor, skinTexture, xRayMode, dermalMicroMaps]);
+
+  const facialHeadMat = useMemo(() => new THREE.MeshPhysicalMaterial({
+    color: '#ffffff',
+    map: facialSkinTex ?? null,
+    roughness: 0.60,
+    metalness: 0.0,
+    normalMap: dermalMicroMaps?.normalMap ?? null,
+    normalScale: new THREE.Vector2(0.04, 0.04),
+    clearcoat: 0.0,
+    sheen: 0.36,
+    sheenColor: subtleSubColor,
+    sheenRoughness: 0.68,
+    specularIntensity: 0.26,
+    side: THREE.DoubleSide,
+    transparent: xRayMode ?? false,
+    opacity: (xRayMode ?? false) ? 0.35 : 1.0,
+  }), [facialSkinTex, subtleSubColor, dermalMicroMaps, xRayMode]);
 
   useEffect(() => {
     return () => {
       inactiveMat.dispose();
+      facialHeadMat.dispose();
     };
-  }, [inactiveMat]);
+  }, [inactiveMat, facialHeadMat]);
 
   // Athletic fitness training gloves with refined cyber grip
   const mechanicalGloveMat = useMemo(() => new THREE.MeshStandardMaterial({
@@ -3932,25 +5884,23 @@ function AnatomicalAvatarModel({
     const isSeated = pos === 'seated';
     const isLying = pos === 'lying';
 
-    // Position & Root Anchor
+    // Position & Root Anchor (mathematically grounded flush on studio mat at y = -0.320)
     if (isSeated) {
-      // Glutes rest firmly on bench seat pad; pelvis back aligns with backrest
-      rootGroup.current.position.set(0, -0.22, -0.06);
+      // Glutes rest cleanly on bench seat pad (top at +0.100); back clear of backrest; feet flat on mat (-0.320)
+      rootGroup.current.position.set(0, -0.28, -0.02);
       rootGroup.current.rotation.set(0, 0, 0);
       if (leftLeg.current) {
-        // Hips connect seamlessly into acetabulum at y = 0.48
         leftLeg.current.position.set(-hipOffset, 0.48, 0.02);
-        // Femurs extend horizontally along seat pad with natural athletic flare
-        leftLeg.current.rotation.set(-Math.PI / 2 + 0.06, 0, -0.08);
+        leftLeg.current.rotation.set(-Math.PI / 2 + 0.05, 0, -0.04);
       }
       if (rightLeg.current) {
         rightLeg.current.position.set(hipOffset, 0.48, 0.02);
-        rightLeg.current.rotation.set(-Math.PI / 2 + 0.06, 0, 0.08);
+        rightLeg.current.rotation.set(-Math.PI / 2 + 0.05, 0, 0.04);
       }
-      // Knees flex 90 degrees downward with feet planted on the floor
-      if (leftKnee.current) leftKnee.current.rotation.set(Math.PI / 2 - 0.06, 0, 0);
-      if (rightKnee.current) rightKnee.current.rotation.set(Math.PI / 2 - 0.06, 0, 0);
-      if (spineGroup.current) spineGroup.current.rotation.set(0.06, 0, 0);
+      // Knees flex ~90 degrees downward with sneakers planted parallel & flush on the mat
+      if (leftKnee.current) leftKnee.current.rotation.set(Math.PI / 2 - 0.05, 0, 0);
+      if (rightKnee.current) rightKnee.current.rotation.set(Math.PI / 2 - 0.05, 0, 0);
+      if (spineGroup.current) spineGroup.current.rotation.set(0.04, 0, 0);
     } else if (isLying) {
       rootGroup.current.position.set(0, 0.38, -0.35);
       rootGroup.current.rotation.set(Math.PI / 2, 0, 0);
@@ -3965,7 +5915,8 @@ function AnatomicalAvatarModel({
       if (leftKnee.current) leftKnee.current.rotation.set(1.35, 0, 0);
       if (rightKnee.current) rightKnee.current.rotation.set(1.35, 0, 0);
     } else {
-      rootGroup.current.position.set(0, 0.08, 0);
+      // Standing sneakers sit flush at world y = -0.320 (0.077 + 0.48 - 0.38 - 0.497 = -0.320)
+      rootGroup.current.position.set(0, 0.077, 0);
       rootGroup.current.rotation.set(0, 0, 0);
       if (leftLeg.current) {
         leftLeg.current.position.set(-hipOffset, 0.48, 0);
@@ -4046,15 +5997,15 @@ function AnatomicalAvatarModel({
       if (chestGroup.current) chestGroup.current.scale.set(torsoScale[0] * (1 + breath * 0.09), torsoScale[1], torsoScale[2] * (1 + breath * 0.1));
 
     } else if (exId === 'seated-lateral-raises') {
-      // Lateral abduction: starts at sides (~0.08 rad), raises up to ~80 degrees (1.38 rad)
-      const raiseAngle = 0.08 + cycle * 1.30;
-      // Left arm raises up with negative Z, Right arm with positive Z
-      if (leftShoulder.current) leftShoulder.current.rotation.set(0.06, 0.04, -raiseAngle);
-      if (rightShoulder.current) rightShoulder.current.rotation.set(0.06, -0.04, raiseAngle);
-      // Gentle natural 15-degree elbow bend, keeping wrists in line
-      if (leftElbow.current) leftElbow.current.rotation.set(0.25, 0, 0);
-      if (rightElbow.current) rightElbow.current.rotation.set(0.25, 0, 0);
-      if (spineGroup.current) spineGroup.current.rotation.set(0.06, 0, 0);
+      // Natural scapular-plane lateral abduction with smooth harmonic easing (never clips thighs or bench)
+      const raiseAngle = 0.22 + cycle * 1.18;
+      // Left arm raises outward (-Z), Right arm raises outward (+Z); negative X swings slightly forward into scapular plane
+      if (leftShoulder.current) leftShoulder.current.rotation.set(-0.12, 0.06, -raiseAngle);
+      if (rightShoulder.current) rightShoulder.current.rotation.set(-0.12, -0.06, raiseAngle);
+      // Forward natural ~16-degree elbow flexion (NEGATIVE X bends forearm forward!)
+      if (leftElbow.current) leftElbow.current.rotation.set(-0.28, 0, 0);
+      if (rightElbow.current) rightElbow.current.rotation.set(-0.28, 0, 0);
+      if (spineGroup.current) spineGroup.current.rotation.set(0.04, 0, 0);
 
     } else if (exId === 'dumbbell-shoulder-press') {
       const pressAngle = cycle * 1.15;
@@ -4277,6 +6228,30 @@ function AnatomicalAvatarModel({
     exercise.highlightColorSecondary ||
     '#ff6a00';
 
+  // Resolve activation state for covered muscles so highlights integrate smoothly over athletic clothing
+  const resolveCoveredMuscleState = (tag: string): 'none' | 'primary' | 'secondary' => {
+    if (highlightOverride) {
+      return isMuscleMatching(tag, [highlightOverride]) ? 'primary' : 'none';
+    }
+    const isPrim = isMuscleMatching(tag, prim);
+    const isSec = isMuscleMatching(tag, sec);
+    if (highlightMode === 'primary-only') return isPrim ? 'primary' : 'none';
+    if (highlightMode === 'secondary-only') return isSec ? 'secondary' : 'none';
+    if (highlightMode === 'none') return 'none';
+    if (isPrim) return 'primary';
+    if (isSec) return 'secondary';
+    return 'none';
+  };
+
+  const chestActive = resolveCoveredMuscleState('chest');
+  const absActive = resolveCoveredMuscleState('abs');
+  const latActive = resolveCoveredMuscleState('lat');
+  const trapsActive = resolveCoveredMuscleState('trapezius');
+  const gluteActive = resolveCoveredMuscleState('glute');
+  const quadActive = resolveCoveredMuscleState('quad');
+  const hamActive = resolveCoveredMuscleState('hamstring');
+  const isHoldingWeights = exercise.equipment === 'dumbbells' || exercise.equipment === 'barbell';
+
   return (
     <MuscleHighlightContext.Provider
       value={{
@@ -4320,191 +6295,103 @@ function AnatomicalAvatarModel({
       {/* Torso Spine Anchor */}
       <group ref={spineGroup} position={[0, 0.52, 0]}>
         
-        {/* Foundation Sculpted Ribcage / Thorax Core (eliminates hollow chest voids) */}
+        {/* Inner Sculpted Ribcage / Thorax Core (tucked smoothly inside fitted tank top) */}
         <mesh
           geometry={geo.torsoCore}
           material={inactiveMat}
           position={[0, 0.28, 0]}
-          scale={torsoScale}
+          scale={[torsoScale[0] * 0.86, torsoScale[1] * 0.96, torsoScale[2] * 0.84]}
           castShadow
           receiveShadow
         />
 
-        {/* Head & Neck (Organic anatomical head, cranium, throat and clavicles) */}
-        <group position={[0, 0.58, 0]}>
-          <AnatomicalMuscleNode
-            geometry={geo.head}
-            position={[0, 0.12, 0.015]}
-            scale={[1.0, 1.0, 1.0]}
-            muscleTag="head"
-            primaryMuscles={prim}
-            secondaryMuscles={sec}
-            isPlaying={isPlaying}
-            playbackSpeed={playbackSpeed}
-            highlightOverride={highlightOverride}
-          />
-          <AnatomicalMuscleNode
-            geometry={geo.neck}
-            position={[0, -0.04, 0.005]}
-            muscleTag="neck"
-            primaryMuscles={prim}
-            secondaryMuscles={sec}
-            isPlaying={isPlaying}
-            playbackSpeed={playbackSpeed}
-            highlightOverride={highlightOverride}
-          />
-          <AnatomicalMuscleNode
-            geometry={geo.trapezius}
-            position={[0, -0.06, -0.015]}
-            muscleTag="trapezius"
-            primaryMuscles={prim}
-            secondaryMuscles={sec}
-            isPlaying={isPlaying}
-            playbackSpeed={playbackSpeed}
-            highlightOverride={highlightOverride}
-          />
-          {/* Clavicular Collarbone Ridge */}
-          <mesh geometry={geo.clavicles} material={inactiveMat} position={[0, -0.052, 0.035]} castShadow />
-          <mesh geometry={geo.clavicles} material={inactiveMat} position={[0, -0.052, 0.035]} scale={[-1, 1, 1]} castShadow />
-        </group>
-
-        {/* Chest & Upper Back Ribcage */}
-        <group ref={chestGroup} position={[0, 0.38, 0]} scale={torsoScale}>
-          {/* Left Pectoralis Major (Sculpted Contoured Muscular Plate) */}
-          <AnatomicalMuscleNode
-            geometry={geo.pectoralLeft}
-            position={[-0.004, 0.020, 0.038]}
-            rotation={[0.01, 0.02, -0.02]}
-            scale={chestScale}
-            muscleTag="chest"
-            primaryMuscles={prim}
-            secondaryMuscles={sec}
-            isPlaying={isPlaying}
-            playbackSpeed={playbackSpeed}
-            highlightOverride={highlightOverride}
-          />
-          {/* Right Pectoralis Major (Sculpted Contoured Muscular Plate) */}
-          <AnatomicalMuscleNode
-            geometry={geo.pectoralRight}
-            position={[0.004, 0.020, 0.038]}
-            rotation={[0.01, -0.02, 0.02]}
-            scale={chestScale}
-            muscleTag="chest"
-            primaryMuscles={prim}
-            secondaryMuscles={sec}
-            isPlaying={isPlaying}
-            playbackSpeed={playbackSpeed}
-            highlightOverride={highlightOverride}
-          />
-
-          {/* Latissimus Dorsi (Left & Right V-Taper Wings) */}
-          <AnatomicalMuscleNode
-            geometry={geo.latLeft}
-            position={[-0.15, -0.03, -0.06]}
-            rotation={[-0.1, 0.2, 0.25]}
-            muscleTag="lat"
-            primaryMuscles={prim}
-            secondaryMuscles={sec}
-            isPlaying={isPlaying}
-            playbackSpeed={playbackSpeed}
-            highlightOverride={highlightOverride}
-          />
-          <AnatomicalMuscleNode
-            geometry={geo.latRight}
-            position={[0.15, -0.03, -0.06]}
-            rotation={[-0.1, -0.2, -0.25]}
-            muscleTag="lat"
-            primaryMuscles={prim}
-            secondaryMuscles={sec}
-            isPlaying={isPlaying}
-            playbackSpeed={playbackSpeed}
-            highlightOverride={highlightOverride}
-          />
-        </group>
-
-        {/* Abdominal Core (8-Pack Rectus Abdominis with Linea Alba & Transverse Inscriptions) */}
-        <group position={[0, 0.18, 0]}>
-          <AnatomicalMuscleNode
-            geometry={geo.abs}
-            position={[0, 0.01, 0.062]}
-            muscleTag="abs"
-            primaryMuscles={prim}
-            secondaryMuscles={sec}
-            isPlaying={isPlaying}
-            playbackSpeed={playbackSpeed}
-            highlightOverride={highlightOverride}
-          />
-
-          {/* Lateral Serratus & Obliques */}
-          <AnatomicalMuscleNode
-            geometry={geo.obliquesLeft}
-            position={[-0.125, -0.01, 0.03]}
-            rotation={[0, 0, 0.14]}
-            muscleTag="abs"
-            primaryMuscles={prim}
-            secondaryMuscles={sec}
-            isPlaying={isPlaying}
-            playbackSpeed={playbackSpeed}
-            highlightOverride={highlightOverride}
-          />
-          <AnatomicalMuscleNode
-            geometry={geo.obliquesRight}
-            position={[0.125, -0.01, 0.03]}
-            rotation={[0, 0, -0.14]}
-            muscleTag="abs"
-            primaryMuscles={prim}
-            secondaryMuscles={sec}
-            isPlaying={isPlaying}
-            playbackSpeed={playbackSpeed}
-            highlightOverride={highlightOverride}
-          />
-        </group>
-
-        {/* Pelvis & Glutes */}
-        <group position={[0, -0.02, 0]}>
+        {/* Head, Complete Expressive Face, Layered Hair & Sleek Visible Neck */}
+        <group position={[0, 0.595, 0]}>
+          <group position={[0, 0.015, 0]} scale={[headScale, headScale, headScale]}>
+            <mesh
+              geometry={geo.head}
+              material={facialHeadMat}
+              position={[0, 0.12, 0.015]}
+              userData={{ muscleTag: 'head' }}
+              castShadow
+              receiveShadow
+            />
+            <AvatarFaceAndHair
+              isFemale={isFemale}
+              skinMaterial={inactiveMat}
+              skinColor={skinColor}
+              positiveFeedback={positiveFeedback}
+              motivationalSmile={motivationalSmile}
+              lodScale={lodScale}
+            />
+          </group>
           <mesh
-            geometry={geo.shorts}
-            material={shortsMat}
-            position={[0, 0.03, 0]}
-            rotation={[0, 0, 0]}
+            geometry={geo.neck}
+            material={inactiveMat}
+            position={[0, -0.042, 0.004]}
+            scale={[isFemale ? 0.78 : 0.84, 1.12, isFemale ? 0.78 : 0.84]}
+            userData={{ muscleTag: 'neck' }}
             castShadow
+            receiveShadow
           />
-          {/* Gluteus Maximus Left */}
-          <AnatomicalMuscleNode
-            geometry={geo.gluteLeft}
-            position={[-0.10, 0.02, -0.09]}
-            scale={gluteScale}
-            muscleTag="glute"
-            primaryMuscles={prim}
-            secondaryMuscles={sec}
+          {/* Soft upper trapezius contour seamlessly connecting neck to tank straps */}
+          <mesh
+            geometry={geo.trapezius}
+            material={inactiveMat}
+            position={[0, -0.072, -0.015]}
+            scale={[0.80, 0.78, 0.74]}
+            userData={{ muscleTag: 'trapezius' }}
+            castShadow
+            receiveShadow
+          />
+          {/* Subtle Clavicular Collarbone Ridge */}
+          <mesh geometry={geo.clavicles} material={inactiveMat} position={[0, -0.062, 0.032]} scale={[0.86, 0.86, 0.86]} castShadow />
+          <mesh geometry={geo.clavicles} material={inactiveMat} position={[0, -0.062, 0.032]} scale={[-0.86, 0.86, 0.86]} castShadow />
+        </group>
+
+        {/* Fitted Athletic Performance Tank Top with finished binding & integrated highlights */}
+        <AvatarTankTop
+          isFemale={isFemale}
+          lodScale={lodScale}
+          chestActive={chestActive}
+          absActive={absActive}
+          latActive={latActive}
+          trapsActive={trapsActive}
+          primaryColor={effHighlightPrimary}
+          secondaryColor={effHighlightSecondary}
+          isPlaying={isPlaying}
+          playbackSpeed={playbackSpeed}
+        />
+
+        {/* Tucked Inner Chest & Upper Back (preserves breathing group & raycast structure) */}
+        <group ref={chestGroup} position={[0, 0.38, 0]} scale={[torsoScale[0] * 0.78, torsoScale[1] * 0.88, torsoScale[2] * 0.78]}>
+          <mesh geometry={geo.pectoralLeft} material={inactiveMat} position={[-0.004, 0.020, 0.026]} scale={chestScale} userData={{ muscleTag: 'chest' }} />
+          <mesh geometry={geo.pectoralRight} material={inactiveMat} position={[0.004, 0.020, 0.026]} scale={chestScale} userData={{ muscleTag: 'chest' }} />
+          <mesh geometry={geo.latLeft} material={inactiveMat} position={[-0.12, -0.03, -0.04]} rotation={[-0.1, 0.2, 0.25]} userData={{ muscleTag: 'lat' }} />
+          <mesh geometry={geo.latRight} material={inactiveMat} position={[0.12, -0.03, -0.04]} rotation={[-0.1, -0.2, -0.25]} userData={{ muscleTag: 'lat' }} />
+        </group>
+
+        {/* Pelvis & Tailored Athletic Shorts */}
+        <group position={[0, -0.02, 0]}>
+          <AvatarShortsPelvis
+            isFemale={isFemale}
+            gluteActive={gluteActive}
+            primaryColor={effHighlightPrimary}
+            secondaryColor={effHighlightSecondary}
             isPlaying={isPlaying}
             playbackSpeed={playbackSpeed}
-            highlightOverride={highlightOverride}
-          />
-          {/* Gluteus Maximus Right */}
-          <AnatomicalMuscleNode
-            geometry={geo.gluteRight}
-            position={[0.10, 0.02, -0.09]}
-            scale={gluteScale}
-            muscleTag="glute"
-            primaryMuscles={prim}
-            secondaryMuscles={sec}
-            isPlaying={isPlaying}
-            playbackSpeed={playbackSpeed}
-            highlightOverride={highlightOverride}
           />
         </group>
 
-        {/* Left Arm Chain */}
-        <group ref={leftShoulder} position={[-shoulderOffset, 0.45, 0]}>
-          {/* Anatomical Glenohumeral Joint Articulation Condyle */}
-          <mesh material={inactiveMat} position={[0, 0, 0]} castShadow>
-            <sphereGeometry args={[0.032, 18, 18]} />
+        {/* Left Arm Chain (natural proportions, smooth integrated shoulder & elbow, visible hex dumbbell) */}
+        <group ref={leftShoulder} position={[-shoulderOffset, 0.442, 0]}>
+          <mesh material={inactiveMat} position={[0.010, 0, 0]} scale={[0.92, 0.88, 0.92]} castShadow>
+            <sphereGeometry args={[0.036, 18, 18]} />
           </mesh>
-          {/* Left Deltoid Lateral Head (Signature glowing shoulder cap) */}
           <AnatomicalMuscleNode
             geometry={geo.deltoidLateralLeft}
-            position={[-0.018, 0.010, 0]}
+            position={[-0.002, 0.005, 0]}
+            scale={deltoidScale}
             muscleTag="deltoid_lateral"
             primaryMuscles={prim}
             secondaryMuscles={sec}
@@ -4512,10 +6399,10 @@ function AnatomicalAvatarModel({
             playbackSpeed={playbackSpeed}
             highlightOverride={highlightOverride}
           />
-          {/* Left Deltoid Anterior Head */}
           <AnatomicalMuscleNode
             geometry={geo.deltoidAnteriorLeft}
-            position={[-0.006, -0.005, 0.032]}
+            position={[0.004, -0.006, 0.028]}
+            scale={[deltoidScale[0] * 0.94, deltoidScale[1] * 0.92, deltoidScale[2] * 0.92]}
             muscleTag="deltoid_anterior"
             primaryMuscles={prim}
             secondaryMuscles={sec}
@@ -4523,10 +6410,10 @@ function AnatomicalAvatarModel({
             playbackSpeed={playbackSpeed}
             highlightOverride={highlightOverride}
           />
-          {/* Left Deltoid Posterior Head */}
           <AnatomicalMuscleNode
             geometry={geo.deltoidPosteriorLeft}
-            position={[-0.006, -0.005, -0.032]}
+            position={[0.004, -0.006, -0.028]}
+            scale={[deltoidScale[0] * 0.94, deltoidScale[1] * 0.92, deltoidScale[2] * 0.92]}
             muscleTag="deltoid_posterior"
             primaryMuscles={prim}
             secondaryMuscles={sec}
@@ -4534,11 +6421,11 @@ function AnatomicalAvatarModel({
             playbackSpeed={playbackSpeed}
             highlightOverride={highlightOverride}
           />
-          {/* Left Bicep (Anterior) */}
           <AnatomicalMuscleNode
             geometry={geo.bicepLeft}
-            position={[-0.012, -0.15, 0.025]}
-            rotation={[0, 0, 0.05]}
+            position={[-0.003, -0.124, 0.014]}
+            rotation={[0, 0, 0.03]}
+            scale={[armThickness, 0.92, armThickness]}
             muscleTag="bicep"
             primaryMuscles={prim}
             secondaryMuscles={sec}
@@ -4546,11 +6433,11 @@ function AnatomicalAvatarModel({
             playbackSpeed={playbackSpeed}
             highlightOverride={highlightOverride}
           />
-          {/* Left Tricep (Posterior) */}
           <AnatomicalMuscleNode
             geometry={geo.tricepLeft}
-            position={[-0.01, -0.15, -0.028]}
-            rotation={[0, 0, 0.05]}
+            position={[-0.002, -0.124, -0.016]}
+            rotation={[0, 0, 0.03]}
+            scale={[armThickness, 0.92, armThickness]}
             muscleTag="tricep"
             primaryMuscles={prim}
             secondaryMuscles={sec}
@@ -4560,14 +6447,14 @@ function AnatomicalAvatarModel({
           />
 
           {/* Left Elbow & Forearm */}
-          <group ref={leftElbow} position={[0, -0.28, 0]}>
-            {/* Anatomical Elbow Condyle Joint Articulation */}
-            <mesh material={inactiveMat} position={[0, 0, 0]} castShadow>
-              <sphereGeometry args={[0.024, 16, 16]} />
+          <group ref={leftElbow} position={[0, -0.242, 0]}>
+            <mesh material={inactiveMat} position={[0, 0, 0]} scale={[0.98, 1.0, 0.96]} castShadow>
+              <sphereGeometry args={[0.028, 16, 16]} />
             </mesh>
             <AnatomicalMuscleNode
               geometry={geo.forearmLeft}
-              position={[0, -0.14, 0]}
+              position={[0, -0.108, 0]}
+              scale={[armThickness, 0.86, armThickness]}
               muscleTag="forearm"
               primaryMuscles={prim}
               secondaryMuscles={sec}
@@ -4575,25 +6462,28 @@ function AnatomicalAvatarModel({
               playbackSpeed={playbackSpeed}
               highlightOverride={highlightOverride}
             />
-            {/* Left Hand Grip - Stylized glowing orange-red mechanical glove */}
-            <mesh geometry={geo.hand} material={mechanicalGloveMat} position={[0, -0.28, 0]} castShadow />
-            {/* Dumbbell in Hand if equipment is dumbbells */}
+            <AvatarHand
+              isLeft={true}
+              isFemale={isFemale}
+              skinMaterial={inactiveMat}
+              skinColor={skinColor}
+              holdingWeight={isHoldingWeights}
+            />
             {exercise.equipment === 'dumbbells' && (
-              <DumbbellGrip position={[0, -0.28, 0]} rotation={[0, Math.PI / 2, 0]} />
+              <DumbbellGrip position={[0.014, -0.268, 0.004]} rotation={[0, Math.PI / 2, 0]} />
             )}
           </group>
         </group>
 
         {/* Right Arm Chain */}
-        <group ref={rightShoulder} position={[shoulderOffset, 0.45, 0]}>
-          {/* Anatomical Glenohumeral Joint Articulation Condyle */}
-          <mesh material={inactiveMat} position={[0, 0, 0]} castShadow>
-            <sphereGeometry args={[0.032, 18, 18]} />
+        <group ref={rightShoulder} position={[shoulderOffset, 0.442, 0]}>
+          <mesh material={inactiveMat} position={[-0.010, 0, 0]} scale={[0.92, 0.88, 0.92]} castShadow>
+            <sphereGeometry args={[0.036, 18, 18]} />
           </mesh>
-          {/* Right Deltoid Lateral Head (Signature glowing shoulder cap) */}
           <AnatomicalMuscleNode
             geometry={geo.deltoidLateralRight}
-            position={[0.018, 0.010, 0]}
+            position={[0.002, 0.005, 0]}
+            scale={deltoidScale}
             muscleTag="deltoid_lateral"
             primaryMuscles={prim}
             secondaryMuscles={sec}
@@ -4601,10 +6491,10 @@ function AnatomicalAvatarModel({
             playbackSpeed={playbackSpeed}
             highlightOverride={highlightOverride}
           />
-          {/* Right Deltoid Anterior Head */}
           <AnatomicalMuscleNode
             geometry={geo.deltoidAnteriorRight}
-            position={[0.006, -0.005, 0.032]}
+            position={[-0.004, -0.006, 0.028]}
+            scale={[deltoidScale[0] * 0.94, deltoidScale[1] * 0.92, deltoidScale[2] * 0.92]}
             muscleTag="deltoid_anterior"
             primaryMuscles={prim}
             secondaryMuscles={sec}
@@ -4612,10 +6502,10 @@ function AnatomicalAvatarModel({
             playbackSpeed={playbackSpeed}
             highlightOverride={highlightOverride}
           />
-          {/* Right Deltoid Posterior Head */}
           <AnatomicalMuscleNode
             geometry={geo.deltoidPosteriorRight}
-            position={[0.006, -0.005, -0.032]}
+            position={[-0.004, -0.006, -0.028]}
+            scale={[deltoidScale[0] * 0.94, deltoidScale[1] * 0.92, deltoidScale[2] * 0.92]}
             muscleTag="deltoid_posterior"
             primaryMuscles={prim}
             secondaryMuscles={sec}
@@ -4623,11 +6513,11 @@ function AnatomicalAvatarModel({
             playbackSpeed={playbackSpeed}
             highlightOverride={highlightOverride}
           />
-          {/* Right Bicep (Anterior) */}
           <AnatomicalMuscleNode
             geometry={geo.bicepRight}
-            position={[0.012, -0.15, 0.025]}
-            rotation={[0, 0, -0.05]}
+            position={[0.003, -0.124, 0.014]}
+            rotation={[0, 0, -0.03]}
+            scale={[armThickness, 0.92, armThickness]}
             muscleTag="bicep"
             primaryMuscles={prim}
             secondaryMuscles={sec}
@@ -4635,11 +6525,11 @@ function AnatomicalAvatarModel({
             playbackSpeed={playbackSpeed}
             highlightOverride={highlightOverride}
           />
-          {/* Right Tricep (Posterior) */}
           <AnatomicalMuscleNode
             geometry={geo.tricepRight}
-            position={[0.01, -0.15, -0.028]}
-            rotation={[0, 0, -0.05]}
+            position={[0.002, -0.124, -0.016]}
+            rotation={[0, 0, -0.03]}
+            scale={[armThickness, 0.92, armThickness]}
             muscleTag="tricep"
             primaryMuscles={prim}
             secondaryMuscles={sec}
@@ -4649,14 +6539,14 @@ function AnatomicalAvatarModel({
           />
 
           {/* Right Elbow & Forearm */}
-          <group ref={rightElbow} position={[0, -0.28, 0]}>
-            {/* Anatomical Elbow Condyle Joint Articulation */}
-            <mesh material={inactiveMat} position={[0, 0, 0]} castShadow>
-              <sphereGeometry args={[0.024, 16, 16]} />
+          <group ref={rightElbow} position={[0, -0.242, 0]}>
+            <mesh material={inactiveMat} position={[0, 0, 0]} scale={[0.98, 1.0, 0.96]} castShadow>
+              <sphereGeometry args={[0.028, 16, 16]} />
             </mesh>
             <AnatomicalMuscleNode
               geometry={geo.forearmRight}
-              position={[0, -0.14, 0]}
+              position={[0, -0.108, 0]}
+              scale={[armThickness, 0.86, armThickness]}
               muscleTag="forearm"
               primaryMuscles={prim}
               secondaryMuscles={sec}
@@ -4664,11 +6554,15 @@ function AnatomicalAvatarModel({
               playbackSpeed={playbackSpeed}
               highlightOverride={highlightOverride}
             />
-            {/* Right Hand Grip - Stylized glowing orange-red mechanical glove */}
-            <mesh geometry={geo.hand} material={mechanicalGloveMat} position={[0, -0.28, 0]} castShadow />
-            {/* Dumbbell in Hand if equipment is dumbbells */}
+            <AvatarHand
+              isLeft={false}
+              isFemale={isFemale}
+              skinMaterial={inactiveMat}
+              skinColor={skinColor}
+              holdingWeight={isHoldingWeights}
+            />
             {exercise.equipment === 'dumbbells' && (
-              <DumbbellGrip position={[0, -0.28, 0]} rotation={[0, Math.PI / 2, 0]} />
+              <DumbbellGrip position={[-0.014, -0.268, 0.004]} rotation={[0, Math.PI / 2, 0]} />
             )}
           </group>
         </group>
@@ -4687,12 +6581,22 @@ function AnatomicalAvatarModel({
       )}
 
       {/* Left Leg Chain */}
-      <group ref={leftLeg} position={[-hipOffset, 0.38, 0]}>
-        {/* Left Quadriceps (Front Thigh: Rectus Femoris, Vastus Lateralis, Vastus Medialis Teardrop) */}
+      <group ref={leftLeg} position={[-hipOffset, 0.48, 0]}>
+        <AvatarShortsLegSleeve
+          isLeft={true}
+          isFemale={isFemale}
+          quadActive={quadActive}
+          hamActive={hamActive}
+          primaryColor={effHighlightPrimary}
+          secondaryColor={effHighlightSecondary}
+          isPlaying={isPlaying}
+          playbackSpeed={playbackSpeed}
+        />
         <AnatomicalMuscleNode
           geometry={geo.quadLeft}
-          position={[0, -0.18, 0.025]}
-          rotation={[0.04, 0, -0.03]}
+          position={[0, -0.19, 0.012]}
+          rotation={[0.04, 0, -0.02]}
+          scale={[legThickness * 0.92, 1.02, legThickness * 0.92]}
           muscleTag="quad"
           primaryMuscles={prim}
           secondaryMuscles={sec}
@@ -4700,11 +6604,11 @@ function AnatomicalAvatarModel({
           playbackSpeed={playbackSpeed}
           highlightOverride={highlightOverride}
         />
-        {/* Left Hamstrings (Back Thigh) */}
         <AnatomicalMuscleNode
           geometry={geo.hamstringLeft}
-          position={[0, -0.18, -0.035]}
-          rotation={[-0.04, 0, -0.03]}
+          position={[0, -0.19, -0.020]}
+          rotation={[-0.04, 0, -0.02]}
+          scale={[legThickness * 0.90, 1.02, legThickness * 0.90]}
           muscleTag="hamstring"
           primaryMuscles={prim}
           secondaryMuscles={sec}
@@ -4715,15 +6619,14 @@ function AnatomicalAvatarModel({
 
         {/* Left Knee Joint & Lower Leg */}
         <group ref={leftKnee} position={[0, -0.38, 0]}>
-          {/* Anatomical Femoral/Tibial Condyle Joint Articulation */}
-          <mesh material={inactiveMat} position={[0, 0, 0]} castShadow>
-            <sphereGeometry args={[0.042, 20, 20]} />
+          <mesh material={inactiveMat} position={[0, 0, 0]} scale={[0.92, 1.10, 0.94]} castShadow>
+            <sphereGeometry args={[0.044, 20, 20]} />
           </mesh>
-          <mesh geometry={geo.patella} material={inactiveMat} position={[0, 0, 0.032]} castShadow />
-          {/* Left Gastrocnemius (Calf with Dual Bellies) */}
+          <mesh geometry={geo.patella} material={inactiveMat} position={[0, 0, 0.028]} scale={[0.88, 0.90, 0.85]} castShadow />
           <AnatomicalMuscleNode
             geometry={geo.calfLeft}
-            position={[0, -0.18, -0.02]}
+            position={[0, -0.21, -0.012]}
+            scale={[legThickness * 0.96, isFemale ? 1.24 : 1.14, legThickness * 0.96]}
             muscleTag="calf"
             primaryMuscles={prim}
             secondaryMuscles={sec}
@@ -4731,24 +6634,27 @@ function AnatomicalAvatarModel({
             playbackSpeed={playbackSpeed}
             highlightOverride={highlightOverride}
           />
-          {/* Left Foot Planted Firmly */}
-          <mesh
-            geometry={geo.foot}
-            material={inactiveMat}
-            position={[0, -0.36, 0.05]}
-            rotation={[0, 0, 0]}
-            castShadow
-          />
+          <AvatarAthleticSneaker isLeft={true} isFemale={isFemale} />
         </group>
       </group>
 
       {/* Right Leg Chain */}
-      <group ref={rightLeg} position={[hipOffset, 0.38, 0]}>
-        {/* Right Quadriceps (Front Thigh: Rectus Femoris, Vastus Lateralis, Vastus Medialis Teardrop) */}
+      <group ref={rightLeg} position={[hipOffset, 0.48, 0]}>
+        <AvatarShortsLegSleeve
+          isLeft={false}
+          isFemale={isFemale}
+          quadActive={quadActive}
+          hamActive={hamActive}
+          primaryColor={effHighlightPrimary}
+          secondaryColor={effHighlightSecondary}
+          isPlaying={isPlaying}
+          playbackSpeed={playbackSpeed}
+        />
         <AnatomicalMuscleNode
           geometry={geo.quadRight}
-          position={[0, -0.18, 0.025]}
-          rotation={[0.04, 0, 0.03]}
+          position={[0, -0.19, 0.012]}
+          rotation={[0.04, 0, 0.02]}
+          scale={[legThickness * 0.92, 1.02, legThickness * 0.92]}
           muscleTag="quad"
           primaryMuscles={prim}
           secondaryMuscles={sec}
@@ -4756,11 +6662,11 @@ function AnatomicalAvatarModel({
           playbackSpeed={playbackSpeed}
           highlightOverride={highlightOverride}
         />
-        {/* Right Hamstrings (Back Thigh) */}
         <AnatomicalMuscleNode
           geometry={geo.hamstringRight}
-          position={[0, -0.18, -0.035]}
-          rotation={[-0.04, 0, 0.03]}
+          position={[0, -0.19, -0.020]}
+          rotation={[-0.04, 0, 0.02]}
+          scale={[legThickness * 0.90, 1.02, legThickness * 0.90]}
           muscleTag="hamstring"
           primaryMuscles={prim}
           secondaryMuscles={sec}
@@ -4771,15 +6677,14 @@ function AnatomicalAvatarModel({
 
         {/* Right Knee Joint & Lower Leg */}
         <group ref={rightKnee} position={[0, -0.38, 0]}>
-          {/* Anatomical Femoral/Tibial Condyle Joint Articulation */}
-          <mesh material={inactiveMat} position={[0, 0, 0]} castShadow>
-            <sphereGeometry args={[0.042, 20, 20]} />
+          <mesh material={inactiveMat} position={[0, 0, 0]} scale={[0.92, 1.10, 0.94]} castShadow>
+            <sphereGeometry args={[0.044, 20, 20]} />
           </mesh>
-          <mesh geometry={geo.patella} material={inactiveMat} position={[0, 0, 0.032]} castShadow />
-          {/* Right Gastrocnemius (Calf with Dual Bellies) */}
+          <mesh geometry={geo.patella} material={inactiveMat} position={[0, 0, 0.028]} scale={[0.88, 0.90, 0.85]} castShadow />
           <AnatomicalMuscleNode
             geometry={geo.calfRight}
-            position={[0, -0.18, -0.02]}
+            position={[0, -0.21, -0.012]}
+            scale={[legThickness * 0.96, isFemale ? 1.24 : 1.14, legThickness * 0.96]}
             muscleTag="calf"
             primaryMuscles={prim}
             secondaryMuscles={sec}
@@ -4787,14 +6692,7 @@ function AnatomicalAvatarModel({
             playbackSpeed={playbackSpeed}
             highlightOverride={highlightOverride}
           />
-          {/* Right Foot Planted Firmly */}
-          <mesh
-            geometry={geo.foot}
-            material={inactiveMat}
-            position={[0, -0.36, 0.05]}
-            rotation={[0, 0, 0]}
-            castShadow
-          />
+          <AvatarAthleticSneaker isLeft={false} isFemale={isFemale} />
         </group>
       </group>
     </group>
@@ -4974,7 +6872,7 @@ function AvatarStudioEnvironment() {
       envTarget = pmrem.fromScene(roomEnv, 0.04);
       scene.environment = envTarget.texture;
       if ('environmentIntensity' in scene) {
-        (scene as any).environmentIntensity = 0.48;
+        (scene as any).environmentIntensity = 0.42;
       }
       roomEnv.dispose();
       pmrem.dispose();
@@ -5004,6 +6902,7 @@ export class AvatarAnatomico
   implements AvatarAnatomicoRef
 {
   private static instance: AvatarAnatomico | null = null;
+  private orbitControlsRef = createRef<any>();
   private unsubscribeGlobalStore?: () => void;
   private sequenceTimeouts: NodeJS.Timeout[] = [];
 
@@ -5078,6 +6977,9 @@ export class AvatarAnatomico
       isZoomedLOD: props.cameraView === 'detail',
       cameraDistance: 3.4,
       currentFps: 60,
+      mixamoFailed: false,
+      mixamoLoading: true,
+      mixamoProgress: 0,
     };
 
     AvatarAnatomico.instance = this;
@@ -5137,7 +7039,14 @@ export class AvatarAnatomico
         const nextGender = this.props.gender ? normalizeGender(this.props.gender) : snap.gender;
         const nextHighlightMode = this.props.highlightMode || snap.highlightMode;
         if (prev.gender !== nextGender || prev.highlightMode !== nextHighlightMode) {
-          return { gender: nextGender, highlightMode: nextHighlightMode };
+          const genderChanged = prev.gender !== nextGender;
+          return {
+            gender: nextGender,
+            highlightMode: nextHighlightMode,
+            mixamoFailed: genderChanged ? false : prev.mixamoFailed,
+            mixamoLoading: genderChanged ? true : prev.mixamoLoading,
+            mixamoProgress: genderChanged ? 0 : prev.mixamoProgress,
+          };
         }
         return null;
       });
@@ -5154,7 +7063,7 @@ export class AvatarAnatomico
     if (this.props.gender && this.props.gender !== prevProps.gender) {
       const nextG = normalizeGender(this.props.gender);
       if (nextG !== this.state.gender) {
-        this.setState({ gender: nextG });
+        this.setState({ gender: nextG, mixamoFailed: false, mixamoLoading: true, mixamoProgress: 0 });
         avatarGlobalStore.setGender(nextG);
       }
     }
@@ -5258,14 +7167,14 @@ export class AvatarAnatomico
     avatarGlobalStore.setPlaybackSpeed(speed);
   };
 
-  public setCameraView = (view: 'front' | 'side' | 'detail' | 'back') => {
+  public setCameraView = (view: 'front' | 'side' | 'detail' | 'back' | 'top') => {
     this.setState({ cameraView: view });
     avatarGlobalStore.setCameraView(view);
   };
 
   public setGender = (gender: AvatarGender) => {
     const norm = normalizeGender(gender);
-    this.setState({ gender: norm });
+    this.setState({ gender: norm, mixamoFailed: false, mixamoLoading: true, mixamoProgress: 0 });
     avatarGlobalStore.setGender(norm);
     if (this.props.onGenderChange) this.props.onGenderChange(norm);
   };
@@ -5907,6 +7816,9 @@ export class AvatarAnatomico
                 antialias: true,
                 powerPreference: 'high-performance',
                 alpha: true,
+                toneMapping: THREE.ACESFilmicToneMapping,
+                toneMappingExposure: 1.08,
+                outputColorSpace: THREE.SRGBColorSpace,
                 precision: lodStats.mode === 'eco_mobile' ? 'mediump' : 'highp',
                 failIfMajorPerformanceCaveat: false,
               }}
@@ -5919,11 +7831,12 @@ export class AvatarAnatomico
               }}
             >
               <AvatarStudioEnvironment />
-              <PerspectiveCamera makeDefault fov={38} position={[0, 0.85, 3.4]} />
+              <PerspectiveCamera makeDefault fov={38} position={[0.68, 0.82, 3.45]} />
               <CameraRig
                 cameraView={cameraView}
                 category={exerciseWithMuscles.category}
                 enableOrbitControls={enableOrbitControls}
+                orbitControlsRef={this.orbitControlsRef}
               />
               <DynamicLODCameraMonitor
                 cameraView={cameraView}
@@ -5953,65 +7866,69 @@ export class AvatarAnatomico
 
               {enableOrbitControls && (
                 <OrbitControls
+                  ref={this.orbitControlsRef}
                   enablePan={false}
-                  target={[0, 0.85, 0]}
-                  minDistance={1.4}
-                  maxDistance={5.8}
-                  minPolarAngle={Math.PI / 12}
-                  maxPolarAngle={Math.PI / 1.7}
+                  minDistance={1.35}
+                  maxDistance={6.2}
+                  minPolarAngle={Math.PI / 18}
+                  maxPolarAngle={Math.PI / 1.8}
                   enableDamping={true}
                   dampingFactor={0.08}
                 />
               )}
 
-              {/* Studio Athletic Lighting: Sculpting warm key, cool fill, and edge rim illumination */}
-              <hemisphereLight args={['#e0f2fe', '#1e293b', 0.62]} />
+              {/* Balanced Portrait Studio Lighting: cool slate sky / warm dark bounce */}
+              <hemisphereLight args={['#e6eef9', '#222938', 0.62]} />
 
-              {/* Key Warm Sunlight / Studio Spotlight from Front-Right */}
+              {/* Soft Warm Key Light (front-right) with tight crisp shadow frustum */}
               <directionalLight
-                position={[2.4, 3.8, 3.0]}
-                intensity={1.45}
-                color="#fff7ed"
+                position={[2.2, 3.6, 3.1]}
+                intensity={1.72}
+                color="#fff3e2"
                 castShadow
                 shadow-mapSize-width={1024}
                 shadow-mapSize-height={1024}
-                shadow-bias={-0.0001}
+                shadow-camera-left={-2.2}
+                shadow-camera-right={2.2}
+                shadow-camera-top={2.2}
+                shadow-camera-bottom={-1.2}
+                shadow-camera-near={0.5}
+                shadow-camera-far={10}
+                shadow-bias={-0.0002}
+                shadow-normalBias={0.025}
+                shadow-radius={4}
               />
 
-              {/* Fill Light Front-Left: Soft cool fill preserving muscle separation shadows */}
+              {/* Discreet Cool Fill Light (front-left) keeping face & fabric legible */}
               <directionalLight
-                position={[-2.8, 2.2, 2.0]}
-                intensity={0.65}
+                position={[-2.5, 2.0, 2.5]}
+                intensity={0.78}
+                color="#c7d9ee"
+              />
+
+              {/* Clean Edge Rim Light separating silhouette cleanly from dark studio background */}
+              <directionalLight
+                position={[-3.0, 2.4, -2.8]}
+                intensity={1.05}
                 color="#93c5fd"
               />
-
-              {/* Sculpting Cyber Lateral Rim Lights to Contour Muscle Silhouettes */}
+              {/* Subtle Warm Kicker Rim on opposite flank */}
               <directionalLight
-                position={[-3.2, 2.2, -2.6]}
-                intensity={1.25}
-                color="#38bdf8"
-              />
-              <directionalLight
-                position={[3.2, 2.2, -2.6]}
-                intensity={0.85}
-                color="#f59e0b"
-              />
-              <directionalLight
-                position={[0, 2.8, -3.2]}
-                intensity={0.80}
-                color="#7dd3fc"
+                position={[3.0, 2.0, -2.5]}
+                intensity={0.52}
+                color="#fde68a"
               />
 
-              {/* Floor Ambient Glow */}
-              <pointLight position={[0, 0.2, 0.8]} intensity={0.20} color="#38bdf8" distance={2.5} />
+              {/* Gentle Soft Eye-Level Bounce Fill so smile, eyes & skin gradients read cleanly */}
+              <pointLight position={[0.15, 0.85, 1.8]} intensity={0.22} color="#fff8f0" distance={4.2} />
 
               {/* Studio Floor Platform */}
               <StudioGymPlatform />
               <ContactShadows
-                position={[0, -0.32, 0]}
-                opacity={0.78}
-                scale={3.2}
-                blur={1.6}
+                position={[0, -0.318, 0]}
+                opacity={0.62}
+                scale={3.0}
+                blur={2.4}
                 far={1.8}
                 color="#020617"
               />
@@ -6019,7 +7936,7 @@ export class AvatarAnatomico
               {/* Gym Bench Props (if exercise is seated/lying/incline) */}
               <GymBench position={exerciseWithMuscles.position} />
 
-              {/* 3D Anatomical Human Model: GLTF loaded with Model Pooling & Draco VRAM retention */}
+              {/* 3D Anatomical Human Model: Mixamo GLB default (David/Jody), procedural mannequin fallback */}
               {activeMaleUrl || activeFemaleUrl || modelUrl ? (
                 <PooledGLTFAnatomicalModel
                   maleModelUrl={activeMaleUrl || modelUrl}
@@ -6030,7 +7947,7 @@ export class AvatarAnatomico
                   isPlaying={isPlaying}
                   playbackSpeed={playbackSpeed}
                   exercisePace={effectiveExercisePace}
-                  cameraView={cameraView}
+                  cameraView={cameraView === 'top' ? 'front' : cameraView}
                   activeMuscles={exerciseWithMuscles.primaryMuscles}
                   secondaryMuscles={exerciseWithMuscles.secondaryMuscles}
                   highlightMode={highlightMode}
@@ -6046,6 +7963,27 @@ export class AvatarAnatomico
                   markers={this.props.markers}
                   onAddMarker={this.props.onAddMarker}
                 />
+              ) : !this.state.mixamoFailed ? (
+                <MixamoAvatar
+                  character={gender === 'female' ? 'jody' : 'david'}
+                  exercise={exerciseWithMuscles}
+                  isPlaying={isPlaying}
+                  playbackSpeed={playbackSpeed}
+                  highlightMode={highlightMode}
+                  highlightColorPrimary={effectiveHighlightPrimary}
+                  onProgress={(percent) => {
+                    if (Math.abs(percent - this.state.mixamoProgress) >= 5 || percent === 100) {
+                      this.setState({ mixamoProgress: percent });
+                    }
+                  }}
+                  onLoaded={() => {
+                    this.setState({ mixamoLoading: false, mixamoProgress: 100, mixamoFailed: false });
+                  }}
+                  onError={() => {
+                    this.setState({ mixamoLoading: false, mixamoFailed: true });
+                  }}
+                  onCycleUpdate={onCycleUpdate}
+                />
               ) : (
                 <AnatomicalAvatarModel
                   exercise={exerciseWithMuscles}
@@ -6053,7 +7991,7 @@ export class AvatarAnatomico
                   isPlaying={isPlaying}
                   playbackSpeed={playbackSpeed}
                   exercisePace={effectiveExercisePace}
-                  cameraView={cameraView}
+                  cameraView={cameraView === 'top' ? 'front' : cameraView}
                   highlightMode={highlightMode}
                   uHighlightColorPrimary={effectiveHighlightPrimary}
                   uHighlightColorSecondary={effectiveHighlightSecondary}
@@ -6084,6 +8022,25 @@ export class AvatarAnatomico
             gender={gender}
             isPlaying={isPlaying}
           />
+        )}
+
+        {/* Discreet loading overlay while switching/loading Mixamo GLB assets */}
+        {webglAvailable && !activeMaleUrl && !activeFemaleUrl && !modelUrl && this.state.mixamoLoading && !this.state.mixamoFailed && (
+          <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-[#070d1e]/60 backdrop-blur-[2px]">
+            <div className="flex items-center gap-2.5 px-3.5 py-2 rounded-full bg-slate-950/90 border border-emerald-500/40 shadow-xl">
+              <div className="w-4 h-4 rounded-full border-2 border-emerald-400/30 border-t-emerald-400 animate-spin" />
+              <span className="text-[11px] font-mono text-emerald-200">
+                Carregando {gender === 'female' ? 'Jody' : 'David'}{this.state.mixamoProgress > 5 && this.state.mixamoProgress < 100 ? ` (${this.state.mixamoProgress}%)` : '...'}
+              </span>
+            </div>
+          </div>
+        )}
+
+        {/* Discreet fallback notice when GLB fails to load */}
+        {webglAvailable && !activeMaleUrl && !activeFemaleUrl && !modelUrl && this.state.mixamoFailed && (
+          <div className="pointer-events-none absolute top-11 left-1/2 -translate-x-1/2 z-20 px-3 py-1 rounded-full bg-amber-950/85 border border-amber-500/40 text-[10px] font-mono text-amber-200 shadow-lg whitespace-nowrap">
+            Modelo realista indisponível — exibindo versão simplificada
+          </div>
         )}
       </div>
     );
