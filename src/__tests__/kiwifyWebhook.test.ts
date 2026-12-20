@@ -1,11 +1,15 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import {
   computeKiwifyHmacSha1,
+  getKiwifyAdminFirestore,
   handleKiwifyWebhookRequest,
+  isFirebaseAdminConfigured,
   mapKiwifyPlanName,
+  verifyKiwifySignature,
   type KiwifyWebhookEventRecord,
   type KiwifyWebhookStore,
 } from '../lib/kiwifyWebhook.server';
+import kiwifyServerlessHandler from '../../api/kiwify-webhook';
 import {
   type EntitlementRecord,
   getKiwifyCheckoutUrl,
@@ -505,3 +509,214 @@ describe('handleKiwifyWebhookRequest', () => {
     ).toBe(false);
   });
 });
+
+describe('Kiwify webhook robustness & serverless handler', () => {
+  const originalServiceAccount = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
+  const originalToken = process.env.KIWIFY_WEBHOOK_TOKEN;
+
+  afterEach(() => {
+    if (originalServiceAccount === undefined) {
+      delete process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
+    } else {
+      process.env.FIREBASE_SERVICE_ACCOUNT_JSON = originalServiceAccount;
+    }
+    if (originalToken === undefined) {
+      delete process.env.KIWIFY_WEBHOOK_TOKEN;
+    } else {
+      process.env.KIWIFY_WEBHOOK_TOKEN = originalToken;
+    }
+  });
+
+  it('returns 400 on empty POST body without signature and writes nothing', async () => {
+    const { store, entitlements, events } = createInMemoryStore();
+
+    for (const rawBody of [Buffer.alloc(0), '', undefined, {}]) {
+      const res = await handleKiwifyWebhookRequest({
+        rawBody,
+        signatureQuery: undefined,
+        envToken: TEST_TOKEN,
+        store,
+        now: FIXED_NOW,
+      });
+      expect(res.statusCode).toBe(400);
+      expect(typeof res.body.error).toBe('string');
+    }
+
+    expect(entitlements.size).toBe(0);
+    expect(events.size).toBe(0);
+  });
+
+  it('returns 400 on invalid or non-object JSON payload with valid signature', async () => {
+    const { store, entitlements, events } = createInMemoryStore();
+
+    for (const rawStr of ['{invalid-json', 'null', '[1,2,3]', '"string"']) {
+      const rawBody = Buffer.from(rawStr, 'utf8');
+      const signature = computeKiwifyHmacSha1(rawBody, TEST_TOKEN);
+
+      const res = await handleKiwifyWebhookRequest({
+        rawBody,
+        signatureQuery: signature,
+        envToken: TEST_TOKEN,
+        store,
+        now: FIXED_NOW,
+      });
+      expect(res.statusCode).toBe(400);
+      expect(typeof res.body.error).toBe('string');
+    }
+
+    expect(entitlements.size).toBe(0);
+    expect(events.size).toBe(0);
+  });
+
+  it('never throws in verifyKiwifySignature on mismatched lengths or malformed inputs', () => {
+    const body = Buffer.from('{"test":true}', 'utf8');
+    expect(verifyKiwifySignature(body, '', TEST_TOKEN)).toBe(false);
+    expect(verifyKiwifySignature(body, 'abc', TEST_TOKEN)).toBe(false);
+    expect(verifyKiwifySignature(body, 'a'.repeat(39), TEST_TOKEN)).toBe(false);
+    expect(verifyKiwifySignature(body, 'a'.repeat(41), TEST_TOKEN)).toBe(false);
+    expect(verifyKiwifySignature(body, 'z'.repeat(40), TEST_TOKEN)).toBe(false);
+    expect(verifyKiwifySignature(body, null, TEST_TOKEN)).toBe(false);
+    expect(verifyKiwifySignature(Buffer.alloc(0), 'a'.repeat(40), TEST_TOKEN)).toBe(false);
+  });
+
+  it('returns controlled 503 when FIREBASE_SERVICE_ACCOUNT_JSON is invalid and never leaks secrets', async () => {
+    const errorSpy = vi.fn();
+    const logger = { warn: vi.fn(), error: errorSpy };
+    const fakeSecretMarker = 'SUPER_FAKE_PRIVATE_KEY_MARKER_DO_NOT_LOG';
+    const invalidValues = [
+      '',
+      'not-json-' + fakeSecretMarker,
+      'null',
+      '[]',
+      JSON.stringify({ project_id: 'demo', client_email: 'a@b.c' }),
+      JSON.stringify({
+        project_id: 'demo-project',
+        client_email: 'bot@demo-project.iam.gserviceaccount.com',
+        private_key: `-----BEGIN PRIVATE KEY-----\n${fakeSecretMarker}\n-----END PRIVATE KEY-----\n`,
+      }),
+    ];
+
+    const { rawBody, signature } = signPayload({
+      webhook_event_type: 'order_approved',
+      order_id: 'ord_bad_sa',
+      Customer: { email: 'buyer@example.com' },
+      Product: { product_name: 'NutriAI Pro Mensal' },
+    });
+
+    for (const badValue of invalidValues) {
+      process.env.FIREBASE_SERVICE_ACCOUNT_JSON = badValue;
+
+      if (badValue !== invalidValues[invalidValues.length - 1]) {
+        expect(isFirebaseAdminConfigured()).toBe(false);
+      }
+      expect(getKiwifyAdminFirestore(logger)).toBeNull();
+
+      const res = await handleKiwifyWebhookRequest({
+        rawBody,
+        signatureQuery: signature,
+        envToken: TEST_TOKEN,
+        now: FIXED_NOW,
+        logger,
+      });
+
+      expect(res.statusCode).toBe(503);
+      expect(JSON.stringify(res.body)).not.toContain(fakeSecretMarker);
+    }
+
+    expect(JSON.stringify(errorSpy.mock.calls)).not.toContain(fakeSecretMarker);
+  });
+
+  it('returns controlled 500 JSON without stack or secret when store throws unexpectedly', async () => {
+    const errorSpy = vi.fn();
+    const secretDetail = 'internal-secret-db-token-123';
+    const failingStore: KiwifyWebhookStore = {
+      async processEventAtomically() {
+        const err = new Error(`DB crash with ${secretDetail}`);
+        err.name = 'SimulatedDbError';
+        throw err;
+      },
+    };
+
+    const { rawBody, signature } = signPayload({
+      webhook_event_type: 'order_approved',
+      order_id: 'ord_crash',
+      Customer: { email: 'buyer@example.com' },
+      Product: { product_name: 'NutriAI Pro Mensal' },
+    });
+
+    const res = await handleKiwifyWebhookRequest({
+      rawBody,
+      signatureQuery: signature,
+      envToken: TEST_TOKEN,
+      store: failingStore,
+      now: FIXED_NOW,
+      logger: { warn: vi.fn(), error: errorSpy },
+    });
+
+    expect(res.statusCode).toBe(500);
+    expect(res.body).toEqual({ error: 'Erro interno ao processar webhook da Kiwify.' });
+    expect(JSON.stringify(res.body)).not.toContain(secretDetail);
+    expect(JSON.stringify(errorSpy.mock.calls)).not.toContain(secretDetail);
+  });
+
+  it('handles requests cleanly in the Vercel serverless handler (405, 503, 400, 401)', async () => {
+    function createMockRes() {
+      const headers = new Map<string, string>();
+      let statusCode = 0;
+      let jsonBody: unknown = null;
+      return {
+        setHeader(k: string, v: string) {
+          headers.set(k, v);
+        },
+        status(code: number) {
+          statusCode = code;
+          return this;
+        },
+        json(payload: unknown) {
+          jsonBody = payload;
+          return this;
+        },
+        get result() {
+          return { statusCode, jsonBody, headers };
+        },
+      };
+    }
+
+    // Non-POST rejected cleanly
+    const getRes = createMockRes();
+    await kiwifyServerlessHandler({ method: 'GET', url: '/api/kiwify-webhook' }, getRes);
+    expect(getRes.result.statusCode).toBe(405);
+    expect(getRes.result.headers.get('Allow')).toBe('POST');
+
+    // Missing token -> 503
+    delete process.env.KIWIFY_WEBHOOK_TOKEN;
+    const noTokenRes = createMockRes();
+    await kiwifyServerlessHandler(
+      { method: 'POST', url: '/api/kiwify-webhook', body: Buffer.alloc(0) },
+      noTokenRes
+    );
+    expect(noTokenRes.result.statusCode).toBe(503);
+
+    // Token present, empty body -> 400
+    process.env.KIWIFY_WEBHOOK_TOKEN = TEST_TOKEN;
+    const emptyRes = createMockRes();
+    await kiwifyServerlessHandler(
+      { method: 'POST', url: '/api/kiwify-webhook', body: Buffer.alloc(0) },
+      emptyRes
+    );
+    expect(emptyRes.result.statusCode).toBe(400);
+
+    // Token present, non-empty body with wrong signature -> 401
+    const badSigRes = createMockRes();
+    await kiwifyServerlessHandler(
+      {
+        method: 'POST',
+        url: '/api/kiwify-webhook?signature=deadbeef',
+        body: Buffer.from('{"hello":"world"}', 'utf8'),
+      },
+      badSigRes
+    );
+    expect(badSigRes.result.statusCode).toBe(401);
+  });
+});
+

@@ -1985,14 +1985,14 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                   <span>Aparência Visual da Malu</span>
                 </label>
                 <div className="w-10 h-10 rounded-full overflow-hidden border-2 border-teal-500 shadow-md">
-                  <img src={maluAvatarUrl} alt="Malu Avatar Preview" className="w-full h-full object-cover" />
+                  <img src={maluAvatarUrl} alt="Malu Avatar Preview" className="w-full h-full object-cover object-[50%_18%]" />
                 </div>
               </div>
 
               {/* Style Category selector */}
               <div className="grid grid-cols-2 gap-2">
                 {[
-                  { id: 'icon' as const, label: '🌿 Ícone NutriAI' },
+                  { id: 'icon' as const, label: 'Ícone NutriAI' },
                   { id: 'photo' as const, label: '🥗 Foto Culinária' }
                 ].map((s) => {
                   const isSelected = maluAvatarStyle === s.id;
@@ -2061,7 +2061,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                       }`}
                       title={av.label}
                     >
-                      <img src={av.url} alt={av.label} className="w-full h-full object-cover" />
+                      <img src={av.url} alt={av.label} className="w-full h-full object-cover object-[50%_18%]" />
                       {maluAvatarUrl === av.url && (
                         <div className="absolute inset-0 bg-teal-600/40 flex items-center justify-center">
                           <Check className="w-3.5 h-3.5 text-white stroke-[3]" />

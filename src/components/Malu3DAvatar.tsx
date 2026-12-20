@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import * as THREE from 'three';
-import { Sparkles, Mic, Heart, Smile, Brain, Flame, Leaf } from 'lucide-react';
+import { Sparkles, Mic, Heart, Smile, Brain, Flame } from 'lucide-react';
 import avatarGlobalStore, { useAvatarGlobalState, MaluEmotionType } from '../lib/avatarGlobalState';
 import { speak } from '../lib/speech';
 import { playSfx, vibrate } from '../lib/sensory';
@@ -319,7 +319,7 @@ export function Malu3DAvatar({
     : 'rounded-3xl overflow-hidden p-1 bg-gradient-to-br from-[#10B981]/20 via-[#151B23]/90 to-[#D4AF37]/15 border border-emerald-500/40 shadow-[0_0_35px_rgba(16,185,129,0.25)]';
 
   return (
-    <ErrorBoundary fallback={<div className={`${sizeClasses} rounded-full bg-gradient-to-br from-emerald-500 to-teal-700 border border-emerald-400/40 flex items-center justify-center text-white`}><Leaf className="w-8 h-8" /></div>}>
+    <ErrorBoundary fallback={<div className={`${sizeClasses} rounded-full overflow-hidden bg-gradient-to-br from-emerald-500 to-teal-700 border border-emerald-400/40 flex items-center justify-center`}><img src={DEFAULT_MALU_AVATAR_URL} alt="NutriAI Assistant" className="w-full h-full object-cover object-[50%_18%]" /></div>}>
       <div className={`flex flex-col items-center justify-center relative ${className}`}>
         {/* Clean Malu Visual Avatar Container */}
         <div className={`relative ${sizeClasses} ${stageShapeClasses} group flex items-center justify-center`}>
@@ -328,16 +328,16 @@ export function Malu3DAvatar({
               src={resolvedAvatarUrl || DEFAULT_MALU_AVATAR_URL}
               alt="NutriAI Assistant"
               onError={() => setImageLoadError(true)}
-              className={`w-full h-full object-cover transition-transform duration-500 group-hover:scale-105 ${
+              className={`w-full h-full object-cover object-[50%_18%] transition-transform duration-500 group-hover:scale-105 ${
                 maluLipSync.isSpeaking ? 'scale-[1.03]' : ''
               }`}
             />
           ) : (
             <div
               aria-label="NutriAI Assistant"
-              className="w-full h-full flex items-center justify-center bg-gradient-to-br from-emerald-500 to-teal-700 text-white"
+              className="w-full h-full flex items-center justify-center bg-gradient-to-br from-emerald-500 to-teal-700 text-white font-serif font-bold text-xl"
             >
-              <Leaf className="w-10 h-10" />
+              NA
             </div>
           )}
 

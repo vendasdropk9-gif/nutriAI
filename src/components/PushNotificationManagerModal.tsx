@@ -56,7 +56,7 @@ export function PushNotificationManagerModal({ isOpen, onClose, profile, onUpdat
     if (permission === 'granted') {
       new Notification('NutriAI • Alerta de Refeição & Hidratação', {
         body: 'Sua refeição (Almoço) começa em 15 minutos! Lembre-se também de beber água.',
-        icon: '/icon-192.png',
+        icon: '/pwa-192x192.png',
         tag: 'nutriai-test-push'
       });
     } else {

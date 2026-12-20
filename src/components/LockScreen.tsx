@@ -1,7 +1,7 @@
 import { safeGet, safeSet, safeRemove } from "../lib/storage";
 import React, { useState } from 'react';
 import { motion } from 'motion/react';
-import { Fingerprint, Utensils, LogOut, Sun, Moon } from 'lucide-react';
+import { Fingerprint, LogOut, Sun, Moon } from 'lucide-react';
 import { auth } from '../lib/firebase';
 import { signOut } from 'firebase/auth';
 import { playSfx, vibrate } from '../lib/sensory';
@@ -106,8 +106,14 @@ export function LockScreen({
           className="clay-card p-8 md:p-10 text-center space-y-8 bg-white/90 dark:bg-slate-900/95 backdrop-blur-2xl border border-white/60 dark:border-slate-800/60 shadow-2xl rounded-[36px]"
         >
           <div className="flex justify-center">
-            <div className="p-4 bg-emerald-500 rounded-[20px] shadow-lg shadow-emerald-500/20 text-white relative">
-              <Utensils className="w-10 h-10" />
+            <div className="relative w-20 h-[93px]">
+              <div className="w-full h-full rounded-[20px] overflow-hidden ring-2 ring-emerald-500 shadow-lg shadow-emerald-500/20 bg-[#061313] p-1">
+                <img
+                  src="/assets/nutriai-logo.png"
+                  alt="NutriAI"
+                  className="w-full h-full object-contain"
+                />
+              </div>
               <span className="absolute -top-1 -right-1 flex h-3.5 w-3.5">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
                 <span className="relative inline-flex rounded-full h-3.5 w-3.5 bg-emerald-500"></span>

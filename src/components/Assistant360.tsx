@@ -819,7 +819,7 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
                         <img
                           src={sanitizeMaluAvatarUrl(profile?.maluAvatarConfig?.url) || DEFAULT_MALU_AVATAR_URL}
                           alt="NutriAI Assistant"
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                          className="w-full h-full object-cover object-[50%_18%] group-hover:scale-105 transition-transform duration-500"
                         />
                       }
                     >

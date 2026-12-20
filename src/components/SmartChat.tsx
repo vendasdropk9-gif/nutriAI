@@ -332,7 +332,7 @@ export function SmartChat({ profile, onNavigate }: SmartChatProps) {
                     <img
                       src={sanitizeMaluAvatarUrl(profile?.maluAvatarConfig?.url)}
                       alt="Malu NutriAI"
-                      className="w-full h-full object-cover"
+                      className="w-full h-full object-cover object-[50%_18%]"
                     />
                   </motion.div>
                   <div className="absolute bottom-0 right-0 w-3.5 h-3.5 bg-emerald-400 border-2 border-white dark:border-slate-800 rounded-full"></div>

@@ -5,13 +5,14 @@ export interface MaluAvatarConfig {
   url?: string;
 }
 
-export const DEFAULT_MALU_AVATAR_URL = '/assets/malu-nutrition-avatar.svg';
-export const DEFAULT_MALU_AVATAR_STYLE: MaluAvatarStyle = 'icon';
+export const DEFAULT_MALU_AVATAR_URL = '/assets/coach.webp';
+export const DEFAULT_MALU_AVATAR_STYLE: MaluAvatarStyle = 'photo';
 
 const LEGACY_MASCOT_URL_PATTERNS = [
   'photo-1534528741775-53994a69daeb',
   'photo-1577219491135-ce391730fb2c',
   'robot_avatar_portrait',
+  'malu-nutrition-avatar',
 ];
 
 export function isLegacyMascotUrl(url?: string | null): boolean {

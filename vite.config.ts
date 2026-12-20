@@ -131,7 +131,7 @@ export default defineConfig(({mode}) => {
       VitePWA({
         injectRegister: null,
         registerType: 'autoUpdate',
-        includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'icon.svg'],
+        includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'icon.png', 'assets/nutriai-logo.png', 'assets/nutriai-symbol.png'],
         manifest: {
           id: '/',
           name: 'NutriAI - Nutrição & Inteligência',

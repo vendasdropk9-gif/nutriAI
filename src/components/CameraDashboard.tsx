@@ -128,7 +128,7 @@ export const CameraDashboard: React.FC = () => {
         if (perm === 'granted') {
           new Notification('NutriAI Guard Ativado 🛡️', {
             body: 'Você receberá alertas em tempo real de filas, conformidade e segurança das câmeras.',
-            icon: '/icon-192.png'
+            icon: '/pwa-192x192.png'
           });
         }
       } catch (err) {
@@ -195,7 +195,7 @@ export const CameraDashboard: React.FC = () => {
       try {
         new Notification(`🚨 ${newAlert.title}`, {
           body: `${newAlert.cameraName} (${newAlert.location}): ${newAlert.description}`,
-          icon: '/icon-192.png',
+          icon: '/pwa-192x192.png',
           tag: newAlert.id
         });
       } catch (e) {

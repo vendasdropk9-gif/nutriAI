@@ -543,13 +543,22 @@ async function startServer() {
 
   // Kiwify Webhook MUST receive the raw unparsed request body before express.json()
   app.post("/api/kiwify-webhook", express.raw({ type: "*/*", limit: "2mb" }), async (req, res) => {
-    const rawSig = req.query?.signature;
-    const signatureQuery = typeof rawSig === "string" ? rawSig : undefined;
-    const result = await handleKiwifyWebhookRequest({
-      rawBody: req.body,
-      signatureQuery,
-    });
-    return res.status(result.statusCode).json(result.body);
+    try {
+      const rawSig = req.query?.signature;
+      const signatureQuery = typeof rawSig === "string" ? rawSig : undefined;
+      const result = await handleKiwifyWebhookRequest({
+        rawBody: req.body,
+        signatureQuery,
+      });
+      return res.status(result.statusCode).json(result.body);
+    } catch (err: unknown) {
+      const e = err && typeof err === "object" ? (err as { name?: unknown; code?: unknown }) : {};
+      console.error("[Kiwify Webhook] Erro não esperado na rota Express.", {
+        name: typeof e.name === "string" ? e.name : "Error",
+        ...(typeof e.code === "string" || typeof e.code === "number" ? { code: e.code } : {}),
+      });
+      return res.status(500).json({ error: "Erro interno ao processar webhook da Kiwify." });
+    }
   });
 
   // Add JSON parsing middleware (increase limit for image base64 uploads)

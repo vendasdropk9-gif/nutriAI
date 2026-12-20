@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
-  Utensils, Mail, Lock, ArrowRight, Eye, EyeOff, AlertCircle, 
+  Mail, Lock, ArrowRight, Eye, EyeOff, AlertCircle, 
   CheckCircle2, Check, FileText, UserCheck, Shield, Copy, ExternalLink
 } from 'lucide-react';
 import { safeGet, safeSet } from "../lib/storage";
@@ -442,10 +442,14 @@ export function Login() {
           <motion.div 
             whileHover={{ scale: 1.05, rotate: 4 }}
             onClick={() => playSfx('tap')}
-            className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-[#10B981] via-[#16C784] to-[#D4AF37] p-0.5 shadow-[0_0_25px_rgba(16,185,129,0.35)] mb-3 flex items-center justify-center cursor-pointer"
+            className="w-20 h-[93px] rounded-2xl bg-gradient-to-tr from-[#10B981] via-[#16C784] to-[#D4AF37] p-0.5 shadow-[0_0_25px_rgba(16,185,129,0.35)] mb-3 flex items-center justify-center cursor-pointer"
           >
-            <div className="w-full h-full bg-[#0B0F14] rounded-[14px] flex items-center justify-center">
-              <Utensils className="w-8 h-8 text-[#16C784]" />
+            <div className="w-full h-full bg-[#061313] rounded-[14px] overflow-hidden flex items-center justify-center p-1">
+              <img
+                src="/assets/nutriai-logo.png"
+                alt="NutriAI"
+                className="w-full h-full object-contain"
+              />
             </div>
           </motion.div>
           

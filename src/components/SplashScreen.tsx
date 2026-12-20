@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Utensils, Sparkles, Volume2 } from 'lucide-react';
+import { Sparkles, Volume2 } from 'lucide-react';
 import { playLogoIntroSound, playSfx } from '../lib/sensory';
 import { speak, stopSpeech } from '../lib/speech';
 import { useLanguage } from '../contexts/LanguageContext';
@@ -148,8 +148,12 @@ export function SplashScreen({ onComplete }: SplashScreenProps) {
               }}
               className="relative mb-8"
             >
-              <div className="relative overflow-hidden z-10 p-6 rounded-[32px] clay-card bg-gradient-to-br from-slate-800/80 to-slate-900/90 shadow-[0_0_60px_rgba(16,185,129,0.15)] ring-1 ring-white/5 backdrop-blur-xl">
-                <Utensils className="relative z-10 w-16 h-16 text-emerald-400 drop-shadow-[0_0_15px_rgba(16,185,129,0.5)]" />
+              <div className="relative overflow-hidden z-10 p-2 rounded-[30px] clay-card bg-[#061313] shadow-[0_0_60px_rgba(16,185,129,0.22)] ring-2 ring-emerald-400/50 backdrop-blur-xl">
+                <img
+                  src="/assets/nutriai-logo.png"
+                  alt="NutriAI"
+                  className="relative z-10 w-28 h-[130px] rounded-[22px] object-contain"
+                />
                 
                 {/* Premium Shine Effect passing through logo */}
                 <motion.div

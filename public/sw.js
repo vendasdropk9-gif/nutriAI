@@ -5,14 +5,16 @@ try {
   console.warn('[SW] Could not import /sw-push-scheduler.js:', e);
 }
 
-const CACHE_NAME = 'nutriai-cache-v2';
+const CACHE_NAME = 'nutriai-cache-v3';
 const ASSETS_TO_CACHE = [
   '/',
   '/index.html',
   '/manifest.json',
   '/icon.png',
   '/icon-192.png',
-  '/icon-512.png'
+  '/icon-512.png',
+  '/assets/nutriai-logo.png',
+  '/assets/nutriai-symbol.png'
 ];
 
 // Install event - caching static shell assets

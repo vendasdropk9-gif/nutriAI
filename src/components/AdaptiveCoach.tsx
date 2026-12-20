@@ -644,7 +644,7 @@ export const AdaptiveCoach: React.FC<AdaptiveCoachProps> = ({ profile, onUpdateP
                 <img
                   src={sanitizeMaluAvatarUrl(profile?.maluAvatarConfig?.url)}
                   alt="Chef Malu NutriAI"
-                  className="w-full h-full object-cover rounded-full"
+                  className="w-full h-full object-cover object-[50%_18%] rounded-full"
                 />
               </div>
             </div>

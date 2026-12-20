@@ -1,7 +1,8 @@
 import crypto from 'crypto';
+import fs from 'fs';
+import path from 'path';
 import { initializeApp, getApps, getApp, cert, type App } from 'firebase-admin/app';
 import { getFirestore, type Firestore } from 'firebase-admin/firestore';
-import firebaseConfig from '../../firebase-applet-config.json';
 import {
   type BillingCycle,
   type EntitlementRecord,
@@ -135,15 +136,19 @@ export function verifyKiwifySignature(
     return false;
   }
 
-  const expected = computeKiwifyHmacSha1(rawBody, cleanToken);
-  const expectedBuf = Buffer.from(expected, 'utf8');
-  const receivedBuf = Buffer.from(received, 'utf8');
+  try {
+    const expected = computeKiwifyHmacSha1(rawBody, cleanToken);
+    const expectedBuf = Buffer.from(expected, 'utf8');
+    const receivedBuf = Buffer.from(received, 'utf8');
 
-  if (expectedBuf.length !== receivedBuf.length) {
+    if (expectedBuf.length !== receivedBuf.length) {
+      return false;
+    }
+
+    return crypto.timingSafeEqual(expectedBuf, receivedBuf);
+  } catch {
     return false;
   }
-
-  return crypto.timingSafeEqual(expectedBuf, receivedBuf);
 }
 
 function getNestedValue(obj: Record<string, unknown>, path: string[]): unknown {
@@ -449,82 +454,130 @@ let cachedAdminApp: App | null = null;
 let cachedAdminDb: Firestore | null = null;
 let cachedServiceAccountHash: string | null = null;
 
-const KIWIFY_ADMIN_APP_NAME = 'nutriai-kiwify-admin';
+const KIWIFY_ADMIN_APP_NAME_PREFIX = 'nutriai-kiwify-admin';
 
-export function isFirebaseAdminConfigured(): boolean {
-  const rawJson = (process.env.FIREBASE_SERVICE_ACCOUNT_JSON || '').trim();
-  if (!rawJson) return false;
+interface ParsedServiceAccount {
+  projectId: string;
+  clientEmail: string;
+  privateKey: string;
+}
+
+function summarizeError(err: unknown): { name: string; code?: string | number } {
+  if (!err || typeof err !== 'object') {
+    return { name: typeof err };
+  }
+  const e = err as { name?: unknown; code?: unknown };
+  const name = typeof e.name === 'string' && e.name.trim() ? e.name.trim() : 'Error';
+  if (typeof e.code === 'string' || typeof e.code === 'number') {
+    return { name, code: e.code };
+  }
+  return { name };
+}
+
+function readFirestoreDatabaseId(): string | undefined {
+  const fromEnv = (process.env.FIREBASE_DATABASE_ID || '').trim();
+  if (fromEnv) {
+    return fromEnv === '(default)' ? undefined : fromEnv;
+  }
   try {
-    const parsed = JSON.parse(rawJson) as Record<string, unknown>;
-    return Boolean(
-      typeof parsed.project_id === 'string' &&
-      parsed.project_id.trim() &&
-      typeof parsed.client_email === 'string' &&
-      parsed.client_email.trim() &&
-      typeof parsed.private_key === 'string' &&
-      parsed.private_key.trim()
-    );
+    const configPath = path.resolve(process.cwd(), 'firebase-applet-config.json');
+    if (!fs.existsSync(configPath)) return undefined;
+    const raw = fs.readFileSync(configPath, 'utf8');
+    const parsed = JSON.parse(raw) as unknown;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return undefined;
+    const dbId = (parsed as { firestoreDatabaseId?: unknown }).firestoreDatabaseId;
+    if (typeof dbId === 'string' && dbId.trim() && dbId.trim() !== '(default)') {
+      return dbId.trim();
+    }
   } catch {
-    return false;
+    return undefined;
+  }
+  return undefined;
+}
+
+function parseServiceAccountJson(rawJson: string): ParsedServiceAccount | null {
+  const trimmed = rawJson.trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = JSON.parse(trimmed) as unknown;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return null;
+    }
+    const obj = parsed as Record<string, unknown>;
+    const projectId = typeof obj.project_id === 'string' ? obj.project_id.trim() : '';
+    const clientEmail = typeof obj.client_email === 'string' ? obj.client_email.trim() : '';
+    const privateKeyRaw = typeof obj.private_key === 'string' ? obj.private_key.trim() : '';
+    if (!projectId || !clientEmail || !privateKeyRaw) {
+      return null;
+    }
+    return {
+      projectId,
+      clientEmail,
+      privateKey: privateKeyRaw.replace(/\\n/g, '\n'),
+    };
+  } catch {
+    return null;
   }
 }
 
-export function getKiwifyAdminFirestore(): Firestore | null {
-  const rawJson = (process.env.FIREBASE_SERVICE_ACCOUNT_JSON || '').trim();
-  if (!rawJson) return null;
+export function isFirebaseAdminConfigured(): boolean {
+  const rawJson = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
+  if (typeof rawJson !== 'string') return false;
+  return parseServiceAccountJson(rawJson) !== null;
+}
 
-  const jsonHash = crypto.createHash('sha256').update(rawJson).digest('hex');
-  if (cachedAdminDb && cachedServiceAccountHash === jsonHash) {
-    return cachedAdminDb;
-  }
-
-  let parsed: Record<string, unknown>;
+export function getKiwifyAdminFirestore(
+  logger: Pick<typeof console, 'warn' | 'error'> = console
+): Firestore | null {
   try {
-    parsed = JSON.parse(rawJson) as Record<string, unknown>;
-  } catch {
-    return null;
-  }
+    const rawJson = typeof process.env.FIREBASE_SERVICE_ACCOUNT_JSON === 'string'
+      ? process.env.FIREBASE_SERVICE_ACCOUNT_JSON.trim()
+      : '';
+    if (!rawJson) return null;
 
-  if (
-    typeof parsed.project_id !== 'string' ||
-    typeof parsed.client_email !== 'string' ||
-    typeof parsed.private_key !== 'string'
-  ) {
-    return null;
-  }
+    const jsonHash = crypto.createHash('sha256').update(rawJson).digest('hex');
+    if (cachedAdminDb && cachedServiceAccountHash === jsonHash) {
+      return cachedAdminDb;
+    }
 
-  const normalizedKey = parsed.private_key.replace(/\\n/g, '\n');
+    const serviceAccount = parseServiceAccountJson(rawJson);
+    if (!serviceAccount) {
+      logger.error('[Kiwify Webhook] Credencial Firebase Admin inválida ou incompleta.', {
+        name: 'InvalidServiceAccountJson',
+      });
+      return null;
+    }
 
-  const existingNamedApp = getApps().find((a) => a.name === KIWIFY_ADMIN_APP_NAME);
-  if (existingNamedApp && cachedServiceAccountHash === jsonHash) {
-    cachedAdminApp = existingNamedApp;
-  } else {
-    const appInstance =
-      existingNamedApp ||
-      getApps().find((a) => a.name === '[DEFAULT]' && cachedServiceAccountHash === jsonHash);
+    const appName = `${KIWIFY_ADMIN_APP_NAME_PREFIX}-${jsonHash.slice(0, 12)}`;
+    const existingNamedApp = getApps().find((a) => a.name === appName);
     cachedAdminApp =
-      appInstance ||
+      existingNamedApp ||
       initializeApp(
         {
           credential: cert({
-            projectId: parsed.project_id,
-            clientEmail: parsed.client_email,
-            privateKey: normalizedKey,
+            projectId: serviceAccount.projectId,
+            clientEmail: serviceAccount.clientEmail,
+            privateKey: serviceAccount.privateKey,
           }),
-          projectId: parsed.project_id,
+          projectId: serviceAccount.projectId,
         },
-        KIWIFY_ADMIN_APP_NAME
+        appName
       );
-  }
 
-  const databaseId = (firebaseConfig as { firestoreDatabaseId?: string }).firestoreDatabaseId;
-  cachedAdminDb =
-    databaseId && databaseId !== '(default)'
+    const databaseId = readFirestoreDatabaseId();
+    cachedAdminDb = databaseId
       ? getFirestore(cachedAdminApp, databaseId)
       : getFirestore(cachedAdminApp);
-  cachedServiceAccountHash = jsonHash;
+    cachedServiceAccountHash = jsonHash;
 
-  return cachedAdminDb;
+    return cachedAdminDb;
+  } catch (err: unknown) {
+    cachedAdminApp = null;
+    cachedAdminDb = null;
+    cachedServiceAccountHash = null;
+    logger.error('[Kiwify Webhook] Falha ao inicializar Firebase Admin.', summarizeError(err));
+    return null;
+  }
 }
 
 export function createFirestoreKiwifyStore(adminDb: Firestore): KiwifyWebhookStore {
@@ -579,95 +632,104 @@ export async function handleKiwifyWebhookRequest(params: {
   logger?: Pick<typeof console, 'warn' | 'error'>;
 }): Promise<KiwifyWebhookResult> {
   const logger = params.logger ?? console;
-  const envToken = (params.envToken ?? process.env.KIWIFY_WEBHOOK_TOKEN ?? '').trim();
-
-  if (!envToken) {
-    return {
-      statusCode: 503,
-      body: { error: 'KIWIFY_WEBHOOK_TOKEN não configurado no servidor.' },
-    };
-  }
-
-  const rawBodyBuf = Buffer.isBuffer(params.rawBody)
-    ? params.rawBody
-    : typeof params.rawBody === 'string'
-    ? Buffer.from(params.rawBody, 'utf8')
-    : null;
-
-  const signature =
-    typeof params.signatureQuery === 'string' ? params.signatureQuery : undefined;
-
-  if (!rawBodyBuf || !verifyKiwifySignature(rawBodyBuf, signature, envToken)) {
-    return {
-      statusCode: 401,
-      body: { error: 'Assinatura Kiwify inválida ou ausente.' },
-    };
-  }
-
-  let payload: Record<string, unknown>;
   try {
-    const parsed = JSON.parse(rawBodyBuf.toString('utf8'));
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      return { statusCode: 400, body: { error: 'Payload JSON inválido.' } };
-    }
-    payload = parsed as Record<string, unknown>;
-  } catch {
-    return { statusCode: 400, body: { error: 'Corpo JSON malformado.' } };
-  }
+    const envToken = (params.envToken ?? process.env.KIWIFY_WEBHOOK_TOKEN ?? '').trim();
 
-  let activeStore: KiwifyWebhookStore | null = params.store ?? null;
-  if (params.store === undefined) {
-    const adminDb = getKiwifyAdminFirestore();
-    if (!adminDb) {
+    if (!envToken) {
+      return {
+        statusCode: 503,
+        body: { error: 'KIWIFY_WEBHOOK_TOKEN não configurado no servidor.' },
+      };
+    }
+
+    const rawBodyBuf = Buffer.isBuffer(params.rawBody)
+      ? params.rawBody
+      : params.rawBody instanceof Uint8Array
+      ? Buffer.from(params.rawBody)
+      : typeof params.rawBody === 'string'
+      ? Buffer.from(params.rawBody, 'utf8')
+      : null;
+
+    if (!rawBodyBuf || rawBodyBuf.length === 0) {
+      return {
+        statusCode: 400,
+        body: { error: 'Corpo da requisição vazio.' },
+      };
+    }
+
+    const signature =
+      typeof params.signatureQuery === 'string' ? params.signatureQuery : undefined;
+
+    if (!verifyKiwifySignature(rawBodyBuf, signature, envToken)) {
+      return {
+        statusCode: 401,
+        body: { error: 'Assinatura Kiwify inválida ou ausente.' },
+      };
+    }
+
+    let payload: Record<string, unknown>;
+    try {
+      const parsed = JSON.parse(rawBodyBuf.toString('utf8')) as unknown;
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        return { statusCode: 400, body: { error: 'Payload JSON inválido.' } };
+      }
+      payload = parsed as Record<string, unknown>;
+    } catch {
+      return { statusCode: 400, body: { error: 'Corpo JSON malformado.' } };
+    }
+
+    let activeStore: KiwifyWebhookStore | null = params.store ?? null;
+    if (params.store === undefined) {
+      const adminDb = getKiwifyAdminFirestore(logger);
+      if (!adminDb) {
+        return {
+          statusCode: 503,
+          body: { error: 'FIREBASE_SERVICE_ACCOUNT_JSON não configurado ou inválido no servidor.' },
+        };
+      }
+      activeStore = createFirestoreKiwifyStore(adminDb);
+    } else if (!activeStore) {
       return {
         statusCode: 503,
         body: { error: 'FIREBASE_SERVICE_ACCOUNT_JSON não configurado ou inválido no servidor.' },
       };
     }
-    activeStore = createFirestoreKiwifyStore(adminDb);
-  } else if (!activeStore) {
-    return {
-      statusCode: 503,
-      body: { error: 'FIREBASE_SERVICE_ACCOUNT_JSON não configurado ou inválido no servidor.' },
-    };
-  }
 
-  const eventType = extractKiwifyEventType(payload);
-  if (!eventType) {
-    logger.warn('[Kiwify Webhook] Evento ignorado: tipo não reconhecido.');
-    return {
-      statusCode: 200,
-      body: { ok: true, ignored: true, reason: 'unhandled_event' },
-    };
-  }
+    const eventType = extractKiwifyEventType(payload);
+    if (!eventType) {
+      logger.warn('[Kiwify Webhook] Evento ignorado: tipo não reconhecido.');
+      return {
+        statusCode: 200,
+        body: { ok: true, ignored: true, reason: 'unhandled_event' },
+      };
+    }
 
-  const email = extractBuyerEmail(payload);
-  if (!email) {
-    return {
-      statusCode: 400,
-      body: { error: 'E-mail do comprador ausente ou inválido no payload.' },
-    };
-  }
+    const email = extractBuyerEmail(payload);
+    if (!email) {
+      return {
+        statusCode: 400,
+        body: { error: 'E-mail do comprador ausente ou inválido no payload.' },
+      };
+    }
 
-  const { mapped: mappedPlan, rawPlanNames } = extractMappedPlan(payload);
-  const orderId = extractOrderId(payload, rawBodyBuf);
-  const payloadAccessUntil = extractAccessUntil(payload);
-  const eventKey = buildIdempotencyKey(orderId, eventType);
-  const nowIso = (params.now ?? new Date()).toISOString();
+    const { mapped: mappedPlan, rawPlanNames } = extractMappedPlan(payload);
+    const orderId = extractOrderId(payload, rawBodyBuf);
+    const payloadAccessUntil = extractAccessUntil(payload);
+    const eventKey = buildIdempotencyKey(orderId, eventType);
+    const nowIso = (params.now ?? new Date()).toISOString();
 
-  if ((eventType === 'order_approved' || eventType === 'subscription_renewed') && !mappedPlan) {
-    logger.warn('[Kiwify Webhook] Plano desconhecido; acesso não concedido.', {
-      orderId,
-      eventType,
-      planNames: rawPlanNames,
-    });
-    return {
-      statusCode: 200,
-      body: { ok: true, ignored: true, reason: 'unknown_plan' },
-    };
-  }
+    if ((eventType === 'order_approved' || eventType === 'subscription_renewed') && !mappedPlan) {
+      logger.warn('[Kiwify Webhook] Plano desconhecido; acesso não concedido.', {
+        orderId,
+        eventType,
+        planNames: rawPlanNames,
+      });
+      return {
+        statusCode: 200,
+        body: { ok: true, ignored: true, reason: 'unknown_plan' },
+      };
+    }
 
-  try {
     const result = await activeStore.processEventAtomically({
       eventKey,
       emailDocId: email,
@@ -733,7 +795,7 @@ export async function handleKiwifyWebhookRequest(params: {
       },
     };
   } catch (err: unknown) {
-    logger.error('[Kiwify Webhook] Erro ao persistir entitlement:', err instanceof Error ? err.message : String(err));
+    logger.error('[Kiwify Webhook] Erro interno ao processar webhook.', summarizeError(err));
     return {
       statusCode: 500,
       body: { error: 'Erro interno ao processar webhook da Kiwify.' },

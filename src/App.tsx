@@ -20,7 +20,7 @@ import { calculateLevelFromPoints } from './lib/gamificationUtils';
 import { initPeriodicBackupScheduler } from './lib/backupService';
 import { presenceManager } from './lib/presenceService';
 import { prefetchMealImages } from './lib/mealImagePrefetcher';
-import { Utensils, CalendarDays, ShoppingBasket, User, Camera, Sparkles, Moon, Sun, GlassWater, Barcode, Brain, Trophy, Droplet, RefreshCw, ChefHat, Medal, TrendingUp, Dumbbell, Store, Crown, Map as MapIcon, Zap, MessageSquare, Globe, BookOpen, Sliders, HelpCircle, Database, BedDouble } from 'lucide-react';
+import { CalendarDays, ShoppingBasket, User, Camera, Sparkles, Moon, Sun, GlassWater, Barcode, Brain, Trophy, Droplet, RefreshCw, ChefHat, Medal, TrendingUp, Dumbbell, Store, Crown, Map as MapIcon, Zap, MessageSquare, Globe, BookOpen, Sliders, HelpCircle, Database, BedDouble } from 'lucide-react';
 import { ManualBackupSchedulerModal } from './components/ManualBackupSchedulerModal';
 import {
   isLegacyMascotUrl,
@@ -1030,8 +1030,7 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
             >
               <motion.div
                 animate={{ 
-                  rotate: [0, 0, -12, 14, -8, 8, 0, 0],
-                  scale: [1, 1, 1.15, 0.95, 1.08, 1, 1, 1]
+                  scale: [1, 1, 1.06, 0.98, 1.03, 1, 1, 1]
                 }}
                 transition={{ 
                   duration: 5,
@@ -1039,8 +1038,13 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
                   ease: "easeInOut",
                   times: [0, 0.72, 0.76, 0.81, 0.86, 0.91, 0.96, 1]
                 }}
+                className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl overflow-hidden ring-1 ring-emerald-500/60 bg-[#061313] shadow-sm shrink-0"
               >
-                <Utensils className="w-6 h-6 sm:w-7 sm:h-7" />
+                <img
+                  src="/assets/nutriai-symbol.png"
+                  alt="NutriAI"
+                  className="w-full h-full object-contain"
+                />
               </motion.div>
               <span className="font-serif text-xl sm:text-2xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400 leading-none">NutriAI</span>
             </motion.div>
