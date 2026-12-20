@@ -7,6 +7,7 @@ import { User } from 'firebase/auth';
 // Setup mocks for firebase/auth and firebase module
 let authStateCallback: ((user: User | null) => void) | null = null;
 const mockSignOut = vi.fn().mockResolvedValue(undefined);
+const mockGetRedirectResult = vi.fn().mockResolvedValue(null);
 const mockSignInWithPopup = vi.fn().mockResolvedValue({ user: { uid: 'google-user-123', email: 'test@gmail.com' } });
 const mockSignInWithEmailAndPassword = vi.fn().mockResolvedValue({ user: { uid: 'email-user-123', email: 'test@nutriai.com' } });
 const mockCreateUserWithEmailAndPassword = vi.fn().mockResolvedValue({ user: { uid: 'new-user-123', email: 'new@nutriai.com' } });
@@ -22,6 +23,7 @@ vi.mock('firebase/auth', () => ({
     authStateCallback = onNext;
     return vi.fn(); // unsubscribe
   }),
+  getRedirectResult: (...args: any[]) => mockGetRedirectResult(...args),
   signOut: (...args: any[]) => mockSignOut(...args),
   signInWithEmailAndPassword: (...args: any[]) => mockSignInWithEmailAndPassword(...args),
   createUserWithEmailAndPassword: (...args: any[]) => mockCreateUserWithEmailAndPassword(...args),
@@ -48,6 +50,8 @@ describe('AuthContext - Firebase Authentication Flow', () => {
   beforeEach(() => {
     authStateCallback = null;
     mockSignOut.mockClear();
+    mockGetRedirectResult.mockReset();
+    mockGetRedirectResult.mockResolvedValue(null);
     mockSignInWithPopup.mockClear();
     mockSignInWithEmailAndPassword.mockClear();
     mockCreateUserWithEmailAndPassword.mockClear();
@@ -153,5 +157,49 @@ describe('AuthContext - Firebase Authentication Flow', () => {
     expect(renderedAuth.emailVerified).toBe(false);
     expect(localStorage.getItem('nutri-guest-mode')).toBeNull();
     expect(localStorage.getItem('nutri-email-bypass-user-123')).toBeNull();
+  });
+
+  it('resolves user cleanly from getRedirectResult on mobile return', async () => {
+    mockGetRedirectResult.mockResolvedValueOnce({
+      user: { uid: 'redirect-user-1', email: 'mobile@gmail.com', emailVerified: true },
+    });
+
+    let renderedAuth: any;
+    await act(async () => {
+      render(
+        <AuthProvider>
+          <TestConsumer onRender={(auth) => { renderedAuth = auth; }} />
+        </AuthProvider>
+      );
+    });
+
+    expect(mockGetRedirectResult).toHaveBeenCalledTimes(1);
+    expect(renderedAuth.user?.uid).toBe('redirect-user-1');
+    expect(renderedAuth.redirectError).toBeNull();
+    expect(renderedAuth.loading).toBe(false);
+  });
+
+  it('exposes friendly redirectError and finishes loading when getRedirectResult fails', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    mockGetRedirectResult.mockRejectedValueOnce({ code: 'auth/missing-initial-state' });
+
+    let renderedAuth: any;
+    await act(async () => {
+      render(
+        <AuthProvider>
+          <TestConsumer onRender={(auth) => { renderedAuth = auth; }} />
+        </AuthProvider>
+      );
+    });
+
+    expect(mockGetRedirectResult).toHaveBeenCalledTimes(1);
+    expect(renderedAuth.loading).toBe(false);
+    expect(renderedAuth.redirectError).toContain('sessão do navegador foi interrompida');
+
+    act(() => {
+      renderedAuth.clearRedirectError();
+    });
+    expect(renderedAuth.redirectError).toBeNull();
+    warnSpy.mockRestore();
   });
 });

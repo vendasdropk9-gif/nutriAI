@@ -527,7 +527,7 @@ describe('Kiwify webhook robustness & serverless handler', () => {
     }
   });
 
-  it('returns 400 on empty POST body without signature and writes nothing', async () => {
+  it('returns 401 on POST without signature (even empty or without token) and writes nothing', async () => {
     const { store, entitlements, events } = createInMemoryStore();
 
     for (const rawBody of [Buffer.alloc(0), '', undefined, {}]) {
@@ -538,9 +538,29 @@ describe('Kiwify webhook robustness & serverless handler', () => {
         store,
         now: FIXED_NOW,
       });
-      expect(res.statusCode).toBe(400);
+      expect(res.statusCode).toBe(401);
       expect(typeof res.body.error).toBe('string');
     }
+
+    // Even when KIWIFY_WEBHOOK_TOKEN is unset, missing signature returns 401 cleanly
+    const noTokenNoSig = await handleKiwifyWebhookRequest({
+      rawBody: Buffer.alloc(0),
+      signatureQuery: undefined,
+      envToken: '',
+      store,
+      now: FIXED_NOW,
+    });
+    expect(noTokenNoSig.statusCode).toBe(401);
+
+    // Empty body WITH a signature still returns 400
+    const emptyWithSig = await handleKiwifyWebhookRequest({
+      rawBody: Buffer.alloc(0),
+      signatureQuery: 'a'.repeat(40),
+      envToken: TEST_TOKEN,
+      store,
+      now: FIXED_NOW,
+    });
+    expect(emptyWithSig.statusCode).toBe(400);
 
     expect(entitlements.size).toBe(0);
     expect(events.size).toBe(0);
@@ -688,20 +708,28 @@ describe('Kiwify webhook robustness & serverless handler', () => {
     expect(getRes.result.statusCode).toBe(405);
     expect(getRes.result.headers.get('Allow')).toBe('POST');
 
-    // Missing token -> 503
+    // Missing signature without token -> 401 (never 500, no Firebase Admin init)
     delete process.env.KIWIFY_WEBHOOK_TOKEN;
-    const noTokenRes = createMockRes();
+    const noSigRes = createMockRes();
     await kiwifyServerlessHandler(
       { method: 'POST', url: '/api/kiwify-webhook', body: Buffer.alloc(0) },
+      noSigRes
+    );
+    expect(noSigRes.result.statusCode).toBe(401);
+
+    // Signature present without token -> 503
+    const noTokenRes = createMockRes();
+    await kiwifyServerlessHandler(
+      { method: 'POST', url: '/api/kiwify-webhook?signature=deadbeef', body: Buffer.alloc(0) },
       noTokenRes
     );
     expect(noTokenRes.result.statusCode).toBe(503);
 
-    // Token present, empty body -> 400
+    // Token present, empty body WITH signature -> 400
     process.env.KIWIFY_WEBHOOK_TOKEN = TEST_TOKEN;
     const emptyRes = createMockRes();
     await kiwifyServerlessHandler(
-      { method: 'POST', url: '/api/kiwify-webhook', body: Buffer.alloc(0) },
+      { method: 'POST', url: '/api/kiwify-webhook?signature=deadbeef', body: Buffer.alloc(0) },
       emptyRes
     );
     expect(emptyRes.result.statusCode).toBe(400);

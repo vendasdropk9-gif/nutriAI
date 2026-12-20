@@ -49,65 +49,95 @@ service cloud.firestore {
     // =========================================================================
     // SEÇÃO 1: PERFIS DE USUÁRIOS E ASSINATURAS (users)
     // =========================================================================
-    function isValidSubscription(data, userId) {
-      return data.keys().hasAll(['txid', 'provider', 'paymentMethod', 'planId', 'billingCycle', 'status', 'userId', 'updatedAt'])
-        && data.keys().hasOnly([
-          'txid', 'provider', 'paymentMethod', 'planId', 'billingCycle',
-          'amountBrl', 'currency', 'status', 'stripeCustomerId',
-          'stripeSubscriptionId', 'stripePaymentIntentId', 'stripeSessionId',
-          'currentPeriodEnd', 'userId', 'updatedAt'
-        ])
-        && data.userId == userId
-        && data.txid is string && data.txid.size() > 0 && data.txid.size() <= 128
-        && data.provider in ['stripe']
-        && data.paymentMethod in ['card', 'pix']
-        && data.planId in ['premium', 'pro']
-        && data.billingCycle in ['monthly', 'annual']
-        && data.status in ['pending', 'active', 'trialing', 'failed', 'canceled', 'expired']
-        && (!('amountBrl' in data) || (data.amountBrl is number && data.amountBrl >= 0))
-        && (!('currency' in data) || data.currency in ['brl'])
-        && data.updatedAt is string && data.updatedAt.size() <= 64;
+    function protectedUserEntitlementKeys() {
+      return [
+        'role',
+        'isAdmin',
+        'plan',
+        'planId',
+        'planLevel',
+        'isPremium',
+        'premium',
+        'subscriptionStatus',
+        'status',
+        'billingCycle',
+        'currentPeriodEnd',
+        'accessUntil',
+        'trial',
+        'trialEnd',
+        'trialEndsAt',
+        'stripeCustomerId',
+        'stripeSubscriptionId',
+        'entitlement',
+        'entitlementStatus',
+        'entitlementSource'
+      ];
+    }
+
+    function hasNoPaidEntitlementOnCreate(data) {
+      return (!('role' in data) || data.role == 'user')
+        && (!('isAdmin' in data) || data.isAdmin == false)
+        && (!('plan' in data) || data.plan in ['Free', 'free', ''])
+        && (!('planId' in data) || data.planId in ['free', ''])
+        && (!('planLevel' in data) || data.planLevel in ['free', ''])
+        && (!('isPremium' in data) || data.isPremium == false)
+        && (!('premium' in data) || data.premium == false)
+        && (!('subscriptionStatus' in data) || data.subscriptionStatus in ['inactive', 'none', ''])
+        && (!('status' in data) || data.status in ['inactive', 'free', ''])
+        && !('billingCycle' in data)
+        && !('currentPeriodEnd' in data)
+        && !('accessUntil' in data)
+        && (!('trial' in data) || data.trial == false)
+        && !('trialEnd' in data)
+        && !('trialEndsAt' in data)
+        && !('stripeCustomerId' in data)
+        && !('stripeSubscriptionId' in data)
+        && !('entitlement' in data)
+        && !('entitlementStatus' in data)
+        && !('entitlementSource' in data);
+    }
+
+    function doesNotModifyProtectedUserFields() {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(protectedUserEntitlementKeys());
+    }
+
+    function isProtectedUserSubcollection(subCol) {
+      return subCol in [
+        'subscriptions',
+        'entitlements',
+        'billing',
+        'payments',
+        'invoices',
+        'webhooks',
+        'kiwifyWebhookEvents'
+      ];
     }
 
     match /users/{userId} {
       allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
       allow list: if isAdmin();
       allow create: if isValidId(userId) && isOwner(userId)
-        && (!('role' in request.resource.data) || request.resource.data.role != 'admin' || isAdmin());
+        && (isAdmin() || hasNoPaidEntitlementOnCreate(request.resource.data));
       allow update: if isValidId(userId) && (
         isAdmin() || (
           isOwner(userId)
-          && (
-            !('role' in request.resource.data)
-            || request.resource.data.role != 'admin'
-            || (resource != null && 'role' in resource.data && request.resource.data.role == resource.data.role)
-          )
+          && doesNotModifyProtectedUserFields()
         )
       );
       allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
 
       match /subscriptions/{subscriptionId} {
-        allow get, list: if isOwner(userId) || isAdmin();
-        allow create: if isValidId(userId) && isValidId(subscriptionId) && isOwner(userId)
-          && isValidSubscription(request.resource.data, userId);
-        allow update: if isValidId(userId) && isValidId(subscriptionId) && (
-          isAdmin() || (
-            isOwner(userId)
-            && isValidSubscription(request.resource.data, userId)
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-              'status', 'currentPeriodEnd', 'stripeSubscriptionId', 'stripeCustomerId', 'updatedAt'
-            ])
-          )
-        );
-        allow delete: if false;
+        allow get: if isValidId(userId) && isValidId(subscriptionId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create, update, delete: if false; // Somente servidor (Firebase Admin / webhook)
       }
 
-      // All other user-owned subcollections (explicitly excluding 'subscriptions' so strict rules cannot be bypassed)
+      // All other user-owned subcollections (explicitly excluding billing/entitlement subcollections so strict rules cannot be bypassed)
       match /{subCol}/{docId} {
-        allow read, write: if subCol != 'subscriptions' && isValidId(userId) && isOwner(userId);
+        allow read, write: if !isProtectedUserSubcollection(subCol) && isValidId(userId) && isOwner(userId);
 
         match /{nestedPath=**} {
-          allow read, write: if subCol != 'subscriptions' && isValidId(userId) && isOwner(userId);
+          allow read, write: if !isProtectedUserSubcollection(subCol) && isValidId(userId) && isOwner(userId);
         }
       }
     }

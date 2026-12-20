@@ -1,4 +1,4 @@
-import { UserProfile, MasterPlanStrategy, MacroTargets } from '../types';
+import { UserProfile, MasterPlanStrategy, MacroTargets } from '../types.js';
 
 export type ActivityLevelKey = 'sedentario' | 'leve' | 'moderado' | 'intenso';
 export type GoalTypeKey = 'perder' | 'manter' | 'ganhar';

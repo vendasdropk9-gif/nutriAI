@@ -1,4 +1,4 @@
-import * as geminiServer from '../src/lib/gemini.server';
+import * as geminiServer from '../src/lib/gemini.server.js';
 
 export const config = {
   api: {

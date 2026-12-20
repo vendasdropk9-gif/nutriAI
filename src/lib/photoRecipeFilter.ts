@@ -1,9 +1,9 @@
-import { Recipe, UserProfile } from '../types';
+import { Recipe, UserProfile } from '../types.js';
 import {
   extractDietaryConstraints,
   isIngredientAllowedForUser,
   isRecipeAllowedForUser,
-} from './weeklyMealPlanner';
+} from './weeklyMealPlanner.js';
 
 export interface PhotoExcludedIngredient {
   name: string;

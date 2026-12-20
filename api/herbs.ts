@@ -1,7 +1,7 @@
 import { initializeApp, getApps, getApp } from "firebase/app";
 import { getFirestore, collection, getDocs, query } from "firebase/firestore";
 import firebaseConfig from "../firebase-applet-config.json";
-import { DEFAULT_MEDICINAL_HERBS } from "../src/data/medicinalHerbsData";
+import { DEFAULT_MEDICINAL_HERBS } from "../src/data/medicinalHerbsData.js";
 
 export default async function handler(req: any, res: any) {
   res.setHeader('Access-Control-Allow-Credentials', 'true');

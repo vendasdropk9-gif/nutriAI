@@ -82,7 +82,13 @@ export function handleFirestoreError(error: unknown, operationType: OperationTyp
 }
 
 // Initialize Firebase App & Services
-export const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
+const VERCEL_AUTH_PROXY_HOST = 'nutri-ai-ebon-ten.vercel.app';
+const runtimeFirebaseConfig =
+  typeof window !== 'undefined' && window.location.hostname === VERCEL_AUTH_PROXY_HOST
+    ? { ...firebaseConfig, authDomain: VERCEL_AUTH_PROXY_HOST }
+    : firebaseConfig;
+
+export const app = getApps().length > 0 ? getApp() : initializeApp(runtimeFirebaseConfig);
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 

@@ -1,10 +1,10 @@
-import { searchScientificLibrary } from "./libraryController.ts";
+import { searchScientificLibrary } from "./libraryController.js";
 import { GoogleGenAI, Type, Schema, Modality } from "@google/genai";
 import * as https from "https";
-import { analyzeShoppingListBudget } from "./priceMonitor";
-import { formatHealthFocusPromptContext } from "./healthFocusEngine";
-import { Recipe, UserProfile, MealPlanDay, EmotionalLog, SmartSwap, DiningOutAnalysis, GoalPrediction, WorkoutSession, Exercise, MasterPlanStrategy, IntakeLog, WorkoutLog, AdaptiveInsight, WeeklyChallenge, BloodPressureLog, BodyMonitorLog, WeeklyWorkoutPlan, WeeklyWorkoutDay, RecipePreparationTips, QuickDish, QuickDishGoal, CulinaryChallenge, CulinaryChallengeRecipe, CulinaryChallengeTip, CulinaryChallengeDailyMission, FoodNutritionComparison, FoodNutrientProfile, CookingAdviceResult, PantryItem, PantryRecipeSuggestion, ContextualRecipeAdvice, MealPlan, SmartShoppingSchedule, ComparativeProgressReport, PurchasePatternItemSummary, NextWeekWasteForecastResult, PantryStorageOptimizationSuggestion, ExpirationIntelligenceItemPrediction, ExpirationIntelligenceProactiveRecipe, ExpirationIntelligenceReport } from "../types";
-import { buildWeeklyMealPlanFallback, extractDietaryConstraints, isRecipeAllowedForUser, WEEKLY_DAYS, WeeklyMealPlanResult, WeeklyDaySchedule } from "./weeklyMealPlanner";
+import { analyzeShoppingListBudget } from "./priceMonitor.js";
+import { formatHealthFocusPromptContext } from "./healthFocusEngine.js";
+import { Recipe, UserProfile, MealPlanDay, EmotionalLog, SmartSwap, DiningOutAnalysis, GoalPrediction, WorkoutSession, Exercise, MasterPlanStrategy, IntakeLog, WorkoutLog, AdaptiveInsight, WeeklyChallenge, BloodPressureLog, BodyMonitorLog, WeeklyWorkoutPlan, WeeklyWorkoutDay, RecipePreparationTips, QuickDish, QuickDishGoal, CulinaryChallenge, CulinaryChallengeRecipe, CulinaryChallengeTip, CulinaryChallengeDailyMission, FoodNutritionComparison, FoodNutrientProfile, CookingAdviceResult, PantryItem, PantryRecipeSuggestion, ContextualRecipeAdvice, MealPlan, SmartShoppingSchedule, ComparativeProgressReport, PurchasePatternItemSummary, NextWeekWasteForecastResult, PantryStorageOptimizationSuggestion, ExpirationIntelligenceItemPrediction, ExpirationIntelligenceProactiveRecipe, ExpirationIntelligenceReport } from "../types.js";
+import { buildWeeklyMealPlanFallback, extractDietaryConstraints, isRecipeAllowedForUser, WEEKLY_DAYS, WeeklyMealPlanResult, WeeklyDaySchedule } from "./weeklyMealPlanner.js";
 import {
   PANTRY_PACKAGING_CATEGORIES,
   PANTRY_CATEGORY_SHELF_LIFE_DAYS,
@@ -12,11 +12,11 @@ import {
   normalizeExpirationDateInput,
   normalizePantryCategory,
   inferStorageLocation,
-} from "./pantryPackaging";
+} from "./pantryPackaging.js";
 import {
   filterPhotoAnalysisByRestrictions,
   PhotoIngredientRecipeAnalysis,
-} from "./photoRecipeFilter";
+} from "./photoRecipeFilter.js";
 
 // Safe btoa and atob for server environment (Node.js)
 const safeBtoa = (str: string): string => {

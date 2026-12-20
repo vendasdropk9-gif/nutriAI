@@ -10,7 +10,7 @@ import {
   type PaidPlanLevel,
   isValidEntitlementEmail,
   normalizeEntitlementEmail,
-} from './entitlements';
+} from './entitlements.js';
 
 export const ENTITLEMENTS_COLLECTION = 'entitlements';
 export const KIWIFY_EVENTS_COLLECTION = 'kiwifyWebhookEvents';
@@ -633,6 +633,16 @@ export async function handleKiwifyWebhookRequest(params: {
 }): Promise<KiwifyWebhookResult> {
   const logger = params.logger ?? console;
   try {
+    const signature =
+      typeof params.signatureQuery === 'string' ? params.signatureQuery.trim() : '';
+
+    if (!signature) {
+      return {
+        statusCode: 401,
+        body: { error: 'Assinatura Kiwify inválida ou ausente.' },
+      };
+    }
+
     const envToken = (params.envToken ?? process.env.KIWIFY_WEBHOOK_TOKEN ?? '').trim();
 
     if (!envToken) {
@@ -656,9 +666,6 @@ export async function handleKiwifyWebhookRequest(params: {
         body: { error: 'Corpo da requisição vazio.' },
       };
     }
-
-    const signature =
-      typeof params.signatureQuery === 'string' ? params.signatureQuery : undefined;
 
     if (!verifyKiwifySignature(rawBodyBuf, signature, envToken)) {
       return {

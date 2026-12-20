@@ -1,4 +1,4 @@
-import { HealthFocusMuteEvent, HealthFocusProfile, UserProfile } from '../types';
+import { HealthFocusMuteEvent, HealthFocusProfile, UserProfile } from '../types.js';
 
 export const HEALTH_FOCUS_STORAGE_KEY = 'nutri_health_focus_profile';
 export const MUTED_TRACKING_LOG_KEY = 'nutri_ad_muted_tracking_log';

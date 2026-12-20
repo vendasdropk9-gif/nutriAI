@@ -8,19 +8,20 @@ import { safeGet, safeSet } from "../lib/storage";
 import { playSfx } from '../lib/sensory';
 import { signInWithGoogle, signInWithFacebook, auth, db } from '../lib/firebase';
 import { useTranslation } from '../contexts/LanguageContext';
-import { DEFAULT_MALU_AVATAR_URL, sanitizeUserAvatarUrl } from '../lib/maluAvatar';
+import { useAuth } from '../contexts/AuthContext';
+import { DEFAULT_MALU_AVATAR_URL } from '../lib/maluAvatar';
 import { 
   signInWithEmailAndPassword, 
   createUserWithEmailAndPassword, 
   sendPasswordResetEmail, 
   updateProfile, 
-  getRedirectResult, 
   sendEmailVerification 
 } from 'firebase/auth';
-import { doc, getDoc, setDoc, serverTimestamp } from '../lib/firebase';
+import { doc, setDoc, serverTimestamp } from '../lib/firebase';
 
 export function Login() {
   const { t } = useTranslation();
+  const { redirectError, clearRedirectError } = useAuth();
   const [view, setView] = useState<'login' | 'register' | 'forgot'>('login');
   
   // Login & Registration Fields
@@ -69,71 +70,15 @@ export function Login() {
       setEmail(savedEmail);
       setRememberMe(true);
     }
-
-    // Check Google redirect result
-    const checkRedirect = async () => {
-      try {
-        setLoading(true);
-        const result = await getRedirectResult(auth);
-        if (result && result.user) {
-          const userDocRef = doc(db, 'users', result.user.uid);
-          const existingSnap = await getDoc(userDocRef);
-          const names = (result.user.displayName || '').split(' ');
-          if (!existingSnap.exists()) {
-            await setDoc(userDocRef, {
-              uid: result.user.uid,
-              name: result.user.displayName || 'Usuário NutriAI',
-              firstName: names[0] || '',
-              lastName: names.slice(1).join(' ') || '',
-              displayName: result.user.displayName || 'Usuário NutriAI',
-              email: result.user.email || '',
-              photoURL: sanitizeUserAvatarUrl(result.user.photoURL),
-              maluAvatarConfig: { style: 'icon', url: DEFAULT_MALU_AVATAR_URL },
-              weight: null,
-              height: null,
-              age: null,
-              activityLevel: '',
-              goals: '',
-              goalType: null,
-              onboardingCompleted: false,
-              dailyGoals: null,
-              macroTargets: null,
-              masterPlan: null,
-              waterGoal: null,
-              hydrationLogs: [],
-              plan: 'Free',
-              isPremium: false,
-              subscriptionStatus: 'inactive',
-              language: 'pt-BR',
-              country: 'Brasil',
-              points: 0,
-              streak: 0,
-              level: 1,
-              badges: [],
-              savedRecipes: [],
-              favorites: [],
-              createdAt: serverTimestamp(),
-              lastAccessAt: serverTimestamp(),
-              updatedAt: serverTimestamp()
-            });
-          } else {
-            await setDoc(userDocRef, {
-              email: result.user.email || '',
-              photoURL: sanitizeUserAvatarUrl(result.user.photoURL),
-              lastAccessAt: serverTimestamp(),
-              updatedAt: serverTimestamp()
-            }, { merge: true });
-          }
-          playSfx('success');
-        }
-      } catch (err: any) {
-        console.warn("Redirect check failed", err);
-      } finally {
-        setLoading(false);
-      }
-    };
-    checkRedirect();
   }, []);
+
+  // Surface redirect authentication errors from AuthContext and ensure loading ends
+  useEffect(() => {
+    if (redirectError) {
+      setError(redirectError);
+      setLoading(false);
+    }
+  }, [redirectError]);
 
   // Live Password Strength & Criteria Assessment
   useEffect(() => {
@@ -217,6 +162,7 @@ export function Login() {
     setLoading(true);
     setError('');
     setSuccess('');
+    clearRedirectError();
 
     try {
       if (rememberMe) {
@@ -342,6 +288,7 @@ export function Login() {
   const handleGoogleLogin = async () => {
     setLoading(true);
     setError('');
+    clearRedirectError();
     try {
       await signInWithGoogle();
       playSfx('success');
@@ -368,6 +315,7 @@ export function Login() {
   const handleFacebookLogin = async () => {
     setLoading(true);
     setError('');
+    clearRedirectError();
     try {
       await signInWithFacebook();
       playSfx('success');
@@ -407,6 +355,7 @@ export function Login() {
     setLoading(true);
     setError('');
     setSuccess('');
+    clearRedirectError();
     try {
       await sendPasswordResetEmail(auth, email.trim());
       setSuccess(`Link de redefinição de senha enviado com sucesso para ${email.trim()}! Verifique também sua pasta de spam.`);

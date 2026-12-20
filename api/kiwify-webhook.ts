@@ -1,4 +1,4 @@
-import { handleKiwifyWebhookRequest } from '../src/lib/kiwifyWebhook.server';
+import { handleKiwifyWebhookRequest } from '../src/lib/kiwifyWebhook.server.js';
 
 const MAX_RAW_BODY_BYTES = 2 * 1024 * 1024; // 2 MB
 

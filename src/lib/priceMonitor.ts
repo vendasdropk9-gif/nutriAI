@@ -1,4 +1,4 @@
-import { BudgetMonitoringAnalysis, SmartBudgetSubstitution, PartnerOffer } from '../types';
+import { BudgetMonitoringAnalysis, SmartBudgetSubstitution, PartnerOffer } from '../types.js';
 
 export interface LocalPartnerStoreOffer {
   storeId: string;

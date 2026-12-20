@@ -1,7 +1,7 @@
 import { GoogleGenAI, Type, Schema } from "@google/genai";
-import { UserProfile } from "../types";
-import { getGeminiApiKey } from "./gemini.server";
-import { formatHealthFocusPromptContext } from "./healthFocusEngine";
+import { UserProfile } from "../types.js";
+import { getGeminiApiKey } from "./gemini.server.js";
+import { formatHealthFocusPromptContext } from "./healthFocusEngine.js";
 
 export const generateNutritionalTip = async (profile: UserProfile | null): Promise<string> => {
   const ai = new GoogleGenAI({

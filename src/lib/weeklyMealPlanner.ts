@@ -1,5 +1,5 @@
-import { MealPlan, PantryItem, Recipe, UserProfile } from '../types';
-import { resolveUnifiedDailyGoals } from './nutritionGoals';
+import { MealPlan, PantryItem, Recipe, UserProfile } from '../types.js';
+import { resolveUnifiedDailyGoals } from './nutritionGoals.js';
 
 export const WEEKLY_DAYS = [
   'Segunda-feira',
