@@ -668,7 +668,7 @@ export function Login() {
                       onChange={(e) => setAgreeTerms(e.target.checked)}
                       className="mt-0.5 rounded border-[#232C39] bg-[#0B0F14] text-[#16C784] focus:ring-0 focus:ring-offset-0 cursor-pointer"
                     />
-                    <span>Concordo com os <a href="/manual" target="_blank" className="text-[#16C784] underline">Termos de Uso</a> e diretrizes do NutriAI.</span>
+                    <span>Concordo com os <a href="/termos" target="_blank" className="text-[#16C784] underline">Termos de Uso</a> e diretrizes do NutriAI.</span>
                   </label>
 
                   <label className="flex items-start gap-2 cursor-pointer select-none">
@@ -678,7 +678,7 @@ export function Login() {
                       onChange={(e) => setAgreePrivacy(e.target.checked)}
                       className="mt-0.5 rounded border-[#232C39] bg-[#0B0F14] text-[#16C784] focus:ring-0 focus:ring-offset-0 cursor-pointer"
                     />
-                    <span>Aceito o processamento e a <a href="/manual" target="_blank" className="text-[#16C784] underline">Política de Privacidade</a> de dados biométricos.</span>
+                    <span>Aceito o processamento e a <a href="/privacidade" target="_blank" className="text-[#16C784] underline">Política de Privacidade</a> de dados biométricos.</span>
                   </label>
                 </div>
               )}
