@@ -180,7 +180,7 @@ export const HAIR_COLOR_PRESETS: readonly HairColorPreset[] = [
   },
 ] as const;
 
-export const OUTFIT_COLOR_PRESETS: readonly OutfitColorPreset[] = [
+export const AVATAR_OUTFIT_PRESETS: Array<{ id: AvatarOutfitId; labelMale: string; labelFemale: string }> = [{ id: 'conjunto', labelMale: 'Conjunto de academia', labelFemale: 'Conjunto de academia' }, { id: 'regata_bermuda', labelMale: 'Regata + bermuda', labelFemale: 'Top + shorts' }, { id: 'camiseta_legging', labelMale: 'Camiseta + calça de treino', labelFemale: 'Camiseta + legging' }, { id: 'moletom', labelMale: 'Moletom de treino', labelFemale: 'Moletom de treino' }]; export const OUTFIT_COLOR_PRESETS: readonly OutfitColorPreset[] = [
   {
     id: 'emerald',
     label: 'Esmeralda',
