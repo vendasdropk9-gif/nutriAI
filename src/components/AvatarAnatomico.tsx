@@ -1,5 +1,5 @@
 import React, { Component, createRef, Suspense, useMemo, useRef, useEffect, useState } from 'react';
-import { useSpring } from 'react-spring';
+import { useSpring } from 'react-spring'; import { getEvolutionScales, normalizeEvolution } from '../lib/avatarEvolution';
 import { Canvas, useFrame, useThree, extend } from '@react-three/fiber';
 import { ContactShadows, PerspectiveCamera, OrbitControls, useGLTF, Html } from '@react-three/drei';
 import * as THREE from 'three';
@@ -2137,7 +2137,7 @@ export function isMuscleMatching(tag: string, muscleList?: string[]): boolean {
   });
 }
 
-interface MuscleHighlightContextValue {
+interface MuscleHighlightContextValue { evolutionScales?: Record<string, number>;
   primaryMuscles: string[];
   secondaryMuscles: string[];
   cameraView: 'front' | 'side' | 'detail' | 'back';
@@ -2311,7 +2311,7 @@ function AnatomicalMuscleNode({
   }, [forceHighlight, highlightOverride, muscleTag, primaryMuscles, secondaryMuscles, effectiveHighlightMode]);
 
   const isHighlighted = isPrimary || isSecondary;
-  const skinColor = context.skinColor || '#d29469';
+  const skinColor = context.skinColor || '#d29469'; const evoTag = muscleTag.toLowerCase(); const evoKey = evoTag.includes('pectoral') || evoTag.includes('chest') ? 'peito' : evoTag.includes('lat') || evoTag.includes('trapezius') ? 'costas' : evoTag.includes('deltoid') ? 'ombros' : evoTag.includes('bicep') ? 'biceps' : evoTag.includes('tricep') ? 'triceps' : evoTag.includes('quad') || evoTag.includes('hamstring') ? 'pernas' : evoTag.includes('glute') ? 'gluteos' : evoTag.includes('abs') || evoTag.includes('oblique') ? 'core' : evoTag.includes('calf') ? 'panturrilha' : null; const evolutionScale = evoKey ? (context.evolutionScales?.[evoKey] ?? 1) : 1; const evolutionScaleY = 1 + (evolutionScale - 1) * 0.35;
 
   // Material selection based on highlight state
   const solidMuscleMat = useMemo(() => {
@@ -2366,19 +2366,19 @@ function AnatomicalMuscleNode({
     if (isPrimary && isPlaying) {
       const contractionSwell = 1.0 + cycle * (0.028 * Math.min(1.2, Math.max(0.1, effectiveDef))) + failureTremor * 0.4;
       meshRef.current.scale.set(
-        scale[0] * contractionSwell,
-        scale[1] * (1.0 + cycle * 0.012),
-        scale[2] * contractionSwell
+        scale[0] * contractionSwell * evolutionScale,
+        scale[1] * (1.0 + cycle * 0.012) * evolutionScaleY,
+        scale[2] * contractionSwell * evolutionScale
       );
     } else if (isSecondary && isPlaying) {
       const synergistSwell = 1.0 + cycle * 0.014;
       meshRef.current.scale.set(
-        scale[0] * synergistSwell,
+        scale[0] * synergistSwell * evolutionScale,
         scale[1] * synergistSwell,
-        scale[2] * synergistSwell
+        scale[2] * synergistSwell * evolutionScale
       );
     } else {
-      meshRef.current.scale.set(scale[0], scale[1], scale[2]);
+      meshRef.current.scale.set(scale[0] * evolutionScale, scale[1] * evolutionScaleY, scale[2] * evolutionScale);
     }
   });
 
@@ -4869,12 +4869,12 @@ function AvatarTankTop({
     };
   }, [geos]);
 
-  const chestZ = isFemale ? 0.118 : 0.132;
+  const chestZ = isFemale ? 0.118 : 0.132; const evo = React.useContext(MuscleHighlightContext).evolutionScales; const tankScaleX = 1 + (((evo?.peito ?? 1) - 1) * 0.55) + (((evo?.costas ?? 1) - 1) * 0.25) + (((evo?.core ?? 1) - 1) * 0.2); const tankScaleZ = 1 + (((evo?.peito ?? 1) - 1) * 0.7) + (((evo?.core ?? 1) - 1) * 0.3);
   const absZ = isFemale ? 0.102 : 0.114;
   const backZ = isFemale ? -0.106 : -0.118;
 
   return (
-    <group position={[0, 0.255, 0]}>
+    <group position={[0, 0.255, 0]} scale={[tankScaleX, 1, tankScaleZ]}>
       {/* Main Fitted Dry-Fit Athletic Tank Top */}
       <mesh geometry={geos.shell} material={mats.body} castShadow receiveShadow />
 
@@ -5034,7 +5034,7 @@ function AvatarShortsPelvis({
     };
   }, [fabricTex]);
 
-  const rx = isFemale ? 0.166 : 0.164;
+  const rx = isFemale ? 0.166 : 0.164; const evo = React.useContext(MuscleHighlightContext).evolutionScales; const shortsScale = 1 + (((evo?.gluteos ?? 1) - 1) * 0.6) + (((evo?.pernas ?? 1) - 1) * 0.3);
   const rz = isFemale ? 0.124 : 0.126;
 
   const geos = useMemo(() => {
@@ -5078,7 +5078,7 @@ function AvatarShortsPelvis({
   }, [mats, geos]);
 
   return (
-    <group position={[0, 0.015, 0]}>
+    <group position={[0, 0.015, 0]} scale={[shortsScale, 1, shortsScale]}>
       {/* Tailored Pelvic Shorts Body enclosing waist, hips & glutes */}
       <mesh material={mats.shorts} scale={[rx, 0.125, rz]} position={[0, -0.012, -0.008]} castShadow receiveShadow>
         <sphereGeometry args={[1, 28, 22]} />
@@ -5157,7 +5157,7 @@ function AvatarShortsLegSleeve({
   playbackSpeed: number;
 }) {
   const sign = isLeft ? -1 : 1;
-  const topR = isFemale ? 0.102 : 0.104;
+  const topR = isFemale ? 0.102 : 0.104; const evo = React.useContext(MuscleHighlightContext).evolutionScales; const sleeveScale = 1 + (((evo?.pernas ?? 1) - 1) * 0.8);
   const botR = isFemale ? 0.084 : 0.086;
 
   const fabricTex = useMemo(() => createAthleticFabricTextures('#1d2a3d'), []);
@@ -5212,7 +5212,7 @@ function AvatarShortsLegSleeve({
   }, [mats, geos]);
 
   return (
-    <group position={[0, -0.075, -0.004]}>
+    <group position={[0, -0.075, -0.004]} scale={[sleeveScale, 1, sleeveScale]}>
       {/* Smooth hip-joint cap sealing leg-to-pelvis bending seam in seated/squat poses */}
       <mesh material={mats.fabric} position={[0, 0.085, 0]} scale={[1.0, 0.80, 1.0]} castShadow receiveShadow>
         <sphereGeometry args={[topR, 22, 16]} />
@@ -6272,7 +6272,7 @@ function AnatomicalAvatarModel({
         fatigueLevel: fatigueLevel ?? uFatigueLevel ?? 0.0,
         xRayMode: xRayMode ?? false,
         stretching: isStretching,
-        skinColor: skinColor,
+        skinColor: skinColor, evolutionScales: getEvolutionScales(normalizeEvolution(profile?.avatarEvolution)),
       }}
     >
       <group 
