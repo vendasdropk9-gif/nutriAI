@@ -452,18 +452,18 @@ function attachFabricTintShader(mat: THREE.MeshStandardMaterial, cacheKey: strin
   const uniforms = {
     uOutfitColor: { value: new THREE.Color('#10B981') }, uOutfitMode: { value: 0 }, uOutfitKind: { value: cacheKey.includes('bottom') ? 1 : 0 },
   };
-  mat.customProgramCacheKey = () => cacheKey;
+  mat.customProgramCacheKey = () => cacheKey + '-v3';
   mat.onBeforeCompile = (shader) => {
-    shader.uniforms.uOutfitColor = uniforms.uOutfitColor; shader.uniforms.uOutfitMode = uniforms.uOutfitMode; shader.uniforms.uOutfitKind = uniforms.uOutfitKind; shader.vertexShader = 'varying vec3 vBindPos; ' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex> vBindPos = position;');
+    shader.uniforms.uOutfitColor = uniforms.uOutfitColor; shader.uniforms.uOutfitMode = uniforms.uOutfitMode; shader.uniforms.uOutfitKind = uniforms.uOutfitKind; shader.vertexShader = '  ' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex> vBindPos = position;');
     shader.fragmentShader =
-      `uniform vec3 uOutfitColor; uniform float uOutfitMode; uniform float uOutfitKind; varying vec3 vBindPos;\n` +
+      `uniform vec3 uOutfitColor; uniform float uOutfitMode; uniform float uOutfitKind;  \n` +
       shader.fragmentShader.replace(
         '#include <map_fragment>',
         `#include <map_fragment>
         {
           float fabricLuma = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
           float shaded = clamp(0.32 + fabricLuma * 1.15, 0.22, 1.25);
-          float unit = abs(vBindPos.y) > 10.0 ? 100.0 : 1.0; vec3 bp = vBindPos / unit; float outfitFactor = 1.0; if (uOutfitKind < 0.5) { if (uOutfitMode < 1.5 && abs(bp.x) > 0.42) outfitFactor = outfitFactor; if (uOutfitMode > 1.5 && uOutfitMode < 2.5 && abs(bp.x) > 0.44) outfitFactor = outfitFactor; if (uOutfitMode > 2.5) outfitFactor = 0.85; } else { if (uOutfitMode > 0.5 && uOutfitMode < 1.5 && bp.y < 0.52) outfitFactor = outfitFactor; outfitFactor = uOutfitMode < 0.5 ? 0.62 : (uOutfitMode < 1.5 ? 1.0 : (uOutfitMode < 2.5 ? 0.38 : 0.55)); } diffuseColor.rgb = uOutfitColor * shaded * outfitFactor;
+          float unit = 0.0 > 10.0 ? 100.0 : 1.0; vec3 bp = vec3(0.0); float outfitFactor = 1.0; if (uOutfitKind < 0.5) { if (uOutfitMode < 1.5 && abs(bp.x) > 0.42) outfitFactor = outfitFactor; if (uOutfitMode > 1.5 && uOutfitMode < 2.5 && abs(bp.x) > 0.44) outfitFactor = outfitFactor; if (uOutfitMode > 2.5) outfitFactor = 0.85; } else { if (uOutfitMode > 0.5 && uOutfitMode < 1.5 && bp.y < 0.52) outfitFactor = outfitFactor; outfitFactor = uOutfitMode < 0.5 ? 0.62 : (uOutfitMode < 1.5 ? 1.0 : (uOutfitMode < 2.5 ? 0.38 : 0.55)); } diffuseColor.rgb = uOutfitColor * shaded * outfitFactor;
         }`
       );
   };
