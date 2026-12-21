@@ -63,7 +63,7 @@ export function AllModulesModal({ isOpen, onClose, onSelectTab, activeTab }: All
           initial={{ opacity: 0, scale: 0.95, y: 20 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.95, y: 20 }}
-          className="w-full max-w-4xl max-h-[85vh] rounded-3xl bg-slate-900 text-white border border-slate-800 shadow-2xl flex flex-col overflow-hidden"
+          className="w-full max-w-4xl max-h-[85vh] flex flex-col rounded-3xl bg-slate-900 text-white border border-slate-800 shadow-2xl flex flex-col overflow-hidden"
         >
           {/* Modal Header */}
           <div className="p-6 border-b border-slate-800 flex items-center justify-between bg-slate-950/60">
@@ -86,7 +86,7 @@ export function AllModulesModal({ isOpen, onClose, onSelectTab, activeTab }: All
           </div>
 
           {/* Grid of Modules */}
-          <div className="p-6 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5">
+          <div className="p-6 overflow-y-auto flex-1 min-h-0 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5">
             {ALL_MODULES_LIST.map(mod => {
               const isActive = activeTab === mod.id;
               return (
