@@ -45,7 +45,7 @@ export interface TourStepItem {
 function ensureNavElementVisible(el: HTMLElement | null | undefined) {
   if (!el) return;
   try {
-    el.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+    el.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
     const navScrollContainer = el.closest('.overflow-x-auto') as HTMLElement | null;
     if (navScrollContainer) {
       const containerRect = navScrollContainer.getBoundingClientRect();
@@ -328,7 +328,7 @@ export function startIntroJsTour(options: TourOptions = {}) {
   intro.onchange(function(targetElement) {
     if (targetElement) {
       ensureNavElementVisible(targetElement);
-      targetElement.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' });
+      targetElement.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
     }
   });
 
