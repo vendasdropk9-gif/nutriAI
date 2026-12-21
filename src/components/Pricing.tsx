@@ -622,11 +622,10 @@ export function Pricing({ profile, effectiveEntitlement, onRefreshEntitlement }:
       <section className="space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
-            <h2 className="text-xl sm:text-2xl font-display font-bold text-white">
+            <h2 className="text-xl sm:text-2xl font-display font-bold text-slate-900 dark:text-white">
               Escolha o seu plano
             </h2>
-            <p className="text-xs sm:text-sm text-[#B5BDC9]">
-              Toque em um plano para selecionar e ver todos os recursos e limites de IA.
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-[#B5BDC9]">Toque em um plano para selecionar e ver todos os recursos e limites de IA.
             </p>
           </div>
 
