@@ -139,9 +139,9 @@ const KEYWORDS: [MuscleKey, string[]][] = [
   ['gluteos', ['gluteo', 'glúteo', 'glute', 'hip thrust', 'elevacao pelvica', 'elevação pélvica', 'ponte']],
   ['triceps', ['triceps', 'tríceps', 'rosca francesa', 'testa', 'mergulho', 'paralela', 'kickback']],
   ['biceps', ['biceps', 'bíceps', 'rosca', 'curl']],
-  ['core', ['abdominal', 'prancha', 'core', 'abdomen', 'abdômen', 'obliquo', 'oblíquo', 'abs']],
+  ['core', ['abdominal', 'prancha', 'abdomen', 'abdômen', 'obliquo', 'oblíquo']],
   ['peito', ['peito', 'peitoral', 'supino', 'crucifixo', 'chest', 'pectoral', 'flexao', 'flexão']],
-  ['costas', ['costas', 'dorsal', 'puxada', 'remada', 'lat', 'trapezio', 'trapézio', 'barra fixa']],
+  ['costas', ['costas', 'dorsal', 'puxada', 'remada', 'lat', 'trapezio', 'trapézio', 'barra fixa', 'back']],
   ['ombros', ['ombro', 'deltoid', 'desenvolvimento', 'elevacao lateral', 'elevação lateral', 'shoulder']],
   ['pernas', ['perna', 'agachamento', 'leg press', 'cadeira extensora', 'cadeira flexora', 'quadriceps', 'quadríceps', 'posterior', 'afundo', 'lunge', 'stiff', 'hack']],
 ];
