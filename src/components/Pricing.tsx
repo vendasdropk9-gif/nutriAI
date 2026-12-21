@@ -488,7 +488,7 @@ export function Pricing({ profile, effectiveEntitlement, onRefreshEntitlement }:
     <div
       ref={topRef}
       data-testid="pricing-screen"
-      className="max-w-6xl mx-auto px-4 pt-6 pb-36 space-y-8 animate-in fade-in duration-500"><div className="hidden"
+      className="max-w-6xl mx-auto px-4 pt-6 pb-36 space-y-8 animate-in fade-in duration-500">
     
       {/* Verified active subscription status from Firestore entitlement */}
       {isRealActiveSubscriber && (
