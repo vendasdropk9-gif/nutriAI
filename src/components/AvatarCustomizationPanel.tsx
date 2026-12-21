@@ -111,7 +111,7 @@ export function AvatarCustomizationPanel({
     commit(next);
   };
 
-  const handleReset = () => {
+  const [panelOpen, setPanelOpen] = React.useState(false); const handleReset = () => {
     playSfx('tap');
     vibrate(12);
     const next = avatarGlobalStore.resetCustomization();
@@ -126,7 +126,7 @@ export function AvatarCustomizationPanel({
         compact ? 'p-3.5 space-y-3.5' : 'p-4 sm:p-5 space-y-4'
       } ${className}`}
     >
-      {/* Header */}
+      <button type="button" aria-expanded={panelOpen} onClick={() => setPanelOpen((v) => !v)} className="w-full min-h-11 rounded-2xl border border-emerald-400/40 bg-emerald-500/15 px-4 py-2.5 text-sm font-bold text-white">{panelOpen ? 'Fechar personalização' : 'Personalizar avatar'}</button>{panelOpen && (<>{/* Header */}
       <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-sky-500/20">
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-xl bg-emerald-500/15 border border-emerald-400/35 flex items-center justify-center shrink-0">
@@ -365,7 +365,7 @@ export function AvatarCustomizationPanel({
           })}
         </div>
       </div>
-    </section>
+    </>)} </section>
   );
 }
 
