@@ -32,7 +32,7 @@ export const AdaptiveCoach: React.FC<AdaptiveCoachProps> = ({ profile, onUpdateP
   const [adaptiveInsight, setAdaptiveInsight] = useState<AdaptiveInsight | null>(null);
   const [loading, setLoading] = useState(false);
   const [loadingMeal, setLoadingMeal] = useState<string | null>(null);
-  const [isPlaying, setIsPlaying] = useState(false);
+  const [isPlaying, setIsPlaying] = useState(false); const [voiceError, setVoiceError] = useState<string | null>(null);
   const [suggestedMeal, setSuggestedMeal] = useState<{ type: string; recipe: Omit<Recipe, 'id'> } | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [behavioralIntervention, setBehavioralIntervention] = useState<BehavioralIntervention | null>(null);
@@ -279,7 +279,7 @@ export const AdaptiveCoach: React.FC<AdaptiveCoachProps> = ({ profile, onUpdateP
   const handleSpeak = async () => {
     if (!insight || isPlaying) return;
     setIsPlaying(true);
-    await speak(insight, { voice: 'Aoede', onEnded: () => setIsPlaying(false) });
+    setVoiceError(null); try { await Promise.race([speak(insight, { voice: 'Aoede', onEnded: () => setIsPlaying(false) }), new Promise((_, reject) => setTimeout(() => reject(new Error('tempo esgotado')), 30000))]); } catch { setVoiceError('Não foi possível gerar o áudio agora. Toque em Ouvir análise para tentar de novo.'); } finally { setIsPlaying(false); }
   };
 
   const getDailyTotals = () => {
@@ -552,8 +552,7 @@ export const AdaptiveCoach: React.FC<AdaptiveCoachProps> = ({ profile, onUpdateP
               }`}
               title="Ouvir análise"
             >
-              <Volume2 className="w-6 h-6 sm:w-8 sm:h-8" />
-            </button>
+              <Volume2 className="w-6 h-6 sm:w-8 sm:h-8" /></button>{voiceError && <p role="alert" className="max-w-[220px] text-xs font-bold text-white bg-red-600/80 rounded-xl px-3 py-2">{voiceError}</p>}
           </div>
         </div>
       </div>
