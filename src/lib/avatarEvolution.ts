@@ -147,9 +147,9 @@ const KEYWORDS: [MuscleKey, string[]][] = [
 ];
 
 export function mapExerciseToMuscle(name?: string, targetMuscles?: string[], group?: string): MuscleKey {
-  const text = [name || '', ...(targetMuscles || []), group || ''].join(' ').toLowerCase();
+  const candidates = [name || '', ...(targetMuscles || []), group || ''].map((s) => s.toLowerCase()); for (const text of candidates) {
   for (const [key, words] of KEYWORDS) if (words.some((w) => text.includes(w))) return key;
-  return 'core';
+  } return 'core';
 }
 
 export const muscleLabel = (key: MuscleKey) => MUSCLES.find((m) => m.key === key)?.label || key;
