@@ -589,15 +589,15 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
   return (
     <div className="w-full max-w-5xl mx-auto animate-in fade-in slide-in-from-bottom-4 duration-700 pb-16 px-3 sm:px-6">
       
-      {/* Header com Tema Unificado Snap-to-Nutrition */}
+      {/* Header com Tema Unificado Análise de Prato */}
       <div className="text-center space-y-3 mb-8">
         <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-emerald-500/10 dark:bg-emerald-500/20 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-xs sm:text-sm font-bold uppercase tracking-wider shadow-sm">
           <Sparkles className="w-4 h-4" />
-          Snap-to-Nutrition IA • Câmera em Tempo Real
+          Análise de Prato com IA • Câmera em Tempo Real
         </div>
 
         <h2 className="font-serif text-3xl md:text-5xl font-black tracking-tight text-slate-900 dark:text-white">
-          Análise de Prato (Snap-to-Nutrition)
+          Análise de Prato (Análise de Prato)
         </h2>
         
         <p className="font-sans text-slate-600 dark:text-slate-400 max-w-2xl mx-auto text-sm sm:text-base md:text-lg leading-relaxed">
@@ -616,7 +616,7 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
           }`}
         >
           <Camera className="w-4 h-4" />
-          <span>Snap-to-Nutrition</span>
+          <span>Análise de Prato</span>
         </button>
 
         <button
@@ -666,7 +666,7 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
 
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-xs font-bold mb-3 border border-emerald-500/20">
                 <Zap className="w-3.5 h-3.5" />
-                Snap-to-Nutrition Ativo
+                Análise de prato ativa
               </div>
               
               <h3 className="text-lg sm:text-xl font-bold text-slate-800 dark:text-slate-100 text-center mb-2">
@@ -691,7 +691,7 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
                   className="bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold px-6 py-3.5 sm:px-8 sm:py-4 rounded-full transition-all duration-300 flex items-center justify-center gap-2.5 shadow-lg shadow-emerald-600/30 active:scale-98 text-sm sm:text-base text-center w-full"
                 >
                   <Camera className="w-5 h-5 shrink-0" />
-                  <span>Snap-to-Nutrition (Câmera ao Vivo)</span>
+                  <span>Análise de Prato (Câmera ao Vivo)</span>
                 </button>
                 
                 <button
@@ -711,7 +711,7 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
               <div className="flex items-center justify-between w-full max-w-xl gap-2 px-2">
                 <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-900/90 text-emerald-400 border border-emerald-500/40 text-xs font-bold uppercase tracking-wider shadow-md">
                   <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                  Snap-to-Nutrition • Visão ao Vivo
+                  Análise de Prato • Visão ao Vivo
                 </div>
 
                 <button
@@ -775,7 +775,7 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
                 {!cameraStream && !cameraError && (
                   <div className="absolute inset-0 flex flex-col items-center justify-center text-slate-400 space-y-3 bg-slate-900">
                     <Loader2 className="w-10 h-10 animate-spin text-emerald-400" />
-                    <p className="text-sm font-medium">Iniciando câmera Snap-to-Nutrition...</p>
+                    <p className="text-sm font-medium">Iniciando câmera Análise de Prato...</p>
                   </div>
                 )}
 
@@ -784,7 +784,7 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
                     <div className="w-52 h-52 sm:w-68 sm:h-68 border-2 border-dashed border-emerald-400/70 rounded-3xl flex items-center justify-center animate-pulse relative">
                       <Target className="w-10 h-10 text-emerald-400/90" />
                       <div className="absolute bottom-2 px-3 py-1 bg-slate-950/80 rounded-full text-[10px] font-bold text-emerald-300 backdrop-blur-md border border-emerald-500/30">
-                        Snap-to-Nutrition • Alinhar Prato
+                        Análise de Prato • Alinhar Prato
                       </div>
                     </div>
                   </div>
@@ -822,10 +822,10 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
                     type="button"
                     onClick={captureCameraPhoto}
                     className="bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold px-8 py-4 rounded-full transition-all duration-300 flex items-center justify-center gap-3 shadow-xl shadow-emerald-600/30 active:scale-95 text-base w-full sm:w-auto"
-                    title="Snap-to-Nutrition (Capturar & Estimar)"
+                    title="Análise de Prato (Capturar & Estimar)"
                   >
                     <Camera className="w-6 h-6 text-white" />
-                    <span>Snap-to-Nutrition (Capturar & Estimar)</span>
+                    <span>Análise de Prato (Capturar & Estimar)</span>
                   </button>
                 </div>
               )}
@@ -1068,12 +1068,12 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
                 compact={false}
               />
 
-              {/* Nutrients Bento Grid (Snap-to-Nutrition) */}
+              {/* Nutrients Bento Grid (Análise de Prato) */}
               <div className="space-y-3">
                 <div className="flex items-center justify-between px-1">
                   <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
                     <Zap className="w-4 h-4 text-emerald-500" />
-                    Snap-to-Nutrition • Estimativa IA em Tempo Real
+                    Análise de Prato • Estimativa IA em Tempo Real
                   </div>
                   <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2.5 py-0.5 rounded-full border border-emerald-500/20">
                     Visão Computacional
