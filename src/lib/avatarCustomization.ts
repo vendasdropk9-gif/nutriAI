@@ -359,7 +359,7 @@ export function normalizeAvatarCustomization(
     hairStyleCustomized: Boolean(raw?.hairStyleCustomized),
     hairColor: getHairColorPreset(raw?.hairColor).id,
     outfitColorId: getOutfitColorPreset(raw?.outfitColorId).id,
-    bodyBuild: getBodyBuildPreset(raw?.bodyBuild).id,
+    bodyBuild: getBodyBuildPreset(raw?.bodyBuild).id, outfit: (AVATAR_OUTFIT_PRESETS.find((p) => p.id === raw?.outfit)?.id ?? base.outfit) as AvatarOutfitId,
   };
 }
 
