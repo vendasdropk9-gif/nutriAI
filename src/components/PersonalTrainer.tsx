@@ -20,7 +20,7 @@ import { EXERCISE_DATABASE, DetailedExercise } from '../data/exerciseDatabase';
 import { resolveExerciseWithKinematics } from '../lib/animationManager';
 import avatarGlobalStore, { useAvatarGlobalState } from '../lib/avatarGlobalState';
 import { PostureAnalyzer } from './PostureAnalyzer';
-import { AiCoachTipsCard } from './AiCoachTipsCard';
+import { AiCoachTipsCard } from './AiCoachTipsCard'; import AvatarEvolutionPanel from './AvatarEvolutionPanel'; import { addSet, mapExerciseToMuscle, mergeEvolution, saveLocalEvolution } from '../lib/avatarEvolution';
 
 // Lazy load the high-fidelity 3D Anatomical Avatar and Smart Demonstration
 const AvatarAnatomico = lazy(() => import('./AvatarAnatomico'));
@@ -573,7 +573,7 @@ export function PersonalTrainer({ profile, onAwardPoints, onUpdateProfile }: Per
     setShowSuccessAnimation(true);
     playSfx('success');
     vibrate([30, 50, 30]);
-    avatarGlobalStore.triggerMotivationalSmile(4500);
+    avatarGlobalStore.triggerMotivationalSmile(4500); if (profile && onUpdateProfile && currentExercise) { const muscleKey = mapExerciseToMuscle(currentExercise.name, [...(currentExercise.muscleGroups || []), ...(currentExercise.primaryMuscles || [])]); const evolutionAfterSet = addSet(mergeEvolution(profile.avatarEvolution), muscleKey); saveLocalEvolution(evolutionAfterSet); onUpdateProfile({ ...profile, avatarEvolution: evolutionAfterSet }); }
     playMotivationalMessage("Perfeito! Movimento impecável. Concluído com sucesso.");
     
     // Auto-advance after showing success
@@ -870,7 +870,7 @@ export function PersonalTrainer({ profile, onAwardPoints, onUpdateProfile }: Per
         </p>
       </div>
 
-      {/* AI Coach Tips Card */}
+      {profile && onUpdateProfile && (<div className="w-full"><AvatarEvolutionPanel profile={profile} onUpdateProfile={onUpdateProfile} /></div>)} {/* AI Coach Tips Card */}
       <AiCoachTipsCard
         profile={profile}
         weeklyPlan={weeklyPlan}
