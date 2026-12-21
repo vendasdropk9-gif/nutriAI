@@ -22,7 +22,7 @@ export type AvatarOutfitColorId =
   | 'slate'
   | 'amber';
 
-export type AvatarBodyBuildId = 'lean' | 'athletic' | 'strong';
+export type AvatarOutfitId = 'conjunto' | 'regata_bermuda' | 'camiseta_legging' | 'moletom'; export type AvatarBodyBuildId = 'lean' | 'athletic' | 'strong';
 
 export interface AvatarCustomizationConfig {
   gender: AvatarGender;
@@ -30,7 +30,7 @@ export interface AvatarCustomizationConfig {
   hairStyle: AvatarHairStyleId;
   hairStyleCustomized?: boolean;
   hairColor: AvatarHairColorId;
-  outfitColorId: AvatarOutfitColorId;
+  outfit: AvatarOutfitId; outfitColorId: AvatarOutfitColorId;
   bodyBuild: AvatarBodyBuildId;
 }
 
@@ -255,7 +255,7 @@ export const DEFAULT_FEMALE_AVATAR_CUSTOMIZATION: AvatarCustomizationConfig = {
   hairStyle: 'shoulder',
   hairStyleCustomized: false,
   hairColor: 'brown',
-  outfitColorId: 'emerald',
+  outfit: 'conjunto', outfitColorId: 'emerald',
   bodyBuild: 'athletic',
 };
 
@@ -265,7 +265,7 @@ export const DEFAULT_MALE_AVATAR_CUSTOMIZATION: AvatarCustomizationConfig = {
   hairStyle: 'short',
   hairStyleCustomized: false,
   hairColor: 'brown',
-  outfitColorId: 'emerald',
+  outfit: 'conjunto', outfitColorId: 'emerald',
   bodyBuild: 'athletic',
 };
 
