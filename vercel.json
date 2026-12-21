@@ -30,7 +30,7 @@
       "destination": "https://gen-lang-client-0873666366.firebaseapp.com/__/firebase/:path*"
     },
     {
-      "source": "/((?!api/.*).*)",
+      "source": "/termos", "destination": "/termos.html" }, { "source": "/privacidade", "destination": "/privacidade.html" }, { "source": "/reembolso", "destination": "/reembolso.html" }, { "source": "/suporte", "destination": "/suporte.html" }, { "source": "/((?!api/.*).*)",
       "destination": "/index.html"
     }
   ]
