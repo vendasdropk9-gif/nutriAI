@@ -159,7 +159,7 @@ export const MUSCLE_ANATOMY_GUIDE: {
   },
   {
     id: 'abdomen',
-    name: 'Abdômen & Core',
+    name: 'Abdômen',
     role: 'Estabilização central da coluna vertebral, controle intra-abdominal e sustentação de cargas axiais.',
     bestExercises: ['Prancha Isométrica', 'Crunch Abdominal', 'Elevação de Pernas'],
     primaryTone: '#10b981'

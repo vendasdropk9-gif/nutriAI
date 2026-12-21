@@ -11,7 +11,7 @@ export const MUSCLES: { key: MuscleKey; label: string }[] = [
   { key: 'triceps', label: 'Tríceps' },
   { key: 'pernas', label: 'Pernas' },
   { key: 'gluteos', label: 'Glúteos' },
-  { key: 'core', label: 'Core / abdômen' },
+  { key: 'core', label: 'Abdômen' },
   { key: 'panturrilha', label: 'Panturrilha' },
 ];
 
@@ -135,15 +135,21 @@ export function getEvolutionScales(data: AvatarEvolutionData, opts: EvolutionSca
 }
 
 const KEYWORDS: [MuscleKey, string[]][] = [
+  // Exercícios específicos primeiro: o nome manda sobre músculos secundários.
+  ['ombros', ['elevação lateral', 'elevacao lateral', 'elevação frontal', 'elevacao frontal', 'crucifixo inverso', 'crucifixo invertido', 'voador inverso', 'remada alta', 'face pull', 'arnold', 'desenvolvimento']],
+  ['peito', ['crossover', 'cross over', 'peck deck', 'supino', 'crucifixo']],
+  ['costas', ['puxada', 'remada', 'barra fixa', 'pullover', 'levantamento terra']],
+  ['gluteos', ['cadeira abdutora', 'abdutora', 'mobilidade de quadril', 'elevação pélvica', 'elevacao pelvica', 'hip thrust']],
+  ['pernas', ['agachamento', 'leg press', 'cadeira extensora', 'mesa flexora', 'adutora', 'avanço', 'avanco', 'passada', 'búlgaro', 'bulgaro', 'corrida', 'polichinelo', 'caminhada', 'esteira', 'mesa flexora', 'cadeira flexora', 'afundo', 'stiff', 'corrida', 'polichinelo']],
   ['panturrilha', ['panturrilha', 'gemeos', 'gêmeos', 'calf', 'solear']],
-  ['gluteos', ['gluteo', 'glúteo', 'glute', 'hip thrust', 'elevacao pelvica', 'elevação pélvica', 'ponte']],
-  ['triceps', ['triceps', 'tríceps', 'rosca francesa', 'testa', 'mergulho', 'paralela', 'kickback']],
-  ['biceps', ['biceps', 'bíceps', 'rosca', 'curl']],
-  ['core', ['abdominal', 'prancha', 'abdomen', 'abdômen', 'obliquo', 'oblíquo']],
-  ['peito', ['peito', 'peitoral', 'supino', 'crucifixo', 'chest', 'pectoral', 'flexao', 'flexão']],
-  ['costas', ['costas', 'dorsal', 'puxada', 'remada', 'lat', 'trapezio', 'trapézio', 'barra fixa', 'back']],
+  ['gluteos', ['gluteo', 'glúteo', 'glute', 'hip thrust', 'abdutora', 'quadril', 'extensao de quadril', 'extensão de quadril', 'elevacao pelvica', 'elevação pélvica', 'ponte']],
+  ['triceps', ['triceps', 'tríceps', 'rosca francesa', 'testa', 'mergulho', 'kickback', 'coice de triceps', 'coice de tríceps', 'paralela', 'kickback']],
+  ['biceps', ['biceps', 'bíceps', 'rosca', 'bicep curl', 'arm curl']],
+  ['core', ['abdominal', 'prancha', 'elevacao de pernas', 'elevação de pernas', 'abdomen', 'abdômen', 'obliquo', 'oblíquo']],
+  ['peito', ['peito', 'peitoral', 'supino', 'crucifixo', 'crossover', 'cross over', 'voador', 'peck deck', 'chest', 'pectoral', 'flexao', 'flexão']],
+  ['costas', ['costas', 'dorsal', 'puxada', 'latissimo', 'latíssimo', 'pullover', 'levantamento terra', 'remada', 'trapezio', 'trapézio', 'barra fixa', 'back']],
   ['ombros', ['ombro', 'deltoid', 'desenvolvimento', 'elevacao lateral', 'elevação lateral', 'shoulder']],
-  ['pernas', ['perna', 'agachamento', 'leg press', 'cadeira extensora', 'cadeira flexora', 'quadriceps', 'quadríceps', 'posterior', 'afundo', 'lunge', 'stiff', 'hack']],
+  ['pernas', ['perna', 'agachamento', 'leg press', 'cadeira extensora', 'mesa flexora', 'adutora', 'avanço', 'avanco', 'passada', 'búlgaro', 'bulgaro', 'corrida', 'polichinelo', 'caminhada', 'esteira', 'cadeira flexora', 'quadriceps', 'quadríceps', 'posterior', 'afundo', 'lunge', 'stiff', 'hack']],
 ];
 
 export function mapExerciseToMuscle(name?: string, targetMuscles?: string[], group?: string): MuscleKey {

@@ -136,7 +136,7 @@ export const getMarkerBadgeIcon = (marker: AnatomicalMarker) => {
 const MUSCLE_FOCUS_OPTIONS = [
   { id: 'shoulders', label: 'Ombros / Deltóides', icon: '⚡', muscles: ['Deltoids', 'Lateral Deltoid', 'Anterior Deltoid'] },
   { id: 'chest', label: 'Peitoral Maior', icon: '🛡️', muscles: ['Pectorals', 'Chest'] },
-  { id: 'abs', label: 'Abdômen / Core', icon: '🧱', muscles: ['Abs', 'Obliques'] },
+  { id: 'abs', label: 'Abdômen', icon: '🧱', muscles: ['Abs', 'Obliques'] },
   { id: 'quads', label: 'Quadríceps', icon: '🦵', muscles: ['Quadriceps', 'Vastus Lateralis'] },
   { id: 'arms', label: 'Bíceps / Tríceps', icon: '💪', muscles: ['Biceps', 'Triceps'] },
   { id: 'back', label: 'Dorsal / Trapézio', icon: '🦅', muscles: ['Trapezius', 'Latissimus Dorsi'] },

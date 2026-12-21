@@ -591,7 +591,7 @@ export function NutriAiExerciseDetailCard({
             (raw || fallback).split('(')[0].trim().toUpperCase().slice(0, 18);
           const primaryHud = formatHudMuscle(currentExercise.primaryMuscles?.[0], currentExercise.categoryLabel || 'ALVO');
           const primarySecondaryHud = formatHudMuscle(currentExercise.primaryMuscles?.[1] || currentExercise.secondaryMuscles?.[0], 'ESTABILIZADORES');
-          const secHud1 = formatHudMuscle(currentExercise.secondaryMuscles?.[0], 'CORE');
+          const secHud1 = formatHudMuscle(currentExercise.secondaryMuscles?.[0], 'ABDÔMEN');
           const secHud2 = formatHudMuscle(currentExercise.secondaryMuscles?.[1], 'SUPORTE');
           const categoryHud = (currentExercise.categoryLabel || 'FOCO').toUpperCase().slice(0, 16);
 

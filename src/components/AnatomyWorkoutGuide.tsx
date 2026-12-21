@@ -213,7 +213,7 @@ export const MUSCLE_GROUPS: MuscleGroup[] = [
     id: 'side_delts',
     name: 'Deltoides Laterais',
     nameEn: 'SIDE DELTS',
-    shortLabel: 'DELTS',
+    shortLabel: 'OMBROS',
     iconType: 'delts',
     exercises: [
       {
@@ -258,7 +258,7 @@ export const MUSCLE_GROUPS: MuscleGroup[] = [
         steps: [
           'Ajuste o encosto a 80-85° e posicione os halteres na altura das orelhas.',
           'Empurre os pesos para cima em arco suave, sem encostar os halteres no topo.',
-          'Mantenha o core contraído para evitar hiperlordose lombar.',
+          'Mantenha o abdômen contraído para evitar hiperlordose lombar.',
           'Desça lentamente até que os cotovelos cheguem na linha do queixo.'
         ],
         mistakes: [
@@ -306,7 +306,7 @@ export const MUSCLE_GROUPS: MuscleGroup[] = [
     id: 'chest',
     name: 'Peitoral',
     nameEn: 'CHEST',
-    shortLabel: 'CHEST',
+    shortLabel: 'PEITO',
     iconType: 'chest',
     exercises: [
       {
@@ -368,7 +368,7 @@ export const MUSCLE_GROUPS: MuscleGroup[] = [
     id: 'biceps',
     name: 'Bíceps',
     nameEn: 'BICEPS',
-    shortLabel: 'BICEPS',
+    shortLabel: 'BÍCEPS',
     iconType: 'biceps',
     exercises: [
       {
@@ -405,7 +405,7 @@ export const MUSCLE_GROUPS: MuscleGroup[] = [
         nameEn: 'STANDING EZ-BAR CURL',
         category: 'Braços',
         targetMuscle: 'Bíceps Braquial e Braquial',
-        secondaryMuscles: ['Antebraço', 'Core'],
+        secondaryMuscles: ['Antebraço', 'Abdômen'],
         equipment: 'barbell',
         position: 'standing',
         description: 'Clássico absoluto para volume global de braço e sobrecarga progressiva.',
@@ -431,7 +431,7 @@ export const MUSCLE_GROUPS: MuscleGroup[] = [
     id: 'triceps',
     name: 'Tríceps',
     nameEn: 'TRICEPS',
-    shortLabel: 'TRICEPS',
+    shortLabel: 'TRÍCEPS',
     iconType: 'triceps',
     exercises: [
       {
@@ -493,7 +493,7 @@ export const MUSCLE_GROUPS: MuscleGroup[] = [
     id: 'back',
     name: 'Costas & Dorsais',
     nameEn: 'LATS / BACK',
-    shortLabel: 'LATS',
+    shortLabel: 'COSTAS',
     iconType: 'back',
     exercises: [
       {
@@ -554,9 +554,9 @@ export const MUSCLE_GROUPS: MuscleGroup[] = [
   },
   {
     id: 'abs',
-    name: 'Abdômen & Core',
+    name: 'Abdômen',
     nameEn: 'ABS / CORE',
-    shortLabel: 'ABS',
+    shortLabel: 'ABDÔMEN',
     iconType: 'abs',
     exercises: [
       {
@@ -592,7 +592,7 @@ export const MUSCLE_GROUPS: MuscleGroup[] = [
     id: 'quads',
     name: 'Quadríceps',
     nameEn: 'QUADRICEPS',
-    shortLabel: 'QUADS',
+    shortLabel: 'COXAS',
     iconType: 'quads',
     exercises: [
       {
@@ -628,7 +628,7 @@ export const MUSCLE_GROUPS: MuscleGroup[] = [
         nameEn: 'GOBLET SQUAT',
         category: 'Pernas',
         targetMuscle: 'Quadríceps e Glúteos',
-        secondaryMuscles: ['Core', 'Adutores', 'Panturrilha'],
+        secondaryMuscles: ['Abdômen', 'Adutores', 'Panturrilha'],
         equipment: 'dumbbells',
         position: 'standing',
         description: 'Excelente para mobilidade de quadril e ativação equilibrada de toda a cadeia inferior.',
@@ -655,7 +655,7 @@ export const MUSCLE_GROUPS: MuscleGroup[] = [
     id: 'hamstrings_glutes',
     name: 'Glúteos & Posterior',
     nameEn: 'HAMSTRINGS & GLUTES',
-    shortLabel: 'GLUTES',
+    shortLabel: 'GLÚTEOS',
     iconType: 'glutes',
     exercises: [
       {
@@ -691,7 +691,7 @@ export const MUSCLE_GROUPS: MuscleGroup[] = [
     id: 'calves',
     name: 'Panturrilhas',
     nameEn: 'CALVES',
-    shortLabel: 'CALVES',
+    shortLabel: 'PANTURRILHA',
     iconType: 'calves',
     exercises: [
       {
@@ -915,10 +915,7 @@ export function AnatomyWorkoutGuide() {
           {/* Active Muscle Title */}
           <div className="flex items-center gap-2 text-left">
             <span className="text-xs sm:text-sm font-black tracking-widest text-emerald-600 dark:text-emerald-400 uppercase">
-              {selectedGroup.nameEn}
-            </span>
-            <span className="text-[11px] font-bold text-slate-400">
-              • {selectedGroup.name}
+              {selectedGroup.name}
             </span>
           </div>
 
@@ -1166,11 +1163,8 @@ export function AnatomyWorkoutGuide() {
               <div className="absolute bottom-4 left-0 right-0 flex flex-col items-center justify-center pointer-events-none px-4 z-10">
                 <div className="bg-slate-950/85 backdrop-blur-md px-6 py-2.5 rounded-2xl border border-emerald-500/30 shadow-2xl flex flex-col items-center">
                   <h3 className="text-white text-base sm:text-lg md:text-xl font-black uppercase tracking-wider drop-shadow-md text-center">
-                    {currentExercise.nameEn}
-                  </h3>
-                  <p className="text-emerald-400 text-xs sm:text-sm font-bold tracking-wide mt-0.5">
                     {currentExercise.name}
-                  </p>
+                  </h3>
                 </div>
               </div>
             </div>

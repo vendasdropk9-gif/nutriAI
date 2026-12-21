@@ -6807,7 +6807,7 @@ function MuscleFocusCarousel({
 }) {
   const mainMuscle = primaryMuscles[0] || 'Chest';
   const displayTitle = (mainMuscle.toLowerCase().includes('peit') || mainMuscle.toLowerCase().includes('chest'))
-    ? (activeTargetIndex === 0 ? 'MID CHEST' : activeTargetIndex === 1 ? 'FULL CHEST' : 'UPPER CHEST')
+    ? (activeTargetIndex === 0 ? 'PEITORAL MÉDIO' : activeTargetIndex === 1 ? 'PEITORAL COMPLETO' : 'PEITORAL SUPERIOR')
     : mainMuscle.toUpperCase();
 
   const neonColors = ['#ec4899', '#f97316', '#eab308'];
@@ -6823,9 +6823,9 @@ function MuscleFocusCarousel({
       {/* 3 Muscle Cards Carousel with Neon Glow Frame */}
       <div className="flex items-center justify-center gap-2 px-3 py-1.5 rounded-2xl bg-black/60 backdrop-blur-md border border-white/10 shadow-2xl">
         {[
-          { label: 'Mid', index: 0, sub: 'Foco Central' },
-          { label: 'Full', index: 1, sub: 'Completo' },
-          { label: 'Upper', index: 2, sub: 'Superior' },
+          { label: 'Médio', index: 0, sub: 'Foco Central' },
+          { label: 'Completo', index: 1, sub: 'Peitoral todo' },
+          { label: 'Superior', index: 2, sub: 'Foco superior' },
         ].map((item) => {
           const isActive = activeTargetIndex === item.index;
           return (
