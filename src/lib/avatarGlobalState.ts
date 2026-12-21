@@ -346,7 +346,7 @@ class AvatarGlobalStateStore {
     return next;
   }
 
-  public setBodyBuild(bodyBuild: AvatarBodyBuildId): AvatarCustomizationConfig {
+  public setOutfit(o: any) { return this.updateCustomization({ outfit: o }); } public setBodyBuild(bodyBuild: AvatarBodyBuildId): AvatarCustomizationConfig {
     const next = normalizeAvatarCustomization(
       { ...this.state.customization, bodyBuild },
       this.state.gender
