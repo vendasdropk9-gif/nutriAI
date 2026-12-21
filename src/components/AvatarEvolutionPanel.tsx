@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { UserProfile } from '../types';
 import AvatarAnatomico from './AvatarAnatomico';
 import {
-  MUSCLES, BodyMeasurement, addMeasurement, getEvolutionScales, levelForSets,
+  MUSCLES, BodyMeasurement, addMeasurement, levelForSets,
   mergeEvolution, progressToNextLevel, saveLocalEvolution, trainingScale,
 } from '../lib/avatarEvolution';
 
@@ -32,8 +32,8 @@ export default function AvatarEvolutionPanel({ profile, onUpdateProfile }: Props
 
   const data = useMemo(() => mergeEvolution((profile as any).avatarEvolution), [profile]);
   const totalSets = MUSCLES.reduce((sum, m) => sum + (data.setsByMuscle[m.key] || 0), 0);
-  const beforeScales = useMemo(() => getEvolutionScales(data, { training: false, measurement: 'first' }), [data]);
-  const nowScales = useMemo(() => getEvolutionScales(data), [data]);
+  const beforeProfile = { ...profile, avatarEvolution: { setsByMuscle: {}, measurements: data.measurements.slice(0, 1) } } as UserProfile;
+  const nowProfile = { ...profile, avatarEvolution: data } as UserProfile;
 
   const saveMeasurement = () => {
     const measurement: BodyMeasurement = { date: date || today() };
@@ -78,13 +78,13 @@ export default function AvatarEvolutionPanel({ profile, onUpdateProfile }: Props
           <div className="grid grid-cols-2 gap-3">
             <figure className="rounded-2xl bg-white/5 p-2 text-center">
               <div className="h-64 overflow-hidden rounded-xl">
-                <AvatarAnatomico profile={profile} evolutionScales={beforeScales} hideLabels />
+                <AvatarAnatomico profile={beforeProfile} />
               </div>
               <figcaption className="py-2 text-sm font-bold">Antes</figcaption>
             </figure>
             <figure className="rounded-2xl bg-emerald-500/10 p-2 text-center ring-1 ring-emerald-500/40">
               <div className="h-64 overflow-hidden rounded-xl">
-                <AvatarAnatomico profile={profile} evolutionScales={nowScales} hideLabels />
+                <AvatarAnatomico profile={nowProfile} />
               </div>
               <figcaption className="py-2 text-sm font-bold text-emerald-300">Agora</figcaption>
             </figure>
