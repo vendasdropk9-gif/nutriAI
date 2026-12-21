@@ -450,20 +450,22 @@ function attachSkinRecolorShader(mat: THREE.MeshStandardMaterial) {
 
 function attachFabricTintShader(mat: THREE.MeshStandardMaterial, cacheKey: string) {
   const uniforms = {
-    uOutfitColor: { value: new THREE.Color('#10B981') },
+    uOutfitColor: { value: new THREE.Color('#10B981') }, uOutfitMode: { value: 0 }, uOutfitKind: { value: cacheKey.includes('bottom') ? 1 : 0 },
   };
   mat.customProgramCacheKey = () => cacheKey;
   mat.onBeforeCompile = (shader) => {
-    shader.uniforms.uOutfitColor = uniforms.uOutfitColor;
+    shader.uniforms.uOutfitColor = uniforms.uOutfitColor; shader.uniforms.uOutfitMode = uniforms.uOutfitMode; shader.uniforms.uOutfitKind = uniforms.uOutfitKind; shader.vertexShader = 'varying vec3 vBindPos;
+' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>
+ vBindPos = position;');
     shader.fragmentShader =
-      `uniform vec3 uOutfitColor;\n` +
+      `uniform vec3 uOutfitColor; uniform float uOutfitMode; uniform float uOutfitKind; varying vec3 vBindPos;\n` +
       shader.fragmentShader.replace(
         '#include <map_fragment>',
         `#include <map_fragment>
         {
           float fabricLuma = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
           float shaded = clamp(0.32 + fabricLuma * 1.15, 0.22, 1.25);
-          diffuseColor.rgb = uOutfitColor * shaded;
+          float unit = abs(vBindPos.y) > 10.0 ? 100.0 : 1.0; vec3 bp = vBindPos / unit; float outfitFactor = 1.0; if (uOutfitKind < 0.5) { if (uOutfitMode < 1.5 && abs(bp.x) > 0.30) discard; if (uOutfitMode > 1.5 && uOutfitMode < 2.5 && abs(bp.x) > 0.44) discard; if (uOutfitMode > 2.5) outfitFactor = 0.85; } else { if (uOutfitMode > 0.5 && uOutfitMode < 1.5 && bp.y < 0.52) discard; outfitFactor = uOutfitMode < 0.5 ? 0.62 : (uOutfitMode < 1.5 ? 1.0 : (uOutfitMode < 2.5 ? 0.38 : 0.55)); } diffuseColor.rgb = uOutfitColor * shaded * outfitFactor;
         }`
       );
   };
@@ -667,10 +669,10 @@ export function MixamoAvatar({
         s.mat.roughness = skinPreset.roughness;
       }
       for (const top of appearance.outfitTopMats) {
-        top.uniforms.uOutfitColor.value.set(outfitPreset.topHex);
+        top.uniforms.uOutfitColor.value.set(outfitPreset.topHex); top.uniforms.uOutfitMode.value = cfg.outfit === 'regata_bermuda' ? 1 : cfg.outfit === 'camiseta_legging' ? 2 : cfg.outfit === 'moletom' ? 3 : 0;
       }
       for (const bottom of appearance.outfitBottomMats) {
-        bottom.uniforms.uOutfitColor.value.set(outfitPreset.bottomHex);
+        bottom.uniforms.uOutfitColor.value.set(outfitPreset.bottomHex); bottom.uniforms.uOutfitMode.value = cfg.outfit === 'regata_bermuda' ? 1 : cfg.outfit === 'camiseta_legging' ? 2 : cfg.outfit === 'moletom' ? 3 : 0;
       }
       for (const h of appearance.nativeHairMats) {
         h.uniforms.uHairColor.value.set(hairPreset.albedoHex);
