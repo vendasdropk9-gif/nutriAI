@@ -25,7 +25,7 @@ import {
   Target
 } from 'lucide-react';
 import { playSfx, vibrate } from '../lib/sensory';
-import { speak } from '../lib/speech';
+import { speak, resolveAutoLocale } from '../lib/speech';
 import { UserProfile, WeeklyWorkoutPlan, WeeklyWorkoutDay } from '../types';
 import { DEFAULT_WEEKLY_PLAN } from './PersonalTrainer';
 import { safeGet, safeSet } from '../lib/storage';
@@ -161,7 +161,7 @@ export function WorkoutCalendarComponent({ profile, onUpdateProfile, onStartWork
     // Malu voice confirmation using mandatory Aoede voice profile
     speak(
       `Treino de ${sourceDay.workoutTitle} reagendado para ${DAY_LABELS[targetKey]?.full || targetKey}! Seu lembrete foi atualizado.`,
-      { voice: 'Aoede', lang: 'pt-BR' }
+      { voice: 'Aoede', lang: resolveAutoLocale() }
     );
   };
 
@@ -203,7 +203,7 @@ export function WorkoutCalendarComponent({ profile, onUpdateProfile, onStartWork
     vibrate(20);
     speak(
       `Hora do seu treino de ${day.workoutTitle}! ${day.workoutFocus}. Vamos começar agora?`,
-      { voice: 'Aoede', lang: 'pt-BR' }
+      { voice: 'Aoede', lang: resolveAutoLocale() }
     );
   };
 
@@ -217,7 +217,7 @@ export function WorkoutCalendarComponent({ profile, onUpdateProfile, onStartWork
         weeklyWorkoutPlan: DEFAULT_WEEKLY_PLAN
       });
     }
-    speak("Plano semanal restaurado para a programação padrão recomendada.", { voice: 'Aoede', lang: 'pt-BR' });
+    speak("Plano semanal restaurado para a programação padrão recomendada.", { voice: 'Aoede', lang: resolveAutoLocale() });
   };
 
   // Generate calendar grid for monthly view

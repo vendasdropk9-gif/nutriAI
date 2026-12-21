@@ -13,7 +13,7 @@ import { generateChallengeFeedback, generatePersonalizedCulinaryChallenge } from
 import { getFilteredCulinaryChallenges, DEFAULT_CULINARY_CHALLENGES } from '../data/culinaryChallengesData';
 import { ConfettiCelebration } from './ConfettiCelebration';
 import { VoicePlayButton } from './VoicePlayButton';
-import { speak } from '../lib/speech';
+import { speak, resolveAutoLocale } from '../lib/speech';
 import { playSfx, vibrate } from '../lib/sensory';
 import { useTranslation } from '../contexts/LanguageContext';
 import { RewardingCheck } from './RewardingCheck';
@@ -35,7 +35,8 @@ export function ChallengeView({
   onNavigate,
   onSaveRecipe 
 }: ChallengeViewProps) {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
+  const isEn = (language || '').toLowerCase().startsWith('en');
   // Main view mode: 'culinary' (AI Culinary Challenges) or 'habit' (Fast Habit Tracker)
   const [mainMode, setMainMode] = useState<'culinary' | 'habit'>('culinary');
 
@@ -155,7 +156,7 @@ export function ChallengeView({
     setCelebrationTitle(`Desafio "${challenge.title}" Iniciado!`);
 
     const welcomeSpeech = `Maravilha! Você iniciou o desafio culinário ${challenge.title}. Vamos preparar pratos deliciosos e transformadores!`;
-    speak(welcomeSpeech, { voice: 'Aoede', lang: 'pt-BR' }).catch(console.warn);
+    speak(welcomeSpeech, { voice: 'Aoede', lang: resolveAutoLocale() }).catch(console.warn);
   };
 
   // Toggle mission completion
@@ -202,11 +203,11 @@ export function ChallengeView({
         onAwardPoints(activeCulinaryChallenge.rewardPoints, `Conquista do Selo: ${activeCulinaryChallenge.badgeName}`);
       }
       const finishSpeech = `Parabéns espetacular! Você concluiu todos os dias do desafio ${activeCulinaryChallenge.title} e desbloqueou o selo ${activeCulinaryChallenge.badgeName}!`;
-      speak(finishSpeech, { voice: 'Aoede', lang: 'pt-BR' }).catch(console.warn);
+      speak(finishSpeech, { voice: 'Aoede', lang: resolveAutoLocale() }).catch(console.warn);
     } else {
       // Short feedback for the day
       const feedback = await generateChallengeFeedback(completedCount, activeCulinaryChallenge.totalDays, profile);
-      speak(feedback, { voice: 'Aoede', lang: 'pt-BR' }).catch(console.warn);
+      speak(feedback, { voice: 'Aoede', lang: resolveAutoLocale() }).catch(console.warn);
     }
   };
 
@@ -327,7 +328,7 @@ export function ChallengeView({
     setIsProcessingHabit(false);
     setShowConfetti(true);
     setCelebrationTitle(`Dia ${nextDay} Concluído com Sucesso!`);
-    speak(feedback, { voice: 'Aoede', lang: 'pt-BR' }).catch(console.warn);
+    speak(feedback, { voice: 'Aoede', lang: resolveAutoLocale() }).catch(console.warn);
   };
 
   // Filtered challenges list
@@ -971,7 +972,7 @@ export function ChallengeView({
                   }}
                   className="text-xs font-bold text-slate-400 hover:text-rose-500 underline uppercase tracking-widest cursor-pointer"
                 >
-                  Cancelar Desafio
+                  {isEn ? 'Cancel Challenge' : 'Cancelar Desafio'}
                 </button>
               </div>
 
@@ -984,8 +985,8 @@ export function ChallengeView({
                     }`} />
                   </div>
                   <div className="space-y-1">
-                    <h4 className="font-serif text-lg font-bold text-slate-800 dark:text-slate-100">Sua Consistência</h4>
-                    <p className="text-xs text-slate-400 uppercase font-bold">Progresso Diário</p>
+                    <h4 className="font-serif text-lg font-bold text-slate-800 dark:text-slate-100">{isEn ? 'Your Consistency' : 'Sua Consistência'}</h4>
+                    <p className="text-xs text-slate-400 uppercase font-bold">{isEn ? 'Daily Progress' : 'Progresso Diário'}</p>
                   </div>
                   <div className="w-full bg-slate-200 dark:bg-slate-700 h-2.5 rounded-full overflow-hidden">
                     <div 
@@ -994,14 +995,14 @@ export function ChallengeView({
                     />
                   </div>
                   <p className="text-2xl font-serif font-bold text-emerald-600 dark:text-emerald-400">
-                    {challenge.completedDays} / {challenge.type} dias
+                    {challenge.completedDays} / {challenge.type} {isEn ? 'days' : 'dias'}
                   </p>
                 </div>
 
                 <div className="md:col-span-2 p-6 sm:p-8 rounded-3xl bg-white/80 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 flex flex-col justify-between space-y-6">
                   <div className="space-y-2">
                     <span className="text-xs font-bold text-emerald-600 uppercase tracking-wider">
-                      Próxima Meta
+                      {isEn ? 'Next Goal' : 'Próxima Meta'}
                     </span>
                     <h4 className="font-serif text-2xl font-bold text-slate-900 dark:text-white">
                       Dia {challenge.completedDays + 1}

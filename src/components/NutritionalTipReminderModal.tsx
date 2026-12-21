@@ -23,7 +23,7 @@ import { auth, db } from '../lib/firebase';
 import { doc, setDoc } from 'firebase/firestore';
 import { safeSet } from '../lib/storage';
 import { playSfx, vibrate } from '../lib/sensory';
-import { speak } from '../lib/speech';
+import { speak, resolveAutoLocale } from '../lib/speech';
 import { MALU_VOICE_ID } from '../lib/maluVoice';
 
 interface NutritionalTipReminderModalProps {
@@ -114,7 +114,7 @@ export const NutritionalTipReminderModal: React.FC<NutritionalTipReminderModalPr
       `Prévia do lembrete de Dica Nutricional ativada para as ${time}.${noteSuffix}`,
       {
         voice: MALU_VOICE_ID,
-        lang: 'pt-BR',
+        lang: resolveAutoLocale(),
       }
     );
   };
@@ -187,7 +187,7 @@ export const NutritionalTipReminderModal: React.FC<NutritionalTipReminderModalPr
           : 'Lembrete diário de dica nutricional pausado.',
         {
           voice: MALU_VOICE_ID,
-          lang: 'pt-BR',
+          lang: resolveAutoLocale(),
         }
       );
 

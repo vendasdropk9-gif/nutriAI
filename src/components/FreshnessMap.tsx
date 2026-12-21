@@ -367,7 +367,7 @@ export function FreshnessMap({ onBack }: { onBack: () => void }) {
                   transition={{ delay: 0.3 }}
                   className="inline-block px-3 py-1 bg-emerald-500 text-white text-[10px] md:text-xs font-black uppercase tracking-[3px] rounded-full w-max shadow-lg pointer-events-auto"
                 >
-                  {locationStatus || 'Região padrão'}
+                  {locationStatus || t('default_region', 'Região padrão')}
                 </motion.span>
                 <motion.h2 
                   className="text-xl sm:text-2xl md:text-4xl font-serif font-bold text-white leading-tight drop-shadow-md pointer-events-auto"
@@ -390,7 +390,7 @@ export function FreshnessMap({ onBack }: { onBack: () => void }) {
                     }}
                     className="px-5 md:px-6 py-2.5 md:py-3 clay-btn text-emerald-800 dark:text-emerald-400 font-black text-[10px] md:text-xs uppercase tracking-[2px] shadow-xl flex items-center gap-2 w-max hover:bg-emerald-50 transition-colors cursor-pointer"
                   >
-                    Comprar Agora
+                    {t('buy_now', 'Comprar Agora')}
                     <ArrowRight className="w-3 h-3 md:w-4 md:h-4" />
                   </motion.button>
                 </div>

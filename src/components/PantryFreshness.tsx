@@ -29,6 +29,7 @@ import {
   recordPantryWasteEvent
 } from '../hooks/usePantrySpoilageChecker';
 import { requestNotificationPermission, getNotificationPermission } from '../lib/pushScheduler';
+import { resolveAutoLocale } from '../lib/speech';
 
 interface PantryFreshnessProps {
   profile?: UserProfile | null;
@@ -1317,7 +1318,7 @@ export const PantryFreshness: React.FC<PantryFreshnessProps> = ({
                   {/* Date details and freshness progress */}
                   <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
                     <span className="text-[11px] text-slate-400">
-                      Validade: <strong>{new Date(item.expirationDate).toLocaleDateString('pt-BR')}</strong>
+                      Validade: <strong>{new Date(item.expirationDate).toLocaleDateString(resolveAutoLocale())}</strong>
                     </span>
 
                     {/* Actions */}

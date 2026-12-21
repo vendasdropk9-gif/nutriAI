@@ -16,13 +16,14 @@ interface HeaderAvatarProps {
 const PRESET_AVATARS = USER_CLEAN_PRESET_AVATARS;
 
 export function HeaderAvatar({ profile, onSaveProfile, onOpenProfileTab }: HeaderAvatarProps) {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
+  const isEn = String(language || 'pt-BR').toLowerCase().startsWith('en');
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isOpen, setIsOpen] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
 
   const currentPhoto = sanitizeUserAvatarUrl(profile?.photoURL);
-  const userName = profile?.name || 'Meu Perfil';
+  const userName = profile?.name || (isEn ? 'My Profile' : 'Meu Perfil');
   const userInitials = getUserInitials(profile?.name);
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -62,7 +63,7 @@ export function HeaderAvatar({ profile, onSaveProfile, onOpenProfileTab }: Heade
 
           const updatedProfile: UserProfile = {
             ...(profile || {}),
-            name: profile?.name || 'Usuário NutriAI',
+            name: profile?.name || (isEn ? 'NutriAI User' : 'Usuário NutriAI'),
             photoURL: compressedDataUrl,
             restrictions: profile?.restrictions || [],
             allergies: profile?.allergies || [],
@@ -89,7 +90,7 @@ export function HeaderAvatar({ profile, onSaveProfile, onOpenProfileTab }: Heade
     vibrate(20);
     const updatedProfile: UserProfile = {
       ...(profile || {}),
-      name: profile?.name || 'Usuário NutriAI',
+      name: profile?.name || (isEn ? 'NutriAI User' : 'Usuário NutriAI'),
       photoURL: url,
       restrictions: profile?.restrictions || [],
       allergies: profile?.allergies || [],
@@ -121,7 +122,7 @@ export function HeaderAvatar({ profile, onSaveProfile, onOpenProfileTab }: Heade
           setIsOpen(!isOpen);
         }}
         className="relative w-8 h-8 sm:w-9 sm:h-9 rounded-full p-[1.5px] overflow-hidden focus:outline-none cursor-pointer flex items-center justify-center ring-2 ring-emerald-500/40 hover:ring-emerald-500 shadow-sm transition-all"
-        title={`${userName} - Alterar foto ou ver perfil`}
+        title={isEn ? `${userName} - Change photo or view profile` : `${userName} - Alterar foto ou ver perfil`}
         id="header-user-avatar-btn"
       >
         {currentPhoto ? (
@@ -178,17 +179,17 @@ export function HeaderAvatar({ profile, onSaveProfile, onOpenProfileTab }: Heade
                       </div>
                       <div>
                         <h3 className="text-sm font-bold text-slate-900 dark:text-white leading-tight">
-                          Foto do Perfil
+                          {isEn ? 'Profile Photo' : 'Foto do Perfil'}
                         </h3>
                         <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                          Atualize sua foto no NutriAI
+                          {isEn ? 'Update your photo on NutriAI' : 'Atualize sua foto no NutriAI'}
                         </p>
                       </div>
                     </div>
                     <button
                       onClick={() => setIsOpen(false)}
                       className="p-1.5 rounded-full text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-                      title="Fechar"
+                      title={isEn ? 'Close' : 'Fechar'}
                     >
                       <X className="w-4 h-4" />
                     </button>
@@ -204,14 +205,14 @@ export function HeaderAvatar({ profile, onSaveProfile, onOpenProfileTab }: Heade
                     className="w-full py-3 px-4 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/25 transition-all cursor-pointer active:scale-95 disabled:opacity-50"
                   >
                     <Upload className="w-4 h-4" />
-                    <span>{isUploading ? 'Processando foto...' : 'Escolher da Galeria do Celular'}</span>
+                    <span>{isUploading ? (isEn ? 'Processing photo...' : 'Processando foto...') : (isEn ? 'Choose from Phone Gallery' : 'Escolher da Galeria do Celular')}</span>
                   </button>
 
                   {/* Preset Avatars */}
                   <div className="space-y-2">
                     <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
                       <Sparkles className="w-3.5 h-3.5 text-emerald-500" />
-                      Ou escolha um avatar:
+                      {isEn ? 'Or choose an avatar:' : 'Ou escolha um avatar:'}
                     </span>
                     <div className="grid grid-cols-6 gap-2">
                       {PRESET_AVATARS.map((av) => (
@@ -246,7 +247,7 @@ export function HeaderAvatar({ profile, onSaveProfile, onOpenProfileTab }: Heade
                         onClick={() => handleSelectPreset('')}
                         className="w-full py-2 px-3 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 font-semibold text-[11px] flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                       >
-                        <span>Usar iniciais ({userInitials})</span>
+                        <span>{isEn ? `Use initials (${userInitials})` : `Usar iniciais (${userInitials})`}</span>
                       </button>
                     )}
                   </div>
@@ -265,7 +266,7 @@ export function HeaderAvatar({ profile, onSaveProfile, onOpenProfileTab }: Heade
                     className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-emerald-500/15 to-teal-500/15 hover:from-emerald-500/25 hover:to-teal-500/25 text-emerald-700 dark:text-emerald-300 font-bold text-xs flex items-center justify-center gap-2 border border-emerald-500/30 transition-all cursor-pointer"
                   >
                     <Cpu className="w-3.5 h-3.5 text-emerald-500" />
-                    <span>Personalizar Avatar 3D (DRACO)</span>
+                    <span>{isEn ? 'Customize 3D Avatar (DRACO)' : 'Personalizar Avatar 3D (DRACO)'}</span>
                   </button>
 
                   {/* Link to full profile tab */}
@@ -278,7 +279,7 @@ export function HeaderAvatar({ profile, onSaveProfile, onOpenProfileTab }: Heade
                     className="w-full py-2.5 px-4 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
                   >
                     <User className="w-3.5 h-3.5" />
-                    <span>Acessar Perfil Completo</span>
+                    <span>{isEn ? 'Full Profile' : 'Acessar Perfil Completo'}</span>
                   </button>
                 </motion.div>
               </div>

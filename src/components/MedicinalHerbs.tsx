@@ -231,15 +231,17 @@ export function MedicinalHerbs() {
     setChatLoading(true);
 
     try {
+      const activeLang = (typeof localStorage !== 'undefined' ? localStorage.getItem('nutriai_language') || localStorage.getItem('i18nextLng') : null) || 'pt-BR';
       const response = await fetch('/api/gemini', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'x-app-language': activeLang },
         body: JSON.stringify({
           functionName: 'chatWithHerbsAssistant',
           args: [
             chatHistory,
             textToSend
-          ]
+          ],
+          language: activeLang
         })
       });
 

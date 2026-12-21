@@ -9,7 +9,7 @@ import {
   Users, Radio, Eye, Activity, Loader2, AlertCircle
 } from 'lucide-react';
 import { auth, storage, storageRef, uploadBytes, getDownloadURL } from '../lib/firebase';
-import { speak } from '../lib/speech';
+import { speak, resolveAutoLocale } from '../lib/speech';
 import { playSfx, vibrate } from '../lib/sensory';
 import { MapContainer, TileLayer, Marker, useMap, useMapEvents } from 'react-leaflet';
 import L from 'leaflet';
@@ -1462,7 +1462,7 @@ export function PartnerPortal({ onAwardPoints }: { onAwardPoints: (amount: numbe
                   <div className="flex justify-between items-center text-sm font-bold">
                     <span className="text-slate-600 dark:text-slate-300">Faturamento Mensal Estimado:</span>
                     <span className="text-emerald-600 dark:text-emerald-400 font-serif text-xl">
-                      R$ {simulatorRevenue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                      R$ {simulatorRevenue.toLocaleString(resolveAutoLocale(), { minimumFractionDigits: 2 })}
                     </span>
                   </div>
                   <input
@@ -1485,10 +1485,10 @@ export function PartnerPortal({ onAwardPoints }: { onAwardPoints: (amount: numbe
                   <div className="p-4 rounded-2xl bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 space-y-1">
                     <span className="text-[10px] font-bold uppercase text-slate-400">No Modelo Comissão (10%)</span>
                     <p className="text-lg font-bold text-slate-900 dark:text-white">
-                      R$ {(simulatorRevenue * 0.10).toLocaleString('pt-BR', { minimumFractionDigits: 2 })} /mês em taxas
+                      R$ {(simulatorRevenue * 0.10).toLocaleString(resolveAutoLocale(), { minimumFractionDigits: 2 })} /mês em taxas
                     </p>
                     <p className="text-xs text-slate-500">
-                      Você recebe R$ {(simulatorRevenue * 0.90).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                      Você recebe R$ {(simulatorRevenue * 0.90).toLocaleString(resolveAutoLocale(), { minimumFractionDigits: 2 })}
                     </p>
                   </div>
 
@@ -1498,7 +1498,7 @@ export function PartnerPortal({ onAwardPoints }: { onAwardPoints: (amount: numbe
                       R$ 99,90 fixo /mês
                     </p>
                     <p className="text-xs text-emerald-600 dark:text-emerald-400 font-semibold">
-                      Economia de R$ {Math.max(0, simulatorRevenue * 0.10 - 99.9).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}/mês
+                      Economia de R$ {Math.max(0, simulatorRevenue * 0.10 - 99.9).toLocaleString(resolveAutoLocale(), { minimumFractionDigits: 2 })}/mês
                     </p>
                   </div>
 
@@ -1508,7 +1508,7 @@ export function PartnerPortal({ onAwardPoints }: { onAwardPoints: (amount: numbe
                       R$ 74,90/mês equivalente
                     </p>
                     <p className="text-xs text-amber-600 dark:text-amber-400 font-semibold">
-                      Economia de R$ {Math.max(0, simulatorRevenue * 0.10 - 74.9).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}/mês + Destaques
+                      Economia de R$ {Math.max(0, simulatorRevenue * 0.10 - 74.9).toLocaleString(resolveAutoLocale(), { minimumFractionDigits: 2 })}/mês + Destaques
                     </p>
                   </div>
                 </div>

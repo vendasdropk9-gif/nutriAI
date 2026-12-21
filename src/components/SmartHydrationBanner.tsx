@@ -7,6 +7,7 @@ import {
 import { motion, AnimatePresence } from 'motion/react';
 import { UserProfile } from '../types';
 import { playSfx, vibrate } from '../lib/sensory';
+import { useLanguage } from '../contexts/LanguageContext';
 import { 
   analyzeSmartHydration, 
   HydrationAnalysis, 
@@ -37,6 +38,8 @@ export const SmartHydrationBanner: React.FC<SmartHydrationBannerProps> = ({
   onAwardPoints,
   onNavigateToHabits
 }) => {
+  const { language } = useLanguage();
+  const isEn = String(language || 'pt-BR').toLowerCase().startsWith('en');
   const [dismissed, setDismissed] = useState(false);
   const [showPrompt, setShowPrompt] = useState(false);
   const [smartAnalysis, setSmartAnalysis] = useState<HydrationAnalysis | null>(null);
@@ -140,18 +143,32 @@ export const SmartHydrationBanner: React.FC<SmartHydrationBannerProps> = ({
     setHeatBonusApplied(true);
     playSfx('crystal');
     vibrate([40, 60]);
-    if (onAwardPoints) onAwardPoints(15, `Adaptação ao calor (>30°C): meta de água aumentada em +${bonus}ml!`);
+    if (onAwardPoints) {
+      onAwardPoints(
+        15,
+        isEn
+          ? `Heat adaptation (>30°C): water goal increased by +${bonus}ml!`
+          : `Adaptação ao calor (>30°C): meta de água aumentada em +${bonus}ml!`
+      );
+    }
 
-    speak(`Meta diária de hidratação aumentada em ${bonus} mililitros devido à previsão de temperatura acima de 30 graus na sua região.`, {
-      lang: 'pt-BR',
-      voice: 'Aoede'
-    });
+    speak(
+      isEn
+        ? `Daily hydration goal increased by ${bonus} milliliters due to temperatures above 30 degrees Celsius in your region.`
+        : `Meta diária de hidratação aumentada em ${bonus} mililitros devido à previsão de temperatura acima de 30 graus na sua região.`,
+      {
+        lang: isEn ? 'en-US' : 'pt-BR',
+        voice: 'Aoede'
+      }
+    );
 
     window.dispatchEvent(new CustomEvent('app:notification', {
       detail: {
         id: `heat-goal-${Date.now()}`,
-        title: "☀️ Meta de Água Ajustada para o Calor",
-        message: `Sua meta foi elevada para ${newGoal}ml (+${bonus}ml) para repor a transpiração no calor acima de 30°C!`,
+        title: isEn ? "☀️ Water Goal Adjusted for Heat" : "☀️ Meta de Água Ajustada para o Calor",
+        message: isEn
+          ? `Your goal was raised to ${newGoal}ml (+${bonus}ml) to replenish sweat loss above 30°C!`
+          : `Sua meta foi elevada para ${newGoal}ml (+${bonus}ml) para repor a transpiração no calor acima de 30°C!`,
         type: 'success'
       }
     }));
@@ -269,30 +286,34 @@ export const SmartHydrationBanner: React.FC<SmartHydrationBannerProps> = ({
                         <Sun className="w-3 h-3 text-amber-200" />
                       )}
                       <span>
-                        {smartAnalysis?.isHighHeat ? '🔥 Calor >30°C: ' : 'Clima: '}
+                        {smartAnalysis?.isHighHeat
+                          ? (isEn ? '🔥 Heat >30°C: ' : '🔥 Calor >30°C: ')
+                          : (isEn ? 'Weather: ' : 'Clima: ')}
                         {typeof smartAnalysis?.temperature === 'number'
-                          ? `${smartAnalysis.temperature}°C${smartAnalysis?.maxTemperatureToday ? ` (Máx ${smartAnalysis.maxTemperatureToday}°C)` : ''}`
-                          : 'Indisponível'}
+                          ? `${smartAnalysis.temperature}°C${smartAnalysis?.maxTemperatureToday ? ` (${isEn ? 'High' : 'Máx'} ${smartAnalysis.maxTemperatureToday}°C)` : ''}`
+                          : (isEn ? 'Unavailable' : 'Indisponível')}
                       </span>
                     </span>
 
                     <span className="text-xs font-semibold text-cyan-100 flex items-center gap-1 bg-white/10 px-2 py-0.5 rounded-full">
                       <MapPin className="w-3 h-3 text-cyan-300" />
-                      <span>{smartAnalysis?.locationName || 'Localização não obtida'}</span>
+                      <span>{smartAnalysis?.locationName || (isEn ? 'Location unavailable' : 'Localização não obtida')}</span>
                     </span>
 
                     <span className="text-xs font-medium text-cyan-100">
-                      Hoje: {currentTotalWater}ml / {goalWater}ml
+                      {isEn ? `Today: ${currentTotalWater}ml / ${goalWater}ml` : `Hoje: ${currentTotalWater}ml / ${goalWater}ml`}
                     </span>
 
                     {smartAnalysis?.hasWorkoutToday && (
                       <span className="text-xs font-bold bg-amber-400 text-slate-950 px-2 py-0.5 rounded-full flex items-center gap-1">
-                        <Flame className="w-3 h-3" /> Treino Ativo ({smartAnalysis.workoutIntensity})
+                        <Flame className="w-3 h-3" /> {isEn ? 'Active Workout' : 'Treino Ativo'} ({smartAnalysis.workoutIntensity})
                       </span>
                     )}
                   </div>
                   <p className="text-xs sm:text-sm font-semibold text-white mt-0.5">
-                    {smartAnalysis?.pushMessage || "Hora de fazer uma pausa inteligente! Beba um copo d'água para manter sua energia."}
+                    {smartAnalysis?.pushMessage || (isEn
+                      ? 'Time for a smart break! Drink a glass of water to keep your energy up.'
+                      : "Hora de fazer uma pausa inteligente! Beba um copo d'água para manter sua energia.")}
                   </p>
                 </div>
               </div>
@@ -302,7 +323,7 @@ export const SmartHydrationBanner: React.FC<SmartHydrationBannerProps> = ({
                   onClick={() => handleQuickLog(250)}
                   className="px-3 py-1.5 bg-white text-cyan-700 hover:bg-cyan-50 rounded-xl text-xs font-bold transition shadow-sm flex items-center gap-1 cursor-pointer"
                 >
-                  <Check className="w-3.5 h-3.5" /> +250ml Copo
+                  <Check className="w-3.5 h-3.5" /> {isEn ? '+250ml Glass' : '+250ml Copo'}
                 </button>
 
                 <button
@@ -428,14 +449,16 @@ export const SmartHydrationBanner: React.FC<SmartHydrationBannerProps> = ({
                     <Droplet className="w-3 h-3 fill-cyan-200 text-cyan-200" />
                     {progressPercent}%
                   </span>
-                  <span className="hidden sm:inline text-white/90 text-xs">Progresso Diário</span>
+                  <span className="hidden sm:inline text-white/90 text-xs">
+                    {isEn ? 'Daily Progress' : 'Progresso Diário'}
+                  </span>
                 </div>
 
                 {/* Progress Bar Track */}
                 <div 
                   className="flex-1 bg-black/25 rounded-full h-3 overflow-hidden p-0.5 border border-white/25 shadow-inner cursor-pointer"
                   onClick={() => { setShowGoalModal(true); playSfx('tap'); }}
-                  title="Clique para ajustar meta diária de água"
+                  title={isEn ? 'Click to adjust daily water goal' : 'Clique para ajustar meta diária de água'}
                 >
                   <motion.div
                     className="h-full rounded-full bg-gradient-to-r from-cyan-200 via-teal-100 to-white shadow-sm"
@@ -451,11 +474,11 @@ export const SmartHydrationBanner: React.FC<SmartHydrationBannerProps> = ({
                   <span>{currentTotalWater} / {goalWater} ml</span>
                   {isGoalReached ? (
                     <span className="text-emerald-950 font-extrabold bg-emerald-300 px-2 py-0.5 rounded-full text-[10px] flex items-center gap-0.5 shadow-sm">
-                      <CheckCircle2 className="w-3 h-3" /> Meta Atingida!
+                      <CheckCircle2 className="w-3 h-3" /> {isEn ? 'Goal Reached!' : 'Meta Atingida!'}
                     </span>
                   ) : (
                     <span className="text-cyan-100/90 text-[11px]">
-                      (faltam {remainingMl}ml)
+                      {isEn ? `(${remainingMl}ml left)` : `(faltam ${remainingMl}ml)`}
                     </span>
                   )}
                 </span>
@@ -464,10 +487,10 @@ export const SmartHydrationBanner: React.FC<SmartHydrationBannerProps> = ({
                   type="button"
                   onClick={() => { setShowGoalModal(true); playSfx('tap'); }}
                   className="px-2.5 py-1 bg-white/20 hover:bg-white/30 text-white rounded-lg text-xs font-bold transition shadow-sm flex items-center gap-1 cursor-pointer"
-                  title="Ajustar Meta Diária de Água"
+                  title={isEn ? 'Adjust Daily Water Goal' : 'Ajustar Meta Diária de Água'}
                 >
                   <Sliders className="w-3 h-3" />
-                  <span>Ajustar Meta</span>
+                  <span>{isEn ? 'Adjust Goal' : 'Ajustar Meta'}</span>
                 </button>
               </div>
             </div>
@@ -496,10 +519,10 @@ export const SmartHydrationBanner: React.FC<SmartHydrationBannerProps> = ({
                 </div>
                 <div>
                   <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
-                    Meta Diária de Ingestão de Água
+                    {isEn ? 'Daily Water Intake Goal' : 'Meta Diária de Ingestão de Água'}
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Defina sua ingestão ideal para manter o corpo hidratado.
+                    {isEn ? 'Set your ideal daily target to stay hydrated.' : 'Defina sua ingestão ideal para manter o corpo hidratado.'}
                   </p>
                 </div>
               </div>
@@ -517,10 +540,12 @@ export const SmartHydrationBanner: React.FC<SmartHydrationBannerProps> = ({
               <div className="p-3 rounded-2xl bg-cyan-50 dark:bg-cyan-950/40 border border-cyan-200/60 dark:border-cyan-800/50 flex items-center justify-between gap-3 text-xs">
                 <div>
                   <span className="font-bold text-cyan-900 dark:text-cyan-200 block">
-                    Recomendação OMS (35ml por kg)
+                    {isEn ? 'WHO guideline (35ml per kg)' : 'Recomendação OMS (35ml por kg)'}
                   </span>
                   <span className="text-cyan-700 dark:text-cyan-300">
-                    Para seu peso ({profile.weight} kg): ~{Math.round(profile.weight * 35)} ml/dia
+                    {isEn
+                      ? `For your weight (${profile.weight} kg): ~${Math.round(profile.weight * 35)} ml/day`
+                      : `Para seu peso (${profile.weight} kg): ~${Math.round(profile.weight * 35)} ml/dia`}
                   </span>
                 </div>
                 <button
@@ -531,7 +556,7 @@ export const SmartHydrationBanner: React.FC<SmartHydrationBannerProps> = ({
                   }}
                   className="px-2.5 py-1.5 bg-cyan-600 hover:bg-cyan-700 text-white font-bold rounded-xl text-[11px] shrink-0 transition shadow-sm cursor-pointer"
                 >
-                  Aplicar
+                  {isEn ? 'Apply' : 'Aplicar'}
                 </button>
               </div>
             )}
@@ -545,7 +570,7 @@ export const SmartHydrationBanner: React.FC<SmartHydrationBannerProps> = ({
               <div className="flex items-center justify-between">
                 <span className="font-extrabold flex items-center gap-1.5 text-slate-900 dark:text-white">
                   <ThermometerSun className={`w-4 h-4 ${smartAnalysis?.isHighHeat ? 'text-amber-500' : 'text-cyan-500'}`} />
-                  <span>Previsão Térmica por GPS</span>
+                  <span>{isEn ? 'GPS Heat Forecast' : 'Previsão Térmica por GPS'}</span>
                 </span>
                 <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold flex items-center gap-1 ${
                   smartAnalysis?.isHighHeat
@@ -553,17 +578,21 @@ export const SmartHydrationBanner: React.FC<SmartHydrationBannerProps> = ({
                     : 'bg-cyan-100 text-cyan-900 dark:bg-cyan-950/60 dark:text-cyan-200'
                 }`}>
                   <MapPin className="w-2.5 h-2.5" />
-                  {smartAnalysis?.locationName || 'Localização não obtida'}:{' '}
+                  {smartAnalysis?.locationName || (isEn ? 'Location unavailable' : 'Localização não obtida')}:{' '}
                   {typeof smartAnalysis?.temperature === 'number'
-                    ? `${smartAnalysis.temperature}°C${smartAnalysis?.maxTemperatureToday ? ` (Máx ${smartAnalysis.maxTemperatureToday}°C)` : ''}`
-                    : 'Clima indisponível'}
+                    ? `${smartAnalysis.temperature}°C${smartAnalysis?.maxTemperatureToday ? ` (${isEn ? 'High' : 'Máx'} ${smartAnalysis.maxTemperatureToday}°C)` : ''}`
+                    : (isEn ? 'Weather unavailable' : 'Clima indisponível')}
                 </span>
               </div>
 
               <p className="text-slate-600 dark:text-slate-300 text-[11px] leading-relaxed">
                 {smartAnalysis?.isHighHeat
-                  ? `☀️ Previsão acima de 30°C! Sugerimos aumentar sua meta em +${smartAnalysis.suggestedHeatWaterBonus || 500}ml para compensar a perda hídrica por transpiração.`
-                  : `Em dias com temperaturas acima de 30°C, o sistema detecta automaticamente o calor via geolocalização e sugere aumentar sua meta em +500ml.`}
+                  ? (isEn
+                    ? `☀️ Forecast above 30°C! We suggest adding +${smartAnalysis.suggestedHeatWaterBonus || 500}ml to offset extra hydration loss.`
+                    : `☀️ Previsão acima de 30°C! Sugerimos aumentar sua meta em +${smartAnalysis.suggestedHeatWaterBonus || 500}ml para compensar a perda hídrica por transpiração.`)
+                  : (isEn
+                    ? 'On days above 30°C, the app detects local heat via geolocation and suggests adding +500ml to your goal.'
+                    : 'Em dias com temperaturas acima de 30°C, o sistema detecta automaticamente o calor via geolocalização e sugere aumentar sua meta em +500ml.')}
               </p>
 
               <div className="flex items-center gap-2 pt-1 flex-wrap">
@@ -577,7 +606,7 @@ export const SmartHydrationBanner: React.FC<SmartHydrationBannerProps> = ({
                     className="px-3 py-1.5 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-bold rounded-xl text-[11px] transition shadow-xs cursor-pointer flex items-center gap-1"
                   >
                     <Droplet className="w-3.5 h-3.5 fill-white" />
-                    <span>Adicionar +{smartAnalysis.suggestedHeatWaterBonus || 500}ml ao Campo</span>
+                    <span>{isEn ? `Add +${smartAnalysis.suggestedHeatWaterBonus || 500}ml` : `Adicionar +${smartAnalysis.suggestedHeatWaterBonus || 500}ml ao Campo`}</span>
                   </button>
                 )}
 

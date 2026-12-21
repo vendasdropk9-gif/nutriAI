@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import * as THREE from 'three';
 import { Sparkles, Mic, Heart, Smile, Brain, Flame } from 'lucide-react';
 import avatarGlobalStore, { useAvatarGlobalState, MaluEmotionType } from '../lib/avatarGlobalState';
-import { speak } from '../lib/speech';
+import { speak, resolveAutoLocale } from '../lib/speech';
 import { playSfx, vibrate } from '../lib/sensory';
 import { ErrorBoundary } from './ErrorBoundary';
 import { DEFAULT_MALU_AVATAR_URL, sanitizeMaluAvatarUrl } from '../lib/maluAvatar';
@@ -309,7 +309,7 @@ export function Malu3DAvatar({
     speak(phrases[testEmotion] || phrases.alegre, {
       voice: 'Aoede',
       emotion: testEmotion,
-      lang: 'pt-BR'
+      lang: resolveAutoLocale()
     });
   };
 

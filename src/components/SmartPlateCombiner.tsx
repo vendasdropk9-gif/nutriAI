@@ -6,6 +6,7 @@ import { combineSmartPlate } from '../lib/gemini';
 import { db, collection, addDoc, getDocs, query, orderBy, limit, serverTimestamp } from '../lib/firebase';
 import { UserProfile, SmartPlateCombination, SmartPlateDishItem } from '../types';
 import { normalizeSmartPlateDish, DEFAULT_PLATE_IMAGE, SmartPlateFoodItem } from '../lib/smartPlatePhotos';
+import { resolveAutoLocale } from '../lib/speech';
 
 interface HistoryItem {
   id: string;
@@ -205,7 +206,7 @@ export function SmartPlateCombiner({ onClose, profile }: { onClose: () => void; 
                 <div key={item.id} className="bg-white/5 rounded-3xl p-6 border border-white/10">
                   <div className="flex justify-between items-start mb-4">
                     <div>
-                      <p className="text-sm text-slate-400">{item.date.toLocaleDateString('pt-BR')} às {item.date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</p>
+                      <p className="text-sm text-slate-400">{item.date.toLocaleDateString(resolveAutoLocale())} às {item.date.toLocaleTimeString(resolveAutoLocale(), { hour: '2-digit', minute: '2-digit' })}</p>
                       <p className="text-lg font-bold text-white mt-1">Objetivo: {item.goal}</p>
                     </div>
                   </div>

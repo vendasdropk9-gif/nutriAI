@@ -96,10 +96,12 @@ export const LanguageSwitcher: React.FC<LanguageSwitcherProps> = ({ profile, onS
         </div>
         <div className="flex-1">
           <h4 className="font-semibold text-slate-800 dark:text-slate-200">
-            {t('settings_language_title', 'Idioma e Localização / Language & Location')}
+            {currentLang.startsWith('en') ? 'Language' : 'Idioma'}
           </h4>
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            {t('settings_language_description', 'Suporte exclusivo para Estados Unidos, Reino Unido, Austrália e Brasil.')}
+            {currentLang.startsWith('en')
+              ? 'Available in Português (Brasil) and English (United States).'
+              : 'Disponível em Português (Brasil) e English (United States).'}
           </p>
         </div>
       </div>
@@ -111,13 +113,14 @@ export const LanguageSwitcher: React.FC<LanguageSwitcherProps> = ({ profile, onS
           type="text"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder={t('settings_search_placeholder', 'Buscar por idioma, país ou ISO...')}
+          placeholder={currentLang.startsWith('en') ? 'Search language...' : 'Buscar idioma...'}
           className="w-full pl-11 pr-10 py-3 rounded-2xl bg-slate-50 dark:bg-slate-900/40 border border-slate-100/40 dark:border-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 placeholder-slate-450 dark:placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-emerald-500/50 focus:border-emerald-500/50 transition-all"
         />
         {searchQuery && (
           <button
             type="button"
             onClick={() => setSearchQuery('')}
+            aria-label={currentLang.startsWith('en') ? 'Clear search' : 'Limpar busca'}
             className="absolute right-4 rounded-full p-0.5 hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
           >
             <X className="w-3.5 h-3.5" />
@@ -130,12 +133,12 @@ export const LanguageSwitcher: React.FC<LanguageSwitcherProps> = ({ profile, onS
         {!hasResults ? (
           <div className="text-center py-8 text-slate-450 dark:text-slate-500 text-xs">
             <Globe className="w-8 h-8 mx-auto mb-2 opacity-30 animate-pulse" />
-            <p>{t('settings_no_results', 'Nenhum idioma encontrado para a busca.')}</p>
+            <p>{currentLang.startsWith('en') ? 'No language found.' : 'Nenhum idioma encontrado para a busca.'}</p>
           </div>
         ) : (
           <div className="space-y-2">
             <h5 className="text-[10px] uppercase tracking-wider font-bold text-slate-400 dark:text-slate-500 pl-1">
-              {t('settings_exclusive_markets', 'Países e Regiões Suportadas')}
+              {currentLang.startsWith('en') ? 'Available Languages' : 'Idiomas Disponíveis'}
             </h5>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {filtered.map(renderLanguageButton)}

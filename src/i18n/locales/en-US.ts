@@ -3,15 +3,47 @@ import enJson from '../../locales/en/common.json';
 /**
  * American English (US / en-US) Localization Bundle
  * Features standard US terminology, American spelling (color, flavor, customize, fiber),
- * US customary unit support, and $ USD.
+ * and BRL (R$) currency aligned with Kiwify billing.
  */
 export const enUS = {
   ...enJson,
   locale: 'en-US',
   country: 'United States',
-  currency: 'USD',
-  currency_symbol: '$',
+  currency: 'BRL',
+  currency_symbol: 'R$',
   region_name: 'United States',
+
+  // Weekdays (full & short) so t(day) translates cleanly everywhere
+  'Segunda-feira': 'Monday',
+  'Terça-feira': 'Tuesday',
+  'Quarta-feira': 'Wednesday',
+  'Quinta-feira': 'Thursday',
+  'Sexta-feira': 'Friday',
+  'Sábado': 'Saturday',
+  'Domingo': 'Sunday',
+  'Segunda': 'Monday',
+  'Terça': 'Tuesday',
+  'Quarta': 'Wednesday',
+  'Quinta': 'Thursday',
+  'Sexta': 'Friday',
+  'Seg': 'Mon',
+  'Ter': 'Tue',
+  'Qua': 'Wed',
+  'Qui': 'Thu',
+  'Sex': 'Fri',
+  'Sáb': 'Sat',
+  'Sab': 'Sat',
+  'Dom': 'Sun',
+  'Café da Manhã': 'Breakfast',
+  'Almoço': 'Lunch',
+  'Lanche': 'Snack',
+  'Lanches': 'Snacks',
+  'Jantar': 'Dinner',
+  breakfast: 'Breakfast',
+  lunch: 'Lunch',
+  snack: 'Snack',
+  snacks: 'Snacks',
+  dinner: 'Dinner',
 
   // American spellings & vocabulary
   quickdishes: 'Quick Dishes',
@@ -40,7 +72,6 @@ export const enUS = {
   arugula: 'Arugula',
   cilantro: 'Cilantro',
   bell_pepper: 'Bell Pepper',
-  breakfast: 'Breakfast',
   pantry: 'Pantry',
 
   common: {

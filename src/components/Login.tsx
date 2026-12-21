@@ -2,12 +2,12 @@ import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   Mail, Lock, ArrowRight, Eye, EyeOff, AlertCircle, 
-  CheckCircle2, Check, FileText, UserCheck, Shield, Copy, ExternalLink
+  CheckCircle2, Check, FileText, UserCheck, Shield, Copy, ExternalLink, Globe
 } from 'lucide-react';
 import { safeGet, safeSet } from "../lib/storage";
 import { playSfx } from '../lib/sensory';
 import { signInWithGoogle, signInWithFacebook, auth, db } from '../lib/firebase';
-import { useTranslation } from '../contexts/LanguageContext';
+import { useLanguage } from '../contexts/LanguageContext';
 import { useAuth } from '../contexts/AuthContext';
 import { DEFAULT_MALU_AVATAR_URL } from '../lib/maluAvatar';
 import { 
@@ -20,7 +20,8 @@ import {
 import { doc, setDoc, serverTimestamp } from '../lib/firebase';
 
 export function Login() {
-  const { t } = useTranslation();
+  const { language, changeLanguage } = useLanguage();
+  const isEn = (language || '').startsWith('en');
   const { redirectError, clearRedirectError } = useAuth();
   const [view, setView] = useState<'login' | 'register' | 'forgot'>('login');
   
@@ -118,33 +119,33 @@ export function Login() {
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
     if (!email.trim()) {
-      setError('Por favor, informe seu endereço de e-mail.');
+      setError(isEn ? 'Please enter your email address.' : 'Por favor, informe seu endereço de e-mail.');
       return false;
     }
     if (!emailRegex.test(email.trim())) {
-      setError('O endereço de e-mail digitado parece inválido. Verifique o formato.');
+      setError(isEn ? 'The email address entered looks invalid. Please check its format.' : 'O endereço de e-mail digitado parece inválido. Verifique o formato.');
       return false;
     }
     if (!password) {
-      setError('Por favor, digite sua senha de acesso.');
+      setError(isEn ? 'Please enter your password.' : 'Por favor, digite sua senha de acesso.');
       return false;
     }
 
     if (view === 'register') {
       if (!firstName.trim()) {
-        setError('Por favor, informe seu primeiro nome.');
+        setError(isEn ? 'Please enter your first name.' : 'Por favor, informe seu primeiro nome.');
         return false;
       }
       if (password.length < 8) {
-        setError('A senha deve conter no mínimo 8 caracteres para sua segurança.');
+        setError(isEn ? 'Password must be at least 8 characters long for your security.' : 'A senha deve conter no mínimo 8 caracteres para sua segurança.');
         return false;
       }
       if (password !== confirmPassword) {
-        setError('As senhas digitadas não coincidem. Digite novamente.');
+        setError(isEn ? 'Passwords do not match. Please try again.' : 'As senhas digitadas não coincidem. Digite novamente.');
         return false;
       }
       if (!agreeTerms || !agreePrivacy) {
-        setError('Para criar sua conta, é necessário aceitar os Termos de Uso e a Política de Privacidade.');
+        setError(isEn ? 'To create your account, you must accept the Terms of Use and Privacy Policy.' : 'Para criar sua conta, é necessário aceitar os Termos de Uso e a Política de Privacidade.');
         return false;
       }
     }
@@ -211,8 +212,9 @@ export function Login() {
             plan: 'Free',
             isPremium: false,
             subscriptionStatus: 'inactive',
-            language: 'pt-BR',
-            country: 'Brasil',
+            language: isEn ? 'en-US' : 'pt-BR',
+            preferred_language: isEn ? 'en-US' : 'pt-BR',
+            country: isEn ? 'United States' : 'Brasil',
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
             lastAccessAt: serverTimestamp(),
@@ -225,7 +227,7 @@ export function Login() {
           });
 
           playSfx('success');
-          setSuccess('Conta criada com sucesso! Bem-vindo(a) ao NutriAI.');
+          setSuccess(isEn ? 'Account created successfully! Welcome to NutriAI.' : 'Conta criada com sucesso! Bem-vindo(a) ao NutriAI.');
         } catch (firebaseErr: any) {
           console.warn("Firebase Register error", firebaseErr);
           throw firebaseErr;
@@ -258,26 +260,30 @@ export function Login() {
         err?.message?.includes('authorized for OAuth operations');
 
       if (isUnauthorizedDomain) {
-        const currentHost = typeof window !== 'undefined' ? window.location.hostname : 'seu domínio';
-        setError(`Domínio "${currentHost}" não autorizado no Firebase. Adicione "${currentHost}" em Firebase Console > Authentication > Settings > Authorized domains.`);
+        const currentHost = typeof window !== 'undefined' ? window.location.hostname : (isEn ? 'your domain' : 'seu domínio');
+        setError(
+          isEn
+            ? `Domain "${currentHost}" is not authorized in Firebase. Add "${currentHost}" in Firebase Console > Authentication > Settings > Authorized domains.`
+            : `Domínio "${currentHost}" não autorizado no Firebase. Adicione "${currentHost}" em Firebase Console > Authentication > Settings > Authorized domains.`
+        );
       } else if (err.code === 'auth/email-already-in-use') {
-        setError('Este endereço de e-mail já está cadastrado no NutriAI. Faça login ou recupere sua senha.');
+        setError(isEn ? 'This email address is already registered on NutriAI. Sign in or reset your password.' : 'Este endereço de e-mail já está cadastrado no NutriAI. Faça login ou recupere sua senha.');
       } else if (err.code === 'auth/operation-not-allowed') {
-        setError('O login por E-mail/Senha não está ativado no Firebase. Ative em Firebase Console > Authentication > Sign-in method > Email/Password.');
+        setError(isEn ? 'Email/Password sign-in is not enabled in Firebase. Enable it in Firebase Console > Authentication > Sign-in method > Email/Password.' : 'O login por E-mail/Senha não está ativado no Firebase. Ative em Firebase Console > Authentication > Sign-in method > Email/Password.');
       } else if (err.code === 'auth/invalid-credential' || err.code === 'auth/wrong-password' || err.code === 'auth/user-not-found') {
-        setError('E-mail ou senha incorretos. Verifique suas credenciais e tente novamente.');
+        setError(isEn ? 'Incorrect email or password. Please check your credentials and try again.' : 'E-mail ou senha incorretos. Verifique suas credenciais e tente novamente.');
       } else if (err.code === 'auth/invalid-email') {
-        setError('O e-mail digitado é inválido. Por favor, verifique a digitação.');
+        setError(isEn ? 'The email address entered is invalid. Please check your typing.' : 'O e-mail digitado é inválido. Por favor, verifique a digitação.');
       } else if (err.code === 'auth/weak-password') {
-        setError('A senha informada é considerada muito fraca pelo servidor de segurança.');
+        setError(isEn ? 'The password entered is too weak. Please choose a stronger one.' : 'A senha informada é considerada muito fraca pelo servidor de segurança.');
       } else if (err.code === 'auth/too-many-requests') {
-        setError('Muitas tentativas malsucedidas de login. Por motivos de segurança, aguarde alguns minutos antes de tentar novamente.');
+        setError(isEn ? 'Too many failed sign-in attempts. For security, please wait a few minutes before trying again.' : 'Muitas tentativas malsucedidas de login. Por motivos de segurança, aguarde alguns minutos antes de tentar novamente.');
       } else if (err.code === 'auth/user-disabled') {
-        setError('Esta conta foi desativada temporariamente. Entre em contato com o suporte do NutriAI.');
+        setError(isEn ? 'This account has been temporarily disabled. Please contact NutriAI support.' : 'Esta conta foi desativada temporariamente. Entre em contato com o suporte do NutriAI.');
       } else if (err.code === 'auth/network-request-failed') {
-        setError('Sem conexão com o servidor de autenticação. Verifique sua conexão com a internet.');
+        setError(isEn ? 'Unable to reach the authentication server. Check your internet connection.' : 'Sem conexão com o servidor de autenticação. Verifique sua conexão com a internet.');
       } else {
-        setError(err?.message || 'Ocorreu uma falha ao realizar a operação. Tente novamente em instantes.');
+        setError(err?.message || (isEn ? 'Could not complete the operation. Please try again in a moment.' : 'Ocorreu uma falha ao realizar a operação. Tente novamente em instantes.'));
       }
     } finally {
       setLoading(false);
@@ -301,10 +307,14 @@ export function Login() {
         err?.message?.includes('authorized for OAuth operations');
 
       if (isUnauthorizedDomain) {
-        const currentHost = typeof window !== 'undefined' ? window.location.hostname : 'seu domínio';
-        setError(`Domínio "${currentHost}" não autorizado no Firebase. Adicione "${currentHost}" em Firebase Console > Authentication > Settings > Authorized domains.`);
+        const currentHost = typeof window !== 'undefined' ? window.location.hostname : (isEn ? 'your domain' : 'seu domínio');
+        setError(
+          isEn
+            ? `Domain "${currentHost}" is not authorized in Firebase. Add "${currentHost}" in Firebase Console > Authentication > Settings > Authorized domains.`
+            : `Domínio "${currentHost}" não autorizado no Firebase. Adicione "${currentHost}" em Firebase Console > Authentication > Settings > Authorized domains.`
+        );
       } else {
-        setError(err?.message || 'Não foi possível entrar com a conta do Google.');
+        setError(err?.message || (isEn ? 'Could not sign in with Google.' : 'Não foi possível entrar com a conta do Google.'));
       }
     } finally {
       setLoading(false);
@@ -323,20 +333,24 @@ export function Login() {
       console.warn("Facebook login failed", err);
       playSfx('scratch');
       if (err.code === 'auth/unauthorized-domain' || err?.message?.includes('authorized for OAuth operations') || err?.message?.includes('unauthorized-domain')) {
-        const currentHost = typeof window !== 'undefined' ? window.location.hostname : 'seu domínio';
-        setError(`Domínio "${currentHost}" não autorizado no Firebase. Adicione "${currentHost}" em Firebase Console > Authentication > Settings > Authorized domains.`);
+        const currentHost = typeof window !== 'undefined' ? window.location.hostname : (isEn ? 'your domain' : 'seu domínio');
+        setError(
+          isEn
+            ? `Domain "${currentHost}" is not authorized in Firebase. Add "${currentHost}" in Firebase Console > Authentication > Settings > Authorized domains.`
+            : `Domínio "${currentHost}" não autorizado no Firebase. Adicione "${currentHost}" em Firebase Console > Authentication > Settings > Authorized domains.`
+        );
       } else if (err.code === 'auth/popup-blocked') {
-        setError('O pop-up de login foi bloqueado pelo seu navegador. Por favor, permita pop-ups para este site.');
+        setError(isEn ? 'The sign-in pop-up was blocked by your browser. Please allow pop-ups for this site.' : 'O pop-up de login foi bloqueado pelo seu navegador. Por favor, permita pop-ups para este site.');
       } else if (err.code === 'auth/popup-closed-by-user') {
-        setError('Login cancelado: A janela do Facebook foi fechada antes da autorização.');
+        setError(isEn ? 'Sign-in canceled: the Facebook window was closed before authorization.' : 'Login cancelado: A janela do Facebook foi fechada antes da autorização.');
       } else if (err.code === 'auth/account-exists-with-different-credential') {
-        setError('Já existe uma conta cadastrada com este e-mail por outro provedor. Entre com o Google ou e-mail.');
+        setError(isEn ? 'An account already exists with this email under another provider. Sign in with Google or email.' : 'Já existe uma conta cadastrada com este e-mail por outro provedor. Entre com o Google ou e-mail.');
       } else if (err.code === 'auth/operation-not-allowed') {
-        setError('O login com Facebook não está ativado no Firebase Console. Acesse Authentication > Sign-in method > Facebook.');
+        setError(isEn ? 'Facebook sign-in is not enabled in Firebase Console. Go to Authentication > Sign-in method > Facebook.' : 'O login com Facebook não está ativado no Firebase Console. Acesse Authentication > Sign-in method > Facebook.');
       } else if (window !== window.parent) {
-        setError('O login do Facebook pode ser bloqueado dentro de iFrames. Recomendamos abrir o app em uma nova janela.');
+        setError(isEn ? 'Facebook sign-in may be blocked inside iframes. Try opening the app in a new tab.' : 'O login do Facebook pode ser bloqueado dentro de iFrames. Recomendamos abrir o app em uma nova janela.');
       } else {
-        setError(err?.message || 'Não foi possível entrar com a conta do Facebook. Tente novamente.');
+        setError(err?.message || (isEn ? 'Could not sign in with Facebook. Please try again.' : 'Não foi possível entrar com a conta do Facebook. Tente novamente.'));
       }
     } finally {
       setLoading(false);
@@ -348,7 +362,7 @@ export function Login() {
     e.preventDefault();
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!email.trim() || !emailRegex.test(email.trim())) {
-      setError('Por favor, informe um e-mail válido para receber as instruções.');
+      setError(isEn ? 'Please enter a valid email address to receive instructions.' : 'Por favor, informe um e-mail válido para receber as instruções.');
       return;
     }
 
@@ -358,14 +372,18 @@ export function Login() {
     clearRedirectError();
     try {
       await sendPasswordResetEmail(auth, email.trim());
-      setSuccess(`Link de redefinição de senha enviado com sucesso para ${email.trim()}! Verifique também sua pasta de spam.`);
+      setSuccess(
+        isEn
+          ? `Password reset link sent to ${email.trim()}! Please check your spam folder as well.`
+          : `Link de redefinição de senha enviado com sucesso para ${email.trim()}! Verifique também sua pasta de spam.`
+      );
       playSfx('notification');
     } catch (err: any) {
       playSfx('scratch');
       if (err.code === 'auth/user-not-found') {
-        setError('Não encontramos nenhuma conta associada a este e-mail.');
+        setError(isEn ? 'No account was found for this email address.' : 'Não encontramos nenhuma conta associada a este e-mail.');
       } else {
-        setError('Falha ao enviar e-mail de recuperação. Tente novamente mais tarde.');
+        setError(isEn ? 'Failed to send recovery email. Please try again later.' : 'Falha ao enviar e-mail de recuperação. Tente novamente mais tarde.');
       }
     } finally {
       setLoading(false);
@@ -385,8 +403,51 @@ export function Login() {
         transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
         className="w-full max-w-md bg-[#151B23]/90 backdrop-blur-2xl border border-[#232C39] rounded-[32px] p-7 sm:p-9 shadow-[0_20px_60px_rgba(0,0,0,0.7)] relative z-10 my-auto"
       >
+        {/* Language Selector (Português / English) */}
+        <div className="flex justify-end mb-4" translate="no">
+          <div
+            role="group"
+            aria-label={isEn ? 'Select language' : 'Selecionar idioma'}
+            className="inline-flex items-center gap-1 p-1 rounded-full bg-[#0B0F14] border border-[#232C39]"
+          >
+            <Globe className="w-3.5 h-3.5 text-slate-400 ml-1.5 mr-0.5 shrink-0" />
+            <button
+              type="button"
+              data-testid="login-lang-pt"
+              onClick={() => {
+                playSfx('tap');
+                changeLanguage('pt-BR');
+                setError('');
+                setSuccess('');
+              }}
+              aria-pressed={!isEn}
+              className={`px-2.5 py-1 rounded-full text-[11px] font-bold transition-all cursor-pointer ${
+                !isEn ? 'bg-[#16C784] text-slate-950 shadow-sm' : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              🇧🇷 Português
+            </button>
+            <button
+              type="button"
+              data-testid="login-lang-en"
+              onClick={() => {
+                playSfx('tap');
+                changeLanguage('en-US');
+                setError('');
+                setSuccess('');
+              }}
+              aria-pressed={isEn}
+              className={`px-2.5 py-1 rounded-full text-[11px] font-bold transition-all cursor-pointer ${
+                isEn ? 'bg-[#16C784] text-slate-950 shadow-sm' : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              🇺🇸 English
+            </button>
+          </div>
+        </div>
+
         {/* Brand Header */}
-        <div className="flex flex-col items-center text-center mb-7">
+        <div className="flex flex-col items-center text-center mb-6">
           <motion.div 
             whileHover={{ scale: 1.05, rotate: 4 }}
             onClick={() => playSfx('tap')}
@@ -401,16 +462,48 @@ export function Login() {
             </div>
           </motion.div>
           
-          <h1 className="text-3xl font-display font-extrabold text-white tracking-tight flex items-center justify-center gap-1">
+          <h1 className="text-3xl font-display font-extrabold text-white tracking-tight flex items-center justify-center gap-1" translate="no">
             Nutri<span className="text-[#16C784]">AI</span>
             <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#D4AF37]/20 text-[#D4AF37] border border-[#D4AF37]/30 uppercase tracking-widest ml-1">
               PRO
             </span>
           </h1>
           <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-widest mt-1">
-            Plataforma Avançada de Saúde & Nutrição
+            {isEn ? 'Advanced Health & Nutrition Platform' : 'Plataforma Avançada de Saúde & Nutrição'}
           </span>
         </div>
+
+        {/* Visible Sign In / Sign Up Tabs */}
+        {view !== 'forgot' && (
+          <div className="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-[#0B0F14] border border-[#232C39] mb-5">
+            <button
+              type="button"
+              onClick={() => {
+                setView('login');
+                setError('');
+                setSuccess('');
+              }}
+              className={`py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                view === 'login' ? 'bg-[#16C784] text-slate-950 shadow-sm' : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              {isEn ? 'Sign In' : 'Entrar'}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setView('register');
+                setError('');
+                setSuccess('');
+              }}
+              className={`py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                view === 'register' ? 'bg-[#16C784] text-slate-950 shadow-sm' : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              {isEn ? 'Create Account' : 'Criar Conta'}
+            </button>
+          </div>
+        )}
 
         <AnimatePresence mode="wait">
           <motion.div 
@@ -423,14 +516,18 @@ export function Login() {
             {/* View Subtitle */}
             <div className="mb-6 text-center">
               <h2 className="text-xl font-display font-bold text-white mb-1">
-                {view === 'login' ? 'Acessar Conta' : 
-                 view === 'register' ? 'Criar Nova Conta' : 
-                 'Recuperação de Senha'}
+                {view === 'login'
+                  ? (isEn ? 'Sign In to Your Account' : 'Acessar Conta')
+                  : view === 'register'
+                  ? (isEn ? 'Create New Account' : 'Criar Nova Conta')
+                  : (isEn ? 'Password Recovery' : 'Recuperação de Senha')}
               </h2>
               <p className="text-xs text-slate-400 max-w-xs mx-auto">
-                {view === 'login' ? 'Digite suas credenciais seguras para sincronizar seus dados.' : 
-                 view === 'register' ? 'Preencha os campos abaixo para iniciar sua jornada com IA.' : 
-                 'Enviaremos um e-mail com instruções seguras para redefinir sua senha.'}
+                {view === 'login'
+                  ? (isEn ? 'Enter your credentials to sync your nutrition and workout data.' : 'Digite suas credenciais seguras para sincronizar seus dados.')
+                  : view === 'register'
+                  ? (isEn ? 'Fill in the fields below to start your AI health journey.' : 'Preencha os campos abaixo para iniciar sua jornada com IA.')
+                  : (isEn ? 'We will send an email with instructions to reset your password.' : 'Enviaremos um e-mail com instruções seguras para redefinir sua senha.')}
               </p>
             </div>
 
@@ -456,7 +553,7 @@ export function Login() {
                           className="flex items-center gap-1.5 px-3 py-1.5 bg-red-900/60 hover:bg-red-800 text-red-100 rounded-xl text-[11px] font-semibold transition border border-red-700/50 active:scale-95 cursor-pointer"
                         >
                           {copiedDomain ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                          {copiedDomain ? 'Domínio Copiado!' : 'Copiar Domínio'}
+                          {copiedDomain ? (isEn ? 'Domain Copied!' : 'Domínio Copiado!') : (isEn ? 'Copy Domain' : 'Copiar Domínio')}
                         </button>
                         <a
                           href="https://console.firebase.google.com/"
@@ -465,7 +562,7 @@ export function Login() {
                           className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-[11px] font-semibold transition border border-slate-700/50"
                         >
                           <ExternalLink className="w-3.5 h-3.5" />
-                          Abrir Firebase Console
+                          {isEn ? 'Open Firebase Console' : 'Abrir Firebase Console'}
                         </a>
                       </div>
                     </div>
@@ -498,7 +595,7 @@ export function Login() {
                   <div className="relative">
                     <input 
                       type="text" 
-                      placeholder={t('first_name', 'Nome')} 
+                      placeholder={isEn ? 'First name' : 'Nome'} 
                       value={firstName}
                       onChange={(e) => setFirstName(e.target.value)}
                       className="w-full bg-[#0B0F14] border border-[#232C39] rounded-xl px-3.5 py-3 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-[#16C784] transition"
@@ -508,7 +605,7 @@ export function Login() {
                   <div className="relative">
                     <input 
                       type="text" 
-                      placeholder={t('last_name', 'Sobrenome')} 
+                      placeholder={isEn ? 'Last name' : 'Sobrenome'} 
                       value={lastName}
                       onChange={(e) => setLastName(e.target.value)}
                       className="w-full bg-[#0B0F14] border border-[#232C39] rounded-xl px-3.5 py-3 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-[#16C784] transition"
@@ -524,7 +621,7 @@ export function Login() {
                 </div>
                 <input 
                   type="email" 
-                  placeholder={t('placeholder_best_email', 'Seu melhor e-mail')} 
+                  placeholder={isEn ? 'Your email address' : 'Seu melhor e-mail'} 
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="w-full bg-[#0B0F14] border border-[#232C39] rounded-xl pl-10 pr-3.5 py-3 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-[#16C784] transition"
@@ -541,7 +638,7 @@ export function Login() {
                   </div>
                   <input 
                     type={showPassword ? 'text' : 'password'} 
-                    placeholder={view === 'register' ? t('placeholder_create_strong_password', 'Crie uma senha forte') : t('placeholder_your_password', 'Sua senha')} 
+                    placeholder={view === 'register' ? (isEn ? 'Create a strong password' : 'Crie uma senha forte') : (isEn ? 'Your password' : 'Sua senha')} 
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     className="w-full bg-[#0B0F14] border border-[#232C39] rounded-xl pl-10 pr-10 py-3 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-[#16C784] transition"
@@ -551,6 +648,7 @@ export function Login() {
                   <button 
                     type="button" 
                     onClick={() => setShowPassword(!showPassword)}
+                    aria-label={showPassword ? (isEn ? 'Hide password' : 'Ocultar senha') : (isEn ? 'Show password' : 'Mostrar senha')}
                     className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-500 hover:text-slate-300 transition"
                   >
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -566,7 +664,7 @@ export function Login() {
                   </div>
                   <input 
                     type={showConfirmPassword ? 'text' : 'password'} 
-                    placeholder={t('placeholder_confirm_password', 'Confirme sua senha')} 
+                    placeholder={isEn ? 'Confirm your password' : 'Confirme sua senha'} 
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     className="w-full bg-[#0B0F14] border border-[#232C39] rounded-xl pl-10 pr-10 py-3 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-[#16C784] transition"
@@ -576,6 +674,7 @@ export function Login() {
                   <button 
                     type="button" 
                     onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                    aria-label={showConfirmPassword ? (isEn ? 'Hide password' : 'Ocultar senha') : (isEn ? 'Show password' : 'Mostrar senha')}
                     className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-500 hover:text-slate-300 transition"
                   >
                     {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -587,15 +686,15 @@ export function Login() {
               {view === 'register' && password && (
                 <div className="space-y-2 p-3 bg-[#0B0F14] border border-[#232C39] rounded-xl">
                   <div className="flex items-center justify-between text-[11px]">
-                    <span className="text-slate-400 font-medium">Força da Senha:</span>
+                    <span className="text-slate-400 font-medium">{isEn ? 'Password Strength:' : 'Força da Senha:'}</span>
                     <span className={`font-bold ${
                       passwordStrength <= 2 ? 'text-red-400' :
                       passwordStrength <= 3 ? 'text-amber-400' :
                       passwordStrength === 4 ? 'text-emerald-400' : 'text-[#16C784]'
                     }`}>
-                      {passwordStrength <= 2 ? 'Fraca' :
-                       passwordStrength <= 3 ? 'Moderada' :
-                       passwordStrength === 4 ? 'Forte' : 'Excelente'}
+                      {passwordStrength <= 2 ? (isEn ? 'Weak' : 'Fraca') :
+                       passwordStrength <= 3 ? (isEn ? 'Moderate' : 'Moderada') :
+                       passwordStrength === 4 ? (isEn ? 'Strong' : 'Forte') : (isEn ? 'Excellent' : 'Excelente')}
                     </span>
                   </div>
 
@@ -616,16 +715,16 @@ export function Login() {
 
                   <div className="grid grid-cols-2 gap-x-2 gap-y-1 text-[10px] text-slate-400 pt-1">
                     <span className={`flex items-center gap-1 ${passwordCriteria.length ? 'text-[#16C784]' : ''}`}>
-                      <Check className="w-3 h-3" /> Mín. 8 caracteres
+                      <Check className="w-3 h-3" /> {isEn ? 'Min. 8 characters' : 'Mín. 8 caracteres'}
                     </span>
                     <span className={`flex items-center gap-1 ${passwordCriteria.uppercase ? 'text-[#16C784]' : ''}`}>
-                      <Check className="w-3 h-3" /> Letra maiúscula
+                      <Check className="w-3 h-3" /> {isEn ? 'Uppercase letter' : 'Letra maiúscula'}
                     </span>
                     <span className={`flex items-center gap-1 ${passwordCriteria.number ? 'text-[#16C784]' : ''}`}>
-                      <Check className="w-3 h-3" /> Número
+                      <Check className="w-3 h-3" /> {isEn ? 'Number' : 'Número'}
                     </span>
                     <span className={`flex items-center gap-1 ${passwordCriteria.special ? 'text-[#16C784]' : ''}`}>
-                      <Check className="w-3 h-3" /> Símbolo especial
+                      <Check className="w-3 h-3" /> {isEn ? 'Special symbol' : 'Símbolo especial'}
                     </span>
                   </div>
                 </div>
@@ -641,7 +740,7 @@ export function Login() {
                       onChange={(e) => setRememberMe(e.target.checked)}
                       className="rounded border-[#232C39] bg-[#0B0F14] text-[#16C784] focus:ring-0 focus:ring-offset-0 cursor-pointer"
                     />
-                    Lembrar meu e-mail
+                    {isEn ? 'Remember my email' : 'Lembrar meu e-mail'}
                   </label>
 
                   <button 
@@ -653,7 +752,7 @@ export function Login() {
                     }}
                     className="text-[#16C784] hover:underline font-medium cursor-pointer"
                   >
-                    Esqueceu a senha?
+                    {isEn ? 'Forgot password?' : 'Esqueceu a senha?'}
                   </button>
                 </div>
               )}
@@ -668,7 +767,13 @@ export function Login() {
                       onChange={(e) => setAgreeTerms(e.target.checked)}
                       className="mt-0.5 rounded border-[#232C39] bg-[#0B0F14] text-[#16C784] focus:ring-0 focus:ring-offset-0 cursor-pointer"
                     />
-                    <span>Concordo com os <a href="/termos.html" target="_blank" rel="noopener noreferrer" className="text-[#16C784] underline">Termos de Uso</a> e diretrizes do NutriAI.</span>
+                    <span>
+                      {isEn ? (
+                        <>I agree to the <a href="/termos.html" target="_blank" rel="noopener noreferrer" className="text-[#16C784] underline">Terms of Use</a> and NutriAI guidelines.</>
+                      ) : (
+                        <>Concordo com os <a href="/termos.html" target="_blank" rel="noopener noreferrer" className="text-[#16C784] underline">Termos de Uso</a> e diretrizes do NutriAI.</>
+                      )}
+                    </span>
                   </label>
 
                   <label className="flex items-start gap-2 cursor-pointer select-none">
@@ -678,7 +783,13 @@ export function Login() {
                       onChange={(e) => setAgreePrivacy(e.target.checked)}
                       className="mt-0.5 rounded border-[#232C39] bg-[#0B0F14] text-[#16C784] focus:ring-0 focus:ring-offset-0 cursor-pointer"
                     />
-                    <span>Aceito o processamento e a <a href="/privacidade.html" target="_blank" rel="noopener noreferrer" className="text-[#16C784] underline">Política de Privacidade</a> de dados biométricos.</span>
+                    <span>
+                      {isEn ? (
+                        <>I accept the <a href="/privacidade.html" target="_blank" rel="noopener noreferrer" className="text-[#16C784] underline">Privacy Policy</a> and biometric data processing.</>
+                      ) : (
+                        <>Aceito o processamento e a <a href="/privacidade.html" target="_blank" rel="noopener noreferrer" className="text-[#16C784] underline">Política de Privacidade</a> de dados biométricos.</>
+                      )}
+                    </span>
                   </label>
                 </div>
               )}
@@ -694,9 +805,11 @@ export function Login() {
                 ) : (
                   <>
                     <span>
-                      {view === 'login' ? 'Entrar na Plataforma' : 
-                       view === 'register' ? 'Criar Minha Conta Grátis' : 
-                       'Enviar Instruções'}
+                      {view === 'login'
+                        ? (isEn ? 'Sign In' : 'Entrar na Plataforma')
+                        : view === 'register'
+                        ? (isEn ? 'Create Free Account' : 'Criar Minha Conta Grátis')
+                        : (isEn ? 'Send Instructions' : 'Enviar Instruções')}
                     </span>
                     <ArrowRight className="w-4 h-4" />
                   </>
@@ -710,7 +823,9 @@ export function Login() {
                 <div className="relative flex items-center justify-center">
                   <div className="absolute inset-0 border-t border-[#232C39]" />
                   <span className="relative bg-[#151B23] px-3 text-[10px] font-bold text-slate-500 uppercase tracking-widest text-center">
-                    {view === 'register' ? 'Ou cadastre-se com' : 'Ou acesse com'}
+                    {view === 'register'
+                      ? (isEn ? 'Or sign up with' : 'Ou cadastre-se com')
+                      : (isEn ? 'Or sign in with' : 'Ou acesse com')}
                   </span>
                 </div>
 
@@ -727,7 +842,7 @@ export function Login() {
                     <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05" />
                     <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335" />
                   </svg>
-                  <span>Continuar com o Google</span>
+                  <span>{isEn ? 'Continue with Google' : 'Continuar com o Google'}</span>
                 </button>
 
                 {/* Facebook Sign-In Button */}
@@ -740,13 +855,15 @@ export function Login() {
                   <svg viewBox="0 0 24 24" className="w-4 h-4 fill-current shrink-0">
                     <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" />
                   </svg>
-                  <span>Continuar com o Facebook</span>
+                  <span>{isEn ? 'Continue with Facebook' : 'Continuar com o Facebook'}</span>
                 </button>
 
                 {/* View Switch Link */}
                 <div className="text-center pt-2">
                   <span className="text-xs text-slate-400">
-                    {view === 'login' ? 'Ainda não possui uma conta? ' : 'Já possui uma conta NutriAI? '}
+                    {view === 'login'
+                      ? (isEn ? "Don't have an account yet? " : 'Ainda não possui uma conta? ')
+                      : (isEn ? 'Already have a NutriAI account? ' : 'Já possui uma conta NutriAI? ')}
                   </span>
                   <button 
                     type="button"
@@ -757,7 +874,9 @@ export function Login() {
                     }} 
                     className="text-xs font-bold text-[#16C784] hover:underline cursor-pointer"
                   >
-                    {view === 'login' ? 'Cadastre-se gratuitamente' : 'Fazer login'}
+                    {view === 'login'
+                      ? (isEn ? 'Create free account' : 'Cadastre-se gratuitamente')
+                      : (isEn ? 'Sign in' : 'Fazer login')}
                   </button>
                 </div>
               </div>
@@ -775,7 +894,7 @@ export function Login() {
                   }} 
                   className="text-xs font-bold text-[#16C784] hover:underline cursor-pointer"
                 >
-                  Voltar ao painel de acesso
+                  {isEn ? 'Back to sign in' : 'Voltar ao painel de acesso'}
                 </button>
               </div>
             )}
@@ -783,16 +902,16 @@ export function Login() {
             {/* Legal Links Footer (Login & Cadastro) */}
             <footer className="mt-6 pt-4 border-t border-[#232C39] flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-[11px] font-medium text-slate-400">
               <a href="/termos.html" target="_blank" rel="noopener noreferrer" className="hover:text-[#16C784] underline transition-colors">
-                Termos de Uso
+                {isEn ? 'Terms of Use' : 'Termos de Uso'}
               </a>
               <a href="/privacidade.html" target="_blank" rel="noopener noreferrer" className="hover:text-[#16C784] underline transition-colors">
-                Privacidade
+                {isEn ? 'Privacy' : 'Privacidade'}
               </a>
               <a href="/reembolso.html" target="_blank" rel="noopener noreferrer" className="hover:text-[#16C784] underline transition-colors">
-                Reembolso e Cancelamento
+                {isEn ? 'Refunds & Cancellation' : 'Reembolso e Cancelamento'}
               </a>
               <a href="/suporte.html" target="_blank" rel="noopener noreferrer" className="hover:text-[#16C784] underline transition-colors">
-                Suporte
+                {isEn ? 'Support' : 'Suporte'}
               </a>
             </footer>
 

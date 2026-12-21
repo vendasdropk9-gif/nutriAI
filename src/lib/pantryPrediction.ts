@@ -1,5 +1,6 @@
 import { PantryItem, PantryDepletionPrediction, PantryReplenishmentSummary } from '../types';
 import { getAverageLocalItemPrice, getItemUnit } from './priceMonitor';
+import { resolveAutoLocale } from './speech';
 
 // Categorized baseline pantry essentials with typical depletion frequencies (days) and standard units
 const BASELINE_PANTRY_ESSENTIALS = [
@@ -78,7 +79,7 @@ export function predictPantryDepletion(
       currentStock: p.quantity || 'Pouco restante',
       daysRemaining: days,
       avgDaily: 'Consumo regular',
-      lastUsed: p.addedAt ? new Date(p.addedAt).toLocaleDateString('pt-BR') : 'Recentemente',
+      lastUsed: p.addedAt ? new Date(p.addedAt).toLocaleDateString(resolveAutoLocale()) : 'Recentemente',
       tip: `Item armazenado em: ${p.storageLocation || 'despensa'}`
     });
   });
@@ -121,7 +122,7 @@ export function predictPantryDepletion(
 
     const targetDate = new Date();
     targetDate.setDate(targetDate.getDate() + Math.max(0, item.daysRemaining));
-    const predictedDateStr = targetDate.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' });
+    const predictedDateStr = targetDate.toLocaleDateString(resolveAutoLocale(), { day: '2-digit', month: 'short' });
 
     let urgency: 'critical' | 'soon' | 'adequate' = 'adequate';
     if (item.daysRemaining <= 2) urgency = 'critical';

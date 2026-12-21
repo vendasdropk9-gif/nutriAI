@@ -75,7 +75,8 @@ export function MealPlanView({
   onGeneratingChange?: (generating: boolean) => void;
   onUpdateProfile?: (updater: ((prev: UserProfile | null) => UserProfile | null) | UserProfile) => void;
 }) {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
+  const isEn = (language || '').toLowerCase().startsWith('en');
 
   const [selectedDay, setSelectedDay] = useState<string>('Segunda-feira');
   const [planViewMode, setPlanViewMode] = useState<'day' | 'week'>('day');
@@ -487,7 +488,7 @@ export function MealPlanView({
       if (!SpeechRecognitionAPI) return alert('Speech recognition not supported');
       
       const rec = new SpeechRecognitionAPI();
-      rec.lang = 'pt-BR';
+      rec.lang = isEn ? 'en-US' : 'pt-BR';
       rec.onresult = (e: any) => {
         const command = e.results[0][0].transcript.toLowerCase();
         handleVoiceCommand(command);
@@ -1173,10 +1174,12 @@ export function MealPlanView({
     <div className="w-full max-w-full px-2 sm:px-4 space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700 flex flex-col items-center">
       <div className="text-center space-y-4 mb-8 w-full flex flex-col items-center">
         <h2 className="font-serif text-4xl md:text-5xl font-bold tracking-tight text-emerald-700 dark:text-emerald-400">
-          Seu Plano Semanal
+          {isEn ? 'Your Weekly Plan' : 'Seu Plano Semanal'}
         </h2>
         <p className="font-sans text-slate-500 dark:text-slate-400 max-w-2xl mx-auto text-xl leading-relaxed text-center">
-          Organize suas refeições geradas pela IA e mantenha o foco na sua rotina saudável.
+          {isEn
+            ? 'Organize your AI-generated meals and stay focused on your healthy routine.'
+            : 'Organize suas refeições geradas pela IA e mantenha o foco na sua rotina saudável.'}
         </p>
       </div>
 
@@ -1204,7 +1207,7 @@ export function MealPlanView({
               <span>{t(day)}</span>
               {dragOverDayTab === day && (
                 <span className="text-[11px] bg-white text-emerald-800 font-bold px-2 py-0.5 rounded-full animate-bounce shadow-sm">
-                  Soltar para mover 📥
+                  {isEn ? 'Drop to move 📥' : 'Soltar para mover 📥'}
                 </span>
               )}
             </button>
@@ -1215,7 +1218,9 @@ export function MealPlanView({
           <div className="flex justify-between items-center clay-card p-8 shadow-sm">
             <div>
               <h3 className="font-serif text-2xl font-medium text-slate-800 dark:text-slate-100">{t(selectedDay)}</h3>
-              <p className="text-slate-500 dark:text-slate-400 text-sm">{t('mealplan_plan_hint', 'Planeje suas 3 principais refeições.')}</p>
+              <p className="text-slate-500 dark:text-slate-400 text-sm">
+                {t('mealplan_plan_hint', isEn ? 'Plan your 3 main meals.' : 'Planeje suas 3 principais refeições.')}
+              </p>
             </div>
             <div className="flex flex-col sm:flex-row gap-2">
               <button data-malu-voice-id="Aoede" onClick={toggleListening} className={`p-3 rounded-full ${isListening ? 'bg-red-500' : 'bg-emerald-500'} text-white`}>
@@ -1228,7 +1233,7 @@ export function MealPlanView({
                   setIsSmartPlannerOpen(true);
                 }}
                 className="bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black px-4 py-2.5 rounded-full transition-all flex items-center justify-center gap-2 text-sm shadow-md cursor-pointer hover:scale-105 active:scale-95 border border-emerald-400/30 shrink-0"
-                title="Abrir o Smart Meal Planner com grade semanal completa e arrastar e soltar"
+                title={isEn ? 'Open Smart Meal Planner with full weekly drag-and-drop grid' : 'Abrir o Smart Meal Planner com grade semanal completa e arrastar e soltar'}
               >
                 <Sparkles className="w-4 h-4 text-amber-300 animate-pulse" />
                 <span>Smart Meal Planner (Drag & Drop) 🎯</span>
@@ -1240,23 +1245,23 @@ export function MealPlanView({
                   setIsAiMacroBalanceOpen(true);
                 }}
                 className="bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-500 hover:to-emerald-500 text-white font-black px-4 py-2.5 rounded-full transition-all flex items-center justify-center gap-2 text-sm shadow-md cursor-pointer hover:scale-105 active:scale-95 border border-teal-400/30 shrink-0"
-                title="Mecanismo de Sugestão de IA para equilibrar macros e deficiências nutricionais"
+                title={isEn ? 'AI suggestion engine to balance macros and nutritional gaps' : 'Mecanismo de Sugestão de IA para equilibrar macros e deficiências nutricionais'}
               >
                 <Sparkles className="w-4 h-4 text-amber-300 animate-pulse" />
-                <span>Sugestão de IA (Macros) 🧠</span>
+                <span>{isEn ? 'AI Suggestion (Macros) 🧠' : 'Sugestão de IA (Macros) 🧠'}</span>
               </button>
               <button
                 onClick={handleOpenSyncModal}
                 className="bg-teal-50 dark:bg-teal-900/40 hover:bg-teal-100 dark:hover:bg-teal-800/60 text-teal-700 dark:text-teal-300 font-semibold px-4 py-2.5 rounded-full transition-colors flex items-center justify-center gap-2 text-sm border border-teal-500/20 shadow-sm cursor-pointer"
-                title="Sincronizar ingredientes faltantes com a Lista de Compras checando a Despensa"
+                title={isEn ? 'Sync missing ingredients to Shopping List by checking Pantry' : 'Sincronizar ingredientes faltantes com a Lista de Compras checando a Despensa'}
               >
                 <ShoppingCart className="w-4 h-4 text-teal-600 dark:text-teal-400" />
-                <span>Sincronizar Lista</span>
+                <span>{isEn ? 'Sync List' : 'Sincronizar Lista'}</span>
               </button>
               <button
                 onClick={() => handleOpenCalendarModal('week')}
                 className="bg-sky-50 dark:bg-sky-900/40 hover:bg-sky-100 dark:hover:bg-sky-800/60 text-sky-700 dark:text-sky-300 font-semibold px-4 py-2.5 rounded-full transition-colors flex items-center justify-center gap-2 text-sm border border-sky-500/20 shadow-sm cursor-pointer"
-                title="Sincronizar refeições agendadas diretamente com seu Google Calendar"
+                title={isEn ? 'Sync scheduled meals directly with your Google Calendar' : 'Sincronizar refeições agendadas diretamente com seu Google Calendar'}
               >
                 <Calendar className="w-4 h-4 text-sky-600 dark:text-sky-400" />
                 <span>Google Calendar 📅</span>
@@ -1270,10 +1275,10 @@ export function MealPlanView({
                   remindersPanelRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
                 }}
                 className="bg-amber-50 dark:bg-amber-900/40 hover:bg-amber-100 dark:hover:bg-amber-800/60 text-amber-800 dark:text-amber-300 font-semibold px-4 py-2.5 rounded-full transition-colors flex items-center justify-center gap-2 text-sm border border-amber-500/20 shadow-sm cursor-pointer"
-                title="Personalizar lembretes e horários de notificação para cada refeição"
+                title={isEn ? 'Customize reminders and notification times for each meal' : 'Personalizar lembretes e horários de notificação para cada refeição'}
               >
                 <Bell className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-                <span>Lembretes</span>
+                <span>{isEn ? 'Reminders' : 'Lembretes'}</span>
               </button>
               <button
                 onClick={() => {
@@ -1282,17 +1287,17 @@ export function MealPlanView({
                   setIsPdfModalOpen(true);
                 }}
                 className="bg-emerald-50 dark:bg-emerald-900/40 hover:bg-emerald-100 dark:hover:bg-emerald-800/60 text-emerald-700 dark:text-emerald-300 font-medium px-4 py-2.5 rounded-full transition-colors flex items-center justify-center gap-2 text-sm cursor-pointer border border-emerald-500/20"
-                title="Exportar Plano da Semana e Lista de Compras em PDF"
+                title={isEn ? 'Export Weekly Plan and Shopping List as PDF' : 'Exportar Plano da Semana e Lista de Compras em PDF'}
               >
                 <Download className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                <span>Exportar PDF</span>
+                <span>{isEn ? 'Export PDF' : 'Exportar PDF'}</span>
               </button>
               <button
                 onClick={() => setIsShareModalOpen(true)}
                 className="bg-indigo-50 dark:bg-indigo-900/40 hover:bg-indigo-100 dark:hover:bg-indigo-800/60 text-indigo-700 dark:text-indigo-300 font-medium px-4 py-2.5 rounded-full transition-colors flex items-center justify-center gap-2 text-sm cursor-pointer"
               >
                 <Share2 className="w-4 h-4" />
-                {t('share', 'Compartilhar')}
+                {t('share', isEn ? 'Share' : 'Compartilhar')}
               </button>
               <button
                 type="button"
@@ -1303,10 +1308,10 @@ export function MealPlanView({
                   setIsWeeklyGeneratorOpen(true);
                 }}
                 className="bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-white font-black px-4 py-2.5 rounded-full transition-all flex items-center justify-center gap-2 text-sm shadow-md cursor-pointer hover:scale-105 active:scale-95 border border-emerald-300/30 shrink-0"
-                title="Gerar cronograma saudável de 7 dias (Café, Almoço e Jantar) usando seus ingredientes disponíveis"
+                title={isEn ? 'Generate a healthy 7-day plan (Breakfast, Lunch & Dinner) using your available ingredients' : 'Gerar cronograma saudável de 7 dias (Café, Almoço e Jantar) usando seus ingredientes disponíveis'}
               >
                 <CalendarDays className="w-4 h-4" />
-                <span>Gerar Semana (7 Dias)</span>
+                <span>{isEn ? 'Generate Week (7 Days)' : 'Gerar Semana (7 Dias)'}</span>
               </button>
               <button
                 onClick={handleGenerateDay}
@@ -1314,7 +1319,7 @@ export function MealPlanView({
                 className="bg-emerald-100 dark:bg-emerald-900/40 hover:bg-emerald-200 dark:hover:bg-emerald-800/60 text-emerald-700 dark:text-emerald-300 font-medium px-4 py-2.5 rounded-full transition-colors flex items-center justify-center gap-2 text-sm disabled:opacity-50 cursor-pointer"
               >
                 {isGenerating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Wand2 className="w-4 h-4" />}
-                Auto-Completar
+                {isEn ? 'Auto-Fill' : 'Auto-Completar'}
               </button>
             </div>
           </div>
@@ -1332,7 +1337,7 @@ export function MealPlanView({
                     : 'text-slate-600 dark:text-slate-300 bg-transparent hover:text-slate-900'
                 }`}
               >
-                Dia Selecionado ({selectedDay})
+                {isEn ? `Selected Day (${t(selectedDay)})` : `Dia Selecionado (${selectedDay})`}
               </button>
               <button
                 type="button"
@@ -1344,7 +1349,7 @@ export function MealPlanView({
                     : 'text-slate-600 dark:text-slate-300 bg-transparent hover:text-slate-900'
                 }`}
               >
-                Visão Semanal (7 Dias)
+                {isEn ? 'Weekly View (7 Days)' : 'Visão Semanal (7 Dias)'}
               </button>
             </div>
             <button
@@ -1353,7 +1358,7 @@ export function MealPlanView({
               className="text-xs font-bold text-emerald-700 dark:text-emerald-400 hover:underline flex items-center gap-1.5 bg-transparent border-none cursor-pointer"
             >
               <ShoppingCart className="w-3.5 h-3.5" />
-              <span>Ir para Lista de Compras Consolidada</span>
+              <span>{isEn ? 'Go to Consolidated Shopping List' : 'Ir para Lista de Compras Consolidada'}</span>
             </button>
           </div>
 
@@ -1362,9 +1367,9 @@ export function MealPlanView({
               {DAYS_OF_WEEK.map((dayName) => {
                 const mealsForDay = mealPlan[dayName]?.meals || {};
                 const coreSlots = [
-                  { key: 'breakfast', label: 'Café da Manhã', icon: '🌅' },
-                  { key: 'lunch', label: 'Almoço', icon: '☀️' },
-                  { key: 'dinner', label: 'Jantar', icon: '🌙' },
+                  { key: 'breakfast', label: isEn ? 'Breakfast' : 'Café da Manhã', icon: '🌅' },
+                  { key: 'lunch', label: isEn ? 'Lunch' : 'Almoço', icon: '☀️' },
+                  { key: 'dinner', label: isEn ? 'Dinner' : 'Jantar', icon: '🌙' },
                 ] as const;
                 const totalKcal = coreSlots.reduce(
                   (acc, s) => acc + (mealsForDay[s.key]?.nutrition?.calories || mealsForDay[s.key]?.calories || 0),
@@ -1403,7 +1408,7 @@ export function MealPlanView({
                                 {slot.icon} {slot.label}
                               </span>
                               <p className="text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-100 truncate">
-                                {r ? (r.name || r.title) : 'Não planejado'}
+                                {r ? (r.name || r.title) : (isEn ? 'Not planned' : 'Não planejado')}
                               </p>
                             </div>
                             {r ? (
@@ -1943,11 +1948,19 @@ export function MealPlanView({
                       <Bell className="w-3.5 h-3.5" />
                       <span>
                         {isReminderActive
-                          ? `Lembrete às ${slotReminder.time} · ${
-                              slotReminder.leadMinutes > 0
-                                ? `${slotReminder.leadMinutes} min antes`
-                                : 'no horário exato'
-                            }`
+                          ? isEn
+                            ? `Reminder at ${slotReminder.time} · ${
+                                slotReminder.leadMinutes > 0
+                                  ? `${slotReminder.leadMinutes} min before`
+                                  : 'exact time'
+                              }`
+                            : `Lembrete às ${slotReminder.time} · ${
+                                slotReminder.leadMinutes > 0
+                                  ? `${slotReminder.leadMinutes} min antes`
+                                  : 'no horário exato'
+                              }`
+                          : isEn
+                          ? 'Reminder paused · set time'
                           : 'Lembrete pausado · configurar horário'}
                       </span>
                     </button>
@@ -1956,7 +1969,7 @@ export function MealPlanView({
                     <button
                       onClick={() => onUpdatePlan(selectedDay, mealType.id, null)}
                       className="text-slate-400 hover:text-red-500 p-2 rounded-full hover:bg-white/60 dark:hover:bg-slate-700/60 transition-colors"
-                      title={t('remove_meal', 'Remover refeição')}
+                      title={t('remove_meal', isEn ? 'Remove meal' : 'Remover refeição')}
                     >
                       <X className="w-5 h-5" />
                     </button>
@@ -2513,29 +2526,33 @@ export function MealPlanView({
                           </span>
                         </div>
                         <span className="text-[9px] uppercase tracking-widest font-black text-emerald-300 bg-emerald-950 px-2.5 py-0.5 rounded-full border border-emerald-500/30">
-                          Planejamento Alimentar
+                          {isEn ? 'Meal Planning' : 'Planejamento Alimentar'}
                         </span>
                       </div>
 
                       {/* Main Content */}
                       <div className="flex-1 flex flex-col gap-3">
                         <h2 className="text-xl sm:text-2xl font-black font-serif tracking-tight text-white">
-                          {selectedDay}
+                          {t(selectedDay)}
                         </h2>
                         
                         <div className="space-y-2">
-                          {['Café da Manhã', 'Almoço', 'Jantar'].map((mealType) => {
-                            const mealKey = mealType === 'Café da Manhã' ? 'breakfast' : mealType === 'Almoço' ? 'lunch' : 'dinner';
-                            const mealItem = mealPlan[selectedDay]?.meals?.[mealKey as 'breakfast' | 'lunch' | 'dinner'];
+                          {(['breakfast', 'lunch', 'dinner'] as const).map((mealKey) => {
+                            const mealLabel = mealKey === 'breakfast'
+                              ? (isEn ? 'Breakfast' : 'Café da Manhã')
+                              : mealKey === 'lunch'
+                              ? (isEn ? 'Lunch' : 'Almoço')
+                              : (isEn ? 'Dinner' : 'Jantar');
+                            const mealItem = mealPlan[selectedDay]?.meals?.[mealKey];
                             return (
-                              <div key={mealType} className="bg-[#112033] border border-slate-700/60 rounded-xl p-2.5">
-                                <p className="text-[9px] text-emerald-400 uppercase tracking-widest font-black mb-0.5">{mealType}</p>
+                              <div key={mealKey} className="bg-[#112033] border border-slate-700/60 rounded-xl p-2.5">
+                                <p className="text-[9px] text-emerald-400 uppercase tracking-widest font-black mb-0.5">{mealLabel}</p>
                                 {mealItem ? (
                                   <p className="text-xs font-semibold text-white/95 leading-tight">
                                     {mealItem.name}
                                   </p>
                                 ) : (
-                                  <p className="text-xs text-slate-400 italic">Não planejado</p>
+                                  <p className="text-xs text-slate-400 italic">{isEn ? 'Not planned' : 'Não planejado'}</p>
                                 )}
                               </div>
                             );
@@ -2545,7 +2562,7 @@ export function MealPlanView({
 
                       {/* Footer */}
                       <div className="pt-3 mt-4 border-t border-slate-800 flex justify-between items-center text-[10px] uppercase tracking-widest font-black text-slate-400">
-                        <span>Total Estimado</span>
+                        <span>{isEn ? 'Estimated Total' : 'Total Estimado'}</span>
                         <span className="text-emerald-400 text-xs font-black">
                           {Math.round(
                             Object.values(dayPlan).reduce((acc: number, curr: any) => acc + (curr?.nutrition?.calories || 0), 0)
@@ -2571,7 +2588,7 @@ export function MealPlanView({
                         className="flex-1 py-3 px-4 bg-emerald-600 hover:bg-emerald-500 text-white rounded-2xl font-black text-xs sm:text-sm transition-all shadow-lg shadow-emerald-600/30 flex items-center justify-center gap-2 border border-emerald-400/30"
                       >
                         <Download className="w-4 h-4" />
-                        <span>Baixar Arquivo</span>
+                        <span>{isEn ? 'Download File' : 'Baixar Arquivo'}</span>
                       </button>
 
                       {exportedBlobUrl && (
@@ -3011,7 +3028,7 @@ export function MealPlanView({
 
                             <div>
                               <label className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider block mb-1">
-                                Horário do Alarme
+                                {isEn ? 'Alarm Time' : 'Horário do Alarme'}
                               </label>
                               <input
                                 type="time"
@@ -3023,18 +3040,18 @@ export function MealPlanView({
 
                             <div>
                               <label className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider block mb-1">
-                                Lembrete Prévio
+                                {isEn ? 'Advance Reminder' : 'Lembrete Prévio'}
                               </label>
                               <select
                                 value={calendarReminderMinutes}
                                 onChange={(e) => setCalendarReminderMinutes(Number(e.target.value))}
                                 className="w-full p-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs sm:text-sm text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-sky-500/30"
                               >
-                                <option value={0}>Sem lembrete</option>
-                                <option value={10}>10 min antes</option>
-                                <option value={15}>15 min antes (Recomendado)</option>
-                                <option value={30}>30 min antes</option>
-                                <option value={60}>1 hora antes</option>
+                                <option value={0}>{isEn ? 'No reminder' : 'Sem lembrete'}</option>
+                                <option value={10}>{isEn ? '10 min before' : '10 min antes'}</option>
+                                <option value={15}>{isEn ? '15 min before (Recommended)' : '15 min antes (Recomendado)'}</option>
+                                <option value={30}>{isEn ? '30 min before' : '30 min antes'}</option>
+                                <option value={60}>{isEn ? '1 hour before' : '1 hora antes'}</option>
                               </select>
                             </div>
                           </div>
@@ -3043,7 +3060,7 @@ export function MealPlanView({
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                           <div>
                             <label className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider block mb-1">
-                              Data Inicial da Segunda-Feira
+                              {isEn ? 'Monday Start Date' : 'Data Inicial da Segunda-Feira'}
                             </label>
                             <input
                               type="date"
@@ -3055,18 +3072,18 @@ export function MealPlanView({
 
                           <div>
                             <label className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider block mb-1">
-                              Lembrete de Notificação
+                              {isEn ? 'Notification Reminder' : 'Lembrete de Notificação'}
                             </label>
                             <select
                               value={calendarReminderMinutes}
                               onChange={(e) => setCalendarReminderMinutes(Number(e.target.value))}
                               className="w-full p-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs sm:text-sm text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-sky-500/30"
                             >
-                              <option value={0}>Sem lembrete</option>
-                              <option value={10}>10 minutos antes</option>
-                              <option value={15}>15 minutos antes (Recomendado)</option>
-                              <option value={30}>30 minutos antes</option>
-                              <option value={60}>1 hora antes</option>
+                              <option value={0}>{isEn ? 'No reminder' : 'Sem lembrete'}</option>
+                              <option value={10}>{isEn ? '10 minutes before' : '10 minutos antes'}</option>
+                              <option value={15}>{isEn ? '15 minutes before (Recommended)' : '15 minutos antes (Recomendado)'}</option>
+                              <option value={30}>{isEn ? '30 minutes before' : '30 minutos antes'}</option>
+                              <option value={60}>{isEn ? '1 hour before' : '1 hora antes'}</option>
                             </select>
                           </div>
                         </div>
@@ -3078,10 +3095,12 @@ export function MealPlanView({
                           <AlertCircle className="w-5 h-5 text-amber-500 shrink-0 mt-0.5" />
                           <div className="space-y-1">
                             <h5 className="text-xs font-bold text-amber-800 dark:text-amber-200 uppercase tracking-wider">
-                              Confirmação de Autorização
+                              {isEn ? 'Authorization Confirmation' : 'Confirmação de Autorização'}
                             </h5>
                             <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                              O NutriAI enviará eventos e horários diretamente para o seu Google Calendar principal.
+                              {isEn
+                                ? 'NutriAI will send events and meal schedules directly to your primary Google Calendar.'
+                                : 'O NutriAI enviará eventos e horários diretamente para o seu Google Calendar principal.'}
                             </p>
                           </div>
                         </div>

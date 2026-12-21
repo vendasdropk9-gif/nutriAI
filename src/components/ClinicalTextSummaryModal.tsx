@@ -11,6 +11,7 @@ import { safeGet } from '../lib/storage';
 import { playSfx, vibrate } from '../lib/sensory';
 import { EvolutionPhotoLog, GlucoseRecord } from './HealthReportExportModal';
 import { resolveUnifiedDailyGoals } from '../lib/nutritionGoals';
+import { resolveAutoLocale } from '../lib/speech';
 
 export interface ExtendedBloodPressureLog extends BloodPressureLog {
   pulse?: number;
@@ -343,7 +344,7 @@ export function ClinicalTextSummaryModal({ profile, isOpen, onClose }: ClinicalT
       if (parts.length === 3) {
         return `${parts[2]}/${parts[1]}/${parts[0]}`;
       }
-      return new Date(isoOrYmd).toLocaleDateString('pt-BR');
+      return new Date(isoOrYmd).toLocaleDateString(resolveAutoLocale());
     } catch {
       return isoOrYmd;
     }
@@ -353,7 +354,7 @@ export function ClinicalTextSummaryModal({ profile, isOpen, onClose }: ClinicalT
   const consolidatedText = useMemo(() => {
     const startFormatted = formatBrDate(startDate);
     const endFormatted = formatBrDate(endDate);
-    const generatedNow = new Date().toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+    const generatedNow = new Date().toLocaleString(resolveAutoLocale(), { dateStyle: 'short', timeStyle: 'short' });
     const pName = profile?.name || 'Paciente NutriAI';
 
     const lines: string[] = [];

@@ -5,7 +5,7 @@ import {
   Loader2, Send, CheckCircle2, RotateCcw, Flame, ChevronRight, ChevronLeft, Hand, Square, Settings, AlertCircle, RefreshCw
 } from 'lucide-react';
 import { askCookingAssistant } from '../lib/gemini';
-import { speak, stopSpeech } from '../lib/speech';
+import { speak, stopSpeech, resolveAutoLocale } from '../lib/speech';
 import { CookingAdviceResult, UserProfile } from '../types';
 import { useTranslation } from '../contexts/LanguageContext';
 
@@ -126,7 +126,7 @@ export const AiCookingAdvisor: React.FC<AiCookingAdvisorProps> = ({
     if (verbosityLevel === 'minimal') {
       stepText = `Passo ${idx + 1}`;
     }
-    speak(stepText, { voice: 'Aoede', lang: 'pt-BR', rate: voiceSpeed });
+    speak(stepText, { voice: 'Aoede', lang: resolveAutoLocale(), rate: voiceSpeed });
   };
 
   const handleNextStepVoice = () => {
@@ -298,7 +298,7 @@ export const AiCookingAdvisor: React.FC<AiCookingAdvisorProps> = ({
         const textToSpeak = verbosityLevel === 'minimal' 
           ? advice.directAnswer 
           : `${advice.directAnswer}. ${advice.answer}`;
-        speak(textToSpeak, { voice: 'Aoede', lang: 'pt-BR', rate: voiceSpeed });
+        speak(textToSpeak, { voice: 'Aoede', lang: resolveAutoLocale(), rate: voiceSpeed });
       }
     } catch (err: any) {
       console.warn("Erro ao consultar Chef Malu:", err);
@@ -340,7 +340,7 @@ export const AiCookingAdvisor: React.FC<AiCookingAdvisorProps> = ({
     if (verbosityLevel === 'minimal') {
       speechText = result.directAnswer;
     }
-    speak(speechText, { voice: 'Aoede', lang: 'pt-BR', rate: voiceSpeed });
+    speak(speechText, { voice: 'Aoede', lang: resolveAutoLocale(), rate: voiceSpeed });
     setTimeout(() => setIsSpeaking(false), 4000);
   };
 

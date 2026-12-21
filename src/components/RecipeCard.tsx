@@ -9,7 +9,7 @@ import { printRecipe } from '../lib/recipePrinter';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts';
 import { RecipeNutritionBreakdown } from './RecipeNutritionBreakdown';
 import { RecipePlatePortionGuide } from './RecipePlatePortionGuide';
-import { speak, stopSpeech, speakWithWebSpeech } from '../lib/speech';
+import { speak, stopSpeech, speakWithWebSpeech, resolveAutoLocale } from '../lib/speech';
 import { playSfx, vibrate, vibrateVoiceCommandConfirmation } from '../lib/sensory';
 import { collection, query, where, getDocs, setDoc, doc, serverTimestamp } from '../lib/firebase';
 import { db, auth } from '../lib/firebase';
@@ -4518,7 +4518,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                         {rev.userName || 'Usuário'}
                       </span>
                       <span className="text-[10px] font-mono font-medium text-slate-400 dark:text-slate-500">
-                        {new Date(rev.createdAt).toLocaleDateString('pt-BR')}
+                        {new Date(rev.createdAt).toLocaleDateString(resolveAutoLocale())}
                       </span>
                     </div>
 

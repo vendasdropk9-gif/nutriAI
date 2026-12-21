@@ -14,82 +14,128 @@ interface SmartSubstitutionTipWidgetProps {
 interface SubstitutionSuggestion {
   id: string;
   originalIngredient: string;
+  originalIngredientEn: string;
   reason: string;
+  reasonEn: string;
   alternativeName: string;
+  alternativeNameEn: string;
   benefitLabel: string;
+  benefitLabelEn: string;
   localAvailability: string;
+  localAvailabilityEn: string;
   culinaryTip: string;
+  culinaryTipEn: string;
   category: string;
+  categoryEn: string;
 }
 
 const COMMON_SUBSTITUTION_DATABASE: SubstitutionSuggestion[] = [
   {
     id: 'sub-1',
     originalIngredient: 'Creme de Leite Fresco',
+    originalIngredientEn: 'Heavy Whipping Cream',
     reason: 'Item escasso na despensa / Opção mais acessível',
+    reasonEn: 'Low in pantry / More accessible option',
     alternativeName: 'Creme de Leite UHT + 1 colher de Manteiga',
+    alternativeNameEn: 'Greek Yogurt + 1 tsp Olive Oil',
     benefitLabel: 'Mais acessível e fácil de estocar',
+    benefitLabelEn: 'Easier to store and lighter',
     localAvailability: 'Encontrado na maioria dos mercados e padarias de bairro',
+    localAvailabilityEn: 'Available in most local grocery stores',
     culinaryTip: 'Garante cremosidade semelhante para molhos e massas.',
-    category: 'Laticínios'
+    culinaryTipEn: 'Provides a similar creamy texture for sauces and pasta.',
+    category: 'Laticínios',
+    categoryEn: 'Dairy'
   },
   {
     id: 'sub-2',
     originalIngredient: 'Azeite de Oliva Extra Virgem',
+    originalIngredientEn: 'Extra Virgin Olive Oil',
     reason: 'Uso elevado no preparo diário',
+    reasonEn: 'High daily cooking usage',
     alternativeName: 'Óleo neutro para cocção + Azeite na finalização',
+    alternativeNameEn: 'Neutral oil for cooking + Olive oil to finish',
     benefitLabel: 'Preserva o sabor do azeite na finalização',
+    benefitLabelEn: 'Preserves olive oil flavor when finishing',
     localAvailability: 'Disponível em supermercados locais',
+    localAvailabilityEn: 'Available at local supermarkets',
     culinaryTip: 'Reserve o azeite extra virgem para saladas e pratos frios.',
-    category: 'Óleos & Temperos'
+    culinaryTipEn: 'Save extra virgin olive oil for salads and finishing dishes.',
+    category: 'Óleos & Temperos',
+    categoryEn: 'Oils & Seasonings'
   },
   {
     id: 'sub-3',
     originalIngredient: 'Queijo Parmesão Ralado Fino (Importado)',
+    originalIngredientEn: 'Imported Finely Grated Parmesan',
     reason: 'Substituição prática do dia a dia',
+    reasonEn: 'Practical everyday swap',
     alternativeName: 'Queijo Minas Padrão Meia-Cura Ralado / Queijo Prato',
+    alternativeNameEn: 'Locally aged grated white cheese / Mozzarella',
     benefitLabel: 'Ótimo derretimento e sabor suave',
+    benefitLabelEn: 'Great melt and mild flavor',
     localAvailability: 'Feiras livres e supermercados regionais',
+    localAvailabilityEn: 'Farmers markets and local supermarkets',
     culinaryTip: 'O queijo minas padrão ralado derrete bem em massas e gratinados.',
-    category: 'Laticínios'
+    culinaryTipEn: 'Mild aged cheese melts smoothly in pasta and bakes.',
+    category: 'Laticínios',
+    categoryEn: 'Dairy'
   },
   {
     id: 'sub-4',
     originalIngredient: 'Salmão Fresco',
+    originalIngredientEn: 'Fresh Salmon',
     reason: 'Variação inteligente de proteína',
+    reasonEn: 'Smart protein variation',
     alternativeName: 'Filé de Tilápia Fresca ou Sardinha Limpa',
+    alternativeNameEn: 'Fresh Tilapia Fillet or Sardines',
     benefitLabel: 'Proteína magra e preparo rápido',
+    benefitLabelEn: 'Lean protein and quick prep',
     localAvailability: 'Peixarias locais e mercados municipais',
+    localAvailabilityEn: 'Local fish markets and grocers',
     culinaryTip: 'Tilápia grelhada com limão e ervas oferece boa proteína e leveza.',
-    category: 'Proteínas & Pescados'
+    culinaryTipEn: 'Grilled tilapia with lemon and herbs is light and protein-rich.',
+    category: 'Proteínas & Pescados',
+    categoryEn: 'Proteins & Seafood'
   },
   {
     id: 'sub-5',
     originalIngredient: 'Farinha de Amêndoas',
+    originalIngredientEn: 'Almond Flour',
     reason: 'Alternativa prática para receitas fit',
+    reasonEn: 'Practical alternative for healthy baking',
     alternativeName: 'Farinha de Aveia Fina ou Biomassa de Banana Verde',
+    alternativeNameEn: 'Fine Oat Flour or Green Banana Biomass',
     benefitLabel: 'Mais fibras e boa textura em bolos',
+    benefitLabelEn: 'Higher fiber and great texture in baking',
     localAvailability: 'Casas de produtos naturais e supermercados',
+    localAvailabilityEn: 'Health food stores and supermarkets',
     culinaryTip: 'A farinha de aveia ajuda na estrutura e saciedade de bolos e panquecas.',
-    category: 'Grãos & Farinhas'
+    culinaryTipEn: 'Oat flour adds structure and satiety to cakes and pancakes.',
+    category: 'Grãos & Farinhas',
+    categoryEn: 'Grains & Flours'
   }
 ];
 
 export function SmartSubstitutionTipWidget({ profile, onNavigateToMarket, addNotification }: SmartSubstitutionTipWidgetProps) {
-  const { t } = useTranslation();
+  const { language } = useTranslation();
+  const isEn = String(language || 'pt-BR').toLowerCase().startsWith('en');
   const [activeSuggestionIndex, setActiveSuggestionIndex] = useState(0);
   const [isDismissed, setIsDismissed] = useState(false);
   const [addedItems, setAddedItems] = useState<Record<string, boolean>>({});
-  const [userLocationName, setUserLocationName] = useState('Sugestão culinária');
+  const [locationDetected, setLocationDetected] = useState(false);
+  const userLocationName = locationDetected
+    ? (isEn ? 'Location detected' : 'Localização detectada')
+    : (isEn ? 'Culinary suggestion' : 'Sugestão culinária');
 
   useEffect(() => {
     if (navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(
         () => {
-          setUserLocationName('Localização detectada');
+          setLocationDetected(true);
         },
         () => {
-          setUserLocationName('Sugestão culinária');
+          setLocationDetected(false);
         },
         { timeout: 5000 }
       );
@@ -134,17 +180,21 @@ export function SmartSubstitutionTipWidget({ profile, onNavigateToMarket, addNot
       console.warn("Cart save error:", e);
     }
 
-    const notifMsg = `Alternativa "${currentSub.alternativeName}" adicionada ao Marketplace.`;
+    const altName = isEn ? currentSub.alternativeNameEn : currentSub.alternativeName;
+    const notifTitle = isEn ? 'Smart Swap Added! 💡' : 'Substituição Inteligente Adicionada! 💡';
+    const notifMsg = isEn
+      ? `Alternative "${altName}" added to Marketplace.`
+      : `Alternativa "${altName}" adicionada ao Marketplace.`;
     if (addNotification) {
       addNotification({
-        title: "Substituição Inteligente Adicionada! 💡",
+        title: notifTitle,
         message: notifMsg,
         type: "success"
       });
     } else {
       window.dispatchEvent(new CustomEvent('app:notification', {
         detail: {
-          title: "Substituição Inteligente Adicionada! 💡",
+          title: notifTitle,
           message: notifMsg,
           type: "success"
         }
@@ -168,11 +218,11 @@ export function SmartSubstitutionTipWidget({ profile, onNavigateToMarket, addNot
         type="button"
         onClick={() => setIsDismissed(false)}
         className="fixed bottom-6 right-6 z-50 p-3.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xl transition-all flex items-center gap-2 cursor-pointer active:scale-95 group"
-        title="Abrir Dicas de Substituição Inteligente"
+        title={isEn ? 'Open Smart Swap Tips' : 'Abrir Dicas de Substituição Inteligente'}
       >
         <Sparkles className="w-5 h-5 animate-spin text-amber-200" />
         <span className="text-xs font-bold pr-1 max-w-0 overflow-hidden group-hover:max-w-xs transition-all duration-300 whitespace-nowrap">
-          Dica de Substituição 💡
+          {isEn ? 'Smart Swap Tip 💡' : 'Dica de Substituição 💡'}
         </span>
       </button>
     );
@@ -200,14 +250,14 @@ export function SmartSubstitutionTipWidget({ profile, onNavigateToMarket, addNot
             <div>
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="text-[10px] font-black uppercase tracking-widest text-amber-300 bg-amber-500/15 px-2.5 py-0.5 rounded-full border border-amber-500/30">
-                  Dica de Substituição Inteligente 💡
+                  {isEn ? 'Smart Substitution Tip 💡' : 'Dica de Substituição Inteligente 💡'}
                 </span>
                 <span className="text-[10px] text-emerald-300 bg-emerald-500/20 px-2.5 py-0.5 rounded-full border border-emerald-500/30 flex items-center gap-1">
                   <MapPin className="w-3 h-3" /> {userLocationName}
                 </span>
               </div>
               <h3 className="text-xl sm:text-2xl font-serif font-bold text-white mt-1">
-                Troca inteligente na despensa
+                {isEn ? 'Smart pantry swap' : 'Troca inteligente na despensa'}
               </h3>
             </div>
           </div>
@@ -216,7 +266,7 @@ export function SmartSubstitutionTipWidget({ profile, onNavigateToMarket, addNot
             type="button"
             onClick={() => setIsDismissed(true)}
             className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white/70 hover:text-white transition-all cursor-pointer"
-            title="Fechar dica"
+            title={isEn ? 'Dismiss tip' : 'Fechar dica'}
           >
             <X className="w-4 h-4" />
           </button>
@@ -227,34 +277,34 @@ export function SmartSubstitutionTipWidget({ profile, onNavigateToMarket, addNot
           <div className="md:col-span-7 space-y-3">
             <div className="flex items-center gap-2">
               <span className="text-xs font-bold text-rose-300 bg-rose-500/20 px-2.5 py-1 rounded-xl border border-rose-500/30">
-                Ingrediente: {currentSub.originalIngredient}
+                {isEn ? 'Ingredient:' : 'Ingrediente:'} {isEn ? currentSub.originalIngredientEn : currentSub.originalIngredient}
               </span>
-              <span className="text-xs text-slate-300 font-medium">({currentSub.reason})</span>
+              <span className="text-xs text-slate-300 font-medium">({isEn ? currentSub.reasonEn : currentSub.reason})</span>
             </div>
 
             <div>
-              <p className="text-[10px] font-black uppercase tracking-wider text-emerald-300">Sugestão Recomendada</p>
-              <h4 className="text-lg sm:text-xl font-black text-white mt-0.5">{currentSub.alternativeName}</h4>
+              <p className="text-[10px] font-black uppercase tracking-wider text-emerald-300">{isEn ? 'Recommended Swap' : 'Sugestão Recomendada'}</p>
+              <h4 className="text-lg sm:text-xl font-black text-white mt-0.5">{isEn ? currentSub.alternativeNameEn : currentSub.alternativeName}</h4>
             </div>
 
             <p className="text-xs text-slate-200 leading-relaxed">
-              💡 <strong>Dica Culinária:</strong> {currentSub.culinaryTip}
+              💡 <strong>{isEn ? 'Culinary Tip:' : 'Dica Culinária:'}</strong> {isEn ? currentSub.culinaryTipEn : currentSub.culinaryTip}
             </p>
 
             <div className="flex items-center gap-2 pt-1 text-[11px] text-emerald-200 font-medium">
               <Tag className="w-3.5 h-3.5 text-emerald-400" />
-              <span>{currentSub.localAvailability}</span>
+              <span>{isEn ? currentSub.localAvailabilityEn : currentSub.localAvailability}</span>
             </div>
           </div>
 
           <div className="md:col-span-5 flex flex-col justify-center items-start md:items-end gap-3 p-4 rounded-xl bg-black/30 border border-white/10">
             <div className="text-left md:text-right">
-              <span className="text-[10px] uppercase font-bold text-slate-400">Benefício da Troca</span>
+              <span className="text-[10px] uppercase font-bold text-slate-400">{isEn ? 'Swap Benefit' : 'Benefício da Troca'}</span>
               <p className="text-sm sm:text-base font-black text-emerald-300 mt-1">
-                {currentSub.benefitLabel}
+                {isEn ? currentSub.benefitLabelEn : currentSub.benefitLabel}
               </p>
               <p className="text-xs text-slate-300 mt-0.5">
-                Categoria: {currentSub.category}
+                {isEn ? 'Category:' : 'Categoria:'} {isEn ? currentSub.categoryEn : currentSub.category}
               </p>
             </div>
 
@@ -271,11 +321,11 @@ export function SmartSubstitutionTipWidget({ profile, onNavigateToMarket, addNot
               >
                 {addedItems[currentSub.id] ? (
                   <>
-                    <Check className="w-4 h-4" /> Adicionado ✓
+                    <Check className="w-4 h-4" /> {isEn ? 'Added ✓' : 'Adicionado ✓'}
                   </>
                 ) : (
                   <>
-                    <ShoppingBag className="w-4 h-4" /> Adicionar Alternativa
+                    <ShoppingBag className="w-4 h-4" /> {isEn ? 'Add Alternative' : 'Adicionar Alternativa'}
                   </>
                 )}
               </button>
@@ -308,7 +358,9 @@ export function SmartSubstitutionTipWidget({ profile, onNavigateToMarket, addNot
           </div>
 
           <span className="text-[11px] text-slate-400 font-medium">
-            Sugestão {activeSuggestionIndex + 1} de {COMMON_SUBSTITUTION_DATABASE.length} • Atualizado para sua região
+            {isEn
+              ? `Suggestion ${activeSuggestionIndex + 1} of ${COMMON_SUBSTITUTION_DATABASE.length} • Updated for your region`
+              : `Sugestão ${activeSuggestionIndex + 1} de ${COMMON_SUBSTITUTION_DATABASE.length} • Atualizado para sua região`}
           </span>
         </div>
       </motion.div>

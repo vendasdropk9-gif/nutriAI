@@ -12,7 +12,7 @@ import {
 } from '../lib/proactiveShoppingList';
 import { getShoppingListCustomItems, ShoppingCustomItem } from '../lib/expirationShoppingBridge';
 import { playSfx, vibrate } from '../lib/sensory';
-import { speak } from '../lib/speech';
+import { speak, resolveAutoLocale } from '../lib/speech';
 import { useTranslation } from '../contexts/LanguageContext';
 
 interface ProactiveShoppingWidgetProps {
@@ -114,7 +114,7 @@ export const ProactiveShoppingWidget: React.FC<ProactiveShoppingWidgetProps> = (
         `${result.addedCount} ${
           result.addedCount === 1 ? 'item de reposição adicionado' : 'itens de reposição adicionados'
         } à sua lista de compras com base no consumo histórico.`,
-        { voice: 'Aoede', lang: 'pt-BR' }
+        { voice: 'Aoede', lang: resolveAutoLocale() }
       );
     } catch (err) {
       console.error('Erro ao sincronizar lista de compras proativa:', err);

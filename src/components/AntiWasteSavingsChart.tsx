@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { playSfx, vibrate } from '../lib/sensory';
-import { speak } from '../lib/speech';
+import { speak, resolveAutoLocale } from '../lib/speech';
 
 export interface AntiWasteSavingsEntry {
   id: string;
@@ -232,7 +232,7 @@ export function AntiWasteSavingsChart() {
     playSfx('success');
     vibrate([40, 60]);
     speak(`Receita anti-desperdício registrada! Você economizou R$ ${reaisVal.toFixed(2)} e evitou o descarte de ${kgVal.toFixed(2)} quilos de comida.`, {
-      lang: 'pt-BR',
+      lang: resolveAutoLocale(),
       voice: 'Aoede'
     });
 

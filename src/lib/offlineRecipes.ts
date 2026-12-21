@@ -1,5 +1,6 @@
 import { safeGet, safeSet } from './storage';
 import { Recipe } from '../types';
+import { resolveAutoLocale } from './speech';
 import { auth } from './firebase';
 
 export const OFFLINE_RECIPES_STORAGE_KEY = 'nutri_offline_recipes';
@@ -139,20 +140,37 @@ export function toggleRecipeOffline(recipe: Recipe): boolean {
  * Exporta receita completa para texto formatado (ideal para salvar como nota ou imprimir)
  */
 export function formatRecipeToPlainText(recipe: Recipe): string {
-  const parts: string[] = [
-    `=== ${recipe.name.toUpperCase()} ===`,
-    `Descrição: ${recipe.description || 'Sem descrição'}`,
-    `Tempo de Preparo: ${recipe.prepTime || 'N/A'}`,
-    `Calorias: ${recipe.nutrition?.calories || 0} kcal | Proteínas: ${recipe.nutrition?.protein || 0}g | Carbs: ${recipe.nutrition?.carbs || 0}g | Gorduras: ${recipe.nutrition?.fat || 0}g`,
-    '',
-    '--- INGREDIENTES ---',
-    ...(recipe.ingredients || []).map((ing, i) => `[ ] ${i + 1}. ${ing}`),
-    '',
-    '--- MODO DE PREPARO (PASSO A PASSO) ---',
-    ...(recipe.instructions || []).map((step, i) => `Passo ${i + 1}: ${step}`),
-    '',
-    `Salvo via NutriAI em ${new Date().toLocaleDateString('pt-BR')}`
-  ];
+  const locale = resolveAutoLocale();
+  const isEn = locale.startsWith('en');
+  const parts: string[] = isEn
+    ? [
+        `=== ${recipe.name.toUpperCase()} ===`,
+        `Description: ${recipe.description || 'No description'}`,
+        `Prep Time: ${recipe.prepTime || 'N/A'}`,
+        `Calories: ${recipe.nutrition?.calories || 0} kcal | Protein: ${recipe.nutrition?.protein || 0}g | Carbs: ${recipe.nutrition?.carbs || 0}g | Fat: ${recipe.nutrition?.fat || 0}g`,
+        '',
+        '--- INGREDIENTS ---',
+        ...(recipe.ingredients || []).map((ing, i) => `[ ] ${i + 1}. ${ing}`),
+        '',
+        '--- INSTRUCTIONS (STEP BY STEP) ---',
+        ...(recipe.instructions || []).map((step, i) => `Step ${i + 1}: ${step}`),
+        '',
+        `Saved via NutriAI on ${new Date().toLocaleDateString(locale)}`
+      ]
+    : [
+        `=== ${recipe.name.toUpperCase()} ===`,
+        `Descrição: ${recipe.description || 'Sem descrição'}`,
+        `Tempo de Preparo: ${recipe.prepTime || 'N/A'}`,
+        `Calorias: ${recipe.nutrition?.calories || 0} kcal | Proteínas: ${recipe.nutrition?.protein || 0}g | Carbs: ${recipe.nutrition?.carbs || 0}g | Gorduras: ${recipe.nutrition?.fat || 0}g`,
+        '',
+        '--- INGREDIENTES ---',
+        ...(recipe.ingredients || []).map((ing, i) => `[ ] ${i + 1}. ${ing}`),
+        '',
+        '--- MODO DE PREPARO (PASSO A PASSO) ---',
+        ...(recipe.instructions || []).map((step, i) => `Passo ${i + 1}: ${step}`),
+        '',
+        `Salvo via NutriAI em ${new Date().toLocaleDateString(locale)}`
+      ];
 
   return parts.join('\n');
 }

@@ -38,8 +38,12 @@ const textToKeyMap = new Map<string, string>();
 
 for (const [, bundle] of Object.entries(flattenedLocales)) {
   for (const [k, v] of Object.entries(bundle)) {
+    if (k === 'currency_symbol' || k.endsWith('.currency_symbol')) continue;
     if (typeof v === 'string') {
-      textToKeyMap.set(v.toLowerCase().trim(), k);
+      const low = v.toLowerCase().trim();
+      if (low && !['r$', '$', '€', '£'].includes(low)) {
+        textToKeyMap.set(low, k);
+      }
     }
     textToKeyMap.set(k.toLowerCase().trim(), k);
   }

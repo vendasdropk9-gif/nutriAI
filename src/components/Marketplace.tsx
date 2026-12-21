@@ -35,7 +35,7 @@ import { MarketPartner, Product, CartItem, UserProfile, ProductReview } from '..
 import { PARTNER_ESTABLISHMENTS, LOCAL_PRODUCTS_CATALOG } from '../data/marketPartnersData';
 import bannerImage1 from '../assets/images/regenerated_image_1781049540812.jpg';
 import productImage1 from '../assets/images/regenerated_image_1779398315958.jpg';
-import { speak, stopSpeech } from '../lib/speech';
+import { speak, stopSpeech, resolveAutoLocale } from '../lib/speech';
 import { playSfx, vibrate } from '../lib/sensory';
 import { DeliveryTracking } from './DeliveryTracking';
 import { DailyTips } from './DailyTips';
@@ -152,7 +152,9 @@ interface MarketplaceProps {
 }
 
 export function Marketplace({ profile, onUpdateCart, onUpdateFavorites, onOpenPartner, onOpenMap, addNotification }: MarketplaceProps) {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
+  const isEn = Boolean(language?.toLowerCase().startsWith('en'));
+  const localeStr = isEn ? 'en-US' : 'pt-BR';
   const [marketViewMode, setMarketViewMode] = useState<'catalog' | 'organizer' | 'history'>('catalog');
   const [activeCategory, setActiveCategory] = useState<string>('Tudo');
   const [selectedPartnerId, setSelectedPartnerId] = useState<string>('all');
@@ -206,7 +208,7 @@ export function Marketplace({ profile, onUpdateCart, onUpdateFavorites, onOpenPa
       const recognition = new SpeechRecognitionAPI();
       recognition.continuous = false;
       recognition.interimResults = true;
-      recognition.lang = 'pt-BR';
+      recognition.lang = ((typeof localStorage !== 'undefined' ? localStorage.getItem('nutriai_language') : null) || 'pt-BR').toLowerCase().startsWith('en') ? 'en-US' : 'pt-BR';
 
       recognition.onstart = () => {
         setIsVoiceListening(true);
@@ -264,7 +266,7 @@ export function Marketplace({ profile, onUpdateCart, onUpdateFavorites, onOpenPa
       setActiveCategory('Tudo');
       setSearchQuery('');
       setVoiceToast('🌾 Filtro Ativo: High Fiber Snacks (Rico em Fibras)');
-      speak(DIETARY_CRITERIA['high-fiber'].speechConfirmation, { voice: 'Aoede', lang: 'pt-BR' });
+      speak(DIETARY_CRITERIA['high-fiber'].speechConfirmation, { voice: 'Aoede', lang: resolveAutoLocale() });
     }
     // 2. Gluten-Free / Gluten Free Options / Sem Glúten
     else if (
@@ -282,7 +284,7 @@ export function Marketplace({ profile, onUpdateCart, onUpdateFavorites, onOpenPa
       setActiveCategory('Tudo');
       setSearchQuery('');
       setVoiceToast('🌾❌ Filtro Ativo: Gluten-Free Options (Sem Glúten)');
-      speak(DIETARY_CRITERIA['gluten-free'].speechConfirmation, { voice: 'Aoede', lang: 'pt-BR' });
+      speak(DIETARY_CRITERIA['gluten-free'].speechConfirmation, { voice: 'Aoede', lang: resolveAutoLocale() });
     }
     // 3. Keto / Cetogênica
     else if (
@@ -297,7 +299,7 @@ export function Marketplace({ profile, onUpdateCart, onUpdateFavorites, onOpenPa
       setActiveCategory('Tudo');
       setSearchQuery('');
       setVoiceToast('🥑 Filtro Ativo: Dieta Cetogênica (Keto)');
-      speak(DIETARY_CRITERIA.keto.speechConfirmation, { voice: 'Aoede', lang: 'pt-BR' });
+      speak(DIETARY_CRITERIA.keto.speechConfirmation, { voice: 'Aoede', lang: resolveAutoLocale() });
     }
     // 4. Low Carb
     else if (
@@ -311,7 +313,7 @@ export function Marketplace({ profile, onUpdateCart, onUpdateFavorites, onOpenPa
       setActiveCategory('Tudo');
       setSearchQuery('');
       setVoiceToast('🥦 Filtro Ativo: Low Carb');
-      speak(DIETARY_CRITERIA['low-carb'].speechConfirmation, { voice: 'Aoede', lang: 'pt-BR' });
+      speak(DIETARY_CRITERIA['low-carb'].speechConfirmation, { voice: 'Aoede', lang: resolveAutoLocale() });
     }
     // 5. Vegano
     else if (
@@ -325,7 +327,7 @@ export function Marketplace({ profile, onUpdateCart, onUpdateFavorites, onOpenPa
       setActiveCategory('Tudo');
       setSearchQuery('');
       setVoiceToast('🌱 Filtro Ativo: Vegano (100% Plant-Based)');
-      speak(DIETARY_CRITERIA.vegan.speechConfirmation, { voice: 'Aoede', lang: 'pt-BR' });
+      speak(DIETARY_CRITERIA.vegan.speechConfirmation, { voice: 'Aoede', lang: resolveAutoLocale() });
     }
     // 6. Alta Proteína
     else if (
@@ -340,7 +342,7 @@ export function Marketplace({ profile, onUpdateCart, onUpdateFavorites, onOpenPa
       setActiveCategory('Tudo');
       setSearchQuery('');
       setVoiceToast('🥩 Filtro Ativo: Alta Proteína');
-      speak(DIETARY_CRITERIA['high-protein'].speechConfirmation, { voice: 'Aoede', lang: 'pt-BR' });
+      speak(DIETARY_CRITERIA['high-protein'].speechConfirmation, { voice: 'Aoede', lang: resolveAutoLocale() });
     }
     // 7. Detox
     else if (
@@ -353,7 +355,7 @@ export function Marketplace({ profile, onUpdateCart, onUpdateFavorites, onOpenPa
       setActiveCategory('Tudo');
       setSearchQuery('');
       setVoiceToast('🍋 Filtro Ativo: Detox & Antioxidante');
-      speak(DIETARY_CRITERIA.detox.speechConfirmation, { voice: 'Aoede', lang: 'pt-BR' });
+      speak(DIETARY_CRITERIA.detox.speechConfirmation, { voice: 'Aoede', lang: resolveAutoLocale() });
     }
     // 8. Limpar / Ver todos
     else if (
@@ -368,7 +370,7 @@ export function Marketplace({ profile, onUpdateCart, onUpdateFavorites, onOpenPa
       setDietaryFilter('all');
       setSearchQuery('');
       setVoiceToast('Filtro removido: Todos os produtos');
-      speak(DIETARY_CRITERIA.all.speechConfirmation, { voice: 'Aoede', lang: 'pt-BR' });
+      speak(DIETARY_CRITERIA.all.speechConfirmation, { voice: 'Aoede', lang: resolveAutoLocale() });
     }
     // 9. General search fallback (ex: "show me apples", "list snacks", "find spinach")
     else {
@@ -379,7 +381,7 @@ export function Marketplace({ profile, onUpdateCart, onUpdateFavorites, onOpenPa
       setSearchQuery(clean);
       setDietaryFilter('all');
       setVoiceToast(`Buscando por: "${clean}"`);
-      speak(`Buscando produtos relacionados a ${clean}.`, { voice: 'Aoede', lang: 'pt-BR' });
+      speak(`Buscando produtos relacionados a ${clean}.`, { voice: 'Aoede', lang: resolveAutoLocale() });
     }
 
     setTimeout(() => {
@@ -1134,7 +1136,7 @@ export function Marketplace({ profile, onUpdateCart, onUpdateFavorites, onOpenPa
                     vibrate(10);
                     setDietaryFilter(dietKey);
                     if (dietKey !== 'all') {
-                      speak(item.speechConfirmation, { voice: 'Aoede', lang: 'pt-BR' });
+                      speak(item.speechConfirmation, { voice: 'Aoede', lang: resolveAutoLocale() });
                     }
                   }}
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer border ${
@@ -1791,13 +1793,13 @@ export function Marketplace({ profile, onUpdateCart, onUpdateFavorites, onOpenPa
                     <div key={order.id} className="p-4 border dark:border-slate-800 rounded-2xl flex flex-col gap-4">
                       <div className="flex justify-between items-start">
                         <div>
-                          <p className="font-bold text-slate-900 dark:text-white">Pedido #{order.id.slice(0, 8)}</p>
+                          <p className="font-bold text-slate-900 dark:text-white">{isEn ? 'Order' : 'Pedido'} #{order.id.slice(0, 8)}</p>
                           <p className="text-xs text-slate-500">
-                            {new Date(order.createdAt?.seconds ? order.createdAt.seconds * 1000 : Date.now()).toLocaleDateString('pt-BR', { dateStyle: 'long' })}
+                            {new Date(order.createdAt?.seconds ? order.createdAt.seconds * 1000 : Date.now()).toLocaleDateString(localeStr, { dateStyle: 'long' })}
                           </p>
                         </div>
                         <div className="px-3 py-1 bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400 rounded-full text-xs font-bold uppercase tracking-widest">
-                          {order.status === 'pending' ? 'Pendente' : order.status}
+                          {order.status === 'pending' ? (isEn ? 'Pending' : 'Pendente') : order.status}
                         </div>
                       </div>
                       <div className="space-y-2">

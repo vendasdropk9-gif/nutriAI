@@ -9,6 +9,7 @@ import { playSfx, vibrate } from '../lib/sensory';
 import { db, auth } from '../lib/firebase';
 import { collection, doc, setDoc, deleteDoc, serverTimestamp } from '../lib/firebase';
 import { useTranslation } from '../contexts/LanguageContext';
+import { resolveAutoLocale } from '../lib/speech';
 
 interface NotebookProps {
   profile: UserProfile | null;
@@ -341,7 +342,7 @@ export function Notebook({ profile, onUpdateProfile, onAwardPoints }: NotebookPr
                   <div className="mt-5 pt-4 border-t border-slate-50 dark:border-slate-800/40 flex flex-wrap gap-2 items-center justify-between text-[11px] text-slate-400 font-medium">
                     <div className="flex items-center gap-1">
                       <Calendar className="w-3.5 h-3.5" />
-                      <span>{new Date(note.updatedAt).toLocaleDateString('pt-BR')}</span>
+                      <span>{new Date(note.updatedAt).toLocaleDateString(resolveAutoLocale())}</span>
                     </div>
 
                     {note.tags && note.tags.length > 0 && (
@@ -488,7 +489,7 @@ export function Notebook({ profile, onUpdateProfile, onAwardPoints }: NotebookPr
                     <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded border ${getCategoryTheme(viewingNote.category).color}`}>
                       {getCategoryTheme(viewingNote.category).label}
                     </span>
-                    <span className="text-[11px] text-slate-400 font-medium">{new Date(viewingNote.updatedAt).toLocaleDateString('pt-BR')}</span>
+                    <span className="text-[11px] text-slate-400 font-medium">{new Date(viewingNote.updatedAt).toLocaleDateString(resolveAutoLocale())}</span>
                   </div>
                   <h3 className="font-serif text-2xl font-bold text-slate-800 dark:text-white leading-snug">
                     {viewingNote.title}

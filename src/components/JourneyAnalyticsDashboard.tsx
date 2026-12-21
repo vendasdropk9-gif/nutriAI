@@ -35,6 +35,7 @@ import {
   ReferenceLine
 } from 'recharts';
 import { resolveUnifiedDailyGoals } from '../lib/nutritionGoals';
+import { resolveAutoLocale } from '../lib/speech';
 
 interface JourneyAnalyticsDashboardProps {
   profile: UserProfile | null;
@@ -841,7 +842,7 @@ export function JourneyAnalyticsDashboard({
                       </div>
                       <div>
                         <p className="font-bold text-slate-700 dark:text-slate-200">{log.weight} kg</p>
-                        <p className="text-[10px] text-slate-400">{new Date(log.date).toLocaleDateString('pt-BR')} {log.notes && `• ${log.notes}`}</p>
+                        <p className="text-[10px] text-slate-400">{new Date(log.date).toLocaleDateString(resolveAutoLocale())} {log.notes && `• ${log.notes}`}</p>
                       </div>
                     </div>
                     {log.bodyFat && (
@@ -986,7 +987,7 @@ export function JourneyAnalyticsDashboard({
                       </div>
                       <div>
                         <p className="font-bold text-slate-700 dark:text-slate-200">+{log.amount} ml</p>
-                        <p className="text-[10px] text-slate-400">{new Date(log.date).toLocaleDateString('pt-BR')} às {new Date(log.date).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })} {log.source && `• ${log.source}`}</p>
+                        <p className="text-[10px] text-slate-400">{new Date(log.date).toLocaleDateString(resolveAutoLocale())} às {new Date(log.date).toLocaleTimeString(resolveAutoLocale(), { hour: '2-digit', minute: '2-digit' })} {log.source && `• ${log.source}`}</p>
                       </div>
                     </div>
                     <span className="text-[11px] font-semibold text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-full">

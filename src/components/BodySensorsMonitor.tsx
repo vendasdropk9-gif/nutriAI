@@ -12,6 +12,7 @@ import {
   ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid, Legend 
 } from 'recharts';
 import { AvatarAnatomico } from './AvatarAnatomico';
+import { resolveAutoLocale } from '../lib/speech';
 
 interface BodySensorsMonitorProps {
   profile: UserProfile | null;
@@ -788,7 +789,7 @@ export function BodySensorsMonitor({ profile, onUpdateProfile, onAwardPoints }: 
                         {statusLabels[latestSavedLog.status]}
                       </div>
                       <span className="text-xs text-slate-400">
-                        {new Date(latestSavedLog.date).toLocaleString('pt-BR')}
+                        {new Date(latestSavedLog.date).toLocaleString(resolveAutoLocale())}
                       </span>
                     </div>
 
@@ -1009,7 +1010,7 @@ export function BodySensorsMonitor({ profile, onUpdateProfile, onAwardPoints }: 
                     <ResponsiveContainer width="100%" height="100%">
                       <AreaChart
                         data={[...logs].reverse().map(l => ({
-                          date: new Date(l.date).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' }),
+                          date: new Date(l.date).toLocaleDateString(resolveAutoLocale(), { day: 'numeric', month: 'short' }),
                           BPM: l.heartRate,
                           Estresse: l.stressLevel,
                           Fadiga: l.fatigueLevel,
@@ -1083,7 +1084,7 @@ export function BodySensorsMonitor({ profile, onUpdateProfile, onAwardPoints }: 
                           </div>
 
                           <span className="text-[11px] text-slate-400 block">
-                            {new Date(log.date).toLocaleString('pt-BR')} • {log.notes || 'Sem comentários'}
+                            {new Date(log.date).toLocaleString(resolveAutoLocale())} • {log.notes || 'Sem comentários'}
                           </span>
                         </div>
 

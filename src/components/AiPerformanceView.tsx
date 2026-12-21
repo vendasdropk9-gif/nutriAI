@@ -15,6 +15,7 @@ import { playSfx, vibrate } from '../lib/sensory';
 import { AnimatedCounter } from './AnimatedCounter';
 import { GeminiBurnRateCard, BurnRateData } from './GeminiBurnRateCard';
 import { GeminiSpendForecastChart, ForecastItem, MovingAverageForecastStats } from './GeminiSpendForecastChart';
+import { resolveAutoLocale } from '../lib/speech';
 
 interface CategoryStat {
   id: string;
@@ -883,7 +884,7 @@ export function AiPerformanceView() {
                 {filteredLogs.map((log) => (
                   <tr key={log.id} className="hover:bg-slate-800/60 transition-colors">
                     <td className="p-3 font-mono text-slate-400 whitespace-nowrap">
-                      {new Date(log.timestamp).toLocaleTimeString('pt-BR')}
+                      {new Date(log.timestamp).toLocaleTimeString(resolveAutoLocale())}
                     </td>
                     <td className="p-3 font-bold text-white">
                       {log.functionName}

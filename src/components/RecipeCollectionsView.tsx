@@ -11,6 +11,7 @@ import { RecipeTagsChart } from './RecipeTagsChart';
 import { RecipeNutritionBreakdown } from './RecipeNutritionBreakdown';
 import { RecipePlatePortionGuide } from './RecipePlatePortionGuide';
 import { useAuth } from '../contexts/AuthContext';
+import { useLanguage } from '../contexts/LanguageContext';
 import { db } from '../lib/firebase';
 import { doc, setDoc, getDoc } from 'firebase/firestore';
 
@@ -55,14 +56,14 @@ const getCollectionsStorageKey = (uid?: string | null): string =>
   uid ? `nutriai_recipe_collections_${uid}` : 'nutriai_recipe_collections_anon';
 
 const SUGGESTED_FOLDERS = [
-  { name: 'Marmitas da Semana', icon: '🥗' },
-  { name: 'Pós-Treino', icon: '💪' },
-  { name: 'Sobremesas Fit', icon: '🍨' },
-  { name: 'Alto Teor Proteico', icon: '🥩' },
-  { name: 'Low Carb', icon: '🥑' },
-  { name: 'Snacks Saudáveis', icon: '🍓' },
-  { name: 'Jantar Leve', icon: '🍲' },
-  { name: 'Café da Manhã', icon: '🌅' },
+  { name: 'Marmitas da Semana', nameEn: 'Weekly Meal Prep', icon: '🥗' },
+  { name: 'Pós-Treino', nameEn: 'Post-Workout', icon: '💪' },
+  { name: 'Sobremesas Fit', nameEn: 'Healthy Desserts', icon: '🍨' },
+  { name: 'Alto Teor Proteico', nameEn: 'High Protein', icon: '🥩' },
+  { name: 'Low Carb', nameEn: 'Low Carb', icon: '🥑' },
+  { name: 'Snacks Saudáveis', nameEn: 'Healthy Snacks', icon: '🍓' },
+  { name: 'Jantar Leve', nameEn: 'Light Dinner', icon: '🍲' },
+  { name: 'Café da Manhã', nameEn: 'Breakfast', icon: '🌅' },
 ];
 
 const EMOJI_PALETTE = ['🥗', '💪', '🍨', '⚡', '🥑', '🥞', '🍲', '🍓', '🥪', '🍱', '🥣', '🍳', '🥩', '🥦', '🍕', '🧁', '🍎', '🍵'];
@@ -78,6 +79,8 @@ export function RecipeCollectionsView({
   className = '',
   profile,
 }: RecipeCollectionsViewProps) {
+  const { language } = useLanguage();
+  const isEn = (language || 'pt-BR').toLowerCase().startsWith('en');
   const { user } = useAuth();
   const storageKey = getCollectionsStorageKey(user?.uid);
   
@@ -290,13 +293,15 @@ export function RecipeCollectionsView({
         <div>
           <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 rounded-full text-[11px] font-black uppercase tracking-wider mb-1.5">
             <FolderPlus className="w-3.5 h-3.5" />
-            <span>Pastas & Coleções</span>
+            <span>{isEn ? 'Folders & Collections' : 'Pastas & Coleções'}</span>
           </div>
           <h3 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white">
-            {title || 'Coleções de Receitas'}
+            {title || (isEn ? 'Recipe Collections' : 'Coleções de Receitas')}
           </h3>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-            {description || 'Crie pastas personalizadas como Marmitas da Semana, Pós-Treino e Sobremesas Fit para organizar suas receitas salvas.'}
+            {description || (isEn
+              ? 'Create custom folders like Weekly Meal Prep, Post-Workout, and Healthy Desserts to organize your saved recipes.'
+              : 'Crie pastas personalizadas como Marmitas da Semana, Pós-Treino e Sobremesas Fit para organizar suas receitas salvas.')}
           </p>
         </div>
 
@@ -306,13 +311,13 @@ export function RecipeCollectionsView({
           className="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs uppercase tracking-wider shadow-lg shadow-emerald-600/25 transition-all cursor-pointer shrink-0 active:scale-95"
         >
           <Plus className="w-4 h-4" />
-          <span>Nova Pasta</span>
+          <span>{isEn ? 'New Folder' : 'Nova Pasta'}</span>
         </button>
       </div>
 
       {/* Chart Section */}
       <div className="bg-white/50 dark:bg-slate-800/50 rounded-3xl p-5 border border-slate-200 dark:border-slate-800">
-        <h4 className="text-sm font-bold text-slate-800 dark:text-slate-200 mb-2">Distribuição de Tags</h4>
+        <h4 className="text-sm font-bold text-slate-800 dark:text-slate-200 mb-2">{isEn ? 'Tag Distribution' : 'Distribuição de Tags'}</h4>
         <RecipeTagsChart recipes={allRecipes} />
       </div>
 
@@ -329,7 +334,7 @@ export function RecipeCollectionsView({
               <div className="flex items-center justify-between">
                 <span className="text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
                   <Sparkles className="w-4 h-4 text-emerald-500" />
-                  Criar Nova Pasta Personalizada
+                  {isEn ? 'Create Custom Folder' : 'Criar Nova Pasta Personalizada'}
                 </span>
                 <button
                   type="button"
@@ -342,17 +347,17 @@ export function RecipeCollectionsView({
 
               {/* Suggestions Chips */}
               <div>
-                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">Sugestões Rápidas:</p>
+                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">{isEn ? 'Quick Suggestions:' : 'Sugestões Rápidas:'}</p>
                 <div className="flex flex-wrap gap-1.5">
                   {SUGGESTED_FOLDERS.map(preset => (
                     <button
                       key={preset.name}
                       type="button"
-                      onClick={() => handleApplyPreset(preset.name, preset.icon)}
+                      onClick={() => handleApplyPreset(isEn ? preset.nameEn : preset.name, preset.icon)}
                       className="px-2.5 py-1 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-emerald-500 text-slate-700 dark:text-slate-300 text-xs font-semibold flex items-center gap-1 transition-all cursor-pointer"
                     >
                       <span>{preset.icon}</span>
-                      <span>{preset.name}</span>
+                      <span>{isEn ? preset.nameEn : preset.name}</span>
                     </button>
                   ))}
                 </div>
@@ -360,7 +365,7 @@ export function RecipeCollectionsView({
 
               {/* Emoji selector */}
               <div>
-                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Ícone da Pasta:</p>
+                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">{isEn ? 'Folder Icon:' : 'Ícone da Pasta:'}</p>
                 <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
                   {EMOJI_PALETTE.map(emoji => (
                     <button
@@ -385,7 +390,7 @@ export function RecipeCollectionsView({
                   <span className="text-xl">{newCollectionIcon}</span>
                   <input
                     type="text"
-                    placeholder="Nome da pasta (ex: Marmitas da Semana, Pós-Treino...)"
+                    placeholder={isEn ? 'Folder name (e.g., Weekly Meal Prep, Post-Workout...)' : 'Nome da pasta (ex: Marmitas da Semana, Pós-Treino...)'}
                     value={newCollectionName}
                     onChange={(e) => setNewCollectionName(e.target.value)}
                     className="flex-1 bg-transparent text-slate-900 dark:text-white text-xs sm:text-sm outline-none"

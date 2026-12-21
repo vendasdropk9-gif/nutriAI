@@ -90,203 +90,253 @@ export function extractVoiceSearchQuery(rawTranscript: string, lang: string = 'p
 const appFeatures = [
   {
     name: "Assistente de Saúde 360° (Malu AI)",
+    nameEn: "360° Health Assistant (Malu AI)",
     description: "Visão geral de metas diárias, recomendações inteligentes e assistente por voz.",
+    descriptionEn: "Overview of daily goals, smart recommendations, and voice assistant.",
     tab: "assistant360",
     icon: Globe,
     category: "feature",
-    tags: ["inicio", "home", "chat", "assistente", "malu", "dashboard", "geral", "nutriai", "dia", "rotina", "voz", "360"]
+    tags: ["inicio", "home", "chat", "assistente", "malu", "dashboard", "geral", "nutriai", "dia", "rotina", "voz", "360", "assistant", "voice", "daily goals"]
   },
   {
     name: "Pratos Rápidos & Fáceis (Até 15 min)",
+    nameEn: "Quick & Easy Dishes (Up to 15 min)",
     description: "Receitas saudáveis ultrarrápidas para o dia a dia e marmitas práticas.",
+    descriptionEn: "Ultra-fast healthy recipes for busy days and practical meal prep.",
     tab: "quickdishes",
     icon: Flame,
     category: "feature",
-    tags: ["pratos rapidos", "rapido", "facil", "15 minutos", "marmita", "praticidade", "almoço rapido", "jantar rapido", "lanche"]
+    tags: ["pratos rapidos", "rapido", "facil", "15 minutos", "marmita", "praticidade", "almoço rapido", "jantar rapido", "lanche", "quick dishes", "fast", "easy", "meal prep", "snack"]
   },
   {
     name: "Coach Nutricional IA",
+    nameEn: "AI Nutrition Coach",
     description: "Orientação e conselhos diários personalizados para sua meta de saúde.",
+    descriptionEn: "Personalized daily guidance and advice for your health goals.",
     tab: "coach",
     icon: Zap,
     category: "feature",
-    tags: ["coach", "mentor", "dicas", "motivacao", "ia", "conselhos", "habitos", "nutricionista"]
+    tags: ["coach", "mentor", "dicas", "motivacao", "ia", "conselhos", "habitos", "nutricionista", "tips", "nutrition", "ai", "advice", "habits"]
   },
   {
     name: "Gerador de Receitas por IA",
+    nameEn: "AI Recipe Generator",
     description: "Crie pratos saudáveis e personalizados com os ingredientes da sua geladeira.",
+    descriptionEn: "Create healthy, personalized dishes with the ingredients in your fridge.",
     tab: "generator",
     icon: ChefHat,
     category: "feature",
-    tags: ["gerador de receitas", "receita", "receitas", "cozinhar", "cardapio", "prato", "ingredientes", "dieta", "culinaria"]
+    tags: ["gerador de receitas", "receita", "receitas", "cozinhar", "cardapio", "prato", "ingredientes", "dieta", "culinaria", "recipe generator", "recipe", "recipes", "cook", "ingredients", "diet"]
   },
   {
     name: "Cardápio Semanal Personalizado",
+    nameEn: "Personalized Weekly Meal Plan",
     description: "Planejamento nutricional completo de 7 dias com café, almoço e jantar.",
+    descriptionEn: "Complete 7-day nutrition plan with breakfast, lunch, and dinner.",
     tab: "plan",
     icon: CalendarDays,
     category: "feature",
-    tags: ["cardapio", "semanal", "planejamento", "semana", "refeicoes", "organizar", "dieta 7 dias"]
+    tags: ["cardapio", "semanal", "planejamento", "semana", "refeicoes", "organizar", "dieta 7 dias", "meal plan", "weekly", "plan", "meals", "7 day diet"]
   },
   {
     name: "Scanner de Alimentos por Foto",
+    nameEn: "Photo Plate Analyzer",
     description: "Fotografe seu prato para calcular calorias, macros e qualidade nutricional instantaneamente.",
+    descriptionEn: "Snap a photo of your plate to instantly calculate calories, macros, and nutrition quality.",
     tab: "analyzer",
     icon: Camera,
     category: "feature",
-    tags: ["scanner", "foto", "prato", "camera", "calorias da foto", "reconhecer comida", "inteligencia artificial"]
+    tags: ["scanner", "foto", "prato", "camera", "calorias da foto", "reconhecer comida", "inteligencia artificial", "plate analyzer", "photo", "calories", "macros", "meal scanner"]
   },
   {
     name: "Acompanhamento de Glicemia",
+    nameEn: "Blood Glucose Tracker",
     description: "Registro de glicose em jejum, pós-prandial e alertas preventivos.",
+    descriptionEn: "Log fasting and post-meal glucose readings with preventive alerts.",
     tab: "glucose",
     icon: Activity,
     category: "feature",
-    tags: ["glicemia", "glicose", "diabetes", "acucar no sangue", "hba1c", "insulina", "curva glicemica"]
+    tags: ["glicemia", "glicose", "diabetes", "acucar no sangue", "hba1c", "insulina", "curva glicemica", "glucose", "blood sugar", "tracker"]
   },
   {
     name: "Diário de Hábitos & Humor",
+    nameEn: "Habits & Mood Journal",
     description: "Acompanhe sono, estresse, disposição física e sintomas ao longo dos dias.",
+    descriptionEn: "Track sleep, stress, energy levels, and symptoms over time.",
     tab: "habits",
     icon: Brain,
     category: "feature",
-    tags: ["habitos", "sono", "humor", "estresse", "disposicao", "rotina", "saude mental", "diario"]
+    tags: ["habitos", "sono", "humor", "estresse", "disposicao", "rotina", "saude mental", "diario", "habits", "sleep", "mood", "stress", "energy", "journal"]
   },
   {
     name: "Guia de Avaliação Corporal & IMC",
+    nameEn: "Body Assessment & BMI Guide",
     description: "Calculadora de IMC, peso ideal, taxa metabólica basal e metas de peso.",
+    descriptionEn: "BMI calculator, ideal weight, basal metabolic rate, and weight goals.",
     tab: "body",
     icon: Scale,
     category: "feature",
-    tags: ["imc", "peso", "gordura", "balanca", "metabolismo", "tmb", "massa muscular", "emagrecer", "peso ideal"]
+    tags: ["imc", "peso", "gordura", "balanca", "metabolismo", "tmb", "massa muscular", "emagrecer", "peso ideal", "bmi", "body", "weight", "fat", "metabolism", "bmr"]
   },
   {
     name: "Lista de Compras Inteligente",
+    nameEn: "Smart Shopping List",
     description: "Lista sincronizada com receitas geradas, dividida por seções de supermercado.",
+    descriptionEn: "Synced with your generated recipes and organized by supermarket aisle.",
     tab: "shopping",
     icon: ShoppingBasket,
     category: "feature",
-    tags: ["lista de compras", "compras", "mercado", "supermercado", "feira", "mantimentos", "itens"]
+    tags: ["lista de compras", "compras", "mercado", "supermercado", "feira", "mantimentos", "itens", "shopping list", "groceries", "market", "supermarket"]
   },
   {
     name: "Personal Trainer 3D & Treinos",
+    nameEn: "3D Personal Trainer & Workouts",
     description: "Exercícios com avatares 3D, divisão muscular e séries detalhadas para fazer em casa ou academia.",
+    descriptionEn: "Exercises with 3D avatars, muscle splits, and detailed sets for home or gym.",
     tab: "trainer",
     icon: Dumbbell,
     category: "feature",
-    tags: ["treino", "personal", "exercicios", "3d", "academia", "musculacao", "emagrecimento", "queimar gordura"]
+    tags: ["treino", "personal", "exercicios", "3d", "academia", "musculacao", "emagrecimento", "queimar gordura", "workout", "trainer", "exercise", "gym", "fitness"]
   },
   {
     name: "Timer & Protocolos de Jejum Intermitente",
+    nameEn: "Intermittent Fasting Timer & Protocols",
     description: "Acompanhe suas janelas de alimentação (16/8, 14/10, 18/6) com cronômetro em tempo real.",
+    descriptionEn: "Track your eating windows (16/8, 14/10, 18/6) with a real-time timer.",
     tab: "habits",
     icon: Flame,
     category: "feature",
-    tags: ["jejum", "intermitente", "cronometro", "fasting", "janela alimentar", "autofagia", "queima de gordura"]
+    tags: ["jejum", "intermitente", "cronometro", "fasting", "janela alimentar", "autofagia", "queima de gordura", "timer", "intermittent fasting"]
   },
   {
     name: "Calculadora de Hidratação & Alerta de Água",
+    nameEn: "Hydration Calculator & Water Reminders",
     description: "Meta diária personalizada de ingestão de água e lembretes sonoros periódicos.",
+    descriptionEn: "Personalized daily water intake goal and periodic audio reminders.",
     tab: "habits",
     icon: Apple,
     category: "feature",
-    tags: ["agua", "hidratacao", "beber agua", "copos", "garrafa", "lembrete de agua", "litros"]
+    tags: ["agua", "hidratacao", "beber agua", "copos", "garrafa", "lembrete de agua", "litros", "water", "hydration", "reminder"]
   },
   {
     name: "Histórico & Evolução de Peso",
+    nameEn: "Weight History & Progress",
     description: "Gráficos de progresso, perda de gordura e histórico de calorias consumidas.",
+    descriptionEn: "Progress charts, fat loss trends, and calorie intake history.",
     tab: "evolution",
     icon: Trophy,
     category: "feature",
-    tags: ["historico", "graficos", "evolucao", "progresso", "perda de peso", "relatorio", "estatisticas"]
+    tags: ["historico", "graficos", "evolucao", "progresso", "perda de peso", "relatorio", "estatisticas", "history", "charts", "evolution", "progress", "weight loss"]
   },
   {
     name: "Planos Premium e Assinatura",
+    nameEn: "Premium Plans & Subscription",
     description: "Veja os benefícios do NutriAI Pro e inteligência artificial ilimitada.",
+    descriptionEn: "Explore NutriAI Pro benefits and unlimited AI features.",
     tab: "pricing",
     icon: Crown,
     category: "feature",
-    tags: ["precos", "planos", "assinatura", "premium", "vip", "comprar premium", "pro", "dinheiro", "cartao"]
+    tags: ["precos", "planos", "assinatura", "premium", "vip", "comprar premium", "pro", "dinheiro", "cartao", "pricing", "plans", "subscription"]
   },
   {
     name: "Pesquisar Academias Parceiras",
+    nameEn: "Find Partner Gyms",
     description: "Encontre ginásios, estúdios e academias com desconto pelo aplicativo.",
+    descriptionEn: "Find gyms, fitness studios, and clubs with discounts through the app.",
     tab: "academies",
     icon: Globe,
     category: "feature",
-    tags: ["academias", "parceiros", "gym", "modalidades", "treinar", "descontos", "bairro"]
+    tags: ["academias", "parceiros", "gym", "modalidades", "treinar", "descontos", "bairro", "gyms", "partners", "studios", "discounts"]
   },
   {
     name: "Enciclopédia de Fitoterapia & Chás",
+    nameEn: "Herbal Medicine & Teas Encyclopedia",
     description: "Tudo sobre plantas medicinais, ciência por trás do preparo e alertas.",
+    descriptionEn: "Everything about medicinal plants, brewing science, and safety notes.",
     tab: "herbs",
     icon: Leaf,
     category: "feature",
-    tags: ["ervas", "medicinais", "cha", "infusao", "fitoterapia", "cura", "plantas", "botanica", "alecrim", "gengibre"]
+    tags: ["ervas", "medicinais", "cha", "infusao", "fitoterapia", "cura", "plantas", "botanica", "alecrim", "gengibre", "herbs", "tea", "teas", "infusion", "rosemary", "ginger"]
   },
   {
     name: "Geladeira Inteligente & Desperdício Zero",
+    nameEn: "Smart Fridge & Zero Waste",
     description: "Acompanhe validades e organize as sobras com avisos automáticos.",
+    descriptionEn: "Track expiration dates and organize leftovers with automatic alerts.",
     tab: "fridge",
     icon: Apple,
     category: "feature",
-    tags: ["geladeira", "inventario", "desperdicio", "alimentos", "vencimento", "estoque", "cozinha", "comida estragando"]
+    tags: ["geladeira", "inventario", "desperdicio", "alimentos", "vencimento", "estoque", "cozinha", "comida estragando", "smart fridge", "fridge", "zero waste", "expiration", "leftovers"]
   },
   {
     name: "Scanner de Despensa & Aproveitamento de Validades",
+    nameEn: "Pantry Scanner & Expiration Tracker",
     description: "Escaneie códigos de barras ou cadastre mantimentos. Gere receitas que priorizam alimentos perto do vencimento.",
+    descriptionEn: "Scan barcodes or add groceries. Generate recipes that prioritize items expiring soon.",
     tab: "pantry",
     icon: Package,
     category: "feature",
-    tags: ["despensa", "scanner", "codigo de barras", "validade", "vencimento", "anti-desperdicio", "mantimentos", "ingredientes", "salvar comida", "aproveitamento"]
+    tags: ["despensa", "scanner", "codigo de barras", "validade", "vencimento", "anti-desperdicio", "mantimentos", "ingredientes", "salvar comida", "aproveitamento", "pantry", "barcode", "expiration"]
   },
   {
     name: "Chef Malu • Cozinha Orientada por IA",
+    nameEn: "Chef Malu • AI-Guided Kitchen",
     description: "Tire dúvidas culinárias (tempo de forno, substituições saudáveis como iogurte no lugar de creme de leite) com áudio Aoede.",
+    descriptionEn: "Ask cooking questions (oven times, healthy swaps like yogurt for heavy cream) with Aoede voice guidance.",
     tab: "cooking_advisor",
     icon: ChefHat,
     category: "feature",
-    tags: ["chef", "cozinha orientada", "quanto tempo assar", "assar frango", "substituir", "creme de leite", "iogurte grego", "culinaria", "dicas de preparo", "temperatura", "forno", "nutricao"]
+    tags: ["chef", "cozinha orientada", "quanto tempo assar", "assar frango", "substituir", "creme de leite", "iogurte grego", "culinaria", "dicas de preparo", "temperatura", "forno", "nutricao", "cooking advisor", "chef malu", "substitutions"]
   },
   {
     name: "Horta Orgânica em Casa",
+    nameEn: "Home Organic Garden",
     description: "Dicas de semeadura, rega e insolação de hortaliças em vasos ou quintais.",
+    descriptionEn: "Planting, watering, and sunlight tips for herbs and vegetables in pots or backyards.",
     tab: "garden",
     icon: Leaf,
     category: "feature",
-    tags: ["horta", "cultivar", "plantar", "temperos", "organico", "casa", "jardim", "vaso", "terra"]
+    tags: ["horta", "cultivar", "plantar", "temperos", "organico", "casa", "jardim", "vaso", "terra", "garden", "organic", "herbs", "planting"]
   },
   {
     name: "Central de Meditações e Respiração (Wellness Hub)",
+    nameEn: "Meditation & Breathing Center (Wellness Hub)",
     description: "Frequências sonoras curativas, controle de batimentos e exercícios de relaxamento.",
+    descriptionEn: "Healing sound frequencies, heart rate tracking, and relaxation exercises.",
     tab: "wellness",
     icon: Heart,
     category: "feature",
-    tags: ["wellness", "bem-estar", "meditacao", "respiracao", "relaxar", "som", "ansiedade", "foco", "calma", "solfejo"]
+    tags: ["wellness", "bem-estar", "meditacao", "respiracao", "relaxar", "som", "ansiedade", "foco", "calma", "solfejo", "meditation", "breathing", "relax"]
   },
   {
     name: "Meu Perfil e Dados Pessoais",
+    nameEn: "My Profile & Personal Data",
     description: "Edite suas fotos, medidas corporais, restrições e configurações de conta.",
+    descriptionEn: "Edit your photos, body measurements, dietary restrictions, and account settings.",
     tab: "profile",
     icon: User,
     category: "feature",
-    tags: ["perfil", "conta", "foto", "dados", "configuracoes", "nome", "senha", "biometria", "peso meta"]
+    tags: ["perfil", "conta", "foto", "dados", "configuracoes", "nome", "senha", "biometria", "peso meta", "profile", "account", "settings", "measurements"]
   },
   {
     name: "Integração Google Fit & Apple Health",
+    nameEn: "Google Fit & Apple Health Integration",
     description: "Sincronize passos, calorias ativas e ajuste dinamicamente seu plano alimentar.",
+    descriptionEn: "Sync steps, active calories, and dynamically adjust your meal plan.",
     tab: "profile",
     icon: Activity,
     category: "feature",
-    tags: ["google fit", "apple health", "passos", "calorias ativas", "sincronizacao", "healthkit", "oauth", "fitness", "gasto calorico", "relogio", "smartwatch"]
+    tags: ["google fit", "apple health", "passos", "calorias ativas", "sincronizacao", "healthkit", "oauth", "fitness", "gasto calorico", "relogio", "smartwatch", "steps", "sync"]
   },
   {
     name: "Parceiros & Descontos Exclusivos",
+    nameEn: "Partners & Exclusive Discounts",
     description: "Lojas de suplementos, produtos naturais e academias com cupom.",
+    descriptionEn: "Supplement stores, natural foods, and gyms with exclusive coupons.",
     tab: "partner",
     icon: Store,
     category: "feature",
-    tags: ["parceiro", "cupom", "desconto", "loja", "suplementos", "compras", "vantagens"]
+    tags: ["parceiro", "cupom", "desconto", "loja", "suplementos", "compras", "vantagens", "partner", "coupon", "discount", "supplements", "store"]
   }
 ];
 
@@ -295,50 +345,62 @@ const medicinalHerbs = [
   {
     id: "herb-alecrim",
     name: "Chá de Alecrim",
+    nameEn: "Rosemary Tea",
     scientific: "Rosmarinus officinalis",
     description: "Estimulante digestivo, tônico circulatório e excelente para cansaço mental.",
+    descriptionEn: "Digestive stimulant, circulation tonic, and great for mental fatigue.",
     category: "herb",
-    tags: ["alecrim", "digestao", "circulacao", "foco", "energia", "tonico", "dor de cabeca", "memoria", "rosemary"]
+    tags: ["alecrim", "digestao", "circulacao", "foco", "energia", "tonico", "dor de cabeca", "memoria", "rosemary", "rosemary tea", "focus", "energy"]
   },
   {
     id: "herb-capim-limao",
     name: "Chá de Capim-Limão",
+    nameEn: "Lemongrass Tea",
     scientific: "Cymbopogon citratus",
     description: "Calmante suave, ansiolítico leve e relaxante para cólicas abdominais.",
+    descriptionEn: "Gentle calming infusion, mild anti-anxiety, and soothing for abdominal cramps.",
     category: "herb",
-    tags: ["capim limao", "capim cidreira", "capim santo", "calmante", "ansiedade", "dormir", "colica", "digestivo", "lemongrass"]
+    tags: ["capim limao", "capim cidreira", "capim santo", "calmante", "ansiedade", "dormir", "colica", "digestivo", "lemongrass", "lemongrass tea", "sleep", "calm"]
   },
   {
     id: "herb-camomila",
     name: "Chá de Camomila",
+    nameEn: "Chamomile Tea",
     scientific: "Matricaria chamomilla",
     description: "Forte ação ansiolítica, calmante para insônia e relaxante muscular.",
+    descriptionEn: "Strong calming action, helpful for insomnia, and gentle muscle relaxant.",
     category: "herb",
-    tags: ["camomila", "dormir", "calmante", "sono", "ansiedade", "estresse", "colica", "bebe", "chazinho", "chamomile"]
+    tags: ["camomila", "dormir", "calmante", "sono", "ansiedade", "estresse", "colica", "bebe", "chazinho", "chamomile", "chamomile tea", "insomnia", "sleep"]
   },
   {
     id: "herb-gengibre",
     name: "Chá de Gengibre",
+    nameEn: "Ginger Tea",
     scientific: "Zingiber officinale",
     description: "Poderoso termogênico, digestivo, combate náuseas e atua como anti-inflamatório.",
+    descriptionEn: "Powerful thermogenic and digestive aid that relieves nausea and inflammation.",
     category: "herb",
-    tags: ["gengibre", "emagrecer", "termogenico", "inflamacao", "gripe", "tosse", "garganta", "enjoo", "digestao", "ginger"]
+    tags: ["gengibre", "emagrecer", "termogenico", "inflamacao", "gripe", "tosse", "garganta", "enjoo", "digestao", "ginger", "ginger tea", "nausea", "anti-inflammatory"]
   },
   {
     id: "herb-hortela",
     name: "Chá de Hortelã",
+    nameEn: "Peppermint Tea",
     scientific: "Mentha piperita",
     description: "Alivia gases intestinais, melhora a digestão pesada e acalma dores de cabeça irritantes.",
+    descriptionEn: "Relieves bloating, eases heavy digestion, and soothes tension headaches.",
     category: "herb",
-    tags: ["hortela", "gases", "digestao", "estomago", "refrescante", "halito", "respiracao", "sinusite", "mint", "peppermint"]
+    tags: ["hortela", "gases", "digestao", "estomago", "refrescante", "halito", "respiracao", "sinusite", "mint", "peppermint", "peppermint tea", "bloating"]
   },
   {
     id: "herb-guaco",
     name: "Chá de Guaco",
+    nameEn: "Guaco Herbal Tea",
     scientific: "Mikania glomerata",
     description: "Expectorante natural consagrado contra tosse, asma e bronquite.",
+    descriptionEn: "Traditional natural expectorant used for cough, asthma, and bronchitis.",
     category: "herb",
-    tags: ["guaco", "tosse", "expectorante", "gripe", "resfriado", "pulmao", "respirar"]
+    tags: ["guaco", "tosse", "expectorante", "gripe", "resfriado", "pulmao", "respirar", "cough", "expectorant", "herbal tea"]
   }
 ];
 
@@ -346,83 +408,123 @@ const medicinalHerbs = [
 const healthyRecipesAndIngredients = [
   {
     name: "Crepioca Fit de Aveia",
+    nameEn: "Fit Oat Protein Crepe",
     description: "Receita rápida rica em proteínas com aveia, queijo cottage e sementes de chia.",
+    descriptionEn: "Quick high-protein crepe with oats, cottage cheese, and chia seeds.",
     ingredients: "aveia, ovo, queijo cottage, chia",
+    ingredientsEn: "oats, egg, cottage cheese, chia seeds",
     preferences: "Rápido, Proteico",
+    preferencesEn: "Quick, High Protein",
     category: "recipe",
-    tags: ["crepioca", "aveia", "ovo", "fit", "cafe da manha", "proteina", "rapido", "saudavel", "oat pancake"]
+    tags: ["crepioca", "aveia", "ovo", "fit", "cafe da manha", "proteina", "rapido", "saudavel", "oat pancake", "protein crepe", "oats", "breakfast"]
   },
   {
     name: "Shake Funcional de Banana & Whey",
+    nameEn: "Functional Banana & Whey Shake",
     description: "Excelente pós-treino com banana, whey protein, leite de amêndoas e canela.",
+    descriptionEn: "Great post-workout shake with banana, whey protein, almond milk, and cinnamon.",
     ingredients: "banana, whey protein, leite de amêndoas, canela",
+    ingredientsEn: "banana, whey protein, almond milk, cinnamon",
     preferences: "Pós-treino, Hipertrofia",
+    preferencesEn: "Post-workout, Muscle Gain",
     category: "recipe",
-    tags: ["shake", "vitamina", "whey", "banana", "leite vegetal", "pos-treino", "academia", "maromba", "protein shake"]
+    tags: ["shake", "vitamina", "whey", "banana", "leite vegetal", "pos-treino", "academia", "maromba", "protein shake", "smoothie", "post workout"]
   },
   {
     name: "Salada Colorida de Quinoa & Frango",
+    nameEn: "Colorful Quinoa & Chicken Salad",
     description: "Refeição equilibrada com peito de frango grelhado, quinoa cozida, pepino e hortelã.",
+    descriptionEn: "Balanced meal with grilled chicken breast, cooked quinoa, cucumber, and mint.",
     ingredients: "peito de frango, quinoa, pepino, tomate cereja, hortelã",
+    ingredientsEn: "chicken breast, quinoa, cucumber, cherry tomato, mint",
     preferences: "Almoço Leve, Low Carb",
+    preferencesEn: "Light Lunch, Low Carb",
     category: "recipe",
-    tags: ["salada", "quinoa", "frango", "almoço", "jantar", "leve", "low carb", "proteico", "chicken salad"]
+    tags: ["salada", "quinoa", "frango", "almoço", "jantar", "leve", "low carb", "proteico", "chicken salad", "quinoa chicken", "salad"]
   },
   {
     name: "Sopa Termogênica de Abóbora & Gengibre",
+    nameEn: "Thermogenic Pumpkin & Ginger Soup",
     description: "Cremosa sopa desintoxicante de abóbora cabotiá temperada com raspas de gengibre.",
+    descriptionEn: "Creamy detox kabocha pumpkin soup seasoned with fresh ginger zest.",
     ingredients: "abóbora cabotiá, gengibre, alho poró, azeite",
+    ingredientsEn: "kabocha squash, ginger, leek, olive oil",
     preferences: "Jantar Detox, Termogênico",
+    preferencesEn: "Detox Dinner, Thermogenic",
     category: "recipe",
-    tags: ["sopa", "caldo", "abobora", "gengibre", "jantar", "detox", "frio", "termogenico", "pumpkin soup"]
+    tags: ["sopa", "caldo", "abobora", "gengibre", "jantar", "detox", "frio", "termogenico", "pumpkin soup", "ginger soup"]
   },
   {
     name: "Suco Verde Super Detox",
+    nameEn: "Super Detox Green Juice",
     description: "Suco prensado de couve, maçã fuji, limão siciliano e gengibre termogênico.",
+    descriptionEn: "Cold-pressed kale, Fuji apple, lemon, and thermogenic ginger juice.",
     ingredients: "couve, limão, maçã, gengibre, hortelã",
+    ingredientsEn: "kale, lemon, apple, ginger, mint",
     preferences: "Detox, Matinal",
+    preferencesEn: "Detox, Morning",
     category: "recipe",
-    tags: ["suco verde", "detox", "couve", "gengibre", "suco", "imunidade", "frescor", "emagrecer", "green juice"]
+    tags: ["suco verde", "detox", "couve", "gengibre", "suco", "imunidade", "frescor", "emagrecer", "green juice", "kale juice"]
   },
   {
     name: "Aveia em Flocos",
+    nameEn: "Rolled Oats",
     description: "Super grão rico em beta-glucanas que regulam o intestino, controlam colesterol e dão saciedade.",
+    descriptionEn: "Super grain rich in beta-glucans for gut health, cholesterol balance, and satiety.",
     ingredients: "aveia",
+    ingredientsEn: "oats",
     preferences: "Ingrediente Rico em Fibras",
+    preferencesEn: "High-Fiber Ingredient",
     category: "ingredient",
-    tags: ["aveia", "fibra", "intestino", "colesterol", "saciedade", "carboidrato complexo", "mingau", "oats"]
+    tags: ["aveia", "fibra", "intestino", "colesterol", "saciedade", "carboidrato complexo", "mingau", "oats", "rolled oats", "fiber"]
   },
   {
     name: "Sementes de Chia",
+    nameEn: "Chia Seeds",
     description: "Semente rica em ômega-3, magnésio e fibras solúveis, excelente para criar géis saudáveis.",
+    descriptionEn: "Rich in omega-3, magnesium, and soluble fiber — great for healthy puddings and gels.",
     ingredients: "chia",
+    ingredientsEn: "chia seeds",
     preferences: "Ingrediente Rico em Ômega-3",
+    preferencesEn: "Omega-3 Rich Ingredient",
     category: "ingredient",
-    tags: ["chia", "semente", "omega 3", "anti-inflamatorio", "pudim", "saciedade", "fibras", "chia seeds"]
+    tags: ["chia", "semente", "omega 3", "anti-inflamatorio", "pudim", "saciedade", "fibras", "chia seeds", "omega-3"]
   },
   {
     name: "Abacate Orgânico",
+    nameEn: "Organic Avocado",
     description: "Excelente fonte de gorduras monoinsaturadas boas, beta-sitosterol e potássio.",
+    descriptionEn: "Excellent source of healthy monounsaturated fats, beta-sitosterol, and potassium.",
     ingredients: "abacate",
+    ingredientsEn: "avocado",
     preferences: "Gorduras Saudáveis",
+    preferencesEn: "Healthy Fats",
     category: "ingredient",
-    tags: ["abacate", "gordura boa", "coracao", "vitamina e", "salada", "creme", "guacamole", "avocado"]
+    tags: ["abacate", "gordura boa", "coracao", "vitamina e", "salada", "creme", "guacamole", "avocado", "organic avocado"]
   },
   {
     name: "Omelete de Espinafre e Queijo Branco",
+    nameEn: "Spinach & White Cheese Omelette",
     description: "Refeição proteica rica em ferro e minerais, pronta em menos de 8 minutos.",
+    descriptionEn: "Protein-rich meal packed with iron and minerals, ready in under 8 minutes.",
     ingredients: "ovos, espinafre fresco, queijo minas, azeite, orégano",
+    ingredientsEn: "eggs, fresh spinach, white cheese, olive oil, oregano",
     preferences: "Rápido, Low Carb, Proteico",
+    preferencesEn: "Quick, Low Carb, High Protein",
     category: "recipe",
-    tags: ["omelete", "espinafre", "ovo", "queijo", "cafe da manha", "jantar leve", "proteina", "spinach omelette"]
+    tags: ["omelete", "espinafre", "ovo", "queijo", "cafe da manha", "jantar leve", "proteina", "spinach omelette", "egg", "cheese"]
   },
   {
     name: "Panqueca de Banana e Canela",
+    nameEn: "Banana & Cinnamon Pancake",
     description: "Panqueca natural sem açúcar e sem farinha de trigo, perfeita para pré-treino.",
+    descriptionEn: "Natural sugar-free, wheat-free pancake — perfect as a pre-workout snack.",
     ingredients: "banana madura, ovos, aveia, canela em pó",
+    ingredientsEn: "ripe banana, eggs, oats, ground cinnamon",
     preferences: "Pré-Treino, Sem Glúten",
+    preferencesEn: "Pre-Workout, Gluten-Free",
     category: "recipe",
-    tags: ["panqueca", "banana", "canela", "sem gluten", "sem acucar", "pre-treino", "banana pancake"]
+    tags: ["panqueca", "banana", "canela", "sem gluten", "sem acucar", "pre-treino", "banana pancake", "protein pancake", "gluten free"]
   }
 ];
 
@@ -836,22 +938,28 @@ export function GlobalSearch({ activeTab, onNavigate, isDarkMode, variant = 'aut
     // 1. Filter Features
     const matchedFeatures = appFeatures.filter(f => 
       textMatch(f.name) ||
+      textMatch(f.nameEn) ||
       textMatch(f.description) ||
+      textMatch(f.descriptionEn) ||
       tagMatch(f.tags)
     ).slice(0, 5);
 
     // 2. Filter Herbs
     const matchedHerbs = medicinalHerbs.filter(h => 
       textMatch(h.name) ||
+      textMatch(h.nameEn) ||
       textMatch(h.scientific) ||
       textMatch(h.description) ||
+      textMatch(h.descriptionEn) ||
       tagMatch(h.tags)
     ).slice(0, 4);
 
     // 3. Filter Recipes/Ingredients
     const matchedRecipes = healthyRecipesAndIngredients.filter(r => 
       textMatch(r.name) ||
+      textMatch(r.nameEn) ||
       textMatch(r.description) ||
+      textMatch(r.descriptionEn) ||
       tagMatch(r.tags)
     ).slice(0, 5);
 
@@ -863,10 +971,12 @@ export function GlobalSearch({ activeTab, onNavigate, isDarkMode, variant = 'aut
   }, [queryText]);
 
   const handleResultClick = (item: any) => {
+    const isPtLang = activeLangCode.startsWith('pt');
+    const displayName = isPtLang ? item.name : (item.nameEn || item.name);
     playSfx('tap');
     vibrate(12);
     setIsOpen(false);
-    saveRecentSearch(item.name);
+    saveRecentSearch(displayName);
     setQueryText('');
 
     if (item.category === "feature") {
@@ -883,8 +993,8 @@ export function GlobalSearch({ activeTab, onNavigate, isDarkMode, variant = 'aut
       setTimeout(() => {
         window.dispatchEvent(new CustomEvent('app:searchRecipeOrIngredient', { 
           detail: { 
-            ingredients: item.ingredients || item.name,
-            preferences: item.preferences || "" 
+            ingredients: (isPtLang ? item.ingredients : (item.ingredientsEn || item.ingredients)) || displayName,
+            preferences: (isPtLang ? item.preferences : (item.preferencesEn || item.preferences)) || "" 
           } 
         }));
       }, 100);
@@ -1246,7 +1356,7 @@ export function GlobalSearch({ activeTab, onNavigate, isDarkMode, variant = 'aut
                       : "Speak into the microphone or search recipes, pantry ingredients, teas, and features."}
                   </p>
                   <div className="flex flex-wrap items-center justify-center gap-1.5 mt-2 px-2">
-                    {["Panqueca Fit", "Chá de Alecrim", "Frango com Quinoa", "Pratos Rápidos", "Despensa"].map((tag) => (
+                    {(isPt ? ["Panqueca Fit", "Chá de Alecrim", "Frango com Quinoa", "Pratos Rápidos", "Despensa"] : ["Protein Pancake", "Rosemary Tea", "Quinoa Chicken", "Quick Dishes", "Pantry"]).map((tag) => (
                       <button
                         key={tag}
                         type="button"
@@ -1297,7 +1407,7 @@ export function GlobalSearch({ activeTab, onNavigate, isDarkMode, variant = 'aut
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center justify-between gap-1">
                           <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200 group-hover:text-emerald-500 transition-colors truncate">
-                            {item.name}
+                            {isPt ? item.name : (item.nameEn || item.name)}
                           </h4>
                           <span className={`text-[9px] px-1.5 py-0.5 rounded font-bold uppercase tracking-wider ${
                             isFeature 
@@ -1315,7 +1425,7 @@ export function GlobalSearch({ activeTab, onNavigate, isDarkMode, variant = 'aut
                           </p>
                         )}
                         <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1 mt-0.5">
-                          {item.description}
+                          {isPt ? item.description : (item.descriptionEn || item.description)}
                         </p>
                       </div>
                       <ChevronRight className="w-4 h-4 text-slate-300 dark:text-slate-600 group-hover:text-emerald-500 group-hover:translate-x-0.5 transition-all shrink-0 self-center" />
@@ -1485,7 +1595,7 @@ export function GlobalSearch({ activeTab, onNavigate, isDarkMode, variant = 'aut
 
                     <p className="text-xs text-slate-300">
                       {isPt 
-                        ? "Exemplos: 'Malu, show my meal plan', 'Malu, ver cardápio', 'Quero receita de panqueca', 'Ver compras'"
+                        ? "Exemplos: 'Malu, ver cardápio', 'Quero receita de panqueca', 'Ver compras'"
                         : "Examples: 'Malu, show my meal plan', 'Malu, open shopping list', 'Find banana pancake recipe'"}
                     </p>
                   </motion.div>
@@ -1552,7 +1662,7 @@ export function GlobalSearch({ activeTab, onNavigate, isDarkMode, variant = 'aut
                           : "Speak recipe voice commands, search herbal teas (rosemary, chamomile), quick dishes, or ingredients!"}
                       </p>
                       <div className="flex flex-wrap items-center justify-center gap-2 mt-2 px-4 max-w-md">
-                        {["Pratos Rápidos", "Chá de Alecrim", "Panqueca Fit", "Suco Verde", "Geladeira", "Despensa"].map((tag) => (
+                        {(isPt ? ["Pratos Rápidos", "Chá de Alecrim", "Panqueca Fit", "Suco Verde", "Geladeira", "Despensa"] : ["Quick Dishes", "Rosemary Tea", "Protein Pancake", "Green Juice", "Smart Fridge", "Pantry"]).map((tag) => (
                           <button
                             key={tag}
                             type="button"
@@ -1606,7 +1716,7 @@ export function GlobalSearch({ activeTab, onNavigate, isDarkMode, variant = 'aut
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center justify-between gap-2">
                               <h4 className="text-sm font-bold text-white truncate">
-                                {item.name}
+                                {isPt ? item.name : (item.nameEn || item.name)}
                               </h4>
                               <span className={`text-[9px] px-2 py-0.5 rounded-full font-bold uppercase tracking-wider ${
                                 isFeature 
@@ -1624,7 +1734,7 @@ export function GlobalSearch({ activeTab, onNavigate, isDarkMode, variant = 'aut
                               </p>
                             )}
                             <p className="text-xs text-slate-300 line-clamp-2 mt-1 leading-relaxed">
-                              {item.description}
+                              {isPt ? item.description : (item.descriptionEn || item.description)}
                             </p>
                           </div>
                           <ChevronRight className="w-5 h-5 text-slate-500 self-center shrink-0" />

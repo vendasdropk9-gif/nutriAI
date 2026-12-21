@@ -16,7 +16,17 @@ const CURRENCY_MAP: Record<string, string> = {
 };
 
 export function getActiveLocale(): string {
-  return i18n.language || 'en-US';
+  if (typeof localStorage !== 'undefined') {
+    try {
+      const saved = localStorage.getItem('nutriai_language') || localStorage.getItem('i18nextLng');
+      if (saved && saved.trim()) {
+        return saved.toLowerCase().startsWith('en') ? 'en-US' : 'pt-BR';
+      }
+    } catch {}
+  }
+  const lng = i18n.language || '';
+  if (lng.toLowerCase().startsWith('en')) return 'en-US';
+  return 'pt-BR';
 }
 
 /**

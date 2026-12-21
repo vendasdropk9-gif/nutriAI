@@ -4,6 +4,7 @@ import { UserProfile, GoalPrediction } from '../types';
 import { generateGoalPrediction } from '../lib/gemini';
 import { Skeleton } from './Skeleton';
 import { VoicePlayButton } from './VoicePlayButton';
+import { resolveAutoLocale } from '../lib/speech';
 
 interface ResultPredictionProps {
   profile: UserProfile | null;
@@ -111,7 +112,7 @@ export function ResultPrediction({ profile, onUpdatePrediction }: ResultPredicti
                 <div className="space-y-2 relative z-10">
                    <p className="text-emerald-400 font-bold uppercase tracking-widest text-sm">Data Estimada</p>
                    <h3 className="font-serif text-5xl font-bold">
-                      {new Date(prediction.estimatedDate).toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' })}
+                      {new Date(prediction.estimatedDate).toLocaleDateString(resolveAutoLocale(), { day: '2-digit', month: 'long', year: 'numeric' })}
                    </h3>
                 </div>
 

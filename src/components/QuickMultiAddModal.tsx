@@ -6,7 +6,7 @@ import {
 } from 'lucide-react';
 import { PantryItem } from '../types';
 import { playSfx, vibrate } from '../lib/sensory';
-import { speak } from '../lib/speech';
+import { speak, resolveAutoLocale } from '../lib/speech';
 import { useTranslation } from '../contexts/LanguageContext';
 
 export interface QuickAddRowItem {
@@ -318,7 +318,7 @@ export const QuickMultiAddModal: React.FC<QuickMultiAddModalProps> = ({
 
       speak(
         `${itemsToAdd.length} ${itemsToAdd.length === 1 ? 'ingrediente adicionado' : 'ingredientes adicionados'} à sua despensa com sucesso!`,
-        { voice: 'Aoede', lang: 'pt-BR' }
+        { voice: 'Aoede', lang: resolveAutoLocale() }
       );
 
       onClose();

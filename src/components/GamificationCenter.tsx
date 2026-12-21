@@ -34,7 +34,7 @@ import { FitnessRoulette } from './FitnessRoulette';
 import { ConfettiCelebration } from './ConfettiCelebration';
 import { CommunityChallenges } from './CommunityChallenges';
 import { playSfx, vibrate } from '../lib/sensory';
-import { speak } from '../lib/speech';
+import { speak, resolveAutoLocale } from '../lib/speech';
 import avatarGlobalStore from '../lib/avatarGlobalState';
 
 interface GamificationCenterProps {
@@ -284,13 +284,13 @@ export function GamificationCenter({ profile, onUpdateProfile }: GamificationCen
       avatarGlobalStore.triggerGamificationReaction('level_up');
       speak(
         `Parabéns extraordinário! Você acaba de subir para o Nível ${data.levelNumber}! Continue firme na sua evolução!`,
-        { voice: 'Aoede', lang: 'pt-BR' }
+        { voice: 'Aoede', lang: resolveAutoLocale() }
       );
     } else if (data.type === 'medal') {
       avatarGlobalStore.triggerGamificationReaction('badge_unlocked');
       speak(
         `Sensacional! Você desbloqueou uma nova medalha: ${data.badgeName}! Mais uma grande conquista adicionada ao seu perfil!`,
-        { voice: 'Aoede', lang: 'pt-BR' }
+        { voice: 'Aoede', lang: resolveAutoLocale() }
       );
     } else {
       avatarGlobalStore.triggerGamificationReaction('goal_completed');

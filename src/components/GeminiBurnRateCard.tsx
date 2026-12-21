@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { AnimatedCounter } from './AnimatedCounter';
 import { playSfx, vibrate } from '../lib/sensory';
+import { resolveAutoLocale } from '../lib/speech';
 
 export interface BurnRateData {
   currentDayOfMonth: number;
@@ -254,7 +255,7 @@ export function GeminiBurnRateCard({ burnRateData, isLoading }: GeminiBurnRateCa
             <span>Simulador Interativo de Teto Orçamentário (Ajustar Limite Mensal):</span>
           </label>
           <span className="text-xs font-black text-amber-400 font-mono">
-            R$ {targetBudget.toLocaleString('pt-BR')}
+            R$ {targetBudget.toLocaleString(resolveAutoLocale())}
           </span>
         </div>
 

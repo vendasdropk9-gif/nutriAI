@@ -11,7 +11,7 @@ import {
   Mic, MicOff
 } from 'lucide-react';
 import { playSfx, vibrate } from '../lib/sensory';
-import { speak, stopSpeech } from '../lib/speech';
+import { speak, stopSpeech, resolveAutoLocale } from '../lib/speech';
 import { startIntroJsTour } from '../lib/introTour';
 
 interface WelcomeTourProps {
@@ -430,8 +430,9 @@ export function WelcomeTour({ onFinish, onNavigateTab }: WelcomeTourProps) {
   // Speak step title and description when step changes or opened
   useEffect(() => {
     if (isOpen && isAudioEnabled && step) {
+      const tourLang = ((typeof localStorage !== 'undefined' ? localStorage.getItem('nutriai_language') : null) || 'pt-BR').toLowerCase().startsWith('en') ? 'en-US' : 'pt-BR';
       const textToSpeak = `${step.title}. ${step.description}`;
-      speak(textToSpeak, { voice: 'Aoede', lang: 'pt-BR' });
+      speak(textToSpeak, { voice: 'Aoede', lang: tourLang });
     }
     return () => {
       if (!isOpen) {
@@ -444,10 +445,12 @@ export function WelcomeTour({ onFinish, onNavigateTab }: WelcomeTourProps) {
   useEffect(() => {
     const SpeechRecognitionAPI = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (SpeechRecognitionAPI) {
+      const tourLang = ((typeof localStorage !== 'undefined' ? localStorage.getItem('nutriai_language') : null) || 'pt-BR').toLowerCase().startsWith('en') ? 'en-US' : 'pt-BR';
+      const isTourEn = tourLang === 'en-US';
       const recognition = new SpeechRecognitionAPI();
       recognition.continuous = true;
       recognition.interimResults = true;
-      recognition.lang = 'pt-BR';
+      recognition.lang = tourLang;
 
       recognition.onresult = (event: any) => {
         let transcript = '';
@@ -457,16 +460,16 @@ export function WelcomeTour({ onFinish, onNavigateTab }: WelcomeTourProps) {
         const lower = transcript.toLowerCase().trim();
 
         if (lower.includes('próximo') || lower.includes('next') || lower.includes('avançar')) {
-          speak('Próximo passo.', { voice: 'Aoede', lang: 'pt-BR' });
+          speak(isTourEn ? 'Next step.' : 'Próximo passo.', { voice: 'Aoede', lang: tourLang });
           handleNext();
         } else if (lower.includes('anterior') || lower.includes('voltar') || lower.includes('back')) {
-          speak('Passo anterior.', { voice: 'Aoede', lang: 'pt-BR' });
+          speak(isTourEn ? 'Previous step.' : 'Passo anterior.', { voice: 'Aoede', lang: tourLang });
           handlePrev();
         } else if (lower.includes('fechar') || lower.includes('sair') || lower.includes('close')) {
-          speak('Fechando guia.', { voice: 'Aoede', lang: 'pt-BR' });
+          speak(isTourEn ? 'Closing guide.' : 'Fechando guia.', { voice: 'Aoede', lang: tourLang });
           handleClose(true);
         } else if (lower.includes('repetir') || lower.includes('repeat')) {
-          speak(`${step.title}. ${step.description}`, { voice: 'Aoede', lang: 'pt-BR' });
+          speak(`${step.title}. ${step.description}`, { voice: 'Aoede', lang: tourLang });
         }
       };
 
@@ -483,15 +486,22 @@ export function WelcomeTour({ onFinish, onNavigateTab }: WelcomeTourProps) {
   }, [currentStepIndex, step]);
 
   const toggleVoiceListening = () => {
+    const tourLang = ((typeof localStorage !== 'undefined' ? localStorage.getItem('nutriai_language') : null) || 'pt-BR').toLowerCase().startsWith('en') ? 'en-US' : 'pt-BR';
+    const isTourEn = tourLang === 'en-US';
     if (isVoiceActive) {
       recognitionRef.current?.stop();
       setIsVoiceActive(false);
-      speak('Comando de voz do tour desativado.', { voice: 'Aoede', lang: 'pt-BR' });
+      speak(isTourEn ? 'Tour voice commands disabled.' : 'Comando de voz do tour desativado.', { voice: 'Aoede', lang: tourLang });
     } else {
       try {
         recognitionRef.current?.start();
         setIsVoiceActive(true);
-        speak('Ouvindo comandos. Diga próximo, anterior, repetir ou fechar.', { voice: 'Aoede', lang: 'pt-BR' });
+        speak(
+          isTourEn
+            ? 'Listening for commands. Say next, back, repeat, or close.'
+            : 'Ouvindo comandos. Diga próximo, anterior, repetir ou fechar.',
+          { voice: 'Aoede', lang: tourLang }
+        );
       } catch (e) {
         console.warn("Failed to start tour speech recognition:", e);
       }
@@ -959,7 +969,7 @@ export function WelcomeTour({ onFinish, onNavigateTab }: WelcomeTourProps) {
                       if (isAudioEnabled) {
                         stopSpeech();
                       } else {
-                        speak(`${step.title}. ${step.description}`, { voice: 'Aoede', lang: 'pt-BR' });
+                        speak(`${step.title}. ${step.description}`, { voice: 'Aoede', lang: resolveAutoLocale() });
                       }
                       playSfx('tap');
                       vibrate(5);

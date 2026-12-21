@@ -13,6 +13,7 @@ import { UserProfile, WaterPushScheduleConfig } from '../types';
 import { playSfx, vibrate } from '../lib/sensory';
 import { speak } from '../lib/speech';
 import { MALU_VOICE_ID } from '../lib/maluVoice';
+import { useLanguage } from '../contexts/LanguageContext';
 import { WaterRemindersModal } from './WaterRemindersModal';
 import { 
   snoozeWaterReminder, 
@@ -53,6 +54,9 @@ export function WeeklyWaterIntakeBarChart({
   addNotification,
   className = ''
 }: WeeklyWaterIntakeBarChartProps) {
+  const { language } = useLanguage();
+  const isEn = (language || 'pt-BR').toLowerCase().startsWith('en');
+  const localeStr = isEn ? 'en-US' : 'pt-BR';
   const [selectedDayKey, setSelectedDayKey] = useState<string | null>(null);
   const [isMaluSpeaking, setIsMaluSpeaking] = useState(false);
   const [isRemindersModalOpen, setIsRemindersModalOpen] = useState(false);
@@ -97,11 +101,13 @@ export function WeeklyWaterIntakeBarChart({
     return dateKeys.map((dateKey) => {
       const dObj = new Date(dateKey + 'T12:00:00');
       const isToday = dateKey === todayKey;
-      const dayShort = dObj.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '');
+      const dayShort = dObj.toLocaleDateString(localeStr, { weekday: 'short' }).replace('.', '');
       const dayFormatted = dayShort.charAt(0).toUpperCase() + dayShort.slice(1);
       const dayNum = dObj.getDate();
       const monthNum = dObj.getMonth() + 1;
-      const dayLabel = `${dayFormatted} (${dayNum.toString().padStart(2, '0')}/${monthNum.toString().padStart(2, '0')})`;
+      const dayLabel = isEn
+        ? `${dayFormatted} (${monthNum.toString().padStart(2, '0')}/${dayNum.toString().padStart(2, '0')})`
+        : `${dayFormatted} (${dayNum.toString().padStart(2, '0')}/${monthNum.toString().padStart(2, '0')})`;
 
       const entry = dayMap.get(dateKey)!;
       const amount = Math.round(entry.amount);
@@ -120,7 +126,7 @@ export function WeeklyWaterIntakeBarChart({
         logCount: entry.count
       };
     });
-  }, [profile?.hydrationLogs, dailyGoal]);
+  }, [profile?.hydrationLogs, dailyGoal, localeStr, isEn]);
 
   // Weekly stats (honest zeros when there are no logs yet)
   const weeklyStats = useMemo(() => {
@@ -159,8 +165,8 @@ export function WeeklyWaterIntakeBarChart({
 
     if (addNotification) {
       addNotification({
-        title: '💧 Água Registrada!',
-        message: `+${addedAmount}ml adicionados ao seu consumo de hoje.`,
+        title: isEn ? '💧 Water Logged!' : '💧 Água Registrada!',
+        message: isEn ? `+${addedAmount}ml added to today's intake.` : `+${addedAmount}ml adicionados ao seu consumo de hoje.`,
         type: 'success'
       });
     }
@@ -178,8 +184,8 @@ export function WeeklyWaterIntakeBarChart({
     });
     if (addNotification && removedAmount > 0) {
       addNotification({
-        title: 'Registro desfeito',
-        message: `Último registro de ${removedAmount}ml foi removido.`,
+        title: isEn ? 'Entry undone' : 'Registro desfeito',
+        message: isEn ? `Last ${removedAmount}ml entry was removed.` : `Último registro de ${removedAmount}ml foi removido.`,
         type: 'info'
       });
     }
@@ -191,11 +197,13 @@ export function WeeklyWaterIntakeBarChart({
     vibrate(20);
     setIsMaluSpeaking(true);
 
-    const speechText = `Olá! Aqui está o resumo da sua hidratação semanal. Você atingiu sua meta diária de ${dailyGoal} ml em ${weeklyStats.daysReached} dos 7 dias analisados, com uma média de ${weeklyStats.avgAmount} ml por dia. Hoje você consumiu ${weeklyStats.todayAmount} ml, o que representa ${weeklyStats.todayPercent}% da meta. Mantenha sua hidratação em dia para otimizar a absorção celular e o metabolismo!`;
+    const speechText = isEn
+      ? `Hi! Here is your weekly hydration summary. You reached your daily goal of ${dailyGoal} ml on ${weeklyStats.daysReached} of the 7 days tracked, averaging ${weeklyStats.avgAmount} ml per day. Today you drank ${weeklyStats.todayAmount} ml, which is ${weeklyStats.todayPercent}% of your goal. Keep staying hydrated to support cellular absorption and metabolism!`
+      : `Olá! Aqui está o resumo da sua hidratação semanal. Você atingiu sua meta diária de ${dailyGoal} ml em ${weeklyStats.daysReached} dos 7 dias analisados, com uma média de ${weeklyStats.avgAmount} ml por dia. Hoje você consumiu ${weeklyStats.todayAmount} ml, o que representa ${weeklyStats.todayPercent}% da meta. Mantenha sua hidratação em dia para otimizar a absorção celular e o metabolismo!`;
 
     speak(speechText, {
       voice: MALU_VOICE_ID,
-      lang: 'pt-BR'
+      lang: localeStr
     });
 
     setTimeout(() => {
@@ -220,7 +228,7 @@ export function WeeklyWaterIntakeBarChart({
     currentWaterConfig.snoozeUntil && new Date(currentWaterConfig.snoozeUntil).getTime() > Date.now()
   );
   const snoozeTime = currentWaterConfig.snoozeUntil
-    ? new Date(currentWaterConfig.snoozeUntil).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+    ? new Date(currentWaterConfig.snoozeUntil).toLocaleTimeString(localeStr, { hour: '2-digit', minute: '2-digit' })
     : '';
   const snoozeMinutesLeft = currentWaterConfig.snoozeUntil
     ? Math.max(1, Math.round((new Date(currentWaterConfig.snoozeUntil).getTime() - Date.now()) / 60000))
@@ -235,15 +243,22 @@ export function WeeklyWaterIntakeBarChart({
     }
     if (addNotification) {
       addNotification({
-        title: '⏰ Lembrete de Água Adiado!',
-        message: `Próximo lembrete de água adiado em ${minutes} minutos (para as ${snoozeTimeStr}).`,
+        title: isEn ? '⏰ Water Reminder Snoozed!' : '⏰ Lembrete de Água Adiado!',
+        message: isEn
+          ? `Next water reminder snoozed by ${minutes} minutes (until ${snoozeTimeStr}).`
+          : `Próximo lembrete de água adiado em ${minutes} minutos (para as ${snoozeTimeStr}).`,
         type: 'info'
       });
     }
-    speak(`Próximo lembrete de água adiado em ${minutes} minutos. Te aviso às ${snoozeTimeStr}!`, {
-      voice: MALU_VOICE_ID,
-      lang: 'pt-BR'
-    });
+    speak(
+      isEn
+        ? `Next water reminder snoozed by ${minutes} minutes. I'll remind you at ${snoozeTimeStr}!`
+        : `Próximo lembrete de água adiado em ${minutes} minutos. Te aviso às ${snoozeTimeStr}!`,
+      {
+        voice: MALU_VOICE_ID,
+        lang: localeStr
+      }
+    );
   };
 
   const handleCancelSnooze = () => {
@@ -255,8 +270,8 @@ export function WeeklyWaterIntakeBarChart({
     }
     if (addNotification) {
       addNotification({
-        title: '⏰ Adiamento Cancelado',
-        message: 'O cronograma regular de lembretes foi restaurado.',
+        title: isEn ? '⏰ Snooze Canceled' : '⏰ Adiamento Cancelado',
+        message: isEn ? 'Your regular reminder schedule has been restored.' : 'O cronograma regular de lembretes foi restaurado.',
         type: 'info'
       });
     }
@@ -277,14 +292,16 @@ export function WeeklyWaterIntakeBarChart({
           <div>
             <div className="flex items-center gap-2 flex-wrap">
               <h3 className="text-xl sm:text-2xl font-black font-display tracking-tight text-white flex items-center gap-2">
-                Ingestão de Água Semanal
+                {isEn ? 'Weekly Water Intake' : 'Ingestão de Água Semanal'}
               </h3>
               <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/30 font-mono font-bold uppercase tracking-wider">
-                Recharts • 7 Dias
+                {isEn ? 'Recharts • 7 Days' : 'Recharts • 7 Dias'}
               </span>
             </div>
             <p className="text-xs sm:text-sm text-slate-300 mt-0.5">
-              Acompanhamento dia a dia da meta hídrica alcançada ao longo da semana.
+              {isEn
+                ? 'Day-by-day tracking of your hydration goal throughout the week.'
+                : 'Acompanhamento dia a dia da meta hídrica alcançada ao longo da semana.'}
             </p>
           </div>
         </div>
@@ -300,10 +317,10 @@ export function WeeklyWaterIntakeBarChart({
                 ? 'bg-sky-500 text-white border-sky-400 shadow-sky-500/30' 
                 : 'bg-slate-800 hover:bg-slate-700 text-sky-300 border-slate-700'
             }`}
-            title="Ouvir análise de hidratação com a voz da Malu (Aoede)"
+            title={isEn ? "Hear Malu's hydration summary (Aoede voice)" : "Ouvir análise de hidratação com a voz da Malu (Aoede)"}
           >
             <Volume2 className={`w-4 h-4 ${isMaluSpeaking ? 'animate-bounce text-white' : 'text-sky-400'}`} />
-            <span>Ouvir Malu</span>
+            <span>{isEn ? 'Hear Malu' : 'Ouvir Malu'}</span>
           </button>
 
           <button
@@ -315,10 +332,10 @@ export function WeeklyWaterIntakeBarChart({
               setIsRemindersModalOpen(true);
             }}
             className="px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 bg-gradient-to-r from-sky-600 to-teal-600 hover:from-sky-500 hover:to-teal-500 text-white transition-all cursor-pointer shadow-md shadow-sky-600/20 active:scale-95"
-            title="Abrir modal Gerenciar Lembretes de Água sincronizado com o ciclo circadiano"
+            title={isEn ? 'Open Water Reminders modal synced with your circadian cycle' : 'Abrir modal Gerenciar Lembretes de Água sincronizado com o ciclo circadiano'}
           >
             <Bell className="w-4 h-4" />
-            <span>Gerenciar Lembretes ⏰</span>
+            <span>{isEn ? 'Manage Reminders ⏰' : 'Gerenciar Lembretes ⏰'}</span>
           </button>
         </div>
       </div>
@@ -332,23 +349,23 @@ export function WeeklyWaterIntakeBarChart({
           <div>
             <div className="flex items-center gap-2 flex-wrap">
               <span className="text-xs font-bold text-white flex items-center gap-1.5">
-                Lembretes de Hidratação
+                {isEn ? 'Hydration Reminders' : 'Lembretes de Hidratação'}
               </span>
               {isSnoozed ? (
                 <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[10px] font-mono border border-amber-500/30 font-bold flex items-center gap-1">
-                  <span>Adiado até {snoozeTime}</span>
-                  <span className="opacity-80">({snoozeMinutesLeft}m restantes)</span>
+                  <span>{isEn ? `Snoozed until ${snoozeTime}` : `Adiado até ${snoozeTime}`}</span>
+                  <span className="opacity-80">{isEn ? `(${snoozeMinutesLeft}m left)` : `(${snoozeMinutesLeft}m restantes)`}</span>
                 </span>
               ) : (
                 <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 font-mono border border-emerald-500/25">
-                  Ativo • Ritmo Circadiano
+                  {isEn ? 'Active • Circadian Rhythm' : 'Ativo • Ritmo Circadiano'}
                 </span>
               )}
             </div>
             <p className="text-[11px] text-slate-400 mt-0.5">
               {isSnoozed
-                ? 'Próximo lembrete solar adiado temporariamente.'
-                : 'Adie o próximo lembrete com apenas um toque:'}
+                ? (isEn ? 'Next daytime reminder temporarily snoozed.' : 'Próximo lembrete solar adiado temporariamente.')
+                : (isEn ? 'Snooze the next reminder in one tap:' : 'Adie o próximo lembrete com apenas um toque:')}
             </p>
           </div>
         </div>
@@ -360,10 +377,10 @@ export function WeeklyWaterIntakeBarChart({
             data-malu-voice-id={MALU_VOICE_ID}
             onClick={() => handleSnooze(15)}
             className="px-3.5 py-2 rounded-xl bg-sky-600/30 hover:bg-sky-600 text-sky-200 hover:text-white border border-sky-500/40 font-bold text-xs flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer shadow-sm"
-            title="Adiar próximo lembrete de água em 15 minutos com apenas um toque"
+            title={isEn ? 'Snooze next water reminder by 15 minutes' : 'Adiar próximo lembrete de água em 15 minutos com apenas um toque'}
           >
             <Clock className="w-3.5 h-3.5 text-sky-300" />
-            <span>Adiar +15 min</span>
+            <span>{isEn ? 'Snooze +15 min' : 'Adiar +15 min'}</span>
           </button>
 
           {/* Quick Snooze +30 min Button */}
@@ -372,10 +389,10 @@ export function WeeklyWaterIntakeBarChart({
             data-malu-voice-id={MALU_VOICE_ID}
             onClick={() => handleSnooze(30)}
             className="px-3.5 py-2 rounded-xl bg-teal-600/30 hover:bg-teal-600 text-teal-200 hover:text-white border border-teal-500/40 font-bold text-xs flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer shadow-sm"
-            title="Adiar próximo lembrete de água em 30 minutos com apenas um toque"
+            title={isEn ? 'Snooze next water reminder by 30 minutes' : 'Adiar próximo lembrete de água em 30 minutos com apenas um toque'}
           >
             <Clock className="w-3.5 h-3.5 text-teal-300" />
-            <span>Adiar +30 min</span>
+            <span>{isEn ? 'Snooze +30 min' : 'Adiar +30 min'}</span>
           </button>
 
           {/* Cancel Snooze Button if active */}
@@ -385,9 +402,9 @@ export function WeeklyWaterIntakeBarChart({
               data-malu-voice-id={MALU_VOICE_ID}
               onClick={handleCancelSnooze}
               className="px-3 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500 text-rose-300 hover:text-white border border-rose-500/30 text-xs font-bold transition-all cursor-pointer"
-              title="Restaurar cronograma normal de lembretes"
+              title={isEn ? 'Restore regular reminder schedule' : 'Restaurar cronograma normal de lembretes'}
             >
-              Restaurar
+              {isEn ? 'Restore' : 'Restaurar'}
             </button>
           )}
 
@@ -401,10 +418,10 @@ export function WeeklyWaterIntakeBarChart({
               setIsRemindersModalOpen(true);
             }}
             className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700 font-bold text-xs flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer"
-            title="Acesso rápido ao modal Gerenciar Lembretes de Água"
+            title={isEn ? 'Quick access to Manage Water Reminders' : 'Acesso rápido ao modal Gerenciar Lembretes de Água'}
           >
             <Settings className="w-3.5 h-3.5 text-slate-400" />
-            <span>Gerenciar Lembretes</span>
+            <span>{isEn ? 'Manage Reminders' : 'Gerenciar Lembretes'}</span>
           </button>
         </div>
       </div>
@@ -414,64 +431,64 @@ export function WeeklyWaterIntakeBarChart({
         {/* Meta Diária */}
         <div className="p-4 rounded-2xl bg-slate-800/80 border border-slate-700/70 shadow-sm">
           <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block flex items-center gap-1">
-            <Target className="w-3.5 h-3.5 text-sky-400" /> Meta Diária
+            <Target className="w-3.5 h-3.5 text-sky-400" /> {isEn ? 'Daily Goal' : 'Meta Diária'}
           </span>
           <div className="mt-1 flex items-baseline gap-1">
             <span className="text-xl sm:text-2xl font-black text-white font-mono tabular-nums">
-              {dailyGoal.toLocaleString('pt-BR')}
+              {dailyGoal.toLocaleString(localeStr)}
             </span>
             <span className="text-xs text-slate-400 font-medium">ml</span>
           </div>
           <span className="text-[10px] text-slate-400 block mt-0.5">
-            Personalizada ao seu perfil
+            {isEn ? 'Tailored to your profile' : 'Personalizada ao seu perfil'}
           </span>
         </div>
 
         {/* Média Semanal */}
         <div className="p-4 rounded-2xl bg-slate-800/80 border border-slate-700/70 shadow-sm">
           <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block flex items-center gap-1">
-            <TrendingUp className="w-3.5 h-3.5 text-emerald-400" /> Média Semanal
+            <TrendingUp className="w-3.5 h-3.5 text-emerald-400" /> {isEn ? 'Weekly Avg' : 'Média Semanal'}
           </span>
           <div className="mt-1 flex items-baseline gap-1">
             <span className="text-xl sm:text-2xl font-black text-white font-mono tabular-nums">
-              {weeklyStats.avgAmount.toLocaleString('pt-BR')}
+              {weeklyStats.avgAmount.toLocaleString(localeStr)}
             </span>
-            <span className="text-xs text-slate-400 font-medium">ml/dia</span>
+            <span className="text-xs text-slate-400 font-medium">{isEn ? 'ml/day' : 'ml/dia'}</span>
           </div>
           <span className={`text-[10px] font-bold block mt-0.5 ${weeklyStats.avgPercentage >= 100 ? 'text-emerald-400' : 'text-amber-400'}`}>
-            {weeklyStats.avgPercentage}% da meta diária
+            {isEn ? `${weeklyStats.avgPercentage}% of daily goal` : `${weeklyStats.avgPercentage}% da meta diária`}
           </span>
         </div>
 
         {/* Metas Batidas */}
         <div className="p-4 rounded-2xl bg-slate-800/80 border border-slate-700/70 shadow-sm">
           <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block flex items-center gap-1">
-            <Award className="w-3.5 h-3.5 text-amber-400" /> Metas Batidas
+            <Award className="w-3.5 h-3.5 text-amber-400" /> {isEn ? 'Goals Hit' : 'Metas Batidas'}
           </span>
           <div className="mt-1 flex items-baseline gap-1">
             <span className="text-xl sm:text-2xl font-black text-emerald-400 font-mono tabular-nums">
               {weeklyStats.daysReached}
             </span>
-            <span className="text-xs text-slate-400 font-medium">/ 7 dias</span>
+            <span className="text-xs text-slate-400 font-medium">{isEn ? '/ 7 days' : '/ 7 dias'}</span>
           </div>
           <span className="text-[10px] text-slate-400 block mt-0.5 font-medium">
-            {Math.round((weeklyStats.daysReached / 7) * 100)}% de consistência
+            {isEn ? `${Math.round((weeklyStats.daysReached / 7) * 100)}% consistency` : `${Math.round((weeklyStats.daysReached / 7) * 100)}% de consistência`}
           </span>
         </div>
 
         {/* Hoje */}
         <div className="p-4 rounded-2xl bg-gradient-to-br from-sky-950/60 to-slate-800/80 border border-sky-500/30 shadow-sm">
           <span className="text-[11px] font-bold uppercase tracking-wider text-sky-400 block flex items-center gap-1">
-            <Droplets className="w-3.5 h-3.5 text-sky-400" /> Hoje
+            <Droplets className="w-3.5 h-3.5 text-sky-400" /> {isEn ? 'Today' : 'Hoje'}
           </span>
           <div className="mt-1 flex items-baseline gap-1">
             <span className="text-xl sm:text-2xl font-black text-white font-mono tabular-nums">
-              {weeklyStats.todayAmount.toLocaleString('pt-BR')}
+              {weeklyStats.todayAmount.toLocaleString(localeStr)}
             </span>
             <span className="text-xs text-slate-400 font-medium">ml</span>
           </div>
           <span className={`text-[10px] font-bold block mt-0.5 ${weeklyStats.todayReached ? 'text-emerald-400' : 'text-sky-300'}`}>
-            {weeklyStats.todayPercent}% atingido {weeklyStats.todayReached && '🎉'}
+            {isEn ? `${weeklyStats.todayPercent}% reached` : `${weeklyStats.todayPercent}% atingido`} {weeklyStats.todayReached && '🎉'}
           </span>
         </div>
       </div>
@@ -480,25 +497,25 @@ export function WeeklyWaterIntakeBarChart({
       <div className="relative z-10 w-full bg-slate-950/60 rounded-3xl p-4 sm:p-6 border border-slate-800 shadow-inner">
         {!weeklyStats.hasLogs && (
           <div className="mb-4 px-4 py-2.5 rounded-2xl bg-slate-900/90 border border-slate-700/70 text-xs text-slate-300 flex items-center justify-between gap-2">
-            <span>Sem registros de hidratação ainda nos últimos 7 dias.</span>
-            <span className="text-sky-400 font-bold">Meta diária: {dailyGoal} ml</span>
+            <span>{isEn ? 'No hydration logs in the last 7 days yet.' : 'Sem registros de hidratação ainda nos últimos 7 dias.'}</span>
+            <span className="text-sky-400 font-bold">{isEn ? `Daily goal: ${dailyGoal} ml` : `Meta diária: ${dailyGoal} ml`}</span>
           </div>
         )}
         <div className="flex items-center justify-between mb-4 flex-wrap gap-2 text-xs">
           <div className="flex items-center gap-4">
             <span className="flex items-center gap-1.5 font-bold text-emerald-400">
               <span className="w-3 h-3 rounded-md bg-emerald-500 shadow-sm shadow-emerald-500/50" />
-              Meta Atingida (&ge; 100%)
+              {isEn ? 'Goal Reached (≥ 100%)' : 'Meta Atingida (≥ 100%)'}
             </span>
             <span className="flex items-center gap-1.5 font-bold text-sky-400">
               <span className="w-3 h-3 rounded-md bg-sky-500 shadow-sm shadow-sky-500/50" />
-              Em Progresso (&lt; 100%)
+              {isEn ? 'In Progress (< 100%)' : 'Em Progresso (< 100%)'}
             </span>
           </div>
 
           <div className="flex items-center gap-1.5 text-slate-400 font-medium">
             <span className="w-4 h-0.5 border-t-2 border-dashed border-sky-400" />
-            <span>Linha de Meta: {dailyGoal}ml</span>
+            <span>{isEn ? `Goal Line: ${dailyGoal}ml` : `Linha de Meta: ${dailyGoal}ml`}</span>
           </div>
         </div>
 
@@ -547,26 +564,26 @@ export function WeeklyWaterIntakeBarChart({
                           <span className="font-bold text-xs text-slate-200">{item.dayLabel}</span>
                           {item.isToday && (
                             <span className="text-[10px] px-2 py-0.2 rounded-full bg-sky-500/20 text-sky-300 font-bold">
-                              Hoje
+                              {isEn ? 'Today' : 'Hoje'}
                             </span>
                           )}
                         </div>
 
                         <div className="space-y-1.5 text-xs">
                           <div className="flex items-center justify-between">
-                            <span className="text-slate-400">Consumido:</span>
+                            <span className="text-slate-400">{isEn ? 'Consumed:' : 'Consumido:'}</span>
                             <span className="font-black text-white font-mono tabular-nums">
-                              {item.amount.toLocaleString('pt-BR')} ml
+                              {item.amount.toLocaleString(localeStr)} ml
                             </span>
                           </div>
                           <div className="flex items-center justify-between">
-                            <span className="text-slate-400">Meta Diária:</span>
+                            <span className="text-slate-400">{isEn ? 'Daily Goal:' : 'Meta Diária:'}</span>
                             <span className="font-bold text-sky-400 font-mono tabular-nums">
-                              {item.goal.toLocaleString('pt-BR')} ml
+                              {item.goal.toLocaleString(localeStr)} ml
                             </span>
                           </div>
                           <div className="flex items-center justify-between pt-1 border-t border-slate-800/80">
-                            <span className="text-slate-400">Progresso:</span>
+                            <span className="text-slate-400">{isEn ? 'Progress:' : 'Progresso:'}</span>
                             <span className={`font-black font-mono tabular-nums ${item.isGoalReached ? 'text-emerald-400' : 'text-amber-400'}`}>
                               {item.percentage}%
                             </span>
@@ -579,8 +596,8 @@ export function WeeklyWaterIntakeBarChart({
                             : 'bg-sky-500/20 text-sky-300 border border-sky-500/30'
                         }`}>
                           {item.isGoalReached 
-                            ? `✓ Meta batida (+${Math.max(0, item.amount - item.goal)}ml)` 
-                            : `Faltam ${Math.max(0, item.goal - item.amount)}ml para a meta`}
+                            ? (isEn ? `✓ Goal reached (+${Math.max(0, item.amount - item.goal)}ml)` : `✓ Meta batida (+${Math.max(0, item.amount - item.goal)}ml)`)
+                            : (isEn ? `${Math.max(0, item.goal - item.amount)}ml left to goal` : `Faltam ${Math.max(0, item.goal - item.amount)}ml para a meta`)}
                         </div>
                       </div>
                     );
@@ -596,7 +613,7 @@ export function WeeklyWaterIntakeBarChart({
                 strokeDasharray="4 4" 
                 strokeWidth={2}
                 label={{ 
-                  value: `Meta: ${dailyGoal}ml`, 
+                  value: isEn ? `Goal: ${dailyGoal}ml` : `Meta: ${dailyGoal}ml`, 
                   fill: '#38BDF8', 
                   position: 'top', 
                   fontSize: 11,
@@ -634,10 +651,12 @@ export function WeeklyWaterIntakeBarChart({
               <span className={`w-3.5 h-3.5 rounded-full shrink-0 ${selectedDay.isGoalReached ? 'bg-emerald-500 shadow-md shadow-emerald-500/50' : 'bg-sky-500'}`} />
               <div>
                 <h4 className="font-bold text-white text-sm">
-                  {selectedDay.dayLabel} {selectedDay.isToday && '• Hoje'}
+                  {selectedDay.dayLabel} {selectedDay.isToday && (isEn ? '• Today' : '• Hoje')}
                 </h4>
                 <p className="text-xs text-slate-400">
-                  Total de {selectedDay.amount} ml ({selectedDay.percentage}% da meta de {selectedDay.goal} ml).
+                  {isEn
+                    ? `Total of ${selectedDay.amount} ml (${selectedDay.percentage}% of ${selectedDay.goal} ml goal).`
+                    : `Total de ${selectedDay.amount} ml (${selectedDay.percentage}% da meta de ${selectedDay.goal} ml).`}
                 </p>
               </div>
             </div>
@@ -648,14 +667,14 @@ export function WeeklyWaterIntakeBarChart({
                   ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' 
                   : 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
               }`}>
-                {selectedDay.isGoalReached ? 'Meta Conquistada 🎉' : `${selectedDay.percentage}% da meta`}
+                {selectedDay.isGoalReached ? (isEn ? 'Goal Reached 🎉' : 'Meta Conquistada 🎉') : (isEn ? `${selectedDay.percentage}% of goal` : `${selectedDay.percentage}% da meta`)}
               </span>
               <button
                 type="button"
                 onClick={() => setSelectedDayKey(null)}
                 className="text-xs text-slate-400 hover:text-white px-2 py-1 rounded-lg hover:bg-slate-800 transition"
               >
-                Fechar
+                {isEn ? 'Close' : 'Fechar'}
               </button>
             </div>
           </motion.div>
@@ -666,7 +685,7 @@ export function WeeklyWaterIntakeBarChart({
       <div className="mt-5 pt-4 border-t border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4 relative z-10">
         <div className="flex items-center gap-2 text-xs text-slate-400">
           <Sparkles className="w-4 h-4 text-sky-400 shrink-0" />
-          <span>Registre rapidamente o copo que acabou de beber:</span>
+          <span>{isEn ? 'Quickly log the glass you just drank:' : 'Registre rapidamente o copo que acabou de beber:'}</span>
         </div>
 
         <div className="flex items-center gap-2.5">
@@ -675,7 +694,7 @@ export function WeeklyWaterIntakeBarChart({
             data-malu-voice-id={MALU_VOICE_ID}
             onClick={() => handleQuickAddWater(250)}
             className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs flex items-center gap-1.5 shadow-md shadow-sky-600/30 active:scale-95 transition-all cursor-pointer"
-            title="Adicionar 250ml de água"
+            title={isEn ? 'Add 250ml of water' : 'Adicionar 250ml de água'}
           >
             <Plus className="w-3.5 h-3.5" />
             <span>+250 ml</span>
@@ -686,7 +705,7 @@ export function WeeklyWaterIntakeBarChart({
             data-malu-voice-id={MALU_VOICE_ID}
             onClick={() => handleQuickAddWater(500)}
             className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs flex items-center gap-1.5 shadow-md shadow-blue-600/30 active:scale-95 transition-all cursor-pointer"
-            title="Adicionar 500ml de água"
+            title={isEn ? 'Add 500ml of water' : 'Adicionar 500ml de água'}
           >
             <Plus className="w-3.5 h-3.5" />
             <span>+500 ml</span>
@@ -697,10 +716,10 @@ export function WeeklyWaterIntakeBarChart({
               type="button"
               onClick={handleUndoLastWater}
               className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs flex items-center gap-1.5 border border-slate-700 active:scale-95 transition-all cursor-pointer"
-              title="Desfazer último registro de água de hoje"
+              title={isEn ? "Undo today's last water log" : "Desfazer último registro de água de hoje"}
             >
               <Undo2 className="w-3.5 h-3.5" />
-              <span>Desfazer último</span>
+              <span>{isEn ? 'Undo last' : 'Desfazer último'}</span>
             </button>
           )}
         </div>

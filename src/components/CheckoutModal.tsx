@@ -5,7 +5,7 @@ import {
   CheckCircle2, Clock, Sparkles, Lock, Loader2,
   Crown, Zap, ExternalLink, AlertCircle, RefreshCw
 } from 'lucide-react';
-import { speak } from '../lib/speech';
+import { speak, resolveAutoLocale } from '../lib/speech';
 import { useTranslation } from '../contexts/LanguageContext';
 import { auth } from '../lib/firebase';
 
@@ -138,7 +138,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
 
       try {
         const welcomeText = `Parabéns ${userName ? userName.split(' ')[0] : ''}! Seu plano ${plan.name} foi ativado com sucesso. Agora você tem acesso a todos os recursos de inteligência artificial sem limites!`;
-        speak(welcomeText, { voice: 'Aoede', lang: 'pt-BR' });
+        speak(welcomeText, { voice: 'Aoede', lang: resolveAutoLocale() });
       } catch {}
 
       try {

@@ -7,10 +7,12 @@ import {
   ShieldAlert, Scale, Apple, Sprout, Sparkles, Package, ChevronLeft, ChevronRight
 } from 'lucide-react';
 import { playSfx, vibrate } from '../lib/sensory';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface NavItem {
   id: string;
   label: string;
+  labelEn: string;
   icon: React.ReactNode;
 }
 
@@ -21,53 +23,55 @@ interface DraggableNavProps {
 }
 
 const PRIMARY_NAV_ITEMS: NavItem[] = [
-  { id: 'plan', label: 'Plano', icon: <CalendarDays className="w-4 h-4 sm:w-5 sm:h-5" /> },
-  { id: 'coach', label: 'Chef Malu IA', icon: <ChefHat className="w-4 h-4 sm:w-5 sm:h-5" /> },
-  { id: 'analyzer', label: 'Analisador de prato', icon: <Camera className="w-4 h-4 sm:w-5 sm:h-5" /> },
-  { id: 'trainer', label: 'Treino', icon: <Dumbbell className="w-4 h-4 sm:w-5 sm:h-5" /> },
-  { id: 'evolution', label: 'Evolução', icon: <ImageIcon className="w-4 h-4 sm:w-5 sm:h-5" /> },
-  { id: 'challenge', label: 'Desafios', icon: <Trophy className="w-4 h-4 sm:w-5 sm:h-5" /> },
-  { id: 'more_drawer', label: 'Mais', icon: <Grid className="w-4 h-4 sm:w-5 sm:h-5" /> },
+  { id: 'plan', label: 'Plano', labelEn: 'Plan', icon: <CalendarDays className="w-4 h-4 sm:w-5 sm:h-5" /> },
+  { id: 'coach', label: 'Chef Malu IA', labelEn: 'Chef Malu AI', icon: <ChefHat className="w-4 h-4 sm:w-5 sm:h-5" /> },
+  { id: 'analyzer', label: 'Analisador de prato', labelEn: 'Plate Analyzer', icon: <Camera className="w-4 h-4 sm:w-5 sm:h-5" /> },
+  { id: 'trainer', label: 'Treino', labelEn: 'Workout', icon: <Dumbbell className="w-4 h-4 sm:w-5 sm:h-5" /> },
+  { id: 'evolution', label: 'Evolução', labelEn: 'Progress', icon: <ImageIcon className="w-4 h-4 sm:w-5 sm:h-5" /> },
+  { id: 'challenge', label: 'Desafios', labelEn: 'Challenges', icon: <Trophy className="w-4 h-4 sm:w-5 sm:h-5" /> },
+  { id: 'more_drawer', label: 'Mais', labelEn: 'More', icon: <Grid className="w-4 h-4 sm:w-5 sm:h-5" /> },
 ];
 
 const ALL_MODULES_LIST = [
-  { id: 'assistant360', label: 'Assistente 360°', icon: <Zap className="w-5 h-5 text-indigo-400" />, desc: 'Visão holística da saúde' },
-  { id: 'quickdishes', label: 'Pratos Rápidos', icon: <Sparkles className="w-5 h-5 text-amber-400" />, desc: 'Sugestões express' },
-  { id: 'coach', label: 'Chef Malu IA', icon: <ChefHat className="w-5 h-5 text-emerald-400" />, desc: 'Orientação personalizada' },
-  { id: 'generator', label: 'Receitas Inteligentes', icon: <Utensils className="w-5 h-5 text-teal-400" />, desc: 'Criação culinária' },
-  { id: 'plan', label: 'Plano Alimentar', icon: <CalendarDays className="w-5 h-5 text-blue-400" />, desc: 'Organização de cardápios' },
-  { id: 'analyzer', label: 'Analisador de prato', icon: <Camera className="w-5 h-5 text-purple-400" />, desc: 'Cálculo por foto' },
-  { id: 'trainer', label: 'Treino', icon: <Dumbbell className="w-5 h-5 text-slate-200" />, desc: 'Exercícios guiados' },
-  { id: 'evolution', label: 'Evolução', icon: <ImageIcon className="w-5 h-5 text-indigo-400" />, desc: 'Fotos e medidas' },
-  { id: 'challenge', label: 'Desafios', icon: <Trophy className="w-5 h-5 text-amber-500" />, desc: 'Hábitos saudáveis' },
-  { id: 'shopping', label: 'Lista de Compras', icon: <ShoppingBasket className="w-5 h-5 text-emerald-500" />, desc: 'Sincronizada' },
-  { id: 'market', label: 'Mercados & Ofertas', icon: <Store className="w-5 h-5 text-teal-500" />, desc: 'Sacolões e preços' },
-  { id: 'fridge', label: 'Geladeira', icon: <Apple className="w-5 h-5 text-emerald-500" />, desc: 'Gestão de ingredientes' },
-  { id: 'pantry', label: 'Despensa', icon: <Package className="w-5 h-5 text-amber-500" />, desc: 'Controle de estoque' },
-  { id: 'garden', label: 'Horta Caseira', icon: <Sprout className="w-5 h-5 text-emerald-400" />, desc: 'Cultivo natural' },
-  { id: 'herbs', label: 'Fitoterapia & Ervas', icon: <Leaf className="w-5 h-5 text-emerald-600" />, desc: 'Guia medicinal' },
-  { id: 'juice', label: 'Sucos & Detox', icon: <GlassWater className="w-5 h-5 text-sky-400" />, desc: 'Bebidas nutritivas' },
-  { id: 'habits', label: 'Rastreador de Hábitos', icon: <Activity className="w-5 h-5 text-blue-500" />, desc: 'Sono, água e rotina' },
-  { id: 'bloodpressure', label: 'Pressão Arterial', icon: <Heart className="w-5 h-5 text-rose-500" />, desc: 'Cardíaco residencial' },
-  { id: 'glucose', label: 'Glicemia Capilar', icon: <Activity className="w-5 h-5 text-emerald-500" />, desc: 'Controle glicêmico' },
-  { id: 'barcode', label: 'Scanner de Código', icon: <Barcode className="w-5 h-5 text-slate-300" />, desc: 'Cadastro rápido' },
-  { id: 'allergy', label: 'Alergias & Restrições', icon: <ShieldAlert className="w-5 h-5 text-rose-400" />, desc: 'Segurança alimentar' },
-  { id: 'comparer', label: 'Comparador', icon: <Scale className="w-5 h-5 text-teal-400" />, desc: 'Lado a lado' },
-  { id: 'emotional', label: 'Mente & Fome', icon: <Brain className="w-5 h-5 text-indigo-300" />, desc: 'Autocontrole' },
-  { id: 'swaps', label: 'Substituições', icon: <RefreshCw className="w-5 h-5 text-amber-400" />, desc: 'Trocas inteligentes' },
-  { id: 'dining', label: 'Restaurantes', icon: <ChefHat className="w-5 h-5 text-purple-400" />, desc: 'Comer fora' },
-  { id: 'smartplate', label: 'Mesa & Parcerias', icon: <Utensils className="w-5 h-5 text-emerald-400" />, desc: 'Parceiros' },
-  { id: 'frescor', label: 'Mapa de Sacolões', icon: <MapIcon className="w-5 h-5 text-blue-400" />, desc: 'Feiras na região' },
-  { id: 'wellness', label: 'Bem-Estar', icon: <Heart className="w-5 h-5 text-rose-400" />, desc: 'Modo relaxamento' },
-  { id: 'academies', label: 'Academias', icon: <Building2 className="w-5 h-5 text-slate-400" />, desc: 'Studio e parceiros' },
-  { id: 'gamification', label: 'Conquistas', icon: <Trophy className="w-5 h-5 text-amber-500" />, desc: 'XP e status' },
-  { id: 'prediction', label: 'Previsão', icon: <TrendingUp className="w-5 h-5 text-blue-400" />, desc: 'Projeção metabólica' },
-  { id: 'notes', label: 'Notas', icon: <BookOpen className="w-5 h-5 text-amber-300" />, desc: 'Diário pessoal' },
-  { id: 'pricing', label: 'Assinatura', icon: <Crown className="w-5 h-5 text-amber-400" />, desc: 'Planos Essencial, Pro e Elite' },
-  { id: 'profile', label: 'Perfil & Metas', icon: <User className="w-5 h-5 text-slate-300" />, desc: 'Configurações' }
+  { id: 'assistant360', label: 'Assistente 360°', labelEn: '360° Assistant', icon: <Zap className="w-5 h-5 text-indigo-400" />, desc: 'Visão holística da saúde', descEn: 'Holistic health overview' },
+  { id: 'quickdishes', label: 'Pratos Rápidos', labelEn: 'Quick Recipes', icon: <Sparkles className="w-5 h-5 text-amber-400" />, desc: 'Sugestões express', descEn: 'Express meal ideas' },
+  { id: 'coach', label: 'Chef Malu IA', labelEn: 'Chef Malu AI', icon: <ChefHat className="w-5 h-5 text-emerald-400" />, desc: 'Orientação personalizada', descEn: 'Personalized guidance' },
+  { id: 'generator', label: 'Receitas Inteligentes', labelEn: 'Smart Recipes', icon: <Utensils className="w-5 h-5 text-teal-400" />, desc: 'Criação culinária', descEn: 'AI culinary creation' },
+  { id: 'plan', label: 'Plano Alimentar', labelEn: 'Meal Plan', icon: <CalendarDays className="w-5 h-5 text-blue-400" />, desc: 'Organização de cardápios', descEn: 'Weekly menu planning' },
+  { id: 'analyzer', label: 'Analisador de prato', labelEn: 'Plate Analyzer', icon: <Camera className="w-5 h-5 text-purple-400" />, desc: 'Cálculo por foto', descEn: 'Photo calorie analysis' },
+  { id: 'trainer', label: 'Treino', labelEn: 'Workout', icon: <Dumbbell className="w-5 h-5 text-slate-200" />, desc: 'Exercícios guiados', descEn: 'Guided exercises' },
+  { id: 'evolution', label: 'Evolução', labelEn: 'Progress', icon: <ImageIcon className="w-5 h-5 text-indigo-400" />, desc: 'Fotos e medidas', descEn: 'Photos & measurements' },
+  { id: 'challenge', label: 'Desafios', labelEn: 'Challenges', icon: <Trophy className="w-5 h-5 text-amber-500" />, desc: 'Hábitos saudáveis', descEn: 'Healthy habits' },
+  { id: 'shopping', label: 'Lista de Compras', labelEn: 'Shopping List', icon: <ShoppingBasket className="w-5 h-5 text-emerald-500" />, desc: 'Sincronizada', descEn: 'Synced with your plan' },
+  { id: 'market', label: 'Mercados & Ofertas', labelEn: 'Markets & Deals', icon: <Store className="w-5 h-5 text-teal-500" />, desc: 'Sacolões e preços', descEn: 'Produce & prices' },
+  { id: 'fridge', label: 'Geladeira', labelEn: 'Fridge', icon: <Apple className="w-5 h-5 text-emerald-500" />, desc: 'Gestão de ingredientes', descEn: 'Ingredient tracking' },
+  { id: 'pantry', label: 'Despensa', labelEn: 'Pantry', icon: <Package className="w-5 h-5 text-amber-500" />, desc: 'Controle de estoque', descEn: 'Inventory & expiry' },
+  { id: 'garden', label: 'Horta Caseira', labelEn: 'Home Garden', icon: <Sprout className="w-5 h-5 text-emerald-400" />, desc: 'Cultivo natural', descEn: 'Grow herbs naturally' },
+  { id: 'herbs', label: 'Fitoterapia & Ervas', labelEn: 'Herbs & Teas', icon: <Leaf className="w-5 h-5 text-emerald-600" />, desc: 'Guia medicinal', descEn: 'Medicinal plant guide' },
+  { id: 'juice', label: 'Sucos & Detox', labelEn: 'Juices & Detox', icon: <GlassWater className="w-5 h-5 text-sky-400" />, desc: 'Bebidas nutritivas', descEn: 'Nutrient-rich drinks' },
+  { id: 'habits', label: 'Rastreador de Hábitos', labelEn: 'Habit Tracker', icon: <Activity className="w-5 h-5 text-blue-500" />, desc: 'Sono, água e rotina', descEn: 'Sleep, water & routine' },
+  { id: 'bloodpressure', label: 'Pressão Arterial', labelEn: 'Blood Pressure', icon: <Heart className="w-5 h-5 text-rose-500" />, desc: 'Cardíaco residencial', descEn: 'Home heart log' },
+  { id: 'glucose', label: 'Glicemia Capilar', labelEn: 'Blood Glucose', icon: <Activity className="w-5 h-5 text-emerald-500" />, desc: 'Controle glicêmico', descEn: 'Glucose monitoring' },
+  { id: 'barcode', label: 'Scanner de Código', labelEn: 'Barcode Scanner', icon: <Barcode className="w-5 h-5 text-slate-300" />, desc: 'Cadastro rápido', descEn: 'Quick food lookup' },
+  { id: 'allergy', label: 'Alergias & Restrições', labelEn: 'Allergies & Restrictions', icon: <ShieldAlert className="w-5 h-5 text-rose-400" />, desc: 'Segurança alimentar', descEn: 'Food safety checks' },
+  { id: 'comparer', label: 'Comparador', labelEn: 'Food Comparer', icon: <Scale className="w-5 h-5 text-teal-400" />, desc: 'Lado a lado', descEn: 'Side-by-side nutrition' },
+  { id: 'emotional', label: 'Mente & Fome', labelEn: 'Mind & Hunger', icon: <Brain className="w-5 h-5 text-indigo-300" />, desc: 'Autocontrole', descEn: 'Mindful eating' },
+  { id: 'swaps', label: 'Substituições', labelEn: 'Smart Swaps', icon: <RefreshCw className="w-5 h-5 text-amber-400" />, desc: 'Trocas inteligentes', descEn: 'Healthier alternatives' },
+  { id: 'dining', label: 'Restaurantes', labelEn: 'Dining Out', icon: <ChefHat className="w-5 h-5 text-purple-400" />, desc: 'Comer fora', descEn: 'Eating out guide' },
+  { id: 'smartplate', label: 'Mesa & Parcerias', labelEn: 'Smart Table & Partners', icon: <Utensils className="w-5 h-5 text-emerald-400" />, desc: 'Parceiros', descEn: 'Partner network' },
+  { id: 'frescor', label: 'Mapa de Sacolões', labelEn: 'Produce Map', icon: <MapIcon className="w-5 h-5 text-blue-400" />, desc: 'Feiras na região', descEn: 'Local farmers markets' },
+  { id: 'wellness', label: 'Bem-Estar', labelEn: 'Wellness', icon: <Heart className="w-5 h-5 text-rose-400" />, desc: 'Modo relaxamento', descEn: 'Relaxation mode' },
+  { id: 'academies', label: 'Academias', labelEn: 'Gyms & Studios', icon: <Building2 className="w-5 h-5 text-slate-400" />, desc: 'Studio e parceiros', descEn: 'Studios & partners' },
+  { id: 'gamification', label: 'Conquistas', labelEn: 'Achievements', icon: <Trophy className="w-5 h-5 text-amber-500" />, desc: 'XP e status', descEn: 'XP & milestones' },
+  { id: 'prediction', label: 'Previsão', labelEn: 'Forecast', icon: <TrendingUp className="w-5 h-5 text-blue-400" />, desc: 'Projeção metabólica', descEn: 'Metabolic projection' },
+  { id: 'notes', label: 'Notas', labelEn: 'Notes', icon: <BookOpen className="w-5 h-5 text-amber-300" />, desc: 'Diário pessoal', descEn: 'Personal journal' },
+  { id: 'pricing', label: 'Assinatura', labelEn: 'Subscription', icon: <Crown className="w-5 h-5 text-amber-400" />, desc: 'Planos Essencial, Pro e Elite', descEn: 'Essential, Pro & Elite plans' },
+  { id: 'profile', label: 'Perfil & Metas', labelEn: 'Profile & Settings', icon: <User className="w-5 h-5 text-slate-300" />, desc: 'Configurações', descEn: 'Account & goals' }
 ];
 
 export function DraggableNav({ activeTab, onTabChange, onOpenMore }: DraggableNavProps) {
+  const { language } = useLanguage();
+  const isEn = String(language || 'pt-BR').toLowerCase().startsWith('en');
   const [showMoreModal, setShowMoreModal] = useState(false);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(false);
@@ -221,7 +225,7 @@ export function DraggableNav({ activeTab, onTabChange, onOpenMore }: DraggableNa
     <>
       <nav
         id="main-draggable-nav"
-        aria-label="Barra de Navegação Principal"
+        aria-label={isEn ? 'Main Navigation Bar' : 'Barra de Navegação Principal'}
         className="w-full relative h-14 md:h-16 flex items-center bg-white/90 dark:bg-[#0E1520]/95 backdrop-blur-xl border-b border-slate-200/70 dark:border-[#1E293B] shadow-sm shrink-0 transition-all duration-300 overflow-hidden select-none"
       >
         <div className="relative w-full max-w-5xl mx-auto h-full flex items-center">
@@ -235,7 +239,7 @@ export function DraggableNav({ activeTab, onTabChange, onOpenMore }: DraggableNa
               />
               <button
                 type="button"
-                aria-label="Rolar navegação para a esquerda"
+                aria-label={isEn ? 'Scroll navigation left' : 'Rolar navegação para a esquerda'}
                 onClick={() => scrollByDirection('left')}
                 className="absolute left-1 z-20 w-7 h-7 rounded-full flex items-center justify-center bg-white/95 dark:bg-slate-800/95 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 shadow-sm hover:text-emerald-600 dark:hover:text-emerald-400 active:scale-90 transition cursor-pointer"
               >
@@ -293,7 +297,7 @@ export function DraggableNav({ activeTab, onTabChange, onOpenMore }: DraggableNa
                     }`}>
                       {item.icon}
                     </span>
-                    <span className="tracking-wide">{item.label}</span>
+                    <span className="tracking-wide">{isEn ? item.labelEn : item.label}</span>
                   </motion.button>
                 );
               })}
@@ -310,7 +314,7 @@ export function DraggableNav({ activeTab, onTabChange, onOpenMore }: DraggableNa
               />
               <button
                 type="button"
-                aria-label="Rolar navegação para a direita"
+                aria-label={isEn ? 'Scroll navigation right' : 'Rolar navegação para a direita'}
                 onClick={() => scrollByDirection('right')}
                 className="absolute right-1 z-20 w-7 h-7 rounded-full flex items-center justify-center bg-white/95 dark:bg-slate-800/95 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 shadow-sm hover:text-emerald-600 dark:hover:text-emerald-400 active:scale-90 transition cursor-pointer"
               >
@@ -338,13 +342,18 @@ export function DraggableNav({ activeTab, onTabChange, onOpenMore }: DraggableNa
                     <Grid className="w-6 h-6" />
                   </div>
                   <div>
-                    <h3 className="text-xl font-serif font-bold text-white">Todos os Módulos NutriAI</h3>
-                    <p className="text-xs text-slate-400">Acesse qualquer ferramenta, rastreador ou assistente especializado</p>
+                    <h3 className="text-xl font-serif font-bold text-white">
+                      {isEn ? 'All NutriAI Modules' : 'Todos os Módulos NutriAI'}
+                    </h3>
+                    <p className="text-xs text-slate-400">
+                      {isEn ? 'Access any tool, tracker, or specialized assistant' : 'Acesse qualquer ferramenta, rastreador ou assistente especializado'}
+                    </p>
                   </div>
                 </div>
 
                 <button
                   type="button"
+                  aria-label={isEn ? 'Close' : 'Fechar'}
                   onClick={() => { playSfx('tap'); vibrate(10); setShowMoreModal(false); }}
                   className="p-2.5 rounded-2xl bg-white/10 hover:bg-white/15 text-white/80 hover:text-white transition-all cursor-pointer"
                 >
@@ -377,13 +386,13 @@ export function DraggableNav({ activeTab, onTabChange, onOpenMore }: DraggableNa
                       </div>
                       <div className="min-w-0 flex-1">
                         <h4 className="font-bold text-sm text-slate-100 truncate flex items-center gap-2">
-                          <span>{mod.label}</span>
+                          <span>{isEn ? mod.labelEn : mod.label}</span>
                           {isActive && (
                             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
                           )}
                         </h4>
                         <p className="text-[11px] text-slate-400 leading-snug mt-0.5 line-clamp-2">
-                          {mod.desc}
+                          {isEn ? mod.descEn : mod.desc}
                         </p>
                       </div>
                     </button>
@@ -393,12 +402,20 @@ export function DraggableNav({ activeTab, onTabChange, onOpenMore }: DraggableNa
 
               {/* Footer */}
               <div className="p-4 border-t border-slate-800 bg-slate-950/60 text-center text-xs text-slate-500">
-                NutriAI • Plataforma Completa de Saúde e Nutrição Personalizada
+                {isEn ? 'NutriAI • Complete Personalized Health & Nutrition Platform' : 'NutriAI • Plataforma Completa de Saúde e Nutrição Personalizada'}
                 <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 mt-2 text-[11px] font-bold">
-                  <a href="/termos.html" target="_blank" rel="noopener noreferrer" className="underline text-emerald-400 hover:text-emerald-300">Termos de Uso</a>
-                  <a href="/privacidade.html" target="_blank" rel="noopener noreferrer" className="underline text-emerald-400 hover:text-emerald-300">Privacidade</a>
-                  <a href="/reembolso.html" target="_blank" rel="noopener noreferrer" className="underline text-emerald-400 hover:text-emerald-300">Reembolso e Cancelamento</a>
-                  <a href="/suporte.html" target="_blank" rel="noopener noreferrer" className="underline text-emerald-400 hover:text-emerald-300">Suporte</a>
+                  <a href="/termos.html" target="_blank" rel="noopener noreferrer" className="underline text-emerald-400 hover:text-emerald-300">
+                    {isEn ? 'Terms of Use' : 'Termos de Uso'}
+                  </a>
+                  <a href="/privacidade.html" target="_blank" rel="noopener noreferrer" className="underline text-emerald-400 hover:text-emerald-300">
+                    {isEn ? 'Privacy' : 'Privacidade'}
+                  </a>
+                  <a href="/reembolso.html" target="_blank" rel="noopener noreferrer" className="underline text-emerald-400 hover:text-emerald-300">
+                    {isEn ? 'Refund & Cancellation' : 'Reembolso e Cancelamento'}
+                  </a>
+                  <a href="/suporte.html" target="_blank" rel="noopener noreferrer" className="underline text-emerald-400 hover:text-emerald-300">
+                    {isEn ? 'Support' : 'Suporte'}
+                  </a>
                 </div>
               </div>
             </motion.div>

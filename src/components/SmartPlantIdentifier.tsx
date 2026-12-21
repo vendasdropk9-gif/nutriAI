@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import Markdown from 'react-markdown';
 import { useTranslation } from '../contexts/LanguageContext';
+import { resolveAutoLocale } from '../lib/speech';
 
 // Mockup preset images for easy 1-click testing in preview environment
 const PRESET_PLANTS = [
@@ -224,12 +225,14 @@ export function SmartPlantIdentifier() {
         imagePayload = await fileToBase64(selectedFile);
       }
 
+      const activeLang = (typeof localStorage !== 'undefined' ? localStorage.getItem('nutriai_language') || localStorage.getItem('i18nextLng') : null) || 'pt-BR';
       const response = await fetch('/api/gemini', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'x-app-language': activeLang },
         body: JSON.stringify({
           functionName: 'identifyPlant',
-          args: [imagePayload, selectedFile?.type || "image/jpeg"]
+          args: [imagePayload, selectedFile?.type || "image/jpeg"],
+          language: activeLang
         })
       });
 
@@ -284,12 +287,14 @@ export function SmartPlantIdentifier() {
     setChatLoading(true);
 
     try {
+      const activeLang = (typeof localStorage !== 'undefined' ? localStorage.getItem('nutriai_language') || localStorage.getItem('i18nextLng') : null) || 'pt-BR';
       const response = await fetch('/api/gemini', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'x-app-language': activeLang },
         body: JSON.stringify({
           functionName: 'chatAboutIdentifiedPlant',
-          args: [result.popularName, chatHistory, textToSend]
+          args: [result.popularName, chatHistory, textToSend],
+          language: activeLang
         })
       });
 
@@ -338,7 +343,7 @@ export function SmartPlantIdentifier() {
     setChatHistory([
       {
         role: 'model',
-        text: `Carreguei os dados da identificação de **${scan.name}** feita em ${new Date(scan.date).toLocaleDateString('pt-BR')}. Como posso ajudar com mais informações sobre ela?`
+        text: `Carreguei os dados da identificação de **${scan.name}** feita em ${new Date(scan.date).toLocaleDateString(resolveAutoLocale())}. Como posso ajudar com mais informações sobre ela?`
       }
     ]);
   };
@@ -959,7 +964,7 @@ export function SmartPlantIdentifier() {
                               )}
                               <span className="text-[8px] text-gray-400 flex items-center gap-1">
                                 <Clock className="w-2.5 h-2.5" />
-                                {new Date(scan.date).toLocaleDateString('pt-BR')}
+                                {new Date(scan.date).toLocaleDateString(resolveAutoLocale())}
                               </span>
                             </div>
                           </div>

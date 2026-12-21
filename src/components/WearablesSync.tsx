@@ -6,6 +6,7 @@ import {
 import { useLocalStorage } from '../hooks/useLocalStorage';
 import { useHealthDataSync } from '../hooks/useHealthDataSync';
 import { playSfx, vibrate } from '../lib/sensory';
+import { resolveAutoLocale } from '../lib/speech';
 
 interface WearableDevice {
   id: string;
@@ -156,7 +157,7 @@ export function WearablesSync() {
             <Activity className="w-4 h-4" />
           </div>
           <div className="text-2xl font-black text-slate-800 dark:text-slate-100">
-            {steps.toLocaleString('pt-BR')}
+            {steps.toLocaleString(resolveAutoLocale())}
           </div>
           <p className="text-[10px] text-slate-500 dark:text-slate-400">
             Meta: 10.000 passos ({Math.min(100, Math.round((steps / 10000) * 100))}%)

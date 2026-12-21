@@ -449,7 +449,7 @@ export function KitchenModeModal({
       const recognition = new SpeechRecognition();
       recognition.continuous = true;
       recognition.interimResults = true;
-      recognition.lang = 'pt-BR';
+      recognition.lang = ((typeof localStorage !== 'undefined' ? localStorage.getItem('nutriai_language') : null) || 'pt-BR').toLowerCase().startsWith('en') ? 'en-US' : 'pt-BR';
 
       recognition.onstart = () => {
         setIsListening(true);

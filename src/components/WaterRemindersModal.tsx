@@ -7,6 +7,7 @@ import { useSolarCircadianNotification } from '../hooks/useSolarCircadianNotific
 import { playSfx, vibrate } from '../lib/sensory';
 import { speak } from '../lib/speech';
 import { MALU_VOICE_ID } from '../lib/maluVoice';
+import { useLanguage } from '../contexts/LanguageContext';
 
 import { 
   computeCircadianWaterSchedule, 
@@ -32,6 +33,10 @@ export const WaterRemindersModal: React.FC<WaterRemindersModalProps> = ({
   addNotification,
   updateProfile,
 }) => {
+  const { language } = useLanguage();
+  const isEn = Boolean(language?.toLowerCase().startsWith('en'));
+  const localeStr = isEn ? 'en-US' : 'pt-BR';
+
   // Sincroniza com o ritmo circadiano do usuário ativamente na modal
   useSolarCircadianNotification(profile, addNotification, updateProfile);
 
@@ -42,7 +47,7 @@ export const WaterRemindersModal: React.FC<WaterRemindersModalProps> = ({
     currentConfig.snoozeUntil && new Date(currentConfig.snoozeUntil).getTime() > Date.now()
   );
   const snoozeTime = currentConfig.snoozeUntil
-    ? new Date(currentConfig.snoozeUntil).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+    ? new Date(currentConfig.snoozeUntil).toLocaleTimeString(localeStr, { hour: '2-digit', minute: '2-digit' })
     : '';
 
   const handleSnooze = (minutes: 15 | 30) => {
@@ -53,15 +58,22 @@ export const WaterRemindersModal: React.FC<WaterRemindersModalProps> = ({
     updateProfile((prev) => (prev ? { ...prev, waterPushSchedule: nextConfig } : null));
 
     addNotification({
-      title: '⏰ Lembrete de Água Adiado!',
-      message: `Próximo lembrete foi adiado em ${minutes} minutos (para as ${snoozeTimeStr}).`,
+      title: isEn ? '⏰ Water Reminder Snoozed!' : '⏰ Lembrete de Água Adiado!',
+      message: isEn
+        ? `Next reminder snoozed by ${minutes} minutes (until ${snoozeTimeStr}).`
+        : `Próximo lembrete foi adiado em ${minutes} minutos (para as ${snoozeTimeStr}).`,
       type: 'info',
     });
 
-    speak(`Lembrete de água adiado em ${minutes} minutos com sucesso. Te aviso às ${snoozeTimeStr}!`, {
-      voice: MALU_VOICE_ID,
-      lang: 'pt-BR',
-    });
+    speak(
+      isEn
+        ? `Water reminder snoozed by ${minutes} minutes. I will remind you at ${snoozeTimeStr}!`
+        : `Lembrete de água adiado em ${minutes} minutos com sucesso. Te aviso às ${snoozeTimeStr}!`,
+      {
+        voice: MALU_VOICE_ID,
+        lang: localeStr,
+      }
+    );
 
     setSavedToast(true);
     setTimeout(() => setSavedToast(false), 3000);
@@ -75,8 +87,10 @@ export const WaterRemindersModal: React.FC<WaterRemindersModalProps> = ({
     updateProfile((prev) => (prev ? { ...prev, waterPushSchedule: nextConfig } : null));
 
     addNotification({
-      title: '⏰ Adiamento Cancelado',
-      message: 'O cronograma normal de lembretes foi restaurado.',
+      title: isEn ? '⏰ Snooze Canceled' : '⏰ Adiamento Cancelado',
+      message: isEn
+        ? 'The normal reminder schedule has been restored.'
+        : 'O cronograma normal de lembretes foi restaurado.',
       type: 'info',
     });
   };
@@ -86,8 +100,10 @@ export const WaterRemindersModal: React.FC<WaterRemindersModalProps> = ({
   const handleTestPush = (previewSlot?: WaterPushScheduleSlot) => {
     playSfx('success');
     vibrate([30, 40, 30]);
-    const title = previewSlot?.title || '💧 Hora de Beber Água!';
-    const message = previewSlot?.message || 'Mantenha-se hidratado(a)! Beba água agora para manter seu metabolismo em alta.';
+    const title = previewSlot?.title || (isEn ? '💧 Time to Drink Water!' : '💧 Hora de Beber Água!');
+    const message = previewSlot?.message || (isEn
+      ? 'Stay hydrated! Drink water now to keep your metabolism active.'
+      : 'Mantenha-se hidratado(a)! Beba água agora para manter seu metabolismo em alta.');
     
     addNotification({
       title,
@@ -95,10 +111,13 @@ export const WaterRemindersModal: React.FC<WaterRemindersModalProps> = ({
       type: 'info',
     });
 
-    speak(`Teste de lembrete de água: ${title}. ${message}`, {
-      voice: MALU_VOICE_ID,
-      lang: 'pt-BR',
-    });
+    speak(
+      isEn ? `Water reminder test: ${title}. ${message}` : `Teste de lembrete de água: ${title}. ${message}`,
+      {
+        voice: MALU_VOICE_ID,
+        lang: localeStr,
+      }
+    );
 
     setSavedToast(true);
     setTimeout(() => setSavedToast(false), 3000);
@@ -130,14 +149,14 @@ export const WaterRemindersModal: React.FC<WaterRemindersModalProps> = ({
               <div>
                 <div className="flex items-center gap-2">
                   <span className="px-2.5 py-0.5 rounded-full bg-white/20 text-white text-[10px] font-bold uppercase tracking-wider border border-white/25 flex items-center gap-1">
-                    <Sunrise className="w-3 h-3" /> Ritmo Circadiano & Água
+                    <Sunrise className="w-3 h-3" /> {isEn ? 'Circadian Rhythm & Water' : 'Ritmo Circadiano & Água'}
                   </span>
                 </div>
                 <h3
                   id="water-reminders-modal-title"
                   className="text-lg sm:text-xl font-black font-display tracking-tight text-white mt-0.5"
                 >
-                  Gerenciar Lembretes de Água
+                  {isEn ? 'Manage Water Reminders' : 'Gerenciar Lembretes de Água'}
                 </h3>
               </div>
             </div>
@@ -150,7 +169,7 @@ export const WaterRemindersModal: React.FC<WaterRemindersModalProps> = ({
                 onClose();
               }}
               className="p-2 rounded-xl bg-black/20 hover:bg-black/30 text-white transition-all cursor-pointer active:scale-95 relative z-10"
-              title="Fechar modal"
+              title={isEn ? 'Close modal' : 'Fechar modal'}
             >
               <X className="w-5 h-5" />
             </button>
@@ -161,13 +180,15 @@ export const WaterRemindersModal: React.FC<WaterRemindersModalProps> = ({
             {savedToast && (
               <div className="p-3 bg-emerald-500/15 border border-emerald-500/30 rounded-2xl text-emerald-700 dark:text-emerald-300 text-xs font-bold flex items-center gap-2 animate-fadeIn">
                 <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-                <span>Notificação de teste disparada com sucesso com a voz da Malu!</span>
+                <span>{isEn ? 'Test notification triggered successfully with Malu voice!' : 'Notificação de teste disparada com sucesso com a voz da Malu!'}</span>
               </div>
             )}
 
             <div className="space-y-1">
               <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 font-medium">
-                Personalize a frequência, horários de início e término dos alertas de hidratação. O sistema sincroniza automaticamente com o nascer e pôr do sol para otimizar sua absorção celular.
+                {isEn
+                  ? 'Customize the frequency, start, and end times for hydration alerts. The app syncs automatically with sunrise and sunset to optimize cellular absorption.'
+                  : 'Personalize a frequência, horários de início e término dos alertas de hidratação. O sistema sincroniza automaticamente com o nascer e pôr do sol para otimizar sua absorção celular.'}
               </p>
             </div>
 
@@ -179,15 +200,15 @@ export const WaterRemindersModal: React.FC<WaterRemindersModalProps> = ({
                 </div>
                 <div>
                   <h4 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2 flex-wrap">
-                    <span>Adiar Próximo Lembrete (1 Toque)</span>
+                    <span>{isEn ? 'Snooze Next Reminder (1 Tap)' : 'Adiar Próximo Lembrete (1 Toque)'}</span>
                     {isSnoozed && (
                       <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-700 dark:text-amber-300 font-mono font-bold border border-amber-500/30">
-                        Até {snoozeTime} ⏰
+                        {isEn ? `Until ${snoozeTime}` : `Até ${snoozeTime}`} ⏰
                       </span>
                     )}
                   </h4>
                   <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">
-                    Precisa de uma pausa agora? Adie o próximo alerta com apenas um toque.
+                    {isEn ? 'Need a quick pause? Snooze the next alert with a single tap.' : 'Precisa de uma pausa agora? Adie o próximo alerta com apenas um toque.'}
                   </p>
                 </div>
               </div>
@@ -198,10 +219,10 @@ export const WaterRemindersModal: React.FC<WaterRemindersModalProps> = ({
                   data-malu-voice-id={MALU_VOICE_ID}
                   onClick={() => handleSnooze(15)}
                   className="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs flex items-center gap-1.5 shadow-md shadow-sky-600/20 active:scale-95 transition-all cursor-pointer"
-                  title="Adiar próximo lembrete de água em 15 minutos com um toque"
+                  title={isEn ? 'Snooze next water reminder by 15 minutes' : 'Adiar próximo lembrete de água em 15 minutos com um toque'}
                 >
                   <Clock className="w-3.5 h-3.5" />
-                  <span>Adiar +15 min</span>
+                  <span>{isEn ? 'Snooze +15 min' : 'Adiar +15 min'}</span>
                 </button>
 
                 <button
@@ -209,10 +230,10 @@ export const WaterRemindersModal: React.FC<WaterRemindersModalProps> = ({
                   data-malu-voice-id={MALU_VOICE_ID}
                   onClick={() => handleSnooze(30)}
                   className="px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-bold text-xs flex items-center gap-1.5 shadow-md shadow-teal-600/20 active:scale-95 transition-all cursor-pointer"
-                  title="Adiar próximo lembrete de água em 30 minutos com um toque"
+                  title={isEn ? 'Snooze next water reminder by 30 minutes' : 'Adiar próximo lembrete de água em 30 minutos com um toque'}
                 >
                   <Clock className="w-3.5 h-3.5" />
-                  <span>Adiar +30 min</span>
+                  <span>{isEn ? 'Snooze +30 min' : 'Adiar +30 min'}</span>
                 </button>
 
                 {isSnoozed && (
@@ -221,9 +242,9 @@ export const WaterRemindersModal: React.FC<WaterRemindersModalProps> = ({
                     data-malu-voice-id={MALU_VOICE_ID}
                     onClick={handleCancelSnooze}
                     className="px-3 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 text-xs font-bold transition-all cursor-pointer"
-                    title="Restaurar cronograma normal de lembretes"
+                    title={isEn ? 'Restore normal reminder schedule' : 'Restaurar cronograma normal de lembretes'}
                   >
-                    Restaurar
+                    {isEn ? 'Restore' : 'Restaurar'}
                   </button>
                 )}
               </div>
@@ -245,7 +266,7 @@ export const WaterRemindersModal: React.FC<WaterRemindersModalProps> = ({
           <div className="px-6 py-4 bg-slate-50 dark:bg-slate-950/80 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-4">
             <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
               <ShieldCheck className="w-4 h-4 text-emerald-500" />
-              <span>Sincronizado com o Service Worker em segundo plano</span>
+              <span>{isEn ? 'Synced with background Service Worker' : 'Sincronizado com o Service Worker em segundo plano'}</span>
             </div>
 
             <button
@@ -258,7 +279,7 @@ export const WaterRemindersModal: React.FC<WaterRemindersModalProps> = ({
               }}
               className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-sky-600 to-emerald-600 hover:from-sky-700 hover:to-emerald-700 text-white font-black text-xs sm:text-sm shadow-md shadow-sky-600/25 transition-all cursor-pointer active:scale-95 flex items-center gap-2"
             >
-              <span>Concluir & Salvar</span>
+              <span>{isEn ? 'Done & Save' : 'Concluir & Salvar'}</span>
             </button>
           </div>
         </motion.div>

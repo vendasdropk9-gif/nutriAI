@@ -18,6 +18,7 @@ import {
   PhotoIngredientRecipeAnalysis,
 } from "./photoRecipeFilter.js";
 import { calculateUnifiedDailyGoals } from "./nutritionGoals.js";
+import { getActiveAiLanguage, getCentralizedLanguageDirective } from "./aiLanguage.server.js";
 
 // Safe btoa and atob for server environment (Node.js)
 const safeBtoa = (str: string): string => {
@@ -64,10 +65,43 @@ export const getGenAI = (customKey?: string): GoogleGenAI | null => {
   const key = getGeminiApiKey(customKey);
   if (!key) return null;
   try {
-    return new GoogleGenAI({
+    const client = new GoogleGenAI({
       apiKey: key,
       httpOptions: { headers: { 'User-Agent': 'aistudio-build' } }
     });
+    const originalGenerateContent = client.models.generateContent.bind(client.models);
+    client.models.generateContent = (params: any) => {
+      try {
+        const nextParams = params ? { ...params } : {};
+        const modelName = String(nextParams.model || '').toLowerCase();
+        const isMediaModel =
+          modelName.includes('image') ||
+          modelName.includes('imagen') ||
+          modelName.includes('tts') ||
+          modelName.includes('veo');
+        const modalities: string[] = Array.isArray(nextParams.config?.responseModalities)
+          ? nextParams.config.responseModalities.map((m: any) => String(m).toUpperCase())
+          : [];
+        const hasMediaModality = modalities.includes('IMAGE') || modalities.includes('AUDIO');
+
+        if (!isMediaModel && !hasMediaModality) {
+          const directive = getCentralizedLanguageDirective();
+          const nextConfig = nextParams.config ? { ...nextParams.config } : {};
+          if (typeof nextConfig.systemInstruction === 'string' && nextConfig.systemInstruction.trim()) {
+            if (!nextConfig.systemInstruction.includes('CURRENT_APPLICATION_LANGUAGE:')) {
+              nextConfig.systemInstruction = `${nextConfig.systemInstruction.trim()}\n\n${directive}`;
+            }
+          } else if (!nextConfig.systemInstruction) {
+            nextConfig.systemInstruction = directive;
+          }
+          nextParams.config = nextConfig;
+        }
+        return originalGenerateContent(nextParams);
+      } catch {
+        return originalGenerateContent(params);
+      }
+    };
+    return client;
   } catch (e) {
     console.warn("Failed to instantiate GoogleGenAI client:", e);
     return null;
@@ -77,12 +111,15 @@ export const getGenAI = (customKey?: string): GoogleGenAI | null => {
 export const generateSingleTip = async (lang: string = "pt-BR"): Promise<string> => {
   const ai = getGenAI();
   if (!ai) return lang === 'pt-BR' ? "Mantenha uma dieta equilibrada." : "Keep a balanced diet.";
-  const prompt = `Forneça uma dica de saúde curta (${lang === "pt-BR" ? "em português" : "em inglês"}). Responda APENAS com a dica.`;
+  const activeLang = getActiveAiLanguage(lang);
+  const prompt = activeLang === 'en-US'
+    ? 'Provide a short, practical nutrition or wellness tip in natural English. Respond ONLY with the tip.'
+    : 'Forneça uma dica de saúde curta e prática em português brasileiro natural. Responda APENAS com a dica.';
   const response = await ai.models.generateContent({
     model: "gemini-3.1-flash-lite",
     contents: prompt,
   });
-  return response.text || (lang === 'pt-BR' ? "Mantenha uma dieta equilibrada." : "Keep a balanced diet.");
+  return response.text || (activeLang === 'pt-BR' ? "Mantenha uma dieta equilibrada." : "Keep a balanced diet.");
 };
 
 export const GEMINI_FALLBACK_MODELS = [
@@ -102,13 +139,23 @@ export const callWithModelFallback = async (
   const models = params.models && params.models.length > 0 ? params.models : GEMINI_FALLBACK_MODELS;
   let lastError: any = null;
 
+  const activeLangDirective = getCentralizedLanguageDirective();
+  const baseConfig = params.config ? { ...params.config } : {};
+  if (typeof baseConfig.systemInstruction === 'string' && baseConfig.systemInstruction.trim()) {
+    if (!baseConfig.systemInstruction.includes('CURRENT_APPLICATION_LANGUAGE:')) {
+      baseConfig.systemInstruction = `${baseConfig.systemInstruction.trim()}\n\n${activeLangDirective}`;
+    }
+  } else if (!baseConfig.systemInstruction) {
+    baseConfig.systemInstruction = activeLangDirective;
+  }
+
   for (const model of models) {
     for (let attempt = 0; attempt <= 1; attempt++) {
       try {
         const response = await ai.models.generateContent({
           model,
           contents: params.contents,
-          config: params.config,
+          config: baseConfig,
         });
         if (response?.text !== undefined) {
           return { text: response.text, rawResponse: response };
@@ -148,11 +195,7 @@ export const callWithModelFallback = async (
 };
 
 export const getLanguagePromptDirective = (lang?: string): string => {
-  const norm = (lang || 'pt-BR').trim();
-  if (norm.startsWith('en')) {
-    return `\nCURRENT_APPLICATION_LANGUAGE: en-US\nLANGUAGE DIRECTIVE: Respond strictly in fluent, natural English. All texts, explanations, titles, and tips must be in English. Do NOT use Portuguese.\n`;
-  }
-  return `\nCURRENT_APPLICATION_LANGUAGE: pt-BR\nDIRETIVA DE IDIOMA: Responda em português brasileiro fluente, acolhedor e natural.\n`;
+  return `\n${getCentralizedLanguageDirective(lang)}\n`;
 };
 
 export const chatWithAssistant = async (
@@ -161,7 +204,7 @@ export const chatWithAssistant = async (
   userMessage: string
 ): Promise<{ text: string, action: string, actionData?: any }> => {
   const ai = getGenAI();
-  const currentLang = profile?.language || 'pt-BR';
+  const currentLang = getActiveAiLanguage(profile?.language);
 
   const systemInstruction = `CURRENT APPLICATION LANGUAGE: ${currentLang}
 

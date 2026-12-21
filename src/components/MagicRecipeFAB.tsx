@@ -12,7 +12,8 @@ interface MagicRecipeFABProps {
 }
 
 export function MagicRecipeFAB({ profile }: MagicRecipeFABProps) {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
+  const isEn = String(language || 'pt-BR').toLowerCase().startsWith('en');
   const [isOpen, setIsOpen] = useState(false);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -65,8 +66,8 @@ export function MagicRecipeFAB({ profile }: MagicRecipeFABProps) {
           whileTap={{ scale: 0.92 }}
           onClick={() => { setIsOpen(true); playSfx('tap'); vibrate(15); }}
           className="w-14 h-14 sm:w-16 sm:h-16 rounded-full shadow-2xl flex items-center justify-center relative overflow-hidden bg-slate-900/95 dark:bg-slate-950/95 border-2 border-amber-500/50 hover:border-amber-400 text-amber-500 hover:text-amber-400 transition-all duration-300 cursor-pointer shadow-black/50 hover:shadow-amber-500/20 group focus:outline-none focus:ring-2 focus:ring-amber-500/50"
-          aria-label="Assistente Culinário e Receitas Mágicas"
-          title="Assistente Culinário (Receitas Rápidas & Fit)"
+          aria-label={isEn ? 'Culinary Assistant & Magic Recipes' : 'Assistente Culinário e Receitas Mágicas'}
+          title={isEn ? 'Culinary Assistant (Quick & Fit Recipes)' : 'Assistente Culinário (Receitas Rápidas & Fit)'}
         >
           {/* Subtle ambient inner tint on hover */}
           <div className="absolute inset-0 rounded-full bg-amber-500/5 group-hover:bg-amber-500/10 transition-colors pointer-events-none" />
@@ -98,7 +99,7 @@ export function MagicRecipeFAB({ profile }: MagicRecipeFABProps) {
                   <div className="p-2 bg-amber-50 dark:bg-amber-500/10 rounded-full">
                     <ChefHat className="w-5 h-5" />
                   </div>
-                  <h3 className="font-bold font-serif text-lg text-slate-800 dark:text-white">Chef IA</h3>
+                  <h3 className="font-bold font-serif text-lg text-slate-800 dark:text-white">{isEn ? 'AI Chef' : 'Chef IA'}</h3>
                 </div>
                 <button 
                   onClick={() => { setIsOpen(false); playSfx('tap'); vibrate(10); setRecipe(null); setInput(''); }} 
@@ -111,9 +112,13 @@ export function MagicRecipeFAB({ profile }: MagicRecipeFABProps) {
               {!recipe ? (
                 <>
                   <div className="text-center w-full space-y-2 mb-2">
-                    <h4 className="font-bold text-xl text-slate-800 dark:text-white font-serif">O que quer comer hoje?</h4>
+                    <h4 className="font-bold text-xl text-slate-800 dark:text-white font-serif">
+                      {isEn ? 'What would you like to eat today?' : 'O que quer comer hoje?'}
+                    </h4>
                     <p className="text-sm text-slate-500 font-medium px-4">
-                      Descreva a sobremesa: se é fitness, para ganhar massa, e quais ingredientes você tem em casa.
+                      {isEn
+                        ? 'Describe the dish or dessert, your fitness goal, and the ingredients you have at home.'
+                        : 'Descreva a sobremesa: se é fitness, para ganhar massa, e quais ingredientes você tem em casa.'}
                     </p>
                   </div>
 
@@ -123,7 +128,7 @@ export function MagicRecipeFAB({ profile }: MagicRecipeFABProps) {
                       value={input}
                       onChange={(e) => setInput(e.target.value)}
                       onKeyDown={(e) => e.key === 'Enter' && handleGenerate()}
-                      placeholder={t('magic_recipe_placeholder', 'Ex: Doce de leite fit com whey...')}
+                      placeholder={isEn ? 'E.g.: Fit protein fudge with whey...' : t('magic_recipe_placeholder', 'Ex: Doce de leite fit com whey...')}
                       className="w-full bg-slate-50 dark:bg-slate-800 rounded-2xl py-4 pl-5 pr-14 outline-none text-sm border-2 border-slate-100 dark:border-slate-700 focus:border-amber-500 transition-colors shadow-inner"
                     />
                     <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
@@ -152,7 +157,7 @@ export function MagicRecipeFAB({ profile }: MagicRecipeFABProps) {
                       className="text-xs font-bold text-orange-600 dark:text-orange-400 hover:underline flex items-center gap-1.5 p-2 rounded-xl bg-orange-500/10 hover:bg-orange-500/20 transition-colors"
                     >
                       <Sparkles className="w-3.5 h-3.5" />
-                      <span>Ou toque aqui para Gerar 3 Pratos Rápidos</span>
+                      <span>{isEn ? 'Or tap here to Generate 3 Quick Dishes' : 'Ou toque aqui para Gerar 3 Pratos Rápidos'}</span>
                     </button>
                   </div>
                 </>
@@ -167,9 +172,11 @@ export function MagicRecipeFAB({ profile }: MagicRecipeFABProps) {
                         {recipe.title}
                       </h4>
                       <VoicePlayButton
-                        text={`Receita Mágica: ${recipe.title}. ${recipe.description}. Os ingredientes são: ${recipe.ingredients.join(', ')}. Modo de preparo: ${recipe.instructions.join('. ')}. E tem aproximadamente ${recipe.calories} calorias. Bom apetite!`}
+                        text={isEn
+                          ? `Magic Recipe: ${recipe.title}. ${recipe.description}. Ingredients: ${recipe.ingredients.join(', ')}. Instructions: ${recipe.instructions.join('. ')}. Approximately ${recipe.calories} calories. Enjoy your meal!`
+                          : `Receita Mágica: ${recipe.title}. ${recipe.description}. Os ingredientes são: ${recipe.ingredients.join(', ')}. Modo de preparo: ${recipe.instructions.join('. ')}. E tem aproximadamente ${recipe.calories} calorias. Bom apetite!`}
                         size="md"
-                        title="Ouvir receita com a voz da Malu"
+                        title={isEn ? 'Listen to recipe with Malu voice' : 'Ouvir receita com a voz da Malu'}
                       />
                     </div>
                     <p className="text-base text-slate-600 dark:text-slate-400 italic">
@@ -177,7 +184,7 @@ export function MagicRecipeFAB({ profile }: MagicRecipeFABProps) {
                     </p>
                     
                     <div className="bg-amber-50/50 dark:bg-amber-500/5 rounded-[24px] p-5 border border-amber-100 dark:border-amber-500/10 shadow-sm">
-                       <p className="text-sm font-bold text-amber-600 dark:text-amber-500 uppercase tracking-widest mb-3 font-serif">Ingredientes</p>
+                       <p className="text-sm font-bold text-amber-600 dark:text-amber-500 uppercase tracking-widest mb-3 font-serif">{isEn ? 'Ingredients' : 'Ingredientes'}</p>
                        <ul className="space-y-3">
                          {recipe.ingredients.map((ing, i) => (
                            <li key={i} className="text-sm text-slate-700 dark:text-slate-300 flex items-center gap-3">
@@ -189,7 +196,7 @@ export function MagicRecipeFAB({ profile }: MagicRecipeFABProps) {
                     </div>
 
                     <div className="space-y-4 px-2">
-                       <p className="text-sm font-bold text-slate-500 uppercase tracking-widest">Modo de Preparo</p>
+                       <p className="text-sm font-bold text-slate-500 uppercase tracking-widest">{isEn ? 'Instructions' : 'Modo de Preparo'}</p>
                        <ol className="space-y-4">
                          {recipe.instructions.map((inst, i) => (
                            <li key={i} className="text-sm text-slate-700 dark:text-slate-300 flex gap-4">
@@ -201,7 +208,7 @@ export function MagicRecipeFAB({ profile }: MagicRecipeFABProps) {
                     </div>
 
                     <div className="flex items-center justify-between pt-6 border-t border-slate-100 dark:border-slate-800 font-serif">
-                      <span className="text-sm font-bold text-slate-500">Valor Energético</span>
+                      <span className="text-sm font-bold text-slate-500">{isEn ? 'Calories' : 'Valor Energético'}</span>
                       <span className="text-lg font-bold text-emerald-500">{recipe.calories} kcal</span>
                     </div>
                 </motion.div>

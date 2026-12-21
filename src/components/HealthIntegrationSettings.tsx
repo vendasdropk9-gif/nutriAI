@@ -37,7 +37,9 @@ export const HealthIntegrationSettings: React.FC<HealthIntegrationSettingsProps>
   className = '',
   isCompact = false
 }) => {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
+  const isEn = Boolean(language?.toLowerCase().startsWith('en'));
+  const localeStr = isEn ? 'en-US' : 'pt-BR';
   const [isSyncing, setIsSyncing] = useState(false);
   const [activeModal, setActiveModal] = useState<'google' | 'apple' | null>(null);
   const [googleEmail, setGoogleEmail] = useState(profile?.email || 'usuario@gmail.com');
@@ -139,7 +141,7 @@ export const HealthIntegrationSettings: React.FC<HealthIntegrationSettingsProps>
         distanceKm: Number((5.2 + Math.random() * 2.5).toFixed(1)),
         avgHeartRate: Math.floor(70 + Math.random() * 10),
         source: 'google_fit' as const,
-        lastUpdated: now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+        lastUpdated: now.toLocaleTimeString(localeStr, { hour: '2-digit', minute: '2-digit' })
       };
 
       onUpdateProfile(prev => {
@@ -153,7 +155,9 @@ export const HealthIntegrationSettings: React.FC<HealthIntegrationSettingsProps>
           updatedMasterPlan = {
             ...prev.masterPlan,
             dailyCalories: prevBase + extraCal,
-            adaptiveNotes: `Calorias ajustadas (+${extraCal} kcal) com base em ${updatedMetrics.steps.toLocaleString('pt-BR')} passos e ${updatedMetrics.activeCalories} kcal do Google Fit.`
+            adaptiveNotes: isEn
+              ? `Calories adjusted (+${extraCal} kcal) based on ${updatedMetrics.steps.toLocaleString(localeStr)} steps and ${updatedMetrics.activeCalories} kcal from Google Fit.`
+              : `Calorias ajustadas (+${extraCal} kcal) com base em ${updatedMetrics.steps.toLocaleString(localeStr)} passos e ${updatedMetrics.activeCalories} kcal do Google Fit.`
           };
         }
 
@@ -178,7 +182,13 @@ export const HealthIntegrationSettings: React.FC<HealthIntegrationSettingsProps>
 
       setIsSyncing(false);
       setActiveModal(null);
-      showToast('Google Fit Conectado!', `${updatedMetrics.steps.toLocaleString('pt-BR')} passos e ${updatedMetrics.activeCalories} kcal sincronizados.`, 'success');
+      showToast(
+        isEn ? 'Google Fit Connected!' : 'Google Fit Conectado!',
+        isEn
+          ? `${updatedMetrics.steps.toLocaleString(localeStr)} steps and ${updatedMetrics.activeCalories} kcal synced.`
+          : `${updatedMetrics.steps.toLocaleString(localeStr)} passos e ${updatedMetrics.activeCalories} kcal sincronizados.`,
+        'success'
+      );
     }, 1200);
   };
 
@@ -216,7 +226,7 @@ export const HealthIntegrationSettings: React.FC<HealthIntegrationSettingsProps>
         distanceKm: Number((5.8 + Math.random() * 2.0).toFixed(1)),
         avgHeartRate: Math.floor(72 + Math.random() * 8),
         source: 'apple_health' as const,
-        lastUpdated: now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+        lastUpdated: now.toLocaleTimeString(localeStr, { hour: '2-digit', minute: '2-digit' })
       };
 
       onUpdateProfile(prev => {
@@ -230,7 +240,9 @@ export const HealthIntegrationSettings: React.FC<HealthIntegrationSettingsProps>
           updatedMasterPlan = {
             ...prev.masterPlan,
             dailyCalories: prevBase + extraCal,
-            adaptiveNotes: `Calorias ajustadas (+${extraCal} kcal) com base em ${updatedMetrics.steps.toLocaleString('pt-BR')} passos do Apple Health.`
+            adaptiveNotes: isEn
+              ? `Calories adjusted (+${extraCal} kcal) based on ${updatedMetrics.steps.toLocaleString(localeStr)} steps from Apple Health.`
+              : `Calorias ajustadas (+${extraCal} kcal) com base em ${updatedMetrics.steps.toLocaleString(localeStr)} passos do Apple Health.`
           };
         }
 
@@ -255,7 +267,13 @@ export const HealthIntegrationSettings: React.FC<HealthIntegrationSettingsProps>
 
       setIsSyncing(false);
       setActiveModal(null);
-      showToast('Apple Health Conectado!', `Permissões concedidas. ${updatedMetrics.steps.toLocaleString('pt-BR')} passos registrados hoje.`, 'success');
+      showToast(
+        isEn ? 'Apple Health Connected!' : 'Apple Health Conectado!',
+        isEn
+          ? `Permissions granted. ${updatedMetrics.steps.toLocaleString(localeStr)} steps logged today.`
+          : `Permissões concedidas. ${updatedMetrics.steps.toLocaleString(localeStr)} passos registrados hoje.`,
+        'success'
+      );
     }, 1100);
   };
 
@@ -281,7 +299,7 @@ export const HealthIntegrationSettings: React.FC<HealthIntegrationSettingsProps>
         steps: currentSteps,
         activeCalories: currentCalories,
         distanceKm: currentDistance,
-        lastUpdated: now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+        lastUpdated: now.toLocaleTimeString(localeStr, { hour: '2-digit', minute: '2-digit' })
       };
 
       onUpdateProfile(prev => {
@@ -299,7 +317,13 @@ export const HealthIntegrationSettings: React.FC<HealthIntegrationSettingsProps>
       setIsSyncing(false);
       playSfx('success');
       vibrate([15, 30, 15]);
-      showToast('Dados Atualizados!', `Agora: ${currentSteps.toLocaleString('pt-BR')} passos e ${currentCalories} kcal ativas.`, 'success');
+      showToast(
+        isEn ? 'Data Updated!' : 'Dados Atualizados!',
+        isEn
+          ? `Now: ${currentSteps.toLocaleString(localeStr)} steps and ${currentCalories} active kcal.`
+          : `Agora: ${currentSteps.toLocaleString(localeStr)} passos e ${currentCalories} kcal ativas.`,
+        'success'
+      );
     }, 1000);
   };
 
@@ -348,9 +372,12 @@ export const HealthIntegrationSettings: React.FC<HealthIntegrationSettingsProps>
       return;
     }
     setIsSpeaking(true);
-    const text = `Olá! Com a integração do Google Fit e Apple Health ativada, eu leio automaticamente seus passos e calorias ativas. Hoje você já queimou ${activeCaloriesBurned} calorias em ${dailyMetrics.steps.toLocaleString('pt-BR')} passos. Com o fator de compensação em ${(factor * 100).toFixed(0)} por cento, seu plano alimentar recebeu um acréscimo seguro de ${extraCaloriesAllowed} calorias para apoiar sua recuperação muscular e manter o déficit no nível perfeito!`;
+    const text = isEn
+      ? `Hi! With Google Fit and Apple Health enabled, I automatically read your steps and active calories. Today you already burned ${activeCaloriesBurned} calories in ${dailyMetrics.steps.toLocaleString(localeStr)} steps. With the compensation factor set to ${(factor * 100).toFixed(0)} percent, your meal plan received a safe boost of ${extraCaloriesAllowed} calories to support muscle recovery and keep your deficit right on target!`
+      : `Olá! Com a integração do Google Fit e Apple Health ativada, eu leio automaticamente seus passos e calorias ativas. Hoje você já queimou ${activeCaloriesBurned} calorias em ${dailyMetrics.steps.toLocaleString(localeStr)} passos. Com o fator de compensação em ${(factor * 100).toFixed(0)} por cento, seu plano alimentar recebeu um acréscimo seguro de ${extraCaloriesAllowed} calorias para apoiar sua recuperação muscular e manter o déficit no nível perfeito!`;
     speak(text, {
       voice: 'Aoede',
+      lang: localeStr,
       onEnded: () => setIsSpeaking(false),
       onError: () => setIsSpeaking(false)
     });
@@ -555,7 +582,7 @@ export const HealthIntegrationSettings: React.FC<HealthIntegrationSettingsProps>
             </span>
           </div>
           <span className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1">
-            <RefreshCw className="w-3 h-3" /> Atualizado: {dailyMetrics.lastUpdated}
+            <RefreshCw className="w-3 h-3" /> {isEn ? 'Updated' : 'Atualizado'}: {dailyMetrics.lastUpdated}
           </span>
         </div>
 
@@ -564,10 +591,10 @@ export const HealthIntegrationSettings: React.FC<HealthIntegrationSettingsProps>
           <div className="bg-white dark:bg-slate-900/80 p-3 rounded-xl border border-slate-200/70 dark:border-slate-800">
             <div className="flex items-center gap-1.5 text-blue-600 dark:text-blue-400 mb-1">
               <Footprints className="w-4 h-4" />
-              <span className="text-[11px] font-semibold">Passos</span>
+              <span className="text-[11px] font-semibold">{isEn ? 'Steps' : 'Passos'}</span>
             </div>
             <p className="text-lg sm:text-xl font-black text-slate-900 dark:text-white">
-              {dailyMetrics.steps.toLocaleString('pt-BR')}
+              {dailyMetrics.steps.toLocaleString(localeStr)}
             </p>
             <div className="w-full bg-slate-100 dark:bg-slate-800 h-1.5 rounded-full mt-2 overflow-hidden">
               <div 
@@ -575,7 +602,7 @@ export const HealthIntegrationSettings: React.FC<HealthIntegrationSettingsProps>
                 style={{ width: `${Math.min(100, (dailyMetrics.steps / 10000) * 100)}%` }} 
               />
             </div>
-            <span className="text-[10px] text-slate-400 mt-1 block">Meta: 10.000</span>
+            <span className="text-[10px] text-slate-400 mt-1 block">{isEn ? 'Goal: 10,000' : 'Meta: 10.000'}</span>
           </div>
 
           {/* Active Calories */}

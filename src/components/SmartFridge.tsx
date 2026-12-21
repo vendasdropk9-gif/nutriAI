@@ -69,7 +69,9 @@ interface FirestoreErrorInfo {
 
 interface SmartFridgeProps { onGenerateRecipeWithIngredient?: (ingredient: string) => void; }
 export function SmartFridge({ onGenerateRecipeWithIngredient }: SmartFridgeProps) {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
+  const isEn = Boolean(language?.toLowerCase().startsWith('en'));
+  const localeStr = isEn ? 'en-US' : 'pt-BR';
   const { user } = useAuth();
   const [activeSubTab, setActiveSubTab] = useState<'fridge' | 'scan' | 'recipes' | 'shopping' | 'pantry' | 'waste' | 'waste_analysis' | 'advisor' | 'expiration' | 'savings'>('fridge');
   
@@ -1048,21 +1050,21 @@ export function SmartFridge({ onGenerateRecipeWithIngredient }: SmartFridgeProps
                     <div className="mt-5 pt-4 border-t border-slate-100 dark:border-slate-700/60 flex items-center justify-between">
                       <div className="flex items-center gap-1.5 text-slate-500 dark:text-slate-450 text-xs">
                         <Calendar className="w-3.5 h-3.5 text-slate-400" />
-                        <span>Validade: {new Date(item.expirationDate + 'T12:00:00').toLocaleDateString('pt-BR')}</span>
+                        <span>{isEn ? 'Expires' : 'Validade'}: {new Date(item.expirationDate + 'T12:00:00').toLocaleDateString(localeStr)}</span>
                       </div>
                       
                       <div className="flex items-center gap-1">
                         <button
                           onClick={() => openEditModal(item)}
                           className="p-2 text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors hover:bg-slate-100 dark:hover:bg-slate-750 rounded-xl"
-                          title="Editar"
+                          title={isEn ? 'Edit' : 'Editar'}
                         >
                           <Edit2 className="w-3.5 h-3.5" />
                         </button>
                         <button
                           onClick={() => handleDeleteItem(item.id)}
                           className="p-2 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 transition-colors hover:bg-slate-100 dark:hover:bg-slate-750 rounded-xl"
-                          title="Remover"
+                          title={isEn ? 'Remove' : 'Remover'}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>

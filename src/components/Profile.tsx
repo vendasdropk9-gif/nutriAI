@@ -34,7 +34,7 @@ import {
   Calendar, Sun, Moon
 } from 'lucide-react';
 import { playSfx, vibrate } from '../lib/sensory';
-import { speak as speakWithMalu } from '../lib/speech';
+import { speak as speakWithMalu, resolveAutoLocale } from '../lib/speech';
 import { auth, db, doc, deleteDoc } from '../lib/firebase';
 import { deleteUser } from 'firebase/auth';
 import { motion, AnimatePresence } from 'motion/react';
@@ -95,7 +95,8 @@ export const AVATAR_OPTIONS = [
 ];
 
 export function Profile({ profile, onSaveProfile, addNotification }: ProfileProps) {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
+  const isEn = String(language || 'pt-BR').toLowerCase().startsWith('en');
   const { logout } = useAuth();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [notificationPermission, setNotificationPermission] = useState<NotificationPermission | 'unsupported'>('default');
@@ -476,7 +477,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
   }, []);
 
   const speak = (text: string) => {
-    speakWithMalu(text, { voice: 'Aoede', lang: 'pt-BR' });
+    speakWithMalu(text, { voice: 'Aoede', lang: resolveAutoLocale() });
   };
 
   const toggleListening = async () => {
@@ -505,7 +506,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
       const rec = new SpeechRecognitionAPI();
       rec.continuous = false;
       rec.interimResults = true;
-      rec.lang = 'pt-BR';
+      rec.lang = ((typeof localStorage !== 'undefined' ? localStorage.getItem('nutriai_language') : null) || 'pt-BR').toLowerCase().startsWith('en') ? 'en-US' : 'pt-BR';
       rec.maxAlternatives = 1;
 
       rec.onstart = () => {
@@ -4285,13 +4286,16 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
               className="w-full md:w-auto flex items-center justify-center gap-2 px-6 py-4 rounded-full border border-red-200 dark:border-red-900/30 text-red-600 dark:text-red-400 font-bold text-sm tracking-wide hover:bg-red-50 dark:hover:bg-red-900/10 transition-colors cursor-pointer"
             >
               <LogOut className="w-4 h-4" />
-              Sair da Conta
+              {isEn ? 'Sign Out' : 'Sair da Conta'}
             </button>
 
             <button
               type="button"
               onClick={async () => {
-                if (!window.confirm('TEM CERTEZA ABSOLUTA? Esta ação apaga permanentemente sua conta, histórico nutricional, dietas e receitas personalizadas. Não será possível desfazer.')) {
+                const confirmMsg = isEn
+                  ? 'ARE YOU ABSOLUTELY SURE? This permanently deletes your account, nutrition history, meal plans, and custom recipes. This cannot be undone.'
+                  : 'TEM CERTEZA ABSOLUTA? Esta ação apaga permanentemente sua conta, histórico nutricional, dietas e receitas personalizadas. Não será possível desfazer.';
+                if (!window.confirm(confirmMsg)) {
                   return;
                 }
                 try {
@@ -4307,17 +4311,19 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                   window.location.reload();
                 } catch (err: any) {
                   if (err.code === 'auth/requires-recent-login') {
-                    alert('Por motivos de segurança, você precisa fazer login novamente antes de excluir sua conta.');
+                    alert(isEn
+                      ? 'For security reasons, please sign in again before deleting your account.'
+                      : 'Por motivos de segurança, você precisa fazer login novamente antes de excluir sua conta.');
                     await logout();
                   } else {
-                    alert('Não foi possível excluir a conta: ' + (err.message || err));
+                    alert((isEn ? 'Could not delete account: ' : 'Não foi possível excluir a conta: ') + (err.message || err));
                   }
                 }
               }}
               className="w-full md:w-auto flex items-center justify-center gap-2 px-5 py-4 rounded-full border border-rose-500/20 text-rose-500 hover:bg-rose-500/10 transition-colors font-bold text-xs tracking-wide cursor-pointer"
             >
               <Trash2 className="w-4 h-4" />
-              Excluir Minha Conta
+              {isEn ? 'Delete My Account' : 'Excluir Minha Conta'}
             </button>
 
             <div className="flex items-center gap-4 w-full md:w-auto">
@@ -4330,7 +4336,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                     className="text-emerald-500 animate-pulse font-bold flex items-center gap-2 bg-emerald-50 dark:bg-emerald-900/20 px-4 py-2 rounded-full"
                   >
                     <Check className="w-5 h-5" />
-                    Salvo com sucesso!
+                    {isEn ? 'Saved successfully!' : 'Salvo com sucesso!'}
                   </motion.div>
                 )}
               </AnimatePresence>
@@ -4341,7 +4347,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                 className="w-full md:w-auto bg-emerald-500 hover:bg-emerald-600 text-white font-sans font-bold px-8 py-4 rounded-full transition-all duration-300 shadow-lg shadow-emerald-500/25 hover:shadow-emerald-500/40 hover:-translate-y-0.5 flex items-center justify-center gap-2 cursor-pointer"
               >
                 <Check className="w-5 h-5" />
-                Salvar Perfil Completo
+                {isEn ? 'Save Full Profile' : 'Salvar Perfil Completo'}
               </button>
             </div>
           </div>

@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import { Html5QrcodeScanner } from 'html5-qrcode';
 import { analyzeBarcodeProduct, generatePantryExpiringRecipes, suggestPantryItemStorageTechniques } from '../lib/gemini';
-import { speak } from '../lib/speech';
+import { speak, resolveAutoLocale } from '../lib/speech';
 import { PantryItem, PantryRecipeSuggestion, PantryStorageOptimizationSuggestion, UserProfile, Recipe } from '../types';
 import { AiCookingAdvisor } from './AiCookingAdvisor';
 import { FoodWasteCalculator } from './FoodWasteCalculator';
@@ -174,7 +174,9 @@ const SUGGESTED_ITEMS = [
 ];
 
 export const PantryScanner: React.FC<PantryScannerProps> = ({ profile, onCookRecipe, onNavigateToShopping }) => {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
+  const isEn = Boolean(language?.toLowerCase().startsWith('en'));
+  const localeStr = isEn ? 'en-US' : 'pt-BR';
   const [activeTab, setActiveTab] = useState<'inventory' | 'scan' | 'manual' | 'bulk' | 'scan-history' | 'recipes' | 'waste' | 'waste_analysis' | 'advisor' | 'freshness' | 'expiration_intelligence' | 'proactive_shopping'>('inventory');
   const [pantryItems, setPantryItems] = useState<PantryItem[]>([]);
   const [loading, setLoading] = useState(false);
@@ -288,7 +290,7 @@ export const PantryScanner: React.FC<PantryScannerProps> = ({ profile, onCookRec
     // Re-verify immediately with the newly selected lead time
     checkAndNotifyExpiringStaples(pantryItems);
     checkPantrySpoilage(profile, { force: true, leadDays: clamped });
-    speak(`Alerta de validade configurado para ${clamped} ${clamped === 1 ? 'dia' : 'dias'} de antecedência.`, { lang: 'pt-BR', voice: 'Aoede' });
+    speak(`Alerta de validade configurado para ${clamped} ${clamped === 1 ? 'dia' : 'dias'} de antecedência.`, { lang: resolveAutoLocale(), voice: 'Aoede' });
   };
 
   const recordScanHistory = (item: Omit<ScanHistoryItem, 'id' | 'scannedAt'>) => {
@@ -374,7 +376,7 @@ export const PantryScanner: React.FC<PantryScannerProps> = ({ profile, onCookRec
       barcode: histItem.barcode
     });
 
-    speak(`Re-adicionado ${histItem.name} (${quantityToUse}) à sua ${histItem.storageLocation}!`, { lang: 'pt-BR', voice: 'Aoede' });
+    speak(`Re-adicionado ${histItem.name} (${quantityToUse}) à sua ${histItem.storageLocation}!`, { lang: resolveAutoLocale(), voice: 'Aoede' });
   };
 
   const handleSyncRecentScanToPantry = async (
@@ -400,7 +402,7 @@ export const PantryScanner: React.FC<PantryScannerProps> = ({ profile, onCookRec
       console.warn('Aviso ao sincronizar quantidade na despensa:', e);
     }
 
-    speak(`Quantidade de ${scan.name} ajustada para ${cleanQty} na despensa.`, { lang: 'pt-BR', voice: 'Aoede' });
+    speak(`Quantidade de ${scan.name} ajustada para ${cleanQty} na despensa.`, { lang: resolveAutoLocale(), voice: 'Aoede' });
   };
 
   const calculateDaysRemaining = (expDateStr: string): number => {
@@ -641,11 +643,15 @@ export const PantryScanner: React.FC<PantryScannerProps> = ({ profile, onCookRec
     playSfx('success');
     vibrate(30);
     setStorageAppliedNotice(
-      `Local atualizado para ${storageSuggestion.recommendedLocation} e validade estendida até ${new Date(nextExpirationDate).toLocaleDateString('pt-BR')}.`
+      isEn
+        ? `Location updated to ${storageSuggestion.recommendedLocation} and expiration extended to ${new Date(nextExpirationDate).toLocaleDateString(localeStr)}.`
+        : `Local atualizado para ${storageSuggestion.recommendedLocation} e validade estendida até ${new Date(nextExpirationDate).toLocaleDateString(localeStr)}.`
     );
     speak(
-      `Conservação aplicada para ${updatedItem.name}: armazenado na ${storageSuggestion.recommendedLocation}.`,
-      { lang: 'pt-BR', voice: 'Aoede' }
+      isEn
+        ? `Storage applied for ${updatedItem.name}: stored in ${storageSuggestion.recommendedLocation}.`
+        : `Conservação aplicada para ${updatedItem.name}: armazenado na ${storageSuggestion.recommendedLocation}.`,
+      { lang: localeStr, voice: 'Aoede' }
     );
   };
 
@@ -676,7 +682,7 @@ export const PantryScanner: React.FC<PantryScannerProps> = ({ profile, onCookRec
     }
 
     // Speak confirmation with Aoede voice profile
-    speak(`${newItem.name} adicionado à sua ${newItem.storageLocation}.`, { lang: 'pt-BR', voice: 'Aoede' });
+    speak(`${newItem.name} adicionado à sua ${newItem.storageLocation}.`, { lang: resolveAutoLocale(), voice: 'Aoede' });
     
     // Reset manual form
     setManualName('');
@@ -758,7 +764,7 @@ export const PantryScanner: React.FC<PantryScannerProps> = ({ profile, onCookRec
       localStorage.setItem('nutri_consumed_fresh_count', String(prevCount + 1));
     } catch {}
     window.dispatchEvent(new CustomEvent('pantry:updated'));
-    speak(`${item.name} marcado como consumido antes de estragar!`, { lang: 'pt-BR', voice: 'Aoede' });
+    speak(`${item.name} marcado como consumido antes de estragar!`, { lang: resolveAutoLocale(), voice: 'Aoede' });
 
     try {
       const user = auth.currentUser || (profile?.id ? { uid: profile.id } : null);
@@ -1002,7 +1008,7 @@ export const PantryScanner: React.FC<PantryScannerProps> = ({ profile, onCookRec
     vibrate([50, 80]);
     const summaryMsg = `${newPantryItems.length} alimentos importados em lote! ${restockShoppingItems.length > 0 ? `(${restockShoppingItems.length} adicionados à Lista de Compras)` : ''}`;
     setBulkSuccessToast(summaryMsg);
-    speak(`Importação em lote concluída com ${newPantryItems.length} itens categorizados.`, { lang: 'pt-BR', voice: 'Aoede' });
+    speak(`Importação em lote concluída com ${newPantryItems.length} itens categorizados.`, { lang: resolveAutoLocale(), voice: 'Aoede' });
 
     setBulkItems([]);
     setIsExecutingBulk(false);
@@ -1216,7 +1222,7 @@ export const PantryScanner: React.FC<PantryScannerProps> = ({ profile, onCookRec
       }
 
       const recognition = new SpeechRecognition();
-      recognition.lang = 'pt-BR';
+      recognition.lang = ((typeof localStorage !== 'undefined' ? localStorage.getItem('nutriai_language') : null) || 'pt-BR').toLowerCase().startsWith('en') ? 'en-US' : 'pt-BR';
       recognition.continuous = false;
       recognition.interimResults = true;
       recognition.maxAlternatives = 1;
@@ -1297,7 +1303,7 @@ export const PantryScanner: React.FC<PantryScannerProps> = ({ profile, onCookRec
 
     // Provide affirmative spoken confirmation with Malu's Aoede profile
     speak(`Perfeito! Adicionei ${parsedVoiceItem.quantity} de ${parsedVoiceItem.name} na sua ${parsedVoiceItem.storageLocation}.`, {
-      lang: 'pt-BR',
+      lang: resolveAutoLocale(),
       voice: 'Aoede'
     });
 
@@ -1395,7 +1401,7 @@ export const PantryScanner: React.FC<PantryScannerProps> = ({ profile, onCookRec
             barcode: code
           });
           setScanStatus(`✅ Adicionado ao lote: ${prodName} (${code})`);
-          speak(`${prodName} adicionado ao lote`, { lang: 'pt-BR', voice: 'Aoede' });
+          speak(`${prodName} adicionado ao lote`, { lang: resolveAutoLocale(), voice: 'Aoede' });
           return;
         }
       }
@@ -1424,7 +1430,7 @@ export const PantryScanner: React.FC<PantryScannerProps> = ({ profile, onCookRec
           barcode: code
         });
         setScanStatus(`✅ Adicionado ao lote: ${aiResult.product.name}`);
-        speak(`${aiResult.product.name} adicionado ao lote`, { lang: 'pt-BR', voice: 'Aoede' });
+        speak(`${aiResult.product.name} adicionado ao lote`, { lang: resolveAutoLocale(), voice: 'Aoede' });
         return;
       }
     } catch (e) {
@@ -1493,7 +1499,7 @@ export const PantryScanner: React.FC<PantryScannerProps> = ({ profile, onCookRec
       });
     });
 
-    speak(`${newPantryItems.length} itens escaneados em lote salvos na despensa.`, { lang: 'pt-BR', voice: 'Aoede' });
+    speak(`${newPantryItems.length} itens escaneados em lote salvos na despensa.`, { lang: resolveAutoLocale(), voice: 'Aoede' });
     setBatchBarcodeQueue([]);
     setIsBatchBarcodeScanning(false);
     stopBarcodeCamera();
@@ -1563,7 +1569,7 @@ export const PantryScanner: React.FC<PantryScannerProps> = ({ profile, onCookRec
             barcode: code
           });
           setScanStatus(`Produto localizado: ${prodName}`);
-          speak(`Código lido: ${prodName}`, { lang: 'pt-BR', voice: 'Aoede' });
+          speak(`Código lido: ${prodName}`, { lang: resolveAutoLocale(), voice: 'Aoede' });
           return;
         }
       }
@@ -1636,7 +1642,7 @@ export const PantryScanner: React.FC<PantryScannerProps> = ({ profile, onCookRec
       const recipes = await generatePantryExpiringRecipes(pantryItems, profile || undefined);
       setSuggestedRecipes(recipes);
       if (recipes.length > 0) {
-        speak(`Encontrei ${recipes.length} receitas aproveitando seus ingredientes mais urgentes!`, { lang: 'pt-BR', voice: 'Aoede' });
+        speak(`Encontrei ${recipes.length} receitas aproveitando seus ingredientes mais urgentes!`, { lang: resolveAutoLocale(), voice: 'Aoede' });
       }
     } catch (e) {
       console.warn("Erro ao gerar receitas da despensa:", e);
@@ -1662,7 +1668,7 @@ export const PantryScanner: React.FC<PantryScannerProps> = ({ profile, onCookRec
       const recipes = await generatePantryExpiringRecipes(freshOrExpiringItems, profile || undefined);
       setSuggestedRecipes(recipes);
       if (recipes.length > 0) {
-        speak(`Encontrei ${recipes.length} receitas usando exclusivamente seus ingredientes frescos e perto do vencimento!`, { lang: 'pt-BR', voice: 'Aoede' });
+        speak(`Encontrei ${recipes.length} receitas usando exclusivamente seus ingredientes frescos e perto do vencimento!`, { lang: resolveAutoLocale(), voice: 'Aoede' });
       }
     } catch (e) {
       console.warn("Erro ao gerar receitas para frescos/vencendo:", e);
@@ -1686,7 +1692,7 @@ export const PantryScanner: React.FC<PantryScannerProps> = ({ profile, onCookRec
     setPantryItems(updated);
     saveItems(updated);
     setConsumedSuccessId(recipe.id);
-    speak("Ingredientes consumidos e despensa atualizada!", { lang: 'pt-BR', voice: 'Aoede' });
+    speak("Ingredientes consumidos e despensa atualizada!", { lang: resolveAutoLocale(), voice: 'Aoede' });
     setTimeout(() => setConsumedSuccessId(null), 3500);
   };
 
@@ -2100,7 +2106,7 @@ export const PantryScanner: React.FC<PantryScannerProps> = ({ profile, onCookRec
                             type: "info"
                           }
                         }));
-                        speak(`Checagem com antecedência de ${leadDays} dias realizada!`, { lang: 'pt-BR', voice: 'Aoede' });
+                        speak(`Checagem com antecedência de ${leadDays} dias realizada!`, { lang: resolveAutoLocale(), voice: 'Aoede' });
                       } else {
                         window.Notification.requestPermission().then(perm => {
                           if (perm === 'granted') {
@@ -2364,7 +2370,7 @@ export const PantryScanner: React.FC<PantryScannerProps> = ({ profile, onCookRec
                     onClick={() => {
                       checkAndNotifyExpiringStaples(pantryItems);
                       checkPantrySpoilage(profile, { force: true, leadDays });
-                      speak(`Testando alerta do usePantrySpoilageChecker com antecedência de ${leadDays} dias.`, { lang: 'pt-BR', voice: 'Aoede' });
+                      speak(`Testando alerta do usePantrySpoilageChecker com antecedência de ${leadDays} dias.`, { lang: resolveAutoLocale(), voice: 'Aoede' });
                     }}
                     className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-semibold transition flex items-center gap-1.5 cursor-pointer shadow-xs"
                   >
@@ -2564,8 +2570,8 @@ export const PantryScanner: React.FC<PantryScannerProps> = ({ profile, onCookRec
                               />
                             </div>
                             <div className="flex items-center justify-between text-[10px] text-zinc-400 tabular-nums">
-                              <span>Entrada: {item.addedAt ? new Date(item.addedAt).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) : 'Recente'}</span>
-                              <span>Taxa de consumo: Média</span>
+                              <span>{isEn ? 'Added' : 'Entrada'}: {item.addedAt ? new Date(item.addedAt).toLocaleDateString(localeStr, { day: '2-digit', month: '2-digit' }) : (isEn ? 'Recent' : 'Recente')}</span>
+                              <span>{isEn ? 'Usage rate: Medium' : 'Taxa de consumo: Média'}</span>
                             </div>
                           </div>
                         );
@@ -2576,7 +2582,7 @@ export const PantryScanner: React.FC<PantryScannerProps> = ({ profile, onCookRec
                     <div className="mt-3 pt-3 border-t border-zinc-200/60 dark:border-zinc-700/40 flex items-center justify-between gap-2 text-xs">
                       <span className="text-[11px] text-zinc-400 flex items-center gap-1 tabular-nums">
                         <Calendar className="w-3 h-3 shrink-0" />
-                        {item.expirationDate ? new Date(item.expirationDate).toLocaleDateString('pt-BR') : 'Sem data'}
+                        {item.expirationDate ? new Date(item.expirationDate).toLocaleDateString(localeStr) : (isEn ? 'No date' : 'Sem data')}
                       </span>
 
                       <div className="flex items-center gap-1.5 flex-wrap justify-end">
@@ -3599,11 +3605,13 @@ export const PantryScanner: React.FC<PantryScannerProps> = ({ profile, onCookRec
                 <button
                   type="button"
                   onClick={() => {
-                    const headers = ['Data/Hora', 'Nome', 'Quantidade', 'Categoria', 'Local', 'Tipo de Scan'];
+                    const headers = isEn
+                      ? ['Date/Time', 'Name', 'Quantity', 'Category', 'Location', 'Scan Type']
+                      : ['Data/Hora', 'Nome', 'Quantidade', 'Categoria', 'Local', 'Tipo de Scan'];
                     const csvRows = [headers.join(',')];
                     for (const item of scanHistory) {
                       const row = [
-                        new Date(item.scannedAt).toLocaleString('pt-BR'),
+                        new Date(item.scannedAt).toLocaleString(localeStr),
                         `"${item.name}"`,
                         `"${item.quantity}"`,
                         `"${item.category}"`,
@@ -3617,7 +3625,7 @@ export const PantryScanner: React.FC<PantryScannerProps> = ({ profile, onCookRec
                     const url = URL.createObjectURL(blob);
                     const link = document.createElement('a');
                     link.href = url;
-                    link.download = `historico_scans_${new Date().toISOString().slice(0, 10)}.csv`;
+                    link.download = `${isEn ? 'scan_history' : 'historico_scans'}_${new Date().toISOString().slice(0, 10)}.csv`;
                     link.click();
                     URL.revokeObjectURL(url);
                     playSfx('success');
@@ -3625,7 +3633,7 @@ export const PantryScanner: React.FC<PantryScannerProps> = ({ profile, onCookRec
                   className="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 font-semibold text-xs flex items-center gap-1.5 transition cursor-pointer border border-emerald-200 dark:border-emerald-900/40"
                 >
                   <FolderInput className="w-3.5 h-3.5" />
-                  <span>Exportar CSV</span>
+                  <span>{isEn ? 'Export CSV' : 'Exportar CSV'}</span>
                 </button>
                 <button
                   type="button"
@@ -3637,7 +3645,7 @@ export const PantryScanner: React.FC<PantryScannerProps> = ({ profile, onCookRec
                   className="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/30 text-rose-700 dark:text-rose-300 font-semibold text-xs flex items-center gap-1.5 transition cursor-pointer border border-rose-200 dark:border-rose-900/40"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
-                  <span>Limpar Histórico</span>
+                  <span>{isEn ? 'Clear History' : 'Limpar Histórico'}</span>
                 </button>
               </div>
             )}
@@ -3647,10 +3655,12 @@ export const PantryScanner: React.FC<PantryScannerProps> = ({ profile, onCookRec
             <div className="p-12 text-center rounded-2xl border border-dashed border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-800/20 space-y-3">
               <Barcode className="w-10 h-10 text-zinc-400 mx-auto" />
               <p className="text-sm font-semibold text-zinc-700 dark:text-zinc-300">
-                Nenhum item escaneado recentemente.
+                {isEn ? 'No items scanned recently.' : 'Nenhum item escaneado recentemente.'}
               </p>
               <p className="text-xs text-zinc-400 max-w-sm mx-auto">
-                Use a aba "Escanear Código" para ler etiquetas de alimentos ou QR codes de recibos de supermercado.
+                {isEn
+                  ? 'Use the "Scan Code" tab to read food labels or supermarket receipt QR codes.'
+                  : 'Use a aba "Escanear Código" para ler etiquetas de alimentos ou QR codes de recibos de supermercado.'}
               </p>
               <button
                 type="button"
@@ -3658,7 +3668,7 @@ export const PantryScanner: React.FC<PantryScannerProps> = ({ profile, onCookRec
                 className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs inline-flex items-center gap-1.5 transition cursor-pointer"
               >
                 <Camera className="w-4 h-4" />
-                <span>Ir para Escaner</span>
+                <span>{isEn ? 'Go to Scanner' : 'Ir para Escaner'}</span>
               </button>
             </div>
           ) : (
@@ -3672,10 +3682,10 @@ export const PantryScanner: React.FC<PantryScannerProps> = ({ profile, onCookRec
                     <div>
                       <div className="flex items-center gap-2">
                         <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 uppercase">
-                          {item.scanType === 'qr_code' ? 'QR Code' : 'Código de Barras'}
+                          {item.scanType === 'qr_code' ? 'QR Code' : (isEn ? 'Barcode' : 'Código de Barras')}
                         </span>
                         <span className="text-[10px] text-zinc-400 font-mono">
-                          {new Date(item.scannedAt).toLocaleDateString('pt-BR')} às {new Date(item.scannedAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
+                          {new Date(item.scannedAt).toLocaleDateString(localeStr)} {isEn ? 'at' : 'às'} {new Date(item.scannedAt).toLocaleTimeString(localeStr, { hour: '2-digit', minute: '2-digit' })}
                         </span>
                       </div>
                       <h4 className="font-bold text-sm text-zinc-900 dark:text-zinc-100 mt-1.5">
@@ -3699,17 +3709,17 @@ export const PantryScanner: React.FC<PantryScannerProps> = ({ profile, onCookRec
 
                   <div className="pt-3 border-t border-zinc-200/60 dark:border-zinc-700/60 flex items-center justify-between text-xs">
                     <span className="text-[11px] text-zinc-400">
-                      Validade: {new Date(item.expirationDate).toLocaleDateString('pt-BR')}
+                      {isEn ? 'Expires' : 'Validade'}: {new Date(item.expirationDate).toLocaleDateString(localeStr)}
                     </span>
 
                     <button
                       type="button"
                       onClick={() => handleReAddHistoryItem(item)}
                       className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1.5 transition shadow-xs cursor-pointer"
-                      title="Adicionar este item novamente à despensa"
+                      title={isEn ? 'Add this item back to your pantry' : 'Adicionar este item novamente à despensa'}
                     >
                       <Plus className="w-3.5 h-3.5" />
-                      <span>Re-adicionar</span>
+                      <span>{isEn ? 'Re-add' : 'Re-adicionar'}</span>
                     </button>
                   </div>
                 </div>
@@ -4108,16 +4118,16 @@ export const PantryScanner: React.FC<PantryScannerProps> = ({ profile, onCookRec
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-emerald-900 dark:text-emerald-200 flex items-center gap-1.5">
                     <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                    Alimento Identificado:
+                    {isEn ? 'Identified Food:' : 'Alimento Identificado:'}
                   </span>
                   <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
-                    Validade sugerida: {parsedVoiceItem.expirationDate ? new Date(parsedVoiceItem.expirationDate).toLocaleDateString('pt-BR') : ''}
+                    {isEn ? 'Suggested expiry' : 'Validade sugerida'}: {parsedVoiceItem.expirationDate ? new Date(parsedVoiceItem.expirationDate).toLocaleDateString(localeStr) : ''}
                   </span>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                   <div>
-                    <label className="text-[11px] font-semibold text-zinc-500 block mb-0.5">Nome do Alimento</label>
+                    <label className="text-[11px] font-semibold text-zinc-500 block mb-0.5">{isEn ? 'Food Name' : 'Nome do Alimento'}</label>
                     <input
                       type="text"
                       value={parsedVoiceItem.name}

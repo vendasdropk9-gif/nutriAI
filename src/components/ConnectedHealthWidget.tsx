@@ -8,6 +8,7 @@ import {
 import { UserProfile, HealthIntegrationConfig } from '../types';
 import { speak, stopSpeech } from '../lib/speech';
 import { playSfx, vibrate } from '../lib/sensory';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface ConnectedHealthWidgetProps {
   profile: UserProfile | null;
@@ -20,6 +21,9 @@ export const ConnectedHealthWidget: React.FC<ConnectedHealthWidgetProps> = ({
   onNavigate,
   onUpdateProfile,
 }) => {
+  const { language } = useLanguage();
+  const isEn = (language || 'pt-BR').toLowerCase().startsWith('en');
+  const localeStr = isEn ? 'en-US' : 'pt-BR';
   const [isSyncing, setIsSyncing] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [showSyncSuccess, setShowSyncSuccess] = useState(false);
@@ -48,15 +52,25 @@ export const ConnectedHealthWidget: React.FC<ConnectedHealthWidgetProps> = ({
   // Weekly history: real history if available, otherwise honest 0s
   const historyData = integrations?.history && integrations.history.length > 0 
     ? integrations.history 
-    : [
-        { date: 'Seg', steps: 0, activeCalories: 0 },
-        { date: 'Ter', steps: 0, activeCalories: 0 },
-        { date: 'Qua', steps: 0, activeCalories: 0 },
-        { date: 'Qui', steps: 0, activeCalories: 0 },
-        { date: 'Sex', steps: 0, activeCalories: 0 },
-        { date: 'Sáb', steps: 0, activeCalories: 0 },
-        { date: 'Hoje', steps: currentMetrics.steps, activeCalories: currentMetrics.activeCalories }
-      ];
+    : isEn
+      ? [
+          { date: 'Mon', steps: 0, activeCalories: 0 },
+          { date: 'Tue', steps: 0, activeCalories: 0 },
+          { date: 'Wed', steps: 0, activeCalories: 0 },
+          { date: 'Thu', steps: 0, activeCalories: 0 },
+          { date: 'Fri', steps: 0, activeCalories: 0 },
+          { date: 'Sat', steps: 0, activeCalories: 0 },
+          { date: 'Today', steps: currentMetrics.steps, activeCalories: currentMetrics.activeCalories }
+        ]
+      : [
+          { date: 'Seg', steps: 0, activeCalories: 0 },
+          { date: 'Ter', steps: 0, activeCalories: 0 },
+          { date: 'Qua', steps: 0, activeCalories: 0 },
+          { date: 'Qui', steps: 0, activeCalories: 0 },
+          { date: 'Sex', steps: 0, activeCalories: 0 },
+          { date: 'Sáb', steps: 0, activeCalories: 0 },
+          { date: 'Hoje', steps: currentMetrics.steps, activeCalories: currentMetrics.activeCalories }
+        ];
 
   const maxStepsInWeek = Math.max(...historyData.map(d => d.steps), 10000);
 
@@ -119,11 +133,18 @@ export const ConnectedHealthWidget: React.FC<ConnectedHealthWidgetProps> = ({
     setIsSpeaking(true);
     playSfx('tap');
 
-    const sourceName = isAppleHealthConnected ? 'Apple Health' : isGoogleFitConnected ? 'Google Fit' : 'sensores de atividade';
-    const speechText = `Olá! Pelo seu ${sourceName}, você já completou ${currentMetrics.steps.toLocaleString('pt-BR')} passos hoje e queimou ${currentMetrics.activeCalories} calorias ativas em ${currentMetrics.distanceKm} quilômetros percorridos. Com base nisso, eu calibrei ${extraKcalAllowed} calorias adicionais com segurança no seu plano de hoje para você manter o gasto equilibrado!`;
+    const sourceName = isAppleHealthConnected
+      ? 'Apple Health'
+      : isGoogleFitConnected
+        ? 'Google Fit'
+        : (isEn ? 'your activity sensors' : 'sensores de atividade');
+    const speechText = isEn
+      ? `Hi! Through ${sourceName}, you have completed ${currentMetrics.steps.toLocaleString('en-US')} steps today and burned ${currentMetrics.activeCalories} active calories across ${currentMetrics.distanceKm} kilometers. Based on this, I safely added ${extraKcalAllowed} extra calories to your plan today to keep your energy balanced!`
+      : `Olá! Pelo seu ${sourceName}, você já completou ${currentMetrics.steps.toLocaleString('pt-BR')} passos hoje e queimou ${currentMetrics.activeCalories} calorias ativas em ${currentMetrics.distanceKm} quilômetros percorridos. Com base nisso, eu calibrei ${extraKcalAllowed} calorias adicionais com segurança no seu plano de hoje para você manter o gasto equilibrado!`;
 
     speak(speechText, {
       voice: 'Aoede',
+      lang: localeStr,
       onEnded: () => setIsSpeaking(false),
       onError: () => setIsSpeaking(false)
     });
@@ -153,18 +174,18 @@ export const ConnectedHealthWidget: React.FC<ConnectedHealthWidgetProps> = ({
           <div>
             <div className="flex items-center gap-2">
               <h3 className="text-base sm:text-lg font-display font-bold text-slate-900 dark:text-white">
-                Saúde Conectada
+                {isEn ? 'Connected Health' : 'Saúde Conectada'}
               </h3>
               <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800/50">
-                {isAppleHealthConnected ? 'Apple Health' : isGoogleFitConnected ? 'Google Fit' : 'Sincronizável'}
+                {isAppleHealthConnected ? 'Apple Health' : isGoogleFitConnected ? 'Google Fit' : (isEn ? 'Sync Ready' : 'Sincronizável')}
               </span>
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5 mt-0.5">
               <Smartphone className="w-3.5 h-3.5 text-slate-400" />
               <span>
                 {isConnected 
-                  ? `Sincronização automática ativa • ${new Date().toLocaleDateString('pt-BR', { weekday: 'short', day: 'numeric', month: 'short' })}`
-                  : 'Monitore passos e queima calórica em tempo real'}
+                  ? `${isEn ? 'Auto-sync active' : 'Sincronização automática ativa'} • ${new Date().toLocaleDateString(localeStr, { weekday: 'short', day: 'numeric', month: 'short' })}`
+                  : (isEn ? 'Track steps and active calories in real time' : 'Monitore passos e queima calórica em tempo real')}
               </span>
             </p>
           </div>
@@ -177,7 +198,7 @@ export const ConnectedHealthWidget: React.FC<ConnectedHealthWidgetProps> = ({
             type="button"
             data-malu-voice-id="Aoede"
             onClick={handleVoiceSummary}
-            title={isSpeaking ? "Parar narração da Malu" : "Ouvir resumo da Chef Malu (Voz Aoede)"}
+            title={isSpeaking ? (isEn ? "Stop Malu's narration" : "Parar narração da Malu") : (isEn ? "Listen to Chef Malu's summary (Aoede Voice)" : "Ouvir resumo da Chef Malu (Voz Aoede)")}
             className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all ${
               isSpeaking
                 ? 'bg-purple-600 text-white animate-pulse shadow-md shadow-purple-500/30'
@@ -185,7 +206,7 @@ export const ConnectedHealthWidget: React.FC<ConnectedHealthWidgetProps> = ({
             }`}
           >
             {isSpeaking ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
-            <span className="hidden sm:inline">{isSpeaking ? 'Parar Voz' : 'Ouvir Malu'}</span>
+            <span className="hidden sm:inline">{isSpeaking ? (isEn ? 'Stop Voice' : 'Parar Voz') : (isEn ? 'Hear Malu' : 'Ouvir Malu')}</span>
           </button>
 
           {/* Sync Button with Framer-Motion Spinning Animation */}
@@ -193,7 +214,7 @@ export const ConnectedHealthWidget: React.FC<ConnectedHealthWidgetProps> = ({
             type="button"
             onClick={handleQuickSync}
             disabled={isSyncing}
-            title="Atualizar dados agora"
+            title={isEn ? 'Refresh data now' : 'Atualizar dados agora'}
             className="px-3 py-1.5 rounded-xl text-xs font-bold bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800/50 hover:bg-blue-100 transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
           >
             <motion.div
@@ -203,7 +224,7 @@ export const ConnectedHealthWidget: React.FC<ConnectedHealthWidgetProps> = ({
             >
               <RefreshCw className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
             </motion.div>
-            <span className="hidden xs:inline">{isSyncing ? 'Sincronizando...' : 'Sincronizar'}</span>
+            <span className="hidden xs:inline">{isSyncing ? (isEn ? 'Syncing...' : 'Sincronizando...') : (isEn ? 'Sync' : 'Sincronizar')}</span>
           </button>
 
           {/* Manage / Connect Settings */}
@@ -216,7 +237,7 @@ export const ConnectedHealthWidget: React.FC<ConnectedHealthWidgetProps> = ({
             }}
             className="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 hover:opacity-90 transition-all flex items-center gap-1 shadow-sm"
           >
-            <span>{isConnected ? 'Gerenciar' : 'Conectar'}</span>
+            <span>{isConnected ? (isEn ? 'Manage' : 'Gerenciar') : (isEn ? 'Connect' : 'Conectar')}</span>
             <ChevronRight className="w-3.5 h-3.5" />
           </button>
         </div>
@@ -233,9 +254,9 @@ export const ConnectedHealthWidget: React.FC<ConnectedHealthWidgetProps> = ({
           >
             <div className="flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-              <span>Dados sincronizados com sucesso com seu dispositivo!</span>
+              <span>{isEn ? 'Data synced successfully with your device!' : 'Dados sincronizados com sucesso com seu dispositivo!'}</span>
             </div>
-            <span className="text-[10px] opacity-75">Agora</span>
+            <span className="text-[10px] opacity-75">{isEn ? 'Now' : 'Agora'}</span>
           </motion.div>
         )}
       </AnimatePresence>
@@ -250,18 +271,18 @@ export const ConnectedHealthWidget: React.FC<ConnectedHealthWidgetProps> = ({
               <Footprints className="w-5 h-5" />
             </div>
             <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-300">
-              {stepPercent}% da meta
+              {isEn ? `${stepPercent}% of goal` : `${stepPercent}% da meta`}
             </span>
           </div>
           <div>
             <span className="text-[11px] font-semibold text-slate-400 dark:text-slate-400 uppercase tracking-wider block">
-              Passos Hoje
+              {isEn ? 'Steps Today' : 'Passos Hoje'}
             </span>
             <div className="text-2xl font-display font-extrabold text-slate-900 dark:text-white mt-0.5">
-              {currentMetrics.steps.toLocaleString('pt-BR')}
+              {currentMetrics.steps.toLocaleString(localeStr)}
             </div>
             <span className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 block">
-              Meta: {stepGoal.toLocaleString('pt-BR')} passos
+              {isEn ? `Goal: ${stepGoal.toLocaleString('en-US')} steps` : `Meta: ${stepGoal.toLocaleString('pt-BR')} passos`}
             </span>
           </div>
           {/* Progress bar */}
@@ -280,19 +301,19 @@ export const ConnectedHealthWidget: React.FC<ConnectedHealthWidgetProps> = ({
               <Flame className="w-5 h-5" />
             </div>
             <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-orange-50 dark:bg-orange-950/50 text-orange-600 dark:text-orange-300">
-              Ativo
+              {isEn ? 'Active' : 'Ativo'}
             </span>
           </div>
           <div>
             <span className="text-[11px] font-semibold text-slate-400 dark:text-slate-400 uppercase tracking-wider block">
-              Gasto Ativo
+              {isEn ? 'Active Burn' : 'Gasto Ativo'}
             </span>
             <div className="text-2xl font-display font-extrabold text-slate-900 dark:text-white mt-0.5 flex items-baseline gap-1">
               {currentMetrics.activeCalories}
               <span className="text-xs font-bold text-slate-400">kcal</span>
             </div>
             <span className={`text-[11px] font-semibold mt-0.5 block ${currentMetrics.activeCalories > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'}`}>
-              {currentMetrics.activeCalories > 0 ? 'Gasto registrado hoje' : 'Sem registros ainda'}
+              {currentMetrics.activeCalories > 0 ? (isEn ? 'Logged today' : 'Gasto registrado hoje') : (isEn ? 'No logs yet' : 'Sem registros ainda')}
             </span>
           </div>
           {/* Visual indicator */}
@@ -311,19 +332,19 @@ export const ConnectedHealthWidget: React.FC<ConnectedHealthWidgetProps> = ({
               <TrendingUp className="w-5 h-5" />
             </div>
             <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-300">
-              Distância
+              {isEn ? 'Distance' : 'Distância'}
             </span>
           </div>
           <div>
             <span className="text-[11px] font-semibold text-slate-400 dark:text-slate-400 uppercase tracking-wider block">
-              Distância Percorrida
+              {isEn ? 'Distance Covered' : 'Distância Percorrida'}
             </span>
             <div className="text-2xl font-display font-extrabold text-slate-900 dark:text-white mt-0.5 flex items-baseline gap-1">
               {currentMetrics.distanceKm}
               <span className="text-xs font-bold text-slate-400">km</span>
             </div>
             <span className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 block">
-              ~{Math.round(currentMetrics.distanceKm * 12)} min em movimento
+              {isEn ? `~${Math.round(currentMetrics.distanceKm * 12)} min moving` : `~${Math.round(currentMetrics.distanceKm * 12)} min em movimento`}
             </span>
           </div>
           {/* Visual indicator */}
@@ -347,7 +368,7 @@ export const ConnectedHealthWidget: React.FC<ConnectedHealthWidgetProps> = ({
           </div>
           <div>
             <span className="text-[11px] font-semibold text-slate-400 dark:text-slate-400 uppercase tracking-wider block">
-              Freq. Cardíaca
+              {isEn ? 'Heart Rate' : 'Freq. Cardíaca'}
             </span>
             <div className="text-2xl font-display font-extrabold text-slate-900 dark:text-white mt-0.5 flex items-baseline gap-1">
               {currentMetrics.avgHeartRate > 0 ? (
@@ -360,7 +381,7 @@ export const ConnectedHealthWidget: React.FC<ConnectedHealthWidgetProps> = ({
               )}
             </div>
             <span className={`text-[11px] font-semibold mt-0.5 block ${currentMetrics.avgHeartRate > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'}`}>
-              {currentMetrics.avgHeartRate > 0 ? 'Ritmo registrado' : 'Sem medição ainda'}
+              {currentMetrics.avgHeartRate > 0 ? (isEn ? 'Logged rate' : 'Ritmo registrado') : (isEn ? 'No reading yet' : 'Sem medição ainda')}
             </span>
           </div>
           {/* Visual indicator */}
@@ -383,18 +404,22 @@ export const ConnectedHealthWidget: React.FC<ConnectedHealthWidgetProps> = ({
           <div>
             <div className="flex items-center gap-2">
               <span className="font-bold text-slate-900 dark:text-white text-sm">
-                Calibração Inteligente da Dieta
+                {isEn ? 'Smart Diet Calibration' : 'Calibração Inteligente da Dieta'}
               </span>
               {extraKcalAllowed > 0 && (
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300">
-                  +{extraKcalAllowed} kcal hoje
+                  {isEn ? `+${extraKcalAllowed} kcal today` : `+${extraKcalAllowed} kcal hoje`}
                 </span>
               )}
             </div>
             <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5">
               {hasRealActivityData
-                ? `Seu gasto ativo foi compensado com ${(calorieFactor * 100).toFixed(0)}% de segurança para apoiar sua recuperação muscular.`
-                : 'Conecte um dispositivo de saúde ou sincronize seus passos para ativar a calibração automática de calorias.'}
+                ? isEn
+                  ? `Your active burn was safely offset at ${(calorieFactor * 100).toFixed(0)}% to support muscle recovery.`
+                  : `Seu gasto ativo foi compensado com ${(calorieFactor * 100).toFixed(0)}% de segurança para apoiar sua recuperação muscular.`
+                : isEn
+                  ? 'Connect a health device or sync your steps to enable automatic calorie calibration.'
+                  : 'Conecte um dispositivo de saúde ou sincronize seus passos para ativar a calibração automática de calorias.'}
             </p>
           </div>
         </div>
@@ -404,7 +429,7 @@ export const ConnectedHealthWidget: React.FC<ConnectedHealthWidgetProps> = ({
           onClick={() => onNavigate('profile')}
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-bold bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:border-emerald-400 text-[11px] transition-all self-end sm:self-auto shrink-0 shadow-sm"
         >
-          <span>Ajustar Fator</span>
+          <span>{isEn ? 'Adjust Factor' : 'Ajustar Fator'}</span>
           <ArrowUpRight className="w-3.5 h-3.5" />
         </button>
       </div>
@@ -414,16 +439,16 @@ export const ConnectedHealthWidget: React.FC<ConnectedHealthWidgetProps> = ({
         <div className="flex items-center justify-between text-xs px-1">
           <span className="font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
             <TrendingUp className="w-3.5 h-3.5 text-blue-500" />
-            Evolução de Passos na Semana
+            {isEn ? 'Weekly Step Progress' : 'Evolução de Passos na Semana'}
           </span>
           <span className="text-[11px] text-slate-400 font-medium">
-            Meta diária: 10.000
+            {isEn ? `Daily goal: ${stepGoal.toLocaleString('en-US')}` : `Meta diária: ${stepGoal.toLocaleString('pt-BR')}`}
           </span>
         </div>
 
         <div className="grid grid-cols-7 gap-2 items-end pt-3 pb-1 h-24">
           {historyData.map((item, idx) => {
-            const isToday = item.date === 'Hoje' || idx === historyData.length - 1;
+            const isToday = item.date === 'Hoje' || item.date === 'Today' || idx === historyData.length - 1;
             const heightPercent = item.steps > 0 ? Math.max(15, Math.min(100, Math.round((item.steps / maxStepsInWeek) * 100))) : 8;
             const reachedGoal = item.steps >= 10000;
 

@@ -13,6 +13,7 @@ import {
   getPantryWasteHistory,
   PantryWasteRecord,
 } from '../hooks/usePantrySpoilageChecker';
+import { resolveAutoLocale } from './speech';
 
 export interface ExpirationUsageSignalSummary {
   totalScansRecorded: number;
@@ -323,7 +324,7 @@ export function buildProactiveRecipesFromPredictions(
     {
       id: `exp-intel-recipe-1-${Date.now()}`,
       title: firstTitle,
-      description: `Receita proativa gerada para consumir ${recipeOneIngredients.join(' e ')} antes da janela prevista de deterioração (${new Date(primary.predictedSpoilDate).toLocaleDateString('pt-BR')}).`,
+      description: `Receita proativa gerada para consumir ${recipeOneIngredients.join(' e ')} antes da janela prevista de deterioração (${new Date(primary.predictedSpoilDate).toLocaleDateString(resolveAutoLocale())}).`,
       prepTime: '20 min',
       difficulty: 'Fácil',
       targetSpoilingIngredients: recipeOneIngredients,

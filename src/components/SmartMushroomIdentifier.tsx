@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import Markdown from 'react-markdown';
 import { useTranslation } from '../contexts/LanguageContext';
+import { resolveAutoLocale } from '../lib/speech';
 
 // Mockup preset images for easy 1-click testing of mushrooms
 const PRESET_MUSHROOMS = [
@@ -201,12 +202,14 @@ export function SmartMushroomIdentifier() {
         imagePayload = await fileToBase64(selectedFile);
       }
 
+      const activeLang = (typeof localStorage !== 'undefined' ? localStorage.getItem('nutriai_language') || localStorage.getItem('i18nextLng') : null) || 'pt-BR';
       const response = await fetch('/api/gemini', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'x-app-language': activeLang },
         body: JSON.stringify({
           functionName: 'identifyMushroom',
-          args: [imagePayload, selectedFile?.type || "image/jpeg"]
+          args: [imagePayload, selectedFile?.type || "image/jpeg"],
+          language: activeLang
         })
       });
 
@@ -260,12 +263,14 @@ Estou pronto para responder dúvidas adicionais sobre habitat, toxicidade ou cur
     setChatLoading(true);
 
     try {
+      const activeLang = (typeof localStorage !== 'undefined' ? localStorage.getItem('nutriai_language') || localStorage.getItem('i18nextLng') : null) || 'pt-BR';
       const response = await fetch('/api/gemini', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'x-app-language': activeLang },
         body: JSON.stringify({
           functionName: 'chatAboutIdentifiedMushroom',
-          args: [result.popularName, chatHistory, textToSend]
+          args: [result.popularName, chatHistory, textToSend],
+          language: activeLang
         })
       });
 
@@ -810,7 +815,7 @@ Estou pronto para responder dúvidas adicionais sobre habitat, toxicidade ou cur
                               </span>
                               <span className="text-[8px] text-gray-400 flex items-center gap-1">
                                 <Clock className="w-2.5 h-2.5" />
-                                {new Date(scan.date).toLocaleDateString('pt-BR')}
+                                {new Date(scan.date).toLocaleDateString(resolveAutoLocale())}
                               </span>
                             </div>
                           </div>

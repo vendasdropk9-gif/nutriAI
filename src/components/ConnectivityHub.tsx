@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Bluetooth, RefreshCw, CheckCircle2, Activity, Battery, Radio, Wifi, Heart, ShieldCheck, Sparkles, Smartphone, Zap, Trash2, Search, Cpu } from 'lucide-react';
 import { playSfx, vibrate } from '../lib/sensory';
-import { speak } from '../lib/speech';
+import { speak, resolveAutoLocale } from '../lib/speech';
 import { useHeartRateSync } from '../hooks/useHeartRateSync';
 import { UserProfile } from '../types';
 
@@ -30,7 +30,7 @@ export const ConnectivityHub: React.FC<ConnectivityHubProps> = ({ profile, onUpd
   ]);
   const [selectedScanDevice, setSelectedScanDevice] = useState<DiscoveredDevice | null>(null);
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
-  const [lastSyncTime, setLastSyncTime] = useState<string>(new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
+  const [lastSyncTime, setLastSyncTime] = useState<string>(new Date().toLocaleTimeString(resolveAutoLocale(), { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
   const [syncSuccess, setSyncSuccess] = useState<boolean>(false);
 
   const handleStartScan = async () => {
@@ -77,7 +77,7 @@ export const ConnectivityHub: React.FC<ConnectivityHubProps> = ({ profile, onUpd
     try {
       await new Promise(resolve => setTimeout(resolve, 1400));
       
-      const nowStr = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      const nowStr = new Date().toLocaleTimeString(resolveAutoLocale(), { hour: '2-digit', minute: '2-digit', second: '2-digit' });
       setLastSyncTime(nowStr);
       setSyncSuccess(true);
       playSfx('success');

@@ -51,6 +51,8 @@ type MetricView = 'calories' | 'macros' | 'protein' | 'carbs' | 'fat';
 
 export function WeeklyReport({ profile, onNavigate, onUpdateProfile }: WeeklyReportProps) {
   const { t, language } = useLanguage();
+  const isEn = Boolean(language?.toLowerCase().startsWith('en'));
+  const localeStr = isEn ? 'en-US' : 'pt-BR';
   const [metricView, setMetricView] = useState<MetricView>('calories');
   const [selectedDayIndex, setSelectedDayIndex] = useState<number | null>(null);
   const [isSpeaking, setIsSpeaking] = useState(false);
@@ -109,7 +111,9 @@ export function WeeklyReport({ profile, onNavigate, onUpdateProfile }: WeeklyRep
       complianceRate: number;
     }> = [];
 
-    const dayNames = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+    const dayNames = isEn
+      ? ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+      : ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
     const logs = profile?.intakeLogs || [];
     const targetFiber = 25; // Recommended daily fiber goal (g)
 
@@ -117,8 +121,8 @@ export function WeeklyReport({ profile, onNavigate, onUpdateProfile }: WeeklyRep
       const d = new Date();
       d.setDate(d.getDate() - i);
       const dateStr = d.toISOString().split('T')[0];
-      const dayLabel = i === 0 ? 'Hoje' : dayNames[d.getDay()];
-      const fullDateStr = d.toLocaleDateString(language || 'pt-BR', { day: '2-digit', month: '2-digit' });
+      const dayLabel = i === 0 ? (isEn ? 'Today' : 'Hoje') : dayNames[d.getDay()];
+      const fullDateStr = d.toLocaleDateString(localeStr, { day: '2-digit', month: '2-digit' });
       const isToday = i === 0;
 
       // Filter intake logs for this specific date
@@ -169,7 +173,7 @@ export function WeeklyReport({ profile, onNavigate, onUpdateProfile }: WeeklyRep
 
 
     return days;
-  }, [profile?.intakeLogs, targetCalories, targetProtein, targetCarbs, targetFat, language]);
+  }, [profile?.intakeLogs, targetCalories, targetProtein, targetCarbs, targetFat, isEn, localeStr]);
 
   // Aggregate weekly statistics (honest 0s when no logs exist)
   const summaryStats = useMemo(() => {
@@ -234,14 +238,22 @@ export function WeeklyReport({ profile, onNavigate, onUpdateProfile }: WeeklyRep
     vibrate(20);
     const doc = new jsPDF();
     doc.setFontSize(18);
-    doc.text(`Relatório Semanal - ${new Date().toLocaleDateString()}`, 14, 20);
+    doc.text(
+      isEn
+        ? `Weekly Report - ${new Date().toLocaleDateString(localeStr)}`
+        : `Relatório Semanal - ${new Date().toLocaleDateString(localeStr)}`,
+      14,
+      20
+    );
     
     doc.setFontSize(12);
-    doc.text(`Calorias Médias: ${summaryStats.avgCal} kcal`, 14, 30);
-    doc.text(`Proteínas Médias: ${summaryStats.avgProt} g`, 14, 37);
-    doc.text(`Consistência: ${summaryStats.consistencyPercentage}%`, 14, 44);
+    doc.text(isEn ? `Average Calories: ${summaryStats.avgCal} kcal` : `Calorias Médias: ${summaryStats.avgCal} kcal`, 14, 30);
+    doc.text(isEn ? `Average Protein: ${summaryStats.avgProt} g` : `Proteínas Médias: ${summaryStats.avgProt} g`, 14, 37);
+    doc.text(isEn ? `Consistency: ${summaryStats.consistencyPercentage}%` : `Consistência: ${summaryStats.consistencyPercentage}%`, 14, 44);
 
-    const tableColumn = ["Dia", "Calorias", "Proteína (g)", "Carbos (g)", "Gordura (g)"];
+    const tableColumn = isEn
+      ? ["Day", "Calories", "Protein (g)", "Carbs (g)", "Fat (g)"]
+      : ["Dia", "Calorias", "Proteína (g)", "Carbos (g)", "Gordura (g)"];
     const tableRows = weeklyData.map(day => [
       day.dayLabel,
       day.calories.toString(),
@@ -256,7 +268,7 @@ export function WeeklyReport({ profile, onNavigate, onUpdateProfile }: WeeklyRep
       startY: 55,
     });
 
-    doc.save(`relatorio-semanal-${new Date().toISOString().split('T')[0]}.pdf`);
+    doc.save(`${isEn ? 'weekly-report' : 'relatorio-semanal'}-${new Date().toISOString().split('T')[0]}.pdf`);
   };
 
   const selectedDay = selectedDayIndex !== null ? weeklyData[selectedDayIndex] : null;
@@ -288,10 +300,10 @@ export function WeeklyReport({ profile, onNavigate, onUpdateProfile }: WeeklyRep
           <button
             onClick={handleExportPDF}
             className="px-3.5 py-2 rounded-2xl text-xs font-bold flex items-center gap-2 border shadow-sm transition-all cursor-pointer bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-200 border-slate-200 dark:border-slate-700"
-            title="Exportar Relatório em PDF"
+            title={isEn ? 'Export Report as PDF' : 'Exportar Relatório em PDF'}
           >
             <Download className="w-4 h-4" />
-            <span>{t('export_pdf', 'Exportar PDF')}</span>
+            <span>{t('export_pdf', isEn ? 'Export PDF' : 'Exportar PDF')}</span>
           </button>
           
           <motion.button
@@ -304,10 +316,10 @@ export function WeeklyReport({ profile, onNavigate, onUpdateProfile }: WeeklyRep
                 ? 'bg-red-500 text-white border-red-500 animate-pulse'
                 : 'bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
             }`}
-            title="Ouvir análise semanal com a voz Malu Aoede"
+            title={isEn ? 'Listen to weekly analysis with Malu Aoede voice' : 'Ouvir análise semanal com a voz Malu Aoede'}
           >
             <Volume2 className="w-4 h-4" />
-            <span>{isSpeaking ? t('listening_malu', 'Parar Voz') : t('listen_malu_summary', 'Ouvir com Malu')}</span>
+            <span>{isSpeaking ? t('listening_malu', isEn ? 'Stop Voice' : 'Parar Voz') : t('listen_malu_summary', isEn ? 'Listen with Malu' : 'Ouvir com Malu')}</span>
           </motion.button>
 
           {/* Metric View Tabs */}
@@ -342,8 +354,12 @@ export function WeeklyReport({ profile, onNavigate, onUpdateProfile }: WeeklyRep
       {/* Empty state notice when no logs exist */}
       {!summaryStats.hasLogs && (
         <div className="relative z-10 px-4 py-3 rounded-2xl bg-slate-100 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-300 flex items-center justify-between gap-2">
-          <span>Sem registros de refeições nos últimos 7 dias ainda. Registre sua primeira refeição para ver a evolução real.</span>
-          <span className="font-bold text-emerald-600 dark:text-emerald-400 shrink-0">Meta: {targetCalories} kcal/dia</span>
+          <span>
+            {isEn
+              ? 'No meal logs in the last 7 days yet. Log your first meal to see real progress.'
+              : 'Sem registros de refeições nos últimos 7 dias ainda. Registre sua primeira refeição para ver a evolução real.'}
+          </span>
+          <span className="font-bold text-emerald-600 dark:text-emerald-400 shrink-0">{isEn ? 'Goal' : 'Meta'}: {targetCalories} {isEn ? 'kcal/day' : 'kcal/dia'}</span>
         </div>
       )}
 
@@ -359,9 +375,9 @@ export function WeeklyReport({ profile, onNavigate, onUpdateProfile }: WeeklyRep
               <button
                 onClick={() => setIsEditingCalorieGoal(!isEditingCalorieGoal)}
                 className="px-2 py-0.5 rounded-lg bg-orange-500/20 text-orange-600 dark:text-orange-400 hover:bg-orange-500/30 transition-all cursor-pointer text-[10px] font-bold flex items-center gap-1"
-                title="Editar Meta Diária de Calorias"
+                title={isEn ? 'Edit Daily Calorie Goal' : 'Editar Meta Diária de Calorias'}
               >
-                ⚙️ Ajustar
+                ⚙️ {isEn ? 'Adjust' : 'Ajustar'}
               </button>
               <div className="w-8 h-8 rounded-xl bg-orange-500/20 text-orange-600 dark:text-orange-400 flex items-center justify-center">
                 <Flame className="w-4 h-4" />
@@ -372,22 +388,22 @@ export function WeeklyReport({ profile, onNavigate, onUpdateProfile }: WeeklyRep
           {!isEditingCalorieGoal ? (
             <div className="mt-2">
               <div className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white font-mono">
-                {summaryStats.avgCal} <span className="text-xs font-normal text-slate-500">kcal/dia</span>
+                {summaryStats.avgCal} <span className="text-xs font-normal text-slate-500">{isEn ? 'kcal/day' : 'kcal/dia'}</span>
               </div>
               <div className="flex items-center gap-1.5 mt-1 text-xs font-semibold text-slate-600 dark:text-slate-300">
                 <Target className="w-3.5 h-3.5 text-orange-500" />
-                <span>{summaryStats.calGoalRatio}% da meta ({targetCalories} kcal)</span>
+                <span>{summaryStats.calGoalRatio}% {isEn ? 'of goal' : 'da meta'} ({targetCalories} kcal)</span>
               </div>
             </div>
           ) : (
             <div className="mt-3 space-y-2 bg-slate-900/95 p-3 rounded-xl border border-orange-500/40 text-xs shadow-lg">
               <div className="flex items-center justify-between text-white font-bold">
-                <span>Nova Meta: {tempCalorieGoal} kcal</span>
+                <span>{isEn ? 'New Goal' : 'Nova Meta'}: {tempCalorieGoal} kcal</span>
                 <button
                   onClick={handleSaveCalorieGoal}
                   className="px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white text-[10px] font-bold cursor-pointer"
                 >
-                  Salvar
+                  {isEn ? 'Save' : 'Salvar'}
                 </button>
               </div>
               <input 
@@ -419,11 +435,11 @@ export function WeeklyReport({ profile, onNavigate, onUpdateProfile }: WeeklyRep
           </div>
           <div className="mt-2">
             <div className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white font-mono">
-              {summaryStats.avgProt} <span className="text-xs font-normal text-slate-500">g/dia</span>
+              {summaryStats.avgProt} <span className="text-xs font-normal text-slate-500">{isEn ? 'g/day' : 'g/dia'}</span>
             </div>
             <div className="flex items-center gap-1.5 mt-1 text-xs font-semibold text-slate-600 dark:text-slate-300">
               <Target className="w-3.5 h-3.5 text-emerald-500" />
-              <span>{summaryStats.protGoalRatio}% da meta ({targetProtein}g)</span>
+              <span>{summaryStats.protGoalRatio}% {isEn ? 'of goal' : 'da meta'} ({targetProtein}g)</span>
             </div>
           </div>
         </div>
@@ -432,7 +448,7 @@ export function WeeklyReport({ profile, onNavigate, onUpdateProfile }: WeeklyRep
         <div className="bg-gradient-to-br from-amber-500/10 to-yellow-500/5 border border-amber-500/20 rounded-2xl p-4 flex flex-col justify-between">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold text-amber-600 dark:text-amber-400 uppercase tracking-wider">
-              {t('weekly_carbs_fats', 'Carbos & Gorduras')}
+              {t('weekly_carbs_fats', isEn ? 'Carbs & Fats' : 'Carbos & Gorduras')}
             </span>
             <div className="w-8 h-8 rounded-xl bg-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center">
               <Zap className="w-4 h-4" />
@@ -440,10 +456,10 @@ export function WeeklyReport({ profile, onNavigate, onUpdateProfile }: WeeklyRep
           </div>
           <div className="mt-2">
             <div className="text-sm font-bold text-slate-800 dark:text-slate-200">
-              Carbos: <span className="font-mono font-black">{summaryStats.avgCarb}g</span> <span className="text-xs text-slate-400">/ {targetCarbs}g</span>
+              {isEn ? 'Carbs' : 'Carbos'}: <span className="font-mono font-black">{summaryStats.avgCarb}g</span> <span className="text-xs text-slate-400">/ {targetCarbs}g</span>
             </div>
             <div className="text-sm font-bold text-slate-800 dark:text-slate-200 mt-0.5">
-              Gorduras: <span className="font-mono font-black">{summaryStats.avgFat}g</span> <span className="text-xs text-slate-400">/ {targetFat}g</span>
+              {isEn ? 'Fat' : 'Gorduras'}: <span className="font-mono font-black">{summaryStats.avgFat}g</span> <span className="text-xs text-slate-400">/ {targetFat}g</span>
             </div>
           </div>
         </div>
@@ -452,7 +468,7 @@ export function WeeklyReport({ profile, onNavigate, onUpdateProfile }: WeeklyRep
         <div className="bg-gradient-to-br from-purple-500/10 to-indigo-500/5 border border-purple-500/20 rounded-2xl p-4 flex flex-col justify-between">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold text-purple-600 dark:text-purple-400 uppercase tracking-wider">
-              {t('weekly_consistency', 'Consistência Semanal')}
+              {t('weekly_consistency', isEn ? 'Weekly Consistency' : 'Consistência Semanal')}
             </span>
             <div className="w-8 h-8 rounded-xl bg-purple-500/20 text-purple-600 dark:text-purple-400 flex items-center justify-center">
               <Award className="w-4 h-4" />
@@ -460,11 +476,11 @@ export function WeeklyReport({ profile, onNavigate, onUpdateProfile }: WeeklyRep
           </div>
           <div className="mt-2">
             <div className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white font-mono">
-              {summaryStats.daysOnTarget}/7 <span className="text-xs font-normal text-slate-500">dias na meta</span>
+              {summaryStats.daysOnTarget}/7 <span className="text-xs font-normal text-slate-500">{isEn ? 'days on target' : 'dias na meta'}</span>
             </div>
             <div className="flex items-center gap-1.5 mt-1 text-xs font-semibold text-purple-600 dark:text-purple-300">
               <ShieldCheck className="w-3.5 h-3.5" />
-              <span>{summaryStats.consistencyPercentage}% de adesão ao plano</span>
+              <span>{summaryStats.consistencyPercentage}% {isEn ? 'plan adherence' : 'de adesão ao plano'}</span>
             </div>
           </div>
         </div>
@@ -474,14 +490,14 @@ export function WeeklyReport({ profile, onNavigate, onUpdateProfile }: WeeklyRep
       <div className="relative z-10 bg-slate-50/70 dark:bg-slate-950/40 p-4 sm:p-5 rounded-2xl border border-slate-200/60 dark:border-slate-800/80">
         <div className="flex items-center justify-between mb-3 px-1">
           <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-            {metricView === 'calories' && 'Ingestão Diária vs Meta de Calorias (kcal)'}
-            {metricView === 'macros' && 'Comparativo de Ingestão de Proteínas, Carboidratos e Gorduras (g)'}
-            {metricView === 'protein' && 'Ingestão Diária vs Meta de Proteínas (g)'}
-            {metricView === 'carbs' && 'Ingestão Diária vs Meta de Carboidratos (g)'}
-            {metricView === 'fat' && 'Ingestão Diária vs Meta de Gorduras (g)'}
+            {metricView === 'calories' && (isEn ? 'Daily Intake vs Calorie Goal (kcal)' : 'Ingestão Diária vs Meta de Calorias (kcal)')}
+            {metricView === 'macros' && (isEn ? 'Protein, Carbs and Fat Intake Comparison (g)' : 'Comparativo de Ingestão de Proteínas, Carboidratos e Gorduras (g)')}
+            {metricView === 'protein' && (isEn ? 'Daily Intake vs Protein Goal (g)' : 'Ingestão Diária vs Meta de Proteínas (g)')}
+            {metricView === 'carbs' && (isEn ? 'Daily Intake vs Carbs Goal (g)' : 'Ingestão Diária vs Meta de Carboidratos (g)')}
+            {metricView === 'fat' && (isEn ? 'Daily Intake vs Fat Goal (g)' : 'Ingestão Diária vs Meta de Gorduras (g)')}
           </span>
           <span className="text-xs text-slate-400 font-medium">
-            Toque nas barras para inspecionar
+            {isEn ? 'Tap bars to inspect' : 'Toque nas barras para inspecionar'}
           </span>
         </div>
 
@@ -530,22 +546,22 @@ export function WeeklyReport({ profile, onNavigate, onUpdateProfile }: WeeklyRep
                               <span>{data.dayLabel} ({data.fullDateStr})</span>
                               {data.goalReached && (
                                 <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px]">
-                                  Meta Atingida
+                                  {isEn ? 'Goal Reached' : 'Meta Atingida'}
                                 </span>
                               )}
                             </div>
                             <div className="text-slate-300">
-                              Calorias Ingeridas: <strong className="text-white font-mono">{data.calories} kcal</strong>
+                              {isEn ? 'Calories Consumed' : 'Calorias Ingeridas'}: <strong className="text-white font-mono">{data.calories} kcal</strong>
                             </div>
                             <div className="text-slate-300">
-                              Meta Estabelecida: <strong className="text-slate-200 font-mono">{data.calorieGoal} kcal</strong>
+                              {isEn ? 'Target Goal' : 'Meta Estabelecida'}: <strong className="text-slate-200 font-mono">{data.calorieGoal} kcal</strong>
                             </div>
                             <div className="text-slate-400 text-[11px] pt-1 border-t border-slate-800">
-                              Macros: {data.protein}g P • {data.carbs}g C • {data.fat}g G
+                              Macros: {data.protein}g P • {data.carbs}g C • {data.fat}g {isEn ? 'F' : 'G'}
                             </div>
                             {data.loggedMealsCount > 0 && (
                               <div className="text-emerald-400 text-[11px]">
-                                {data.loggedMealsCount} refeições registradas
+                                {data.loggedMealsCount} {isEn ? 'meals logged' : 'refeições registradas'}
                               </div>
                             )}
                           </div>
@@ -560,11 +576,11 @@ export function WeeklyReport({ profile, onNavigate, onUpdateProfile }: WeeklyRep
                     stroke="#f59e0b" 
                     strokeDasharray="4 4" 
                     strokeWidth={2}
-                    label={{ value: `Meta: ${targetCalories} kcal`, position: 'insideTopRight', fill: '#f59e0b', fontSize: 11 }}
+                    label={{ value: `${isEn ? 'Goal' : 'Meta'}: ${targetCalories} kcal`, position: 'insideTopRight', fill: '#f59e0b', fontSize: 11 }}
                   />
                   <Bar 
                     dataKey="calories" 
-                    name="Calorias Consumidas (kcal)" 
+                    name={isEn ? 'Calories Consumed (kcal)' : 'Calorias Consumidas (kcal)'} 
                     radius={[8, 8, 0, 0]}
                     isAnimationActive={true}
                     animationDuration={1200}
@@ -589,7 +605,7 @@ export function WeeklyReport({ profile, onNavigate, onUpdateProfile }: WeeklyRep
                   <Line 
                     type="monotone" 
                     dataKey="calorieGoal" 
-                    name="Meta Calórica" 
+                    name={isEn ? 'Calorie Goal' : 'Meta Calórica'} 
                     stroke="#94a3b8" 
                     strokeDasharray="3 3" 
                     strokeWidth={2} 
@@ -618,9 +634,9 @@ export function WeeklyReport({ profile, onNavigate, onUpdateProfile }: WeeklyRep
                     contentStyle={{ backgroundColor: 'rgba(15, 23, 42, 0.95)', borderRadius: '16px', border: 'none', color: '#fff', fontSize: '12px' }} 
                   />
                   <Legend wrapperStyle={{ paddingTop: '10px', fontSize: '12px' }} />
-                  <Bar dataKey="protein" name="Proteínas (g)" fill="#10b981" radius={[4, 4, 0, 0]} isAnimationActive={true} animationDuration={1000} animationEasing="ease-out" />
-                  <Bar dataKey="carbs" name="Carboidratos (g)" fill="#f59e0b" radius={[4, 4, 0, 0]} isAnimationActive={true} animationDuration={1100} animationEasing="ease-out" />
-                  <Bar dataKey="fat" name="Gorduras (g)" fill="#38bdf8" radius={[4, 4, 0, 0]} isAnimationActive={true} animationDuration={1200} animationEasing="ease-out" />
+                  <Bar dataKey="protein" name={isEn ? 'Protein (g)' : 'Proteínas (g)'} fill="#10b981" radius={[4, 4, 0, 0]} isAnimationActive={true} animationDuration={1000} animationEasing="ease-out" />
+                  <Bar dataKey="carbs" name={isEn ? 'Carbs (g)' : 'Carboidratos (g)'} fill="#f59e0b" radius={[4, 4, 0, 0]} isAnimationActive={true} animationDuration={1100} animationEasing="ease-out" />
+                  <Bar dataKey="fat" name={isEn ? 'Fat (g)' : 'Gorduras (g)'} fill="#38bdf8" radius={[4, 4, 0, 0]} isAnimationActive={true} animationDuration={1200} animationEasing="ease-out" />
                 </BarChart>
               ) : (
                 <ComposedChart 
@@ -644,25 +660,25 @@ export function WeeklyReport({ profile, onNavigate, onUpdateProfile }: WeeklyRep
                   
                   {metricView === 'protein' && (
                     <>
-                      <ReferenceLine y={targetProtein} stroke="#10b981" strokeDasharray="4 4" strokeWidth={2} label={{ value: `Meta: ${targetProtein}g`, position: 'insideTopRight', fill: '#10b981', fontSize: 11 }} />
-                      <Bar dataKey="protein" name="Proteínas Consumidas (g)" fill="#10b981" radius={[8, 8, 0, 0]} isAnimationActive={true} animationDuration={1200} animationEasing="ease-out" />
-                      <Line type="monotone" dataKey="proteinGoal" name="Meta de Proteínas (g)" stroke="#94a3b8" strokeDasharray="3 3" strokeWidth={2} dot={false} isAnimationActive={true} animationDuration={1400} animationEasing="ease-out" />
+                      <ReferenceLine y={targetProtein} stroke="#10b981" strokeDasharray="4 4" strokeWidth={2} label={{ value: `${isEn ? 'Goal' : 'Meta'}: ${targetProtein}g`, position: 'insideTopRight', fill: '#10b981', fontSize: 11 }} />
+                      <Bar dataKey="protein" name={isEn ? 'Protein Consumed (g)' : 'Proteínas Consumidas (g)'} fill="#10b981" radius={[8, 8, 0, 0]} isAnimationActive={true} animationDuration={1200} animationEasing="ease-out" />
+                      <Line type="monotone" dataKey="proteinGoal" name={isEn ? 'Protein Goal (g)' : 'Meta de Proteínas (g)'} stroke="#94a3b8" strokeDasharray="3 3" strokeWidth={2} dot={false} isAnimationActive={true} animationDuration={1400} animationEasing="ease-out" />
                     </>
                   )}
 
                   {metricView === 'carbs' && (
                     <>
-                      <ReferenceLine y={targetCarbs} stroke="#f59e0b" strokeDasharray="4 4" strokeWidth={2} label={{ value: `Meta: ${targetCarbs}g`, position: 'insideTopRight', fill: '#f59e0b', fontSize: 11 }} />
-                      <Bar dataKey="carbs" name="Carboidratos Consumidos (g)" fill="#f59e0b" radius={[8, 8, 0, 0]} isAnimationActive={true} animationDuration={1200} animationEasing="ease-out" />
-                      <Line type="monotone" dataKey="carbsGoal" name="Meta de Carbos (g)" stroke="#94a3b8" strokeDasharray="3 3" strokeWidth={2} dot={false} isAnimationActive={true} animationDuration={1400} animationEasing="ease-out" />
+                      <ReferenceLine y={targetCarbs} stroke="#f59e0b" strokeDasharray="4 4" strokeWidth={2} label={{ value: `${isEn ? 'Goal' : 'Meta'}: ${targetCarbs}g`, position: 'insideTopRight', fill: '#f59e0b', fontSize: 11 }} />
+                      <Bar dataKey="carbs" name={isEn ? 'Carbs Consumed (g)' : 'Carboidratos Consumidos (g)'} fill="#f59e0b" radius={[8, 8, 0, 0]} isAnimationActive={true} animationDuration={1200} animationEasing="ease-out" />
+                      <Line type="monotone" dataKey="carbsGoal" name={isEn ? 'Carbs Goal (g)' : 'Meta de Carbos (g)'} stroke="#94a3b8" strokeDasharray="3 3" strokeWidth={2} dot={false} isAnimationActive={true} animationDuration={1400} animationEasing="ease-out" />
                     </>
                   )}
 
                   {metricView === 'fat' && (
                     <>
-                      <ReferenceLine y={targetFat} stroke="#38bdf8" strokeDasharray="4 4" strokeWidth={2} label={{ value: `Meta: ${targetFat}g`, position: 'insideTopRight', fill: '#38bdf8', fontSize: 11 }} />
-                      <Bar dataKey="fat" name="Gorduras Consumidas (g)" fill="#38bdf8" radius={[8, 8, 0, 0]} isAnimationActive={true} animationDuration={1200} animationEasing="ease-out" />
-                      <Line type="monotone" dataKey="fatGoal" name="Meta de Gorduras (g)" stroke="#94a3b8" strokeDasharray="3 3" strokeWidth={2} dot={false} isAnimationActive={true} animationDuration={1400} animationEasing="ease-out" />
+                      <ReferenceLine y={targetFat} stroke="#38bdf8" strokeDasharray="4 4" strokeWidth={2} label={{ value: `${isEn ? 'Goal' : 'Meta'}: ${targetFat}g`, position: 'insideTopRight', fill: '#38bdf8', fontSize: 11 }} />
+                      <Bar dataKey="fat" name={isEn ? 'Fat Consumed (g)' : 'Gorduras Consumidas (g)'} fill="#38bdf8" radius={[8, 8, 0, 0]} isAnimationActive={true} animationDuration={1200} animationEasing="ease-out" />
+                      <Line type="monotone" dataKey="fatGoal" name={isEn ? 'Fat Goal (g)' : 'Meta de Gorduras (g)'} stroke="#94a3b8" strokeDasharray="3 3" strokeWidth={2} dot={false} isAnimationActive={true} animationDuration={1400} animationEasing="ease-out" />
                     </>
                   )}
                 </ComposedChart>
@@ -677,14 +693,14 @@ export function WeeklyReport({ profile, onNavigate, onUpdateProfile }: WeeklyRep
         <div className="flex items-center justify-between">
           <h4 className="text-sm font-bold text-slate-800 dark:text-white flex items-center gap-1.5">
             <TrendingUp className="w-4 h-4 text-emerald-500" />
-            <span>{t('daily_breakdown_label', 'Detalhamento dos Últimos 7 Dias')}</span>
+            <span>{t('daily_breakdown_label', isEn ? 'Last 7 Days Breakdown' : 'Detalhamento dos Últimos 7 Dias')}</span>
           </h4>
           {selectedDayIndex !== null && (
             <button
               onClick={() => setSelectedDayIndex(null)}
               className="text-xs text-slate-400 hover:text-emerald-500 transition cursor-pointer font-medium"
             >
-              Limpar seleção
+              {isEn ? 'Clear selection' : 'Limpar seleção'}
             </button>
           )}
         </div>
@@ -775,7 +791,7 @@ export function WeeklyReport({ profile, onNavigate, onUpdateProfile }: WeeklyRep
                       ? 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-400' 
                       : 'bg-amber-500/20 text-amber-600 dark:text-amber-400'
                   }`}>
-                    {selectedDay.goalReached ? 'Meta Alcançada (Excelente)' : `${selectedDay.complianceRate}% da Meta`}
+                    {selectedDay.goalReached ? (isEn ? 'Goal Reached (Great!)' : 'Meta Alcançada (Excelente)') : `${selectedDay.complianceRate}% ${isEn ? 'of Goal' : 'da Meta'}`}
                   </span>
                 </div>
 
@@ -787,7 +803,7 @@ export function WeeklyReport({ profile, onNavigate, onUpdateProfile }: WeeklyRep
                     }}
                     className="text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:underline flex items-center gap-1 cursor-pointer"
                   >
-                    <span>Registrar Refeição</span>
+                    <span>{isEn ? 'Log Meal' : 'Registrar Refeição'}</span>
                     <ArrowUpRight className="w-3.5 h-3.5" />
                   </button>
                 )}
@@ -796,19 +812,19 @@ export function WeeklyReport({ profile, onNavigate, onUpdateProfile }: WeeklyRep
               {/* Day Macros details */}
               <div className="grid grid-cols-4 gap-2 text-center text-xs">
                 <div className="bg-white/60 dark:bg-slate-800/60 p-2 rounded-xl">
-                  <div className="text-slate-400 text-[10px]">Calorias</div>
+                  <div className="text-slate-400 text-[10px]">{isEn ? 'Calories' : 'Calorias'}</div>
                   <div className="font-bold text-slate-900 dark:text-white font-mono">{selectedDay.calories} kcal</div>
                 </div>
                 <div className="bg-white/60 dark:bg-slate-800/60 p-2 rounded-xl">
-                  <div className="text-slate-400 text-[10px]">Proteínas</div>
+                  <div className="text-slate-400 text-[10px]">{isEn ? 'Protein' : 'Proteínas'}</div>
                   <div className="font-bold text-emerald-600 dark:text-emerald-400 font-mono">{selectedDay.protein}g / {selectedDay.proteinGoal}g</div>
                 </div>
                 <div className="bg-white/60 dark:bg-slate-800/60 p-2 rounded-xl">
-                  <div className="text-slate-400 text-[10px]">Carboidratos</div>
+                  <div className="text-slate-400 text-[10px]">{isEn ? 'Carbs' : 'Carboidratos'}</div>
                   <div className="font-bold text-amber-600 dark:text-amber-400 font-mono">{selectedDay.carbs}g / {selectedDay.carbsGoal}g</div>
                 </div>
                 <div className="bg-white/60 dark:bg-slate-800/60 p-2 rounded-xl">
-                  <div className="text-slate-400 text-[10px]">Gorduras</div>
+                  <div className="text-slate-400 text-[10px]">{isEn ? 'Fat' : 'Gorduras'}</div>
                   <div className="font-bold text-sky-600 dark:text-sky-400 font-mono">{selectedDay.fat}g / {selectedDay.fatGoal}g</div>
                 </div>
               </div>
@@ -816,7 +832,7 @@ export function WeeklyReport({ profile, onNavigate, onUpdateProfile }: WeeklyRep
               {/* Meals recorded that day */}
               {selectedDay.mealsList.length > 0 && (
                 <div className="pt-2 border-t border-emerald-500/20 text-xs">
-                  <span className="font-semibold text-slate-700 dark:text-slate-300">Refeições no registro: </span>
+                  <span className="font-semibold text-slate-700 dark:text-slate-300">{isEn ? 'Logged meals: ' : 'Refeições no registro: '}</span>
                   <span className="text-slate-500 dark:text-slate-400">{selectedDay.mealsList.join(', ')}</span>
                 </div>
               )}

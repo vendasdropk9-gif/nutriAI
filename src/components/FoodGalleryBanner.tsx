@@ -3,14 +3,18 @@ import { motion, AnimatePresence } from 'motion/react';
 import { ChevronRight, Utensils, Zap, ShoppingCart, ChefHat, Flame, Salad, Soup, Sparkles } from 'lucide-react';
 import { prefetchRecipeImages } from '../lib/recipeImagePrefetcher';
 import { FoodPhotoSalesFeedback } from './FoodPhotoSalesFeedback';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface FoodSlide {
   id: string;
   image: string;
   name: string;
+  nameEn: string;
   benefit: string;
+  benefitEn: string;
   calories: string;
   assistantTip: string;
+  assistantTipEn: string;
 }
 
 const FOOD_SLIDES: FoodSlide[] = [
@@ -18,57 +22,78 @@ const FOOD_SLIDES: FoodSlide[] = [
     id: '1',
     image: 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&q=80&w=1200',
     name: 'Bowl Proteico Natural',
+    nameEn: 'Natural Protein Bowl',
     benefit: 'Rico em proteína e fibras',
+    benefitEn: 'Rich in protein and fiber',
     calories: '320 kcal',
-    assistantTip: 'Que tal essa opção leve e nutritiva? 💚'
+    assistantTip: 'Que tal essa opção leve e nutritiva? 💚',
+    assistantTipEn: 'How about this light and nutritious option? 💚'
   },
   {
     id: '2',
     image: 'https://images.unsplash.com/photo-1512621776951-a57141f2eefd?auto=format&fit=crop&q=80&w=1200',
     name: 'Salada Gourmet Mediterrânea',
+    nameEn: 'Mediterranean Gourmet Salad',
     benefit: 'Antioxidante e refrescante',
+    benefitEn: 'Antioxidant-rich and refreshing',
     calories: '280 kcal',
-    assistantTip: 'Perfeita pra quem quer emagrecer com saúde.'
+    assistantTip: 'Perfeita pra quem quer emagrecer com saúde.',
+    assistantTipEn: 'Perfect for healthy weight loss.'
   },
   {
     id: '3',
     image: 'https://images.unsplash.com/photo-1490645935967-10de6ba17061?auto=format&fit=crop&q=80&w=1200',
     name: 'Prato Fitness de Almoço',
+    nameEn: 'Balanced Fitness Lunch Bowl',
     benefit: 'Energia duradoura para o dia',
+    benefitEn: 'Sustained energy throughout the day',
     calories: '450 kcal',
-    assistantTip: 'Equilíbrio perfeito de macros para seu dia!'
+    assistantTip: 'Equilíbrio perfeito de macros para seu dia!',
+    assistantTipEn: 'Perfect macro balance for your day!'
   },
   {
     id: '4',
     image: 'https://images.unsplash.com/photo-1494390248081-4e55172b3c99?auto=format&fit=crop&q=80&w=1200',
     name: 'Smoothie Tropical Elegante',
+    nameEn: 'Tropical Wellness Smoothie',
     benefit: 'Detox e imunidade extra',
+    benefitEn: 'Detox and immune support',
     calories: '180 kcal',
-    assistantTip: 'Uma delícia para começar o dia com o pé direito.'
+    assistantTip: 'Uma delícia para começar o dia com o pé direito.',
+    assistantTipEn: 'A delicious way to start your day right.'
   },
   {
     id: '5',
     image: 'https://images.unsplash.com/photo-1525351484163-7529414344d8?auto=format&fit=crop&q=80&w=1200',
     name: 'Avocado Toast Premium',
+    nameEn: 'Premium Avocado Toast',
     benefit: 'Gorduras boas e saciedade',
+    benefitEn: 'Healthy fats and lasting satiety',
     calories: '290 kcal',
-    assistantTip: 'O café da manhã dos campeões está aqui!'
+    assistantTip: 'O café da manhã dos campeões está aqui!',
+    assistantTipEn: 'The breakfast of champions is right here!'
   },
   {
     id: '6',
     image: 'https://images.unsplash.com/photo-1467003909585-2f8a72700288?auto=format&fit=crop&q=80&w=1200',
     name: 'Salmão Grelhado com Aspargos',
+    nameEn: 'Grilled Salmon with Asparagus',
     benefit: 'Ômega 3 e alto valor proteico',
+    benefitEn: 'Omega-3s and high protein',
     calories: '380 kcal',
-    assistantTip: 'Uma opção sofisticada para um jantar inesquecível.'
+    assistantTip: 'Uma opção sofisticada para um jantar inesquecível.',
+    assistantTipEn: 'A refined option for an unforgettable dinner.'
   },
   {
     id: '7',
     image: 'https://images.unsplash.com/photo-1504754524776-8f4f37790ca0?auto=format&fit=crop&q=80&w=1200',
     name: 'Bowl de Iogurte e Frutas',
+    nameEn: 'Yogurt & Fresh Fruit Bowl',
     benefit: 'Probióticos e energia limpa',
+    benefitEn: 'Probiotics and clean energy',
     calories: '240 kcal',
-    assistantTip: 'Leveza e sabor em cada colherada.'
+    assistantTip: 'Leveza e sabor em cada colherada.',
+    assistantTipEn: 'Lightness and flavor in every spoonful.'
   }
 ];
 
@@ -79,6 +104,8 @@ interface FoodGalleryBannerProps {
 }
 
 export function FoodGalleryBanner({ onNavigateToMarket, isGenerating = false, recipesCount }: FoodGalleryBannerProps) {
+  const { language } = useLanguage();
+  const isEn = String(language || 'pt-BR').toLowerCase().startsWith('en');
   const [currentIndex, setCurrentIndex] = useState(0);
   const [prevRecipesCount, setPrevRecipesCount] = useState<number | undefined>(recipesCount);
   const [isPulsing, setIsPulsing] = useState(false);
@@ -131,7 +158,7 @@ export function FoodGalleryBanner({ onNavigateToMarket, isGenerating = false, re
           {!failedImages[slide.id] ? (
             <img 
               src={slide.image} 
-              alt={slide.name}
+              alt={isEn ? slide.nameEn : slide.name}
               className="w-full h-full object-cover object-center"
               referrerPolicy="no-referrer"
               onError={() => {
@@ -160,7 +187,7 @@ export function FoodGalleryBanner({ onNavigateToMarket, isGenerating = false, re
             className="flex flex-wrap items-center justify-start gap-1 pb-1 sm:gap-2 mb-0.5 sm:mb-2"
           >
             <div className="px-2 py-0.5 bg-emerald-500 rounded-full text-[8px] sm:text-[10px] font-bold text-white uppercase tracking-widest whitespace-nowrap">
-              Destaque Saudável
+              {isEn ? 'Healthy Highlight' : 'Destaque Saudável'}
             </div>
             <div className="px-2 py-0.5 bg-white/20 backdrop-blur-md rounded-full text-[8px] sm:text-[10px] font-bold text-white uppercase tracking-widest border border-white/20 whitespace-nowrap">
               {slide.calories}
@@ -168,7 +195,7 @@ export function FoodGalleryBanner({ onNavigateToMarket, isGenerating = false, re
             
             <div className="ml-auto z-30">
               <FoodPhotoSalesFeedback
-                productName={slide.name}
+                productName={isEn ? slide.nameEn : slide.name}
                 category="prepared_meal"
                 photoUrl={slide.image}
                 compact={true}
@@ -182,7 +209,7 @@ export function FoodGalleryBanner({ onNavigateToMarket, isGenerating = false, re
             key={`title-${slide.id}`}
             className="font-serif text-sm sm:text-2xl md:text-5xl font-bold text-white tracking-tight leading-tight break-words"
           >
-            {slide.name}
+            {isEn ? slide.nameEn : slide.name}
           </motion.h2>
           
           <motion.p 
@@ -191,7 +218,7 @@ export function FoodGalleryBanner({ onNavigateToMarket, isGenerating = false, re
             key={`benefit-${slide.id}`}
             className="hidden sm:block text-white font-sans text-xs sm:text-base md:text-xl max-w-md line-clamp-1 sm:line-clamp-2 md:line-clamp-none break-words"
           >
-            {slide.benefit}
+            {isEn ? slide.benefitEn : slide.benefit}
           </motion.p>
 
           <motion.button
@@ -202,14 +229,14 @@ export function FoodGalleryBanner({ onNavigateToMarket, isGenerating = false, re
             className="mt-1 flex items-center gap-1.5 px-2.5 py-1 bg-emerald-500/20 hover:bg-emerald-500 backdrop-blur-md border border-emerald-500/30 text-white rounded-lg sm:rounded-xl font-bold text-[9px] sm:text-xs md:text-sm active:scale-95 transition-all shadow-lg w-fit whitespace-nowrap"
           >
             <ShoppingCart className="w-3 md:w-4 h-3 md:h-4 flex-shrink-0" />
-            Comprar Agora
+            {isEn ? 'Buy Now' : 'Comprar Agora'}
           </motion.button>
         </div>
 
         <div className="flex flex-wrap items-center justify-start gap-1.5 sm:gap-4 w-full">
           <button className="flex-1 min-w-[100px] sm:min-w-[120px] max-w-[180px] px-2.5 py-1.5 sm:px-6 sm:py-4 md:px-8 md:py-4 clay-btn rounded-lg md:rounded-2xl font-bold flex items-center justify-center gap-1 active:scale-95 duration-200 shadow-lg text-[9px] sm:text-sm md:text-base">
             <Utensils className="w-3 sm:w-5 h-3 sm:h-5 flex-shrink-0" />
-            <span className="truncate">Ver Receita</span>
+            <span className="truncate">{isEn ? 'View Recipe' : 'Ver Receita'}</span>
             <ChevronRight className="w-3 sm:w-5 h-3 sm:h-5 flex-shrink-0" />
           </button>
         </div>
@@ -308,15 +335,19 @@ export function FoodGalleryBanner({ onNavigateToMarket, isGenerating = false, re
               >
                 <h3 className="font-serif text-sm sm:text-xl font-bold tracking-wide flex items-center justify-center gap-2">
                   <Sparkles className="w-4 h-4 text-amber-400 animate-pulse" />
-                  NutriAI está Cozinhando...
+                  {isEn ? 'NutriAI is Cooking...' : 'NutriAI está Cozinhando...'}
                 </h3>
                 <p className="text-[10px] sm:text-xs text-slate-300 dark:text-slate-400 font-sans leading-relaxed">
-                  Gerando a melhor combinação de ingredientes e macros para o seu plano personalizado.
+                  {isEn
+                    ? 'Generating the best combination of ingredients and macros for your personalized plan.'
+                    : 'Gerando a melhor combinação de ingredientes e macros para o seu plano personalizado.'}
                 </p>
                 
                 {/* Chef Tip / Loading Tip ticker */}
                 <div className="mt-3 px-3 py-1.5 bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 text-[9px] sm:text-[11px] font-mono rounded-xl max-w-sm mx-auto">
-                  💡 Sabia que o limão ajuda a preservar nutrientes de vegetais verdes?
+                  {isEn
+                    ? '💡 Did you know lemon helps preserve nutrients in leafy greens?'
+                    : '💡 Sabia que o limão ajuda a preservar nutrientes de vegetais verdes?'}
                 </div>
               </motion.div>
             </div>

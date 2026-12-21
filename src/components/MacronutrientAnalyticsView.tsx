@@ -16,6 +16,7 @@ import { playSfx, vibrate } from '../lib/sensory';
 import { AnimatedCounter } from './AnimatedCounter';
 import { IntakeLog } from '../types';
 import { useTranslation } from '../contexts/LanguageContext';
+import { resolveAutoLocale } from '../lib/speech';
 
 interface DailyMacroAggregate {
   date: string; // YYYY-MM-DD
@@ -220,7 +221,7 @@ export function MacronutrientAnalyticsView() {
     
     return sortedDates.map(dateKey => {
       const dateObj = new Date(dateKey + 'T12:00:00');
-      const dayLabel = dateObj.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' });
+      const dayLabel = dateObj.toLocaleDateString(resolveAutoLocale(), { weekday: 'short', day: '2-digit', month: '2-digit' });
       const values = map.get(dateKey)!;
 
       return {
@@ -809,7 +810,7 @@ export function MacronutrientAnalyticsView() {
                 const info = log.actual || log.planned || { calories: 0, protein: 0, carbs: 0, fat: 0 };
                 const dateObj = new Date(log.date);
                 const dateFormatted = !isNaN(dateObj.getTime()) 
-                  ? dateObj.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+                  ? dateObj.toLocaleDateString(resolveAutoLocale(), { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
                   : log.date;
 
                 return (

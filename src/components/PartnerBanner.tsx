@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from "motion/react";
 import { Volume2, VolumeX, Store, Utensils, Sparkles, Music, Megaphone, Zap, X, Gift, Video, ArrowRight, Info, Clock, Maximize2, Heart } from "lucide-react";
 import { useTranslation } from "../contexts/LanguageContext";
 import { playSfx, vibrate } from "../lib/sensory";
-import { speak } from "../lib/speech";
+import { speak, resolveAutoLocale } from "../lib/speech";
 
 const PARTNERS = [
   "Sacolão do Bairro - Frescor do Dia 🥬",
@@ -249,7 +249,7 @@ export function PartnerBanner() {
       try {
         const cleanTitle = (newPromo.title || "").replace(/⚡/g, "").trim();
         const msg = `Atenção! Nova promoção lançada: ${cleanTitle}. ${newPromo.price}! Aproveite agora!`;
-        speak(msg, { voice: 'Aoede', lang: 'pt-BR' });
+        speak(msg, { voice: 'Aoede', lang: resolveAutoLocale() });
       } catch (err) {}
     };
 
@@ -484,7 +484,7 @@ export function PartnerBanner() {
     try {
       const productTitle = currentSlide?.title || "Produto em Destaque";
       const productInfo = currentSlide?.productInfo || "";
-      speak(`Conheça mais sobre ${productTitle}. ${productInfo}`, { voice: 'Aoede', lang: 'pt-BR' });
+      speak(`Conheça mais sobre ${productTitle}. ${productInfo}`, { voice: 'Aoede', lang: resolveAutoLocale() });
     } catch (err) {}
   };
 

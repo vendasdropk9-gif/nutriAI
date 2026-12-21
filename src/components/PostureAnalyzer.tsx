@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Pose, Results } from '@mediapipe/pose';
 import { Camera } from '@mediapipe/camera_utils';
-import { speak } from '../lib/speech';
+import { speak, resolveAutoLocale } from '../lib/speech';
 import { PostureSettings } from './PostureSettings';
 import { PostureTips } from './PostureTips';
 import { Settings } from 'lucide-react';
@@ -66,7 +66,7 @@ export const PostureAnalyzer: React.FC<PostureAnalyzerProps> = ({ exerciseId, is
   useEffect(() => {
     if (!isActive) return;
     const intervalId = setInterval(() => {
-      speak("Não esqueça de verificar sua postura!", { voice: 'Aoede', lang: 'pt-BR' });
+      speak("Não esqueça de verificar sua postura!", { voice: 'Aoede', lang: resolveAutoLocale() });
     }, settings.interval * 60 * 1000);
     return () => clearInterval(intervalId);
   }, [isActive, settings.interval]);

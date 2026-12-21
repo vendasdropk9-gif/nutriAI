@@ -10,6 +10,7 @@ import { UserProfile, BloodPressureLog, HydrationLog, SleepLog, FastingLog } fro
 import { safeGet } from '../lib/storage';
 import { playSfx, vibrate } from '../lib/sensory';
 import { isOnboardingCompleted, resolveUnifiedDailyGoals } from '../lib/nutritionGoals';
+import { resolveAutoLocale } from '../lib/speech';
 
 export interface EvolutionPhotoLog {
   id: string;
@@ -176,7 +177,7 @@ export function HealthReportExportModal({ profile, isOpen, onClose }: HealthRepo
     try {
       const d = new Date(isoOrStr);
       if (isNaN(d.getTime())) return isoOrStr;
-      return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+      return d.toLocaleDateString(resolveAutoLocale(), { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
     } catch {
       return isoOrStr;
     }
@@ -216,7 +217,7 @@ export function HealthReportExportModal({ profile, isOpen, onClose }: HealthRepo
       // Header with Patient Data
       rows.push(['RELATÓRIO CLÍNICO INTEGRAL - NUTRIAI'].map(escape).join(';'));
       rows.push(['Gerado para compartilhamento com Nutricionistas e Médicos'].map(escape).join(';'));
-      rows.push(['Data de Emissão:', new Date().toLocaleDateString('pt-BR') + ' ' + new Date().toLocaleTimeString('pt-BR')].map(escape).join(';'));
+      rows.push(['Data de Emissão:', new Date().toLocaleDateString(resolveAutoLocale()) + ' ' + new Date().toLocaleTimeString(resolveAutoLocale())].map(escape).join(';'));
       rows.push(['Paciente:', profile?.name || 'Usuário NutriAI', 'Idade:', patientAge ? `${patientAge} anos` : 'Não informada', 'Gênero:', profile?.gender || 'Não informado'].map(escape).join(';'));
       rows.push(['Peso Atual:', patientWeight ? `${patientWeight} kg` : 'Não informado', 'Altura:', patientHeight ? `${patientHeight} cm` : 'Não informado', 'IMC:', patientImc].map(escape).join(';'));
       rows.push(['Objetivo Principal:', profile?.goals?.trim() || 'Não definido', 'Meta Calórica:', savedDailyCalories !== null ? `${savedDailyCalories} kcal / dia` : 'Meta não definida'].map(escape).join(';'));
@@ -365,7 +366,7 @@ export function HealthReportExportModal({ profile, isOpen, onClose }: HealthRepo
 
       const patientName = profile?.name || 'Usuário NutriAI';
       const patientGender = profile?.gender === 'female' ? 'Feminino' : profile?.gender === 'male' ? 'Masculino' : 'Não informado';
-      const today = new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' });
+      const today = new Date().toLocaleDateString(resolveAutoLocale(), { day: '2-digit', month: 'long', year: 'numeric' });
 
       // PAGE 1: Header, Patient Data, KPI Averages, Blood Pressure & Glucose Tables
       doc.setFillColor(16, 185, 129); // Emerald 500

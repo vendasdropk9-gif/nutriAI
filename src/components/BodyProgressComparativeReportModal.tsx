@@ -36,6 +36,7 @@ import { UserProfile, ComparativeProgressReport } from '../types';
 import { generateComparativeProgressReport, textToSpeech } from '../lib/gemini';
 import { playSfx, vibrate } from '../lib/sensory';
 import { exportElementAsImage } from '../lib/cardExport';
+import { resolveAutoLocale } from '../lib/speech';
 
 interface BodyProgressComparativeReportModalProps {
   entries: PhotoEntry[];
@@ -186,7 +187,7 @@ export function BodyProgressComparativeReportModal({
 👤 Paciente: ${profile?.name || 'Usuário'}
 🎯 Meta Principal: ${profile?.goals || 'Composição Corporal'}
 ⚖️ Peso Atual: ${profile?.weight ? `${profile.weight} kg` : 'Em monitoramento'}
-📅 Período Analisado: ${new Date(photoA.date).toLocaleDateString('pt-BR')} até ${new Date(photoB.date).toLocaleDateString('pt-BR')} (${daysDiff} dias)
+📅 Período Analisado: ${new Date(photoA.date).toLocaleDateString(resolveAutoLocale())} até ${new Date(photoB.date).toLocaleDateString(resolveAutoLocale())} (${daysDiff} dias)
 🏆 Score de Evolução: ${report.overallScore}/100 • ${report.milestoneTitle}
 
 📝 RESUMO EXECUTIVO:
@@ -276,7 +277,7 @@ ${report.keyAchievements.map((c) => `- ${c}`).join('\n')}
         // Web Speech API fallback with Malu Aoede profile
         const synth = window.speechSynthesis;
         const utterance = new SpeechSynthesisUtterance(spokenText);
-        utterance.lang = 'pt-BR';
+        utterance.lang = ((typeof localStorage !== 'undefined' ? localStorage.getItem('nutriai_language') : null) || 'pt-BR').toLowerCase().startsWith('en') ? 'en-US' : 'pt-BR';
         const voices = synth.getVoices();
         const aoede = voices.find((v) => v.name.includes('Aoede'));
         if (aoede) utterance.voice = aoede;
@@ -400,7 +401,7 @@ ${report.keyAchievements.map((c) => `- ${c}`).join('\n')}
             >
               {effectiveEntries.map((e, idx) => (
                 <option key={`a-${e.id}`} value={e.id}>
-                  Registro {effectiveEntries.length - idx} • {new Date(e.date).toLocaleDateString('pt-BR')}
+                  Registro {effectiveEntries.length - idx} • {new Date(e.date).toLocaleDateString(resolveAutoLocale())}
                 </option>
               ))}
             </select>
@@ -427,7 +428,7 @@ ${report.keyAchievements.map((c) => `- ${c}`).join('\n')}
             >
               {effectiveEntries.map((e, idx) => (
                 <option key={`b-${e.id}`} value={e.id}>
-                  Registro {effectiveEntries.length - idx} • {new Date(e.date).toLocaleDateString('pt-BR')}
+                  Registro {effectiveEntries.length - idx} • {new Date(e.date).toLocaleDateString(resolveAutoLocale())}
                 </option>
               ))}
             </select>
@@ -566,7 +567,7 @@ ${report.keyAchievements.map((c) => `- ${c}`).join('\n')}
                 className="absolute inset-0 w-full h-full object-contain bg-slate-950"
               />
               <div className="absolute top-4 left-4 z-20 bg-slate-950/80 backdrop-blur-xs px-3 py-1 rounded-full border border-slate-700 text-xs font-bold text-slate-300">
-                Ponto Inicial • {new Date(photoA.date).toLocaleDateString('pt-BR')}
+                Ponto Inicial • {new Date(photoA.date).toLocaleDateString(resolveAutoLocale())}
               </div>
 
               {/* Foreground: Photo B (After) clipped with slider */}
@@ -580,7 +581,7 @@ ${report.keyAchievements.map((c) => `- ${c}`).join('\n')}
                   className="absolute inset-0 w-full h-full object-contain bg-slate-950"
                 />
                 <div className="absolute top-4 right-4 z-20 bg-emerald-500/90 text-slate-950 px-3 py-1 rounded-full text-xs font-black shadow-md">
-                  Evolução • {new Date(photoB.date).toLocaleDateString('pt-BR')}
+                  Evolução • {new Date(photoB.date).toLocaleDateString(resolveAutoLocale())}
                 </div>
               </div>
 
@@ -614,7 +615,7 @@ ${report.keyAchievements.map((c) => `- ${c}`).join('\n')}
               <div className="flex flex-col gap-2">
                 <div className="flex items-center justify-between text-xs px-1">
                   <span className="font-bold text-slate-400 uppercase tracking-wider">Foto Base (Antes)</span>
-                  <span className="font-mono text-slate-400">{new Date(photoA.date).toLocaleDateString('pt-BR')}</span>
+                  <span className="font-mono text-slate-400">{new Date(photoA.date).toLocaleDateString(resolveAutoLocale())}</span>
                 </div>
                 <div className="w-full aspect-[3/4] rounded-2xl overflow-hidden bg-slate-900 border border-slate-800 relative">
                   <img
@@ -630,7 +631,7 @@ ${report.keyAchievements.map((c) => `- ${c}`).join('\n')}
               <div className="flex flex-col gap-2">
                 <div className="flex items-center justify-between text-xs px-1">
                   <span className="font-bold text-emerald-400 uppercase tracking-wider">Evolução (Depois)</span>
-                  <span className="font-mono text-emerald-400">{new Date(photoB.date).toLocaleDateString('pt-BR')}</span>
+                  <span className="font-mono text-emerald-400">{new Date(photoB.date).toLocaleDateString(resolveAutoLocale())}</span>
                 </div>
                 <div className="w-full aspect-[3/4] rounded-2xl overflow-hidden bg-slate-900 border border-emerald-500/40 relative ring-2 ring-emerald-500/20">
                   <img

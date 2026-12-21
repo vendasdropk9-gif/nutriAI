@@ -9,18 +9,22 @@ interface NutritionTipsCarouselProps {
 }
 
 export function NutritionTipsCarousel({ profile }: NutritionTipsCarouselProps) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const isEn = Boolean(language?.toLowerCase().startsWith('en'));
   const [tips, setTips] = useState<string[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [loading, setLoading] = useState(false);
 
-  const fetchTip = async () => {
+  const fetchTip = async (targetLang = language) => {
     setLoading(true);
     try {
       const response = await fetch('/api/nutritional-tip', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ profile }),
+        headers: {
+          'Content-Type': 'application/json',
+          'x-app-language': targetLang || 'pt-BR',
+        },
+        body: JSON.stringify({ profile, language: targetLang || 'pt-BR' }),
       });
       const data = await response.json();
       if (data.tip) {
@@ -34,14 +38,16 @@ export function NutritionTipsCarousel({ profile }: NutritionTipsCarouselProps) {
   };
 
   useEffect(() => {
-    fetchTip();
-  }, []);
+    setTips([]);
+    setCurrentIndex(0);
+    fetchTip(language);
+  }, [language]);
 
   const nextTip = () => {
     if (currentIndex < tips.length - 1) {
       setCurrentIndex(currentIndex + 1);
     } else {
-      fetchTip();
+      fetchTip(language);
       setCurrentIndex(tips.length);
     }
   };
@@ -51,9 +57,13 @@ export function NutritionTipsCarousel({ profile }: NutritionTipsCarouselProps) {
       <div className="flex items-center justify-between mb-3">
         <h4 className="font-bold text-slate-800 dark:text-white flex items-center gap-2 text-sm">
           <Sparkles className="w-4 h-4 text-emerald-500" />
-          {t('nutrition_tips_title', 'Dicas Rápidas de Nutrição')}
+          {t('nutrition_tips_title', isEn ? 'Quick Nutrition Tips' : 'Dicas Rápidas de Nutrição')}
         </h4>
-        <button onClick={nextTip} className="text-emerald-600 hover:text-emerald-500 cursor-pointer">
+        <button
+          onClick={nextTip}
+          aria-label={isEn ? 'Next tip' : 'Próxima dica'}
+          className="text-emerald-600 hover:text-emerald-500 cursor-pointer"
+        >
           {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
         </button>
       </div>
@@ -71,7 +81,7 @@ export function NutritionTipsCarousel({ profile }: NutritionTipsCarouselProps) {
               "{tips[currentIndex]}"
             </motion.p>
           ) : (
-            <p className="text-sm text-slate-400 italic">Carregando dicas...</p>
+            <p className="text-sm text-slate-400 italic">{isEn ? 'Loading tips...' : 'Carregando dicas...'}</p>
           )}
         </AnimatePresence>
       </div>

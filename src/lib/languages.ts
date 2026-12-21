@@ -39,8 +39,8 @@ export const languagesList: LanguageOption[] = [
     country: 'United States',
     flag: '🇺🇸',
     priority: 'premium',
-    currency: 'USD',
-    currencySymbol: '$',
+    currency: 'BRL',
+    currencySymbol: 'R$',
     unitSystem: 'imperial',
   },
 ];

@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { UserProfile } from '../types';
+import { useLanguage } from '../contexts/LanguageContext';
 import {
   Droplets,
   Scale,
@@ -21,6 +22,9 @@ interface WeeklySummaryProps {
 }
 
 export function WeeklySummary({ profile }: WeeklySummaryProps) {
+  const { language } = useLanguage();
+  const isEn = Boolean(language?.toLowerCase().startsWith('en'));
+  const localeStr = isEn ? 'en-US' : 'pt-BR';
   const currentWeight = profile?.weight || 70;
   const targetWeight = profile?.targetWeight || (currentWeight > 5 ? currentWeight - 5 : currentWeight);
   const waterGoal = profile?.waterGoal || Math.round(currentWeight * 35) || 2200;
@@ -33,8 +37,10 @@ export function WeeklySummary({ profile }: WeeklySummaryProps) {
       const d = new Date(today);
       d.setDate(today.getDate() - i);
       const dateStr = d.toISOString().split('T')[0];
-      const dayName = d.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '');
-      const shortDate = `${d.getDate().toString().padStart(2, '0')}/${(d.getMonth() + 1).toString().padStart(2, '0')}`;
+      const dayName = d.toLocaleDateString(localeStr, { weekday: 'short' }).replace('.', '');
+      const shortDate = isEn
+        ? `${(d.getMonth() + 1).toString().padStart(2, '0')}/${d.getDate().toString().padStart(2, '0')}`
+        : `${d.getDate().toString().padStart(2, '0')}/${(d.getMonth() + 1).toString().padStart(2, '0')}`;
       days.push({
         dateStr,
         dayName: dayName.charAt(0).toUpperCase() + dayName.slice(1),
@@ -43,7 +49,7 @@ export function WeeklySummary({ profile }: WeeklySummaryProps) {
       });
     }
     return days;
-  }, []);
+  }, [localeStr, isEn]);
 
   // 2. Calculate Weekly Water Average & Breakdown
   const waterSummary = useMemo(() => {
@@ -273,25 +279,25 @@ export function WeeklySummary({ profile }: WeeklySummaryProps) {
             {/* Big Primary Metric */}
             <div className="my-5 p-4 rounded-2xl bg-white/80 dark:bg-slate-900/60 border border-blue-100/70 dark:border-blue-900/30 flex items-baseline justify-between">
               <div>
-                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">Média Diária Semanal</p>
+                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">{isEn ? 'Weekly Daily Average' : 'Média Diária Semanal'}</p>
                 <div className="flex items-baseline gap-2">
                   <span className="font-serif text-4xl font-black text-blue-700 dark:text-blue-400 tracking-tight">
-                    {waterSummary.avgDaily.toLocaleString('pt-BR')}
+                    {waterSummary.avgDaily.toLocaleString(localeStr)}
                   </span>
-                  <span className="text-sm font-bold text-slate-500 dark:text-slate-400">ml / dia</span>
+                  <span className="text-sm font-bold text-slate-500 dark:text-slate-400">{isEn ? 'ml / day' : 'ml / dia'}</span>
                 </div>
                 <span className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 block">
-                  Equivalente a <strong className="text-slate-700 dark:text-slate-200">{waterSummary.litersAvg} Litros</strong> diários
+                  {isEn ? 'Equivalent to ' : 'Equivalente a '}<strong className="text-slate-700 dark:text-slate-200">{waterSummary.litersAvg} {isEn ? 'Liters' : 'Litros'}</strong>{isEn ? ' daily' : ' diários'}
                 </span>
               </div>
 
               <div className="text-right">
-                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block mb-1">Meta do Seu Plano</span>
+                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block mb-1">{isEn ? 'Your Plan Goal' : 'Meta do Seu Plano'}</span>
                 <span className="text-lg font-bold text-slate-800 dark:text-slate-200">
-                  {waterGoal.toLocaleString('pt-BR')} ml
+                  {waterGoal.toLocaleString(localeStr)} ml
                 </span>
                 <span className="text-[11px] text-blue-600 dark:text-blue-400 block font-semibold">
-                  {waterSummary.daysReachedGoal} de 7 dias atingidos
+                  {isEn ? `${waterSummary.daysReachedGoal} of 7 days reached` : `${waterSummary.daysReachedGoal} de 7 dias atingidos`}
                 </span>
               </div>
             </div>

@@ -99,6 +99,11 @@ export function AutoTranslator() {
       }
     }
 
+    // Do NOT map bare currency symbols (e.g. "R$" -> "$") because real Kiwify billing is always in BRL
+    for (const sym of ['r$', '$', '€', '£', 'currency_symbol']) {
+      map.delete(sym);
+    }
+
     return map;
   }, [activeLang]);
 
@@ -122,8 +127,34 @@ export function AutoTranslator() {
       }
     }
 
+    const restoreAllOriginalNodes = () => {
+      if (typeof document === 'undefined' || !document.body) return;
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+      let cur: Node | null = walker.currentNode;
+      while (cur) {
+        if (cur.nodeType === Node.TEXT_NODE) {
+          const orig = originalTextMap.get(cur);
+          if (orig && cur.nodeValue !== orig) {
+            cur.nodeValue = orig;
+          }
+        } else if (cur.nodeType === Node.ELEMENT_NODE) {
+          const el = cur as HTMLElement;
+          const attrStore = originalAttrMap.get(el);
+          if (attrStore) {
+            for (const [attr, orig] of Object.entries(attrStore)) {
+              if (orig && el.getAttribute(attr) !== orig) {
+                el.setAttribute(attr, orig);
+              }
+            }
+          }
+        }
+        cur = walker.nextNode();
+      }
+    };
+
     if (isExactPtBr) {
-      // Do not rewrite Portuguese DOM nodes or run background translation timers in default pt-BR mode
+      // Restore any nodes previously translated into EN and stop running MutationObserver in pt-BR mode
+      restoreAllOriginalNodes();
       return;
     }
 
@@ -134,6 +165,11 @@ export function AutoTranslator() {
       if (!trimmed) return str;
 
       if (isExactPtBr) {
+        return str;
+      }
+
+      // Never rewrite standalone currency codes/symbols (Kiwify charges strictly in BRL R$)
+      if (/^(?:R\$|\$|€|£|BRL|USD|EUR|GBP)\s*[\d.,/a-zA-Z]*$/i.test(trimmed)) {
         return str;
       }
 
@@ -273,6 +309,55 @@ export function AutoTranslator() {
         }
       }
 
+      // 8. Dynamic concatenated PT -> EN patterns (used across Home, Plan, Workout, Pricing, etc.)
+      if (currentLang.startsWith('en')) {
+        const dynamicRules: Array<[RegExp, (...args: string[]) => string]> = [
+          [/^CLIMA:\s*INDISPON[ÍI]VEL$/i, () => 'WEATHER: UNAVAILABLE'],
+          [/^CLIMA:\s*(.+)$/i, (_m, v) => `WEATHER: ${translatePhrase(v)}`],
+          [/^Clima Atual:\s*(.+)$/i, (_m, v) => `Current Weather: ${translatePhrase(v)}`],
+          [/^Localiza[çc][ãa]o n[ãa]o obtida\.?$/i, () => 'Location unavailable.'],
+          [/^Plano Alimentar de\s+(.+)$/i, (_m, v) => `Meal Plan for ${translatePhrase(v)}`],
+          [/^Card[áa]pio de\s+(.+)$/i, (_m, v) => `Menu for ${translatePhrase(v)}`],
+          [/^Sugest[ãa]o para\s+(.+)$/i, (_m, v) => `Suggestion for ${translatePhrase(v)}`],
+          [/^Ajuste sugerido:\s*(.+)$/i, (_m, v) => `Suggested adjustment: ${translatePhrase(v)}`],
+          [/^at[ée]\s+(\d+)\s+por\s+m[êe]s$/i, (_m, n) => `up to ${n}/month`],
+          [/^at[ée]\s+(\d+)\s+mensagens\/m[êe]s$/i, (_m, n) => `up to ${n} messages/month`],
+          [/^at[ée]\s+(\d+)\s+fotos\/m[êe]s$/i, (_m, n) => `up to ${n} photos/month`],
+          [/^(\d+)\s+de\s+(\d+)$/i, (_m, a, b) => `${a} of ${b}`],
+          [/^S[ée]rie\s+(\d+)\s+de\s+(\d+)$/i, (_m, a, b) => `Set ${a} of ${b}`],
+          [/^Dia\s+(\d+)\s+de\s+(\d+)$/i, (_m, a, b) => `Day ${a} of ${b}`],
+          [/^(\d+)\s+s[ée]rie[s]?\s+conclu[íi]da[s]?$/i, (_m, n) => `${n} ${n === '1' ? 'set' : 'sets'} completed`],
+          [/^(\d+)\s+calorias?\s+restantes?$/i, (_m, n) => `${n} calories left`],
+          [/^(\d+)\s*kcal\s+restantes?$/i, (_m, n) => `${n} kcal left`],
+          [/^(\d+)\s+dias?\s+seguidos?$/i, (_m, n) => `${n} day streak`],
+          [/^(\d+)\s+m[ée]todos?\s+dispon[íi]veis?$/i, (_m, n) => `${n} available methods`],
+          [/^2\s+meses\s+gr[áa]tis\s*•\s*eq\.\s*R\$\s*([\d.,]+)\/m[êe]s$/i, (_m, p) => `2 months free • eq. R$ ${p.replace(',', '.')}/month`],
+          [/^Come[çc]ar por\s+R\$\s*([\d.,]+)$/i, (_m, p) => `Start for R$ ${p.replace(',', '.')}`],
+          [/^Segunda-feira$/i, () => 'Monday'],
+          [/^Ter[çc]a-feira$/i, () => 'Tuesday'],
+          [/^Quarta-feira$/i, () => 'Wednesday'],
+          [/^Quinta-feira$/i, () => 'Thursday'],
+          [/^Sexta-feira$/i, () => 'Friday'],
+          [/^S[áa]bado$/i, () => 'Saturday'],
+          [/^Domingo$/i, () => 'Sunday'],
+          [/^Seg$/i, () => 'Mon'],
+          [/^Ter$/i, () => 'Tue'],
+          [/^Qua$/i, () => 'Wed'],
+          [/^Qui$/i, () => 'Thu'],
+          [/^Sex$/i, () => 'Fri'],
+          [/^S[áa]b$/i, () => 'Sat'],
+          [/^Dom$/i, () => 'Sun'],
+          [/^Amanh[ãa]$/i, () => 'Tomorrow'],
+          [/^Hoje$/i, () => 'Today'],
+          [/^Ontem$/i, () => 'Yesterday'],
+        ];
+        for (const [regex, replacer] of dynamicRules) {
+          if (regex.test(trimmed)) {
+            return prefix + trimmed.replace(regex, replacer) + suffix;
+          }
+        }
+      }
+
       return str;
     };
 
@@ -394,6 +479,15 @@ export function AutoTranslator() {
         if (['script', 'style', 'iframe', 'canvas', 'noscript', 'code', 'pre'].includes(tagName)) {
           return;
         }
+        // Respect opt-out attributes so prices, proper names, and user-authored content are never rewritten
+        if (
+          el.getAttribute('translate') === 'no' ||
+          el.hasAttribute('data-no-translate') ||
+          el.hasAttribute('data-user-content') ||
+          (el.classList && el.classList.contains('notranslate'))
+        ) {
+          return;
+        }
 
         // Handle attributes
         let attrStore = originalAttrMap.get(el);
@@ -499,6 +593,16 @@ export function AutoTranslator() {
             });
           } else if (mutation.type === 'characterData') {
             const targetNode = mutation.target;
+            const parentEl = targetNode.parentElement;
+            if (
+              parentEl &&
+              (parentEl.closest('[translate="no"]') ||
+                parentEl.closest('[data-no-translate]') ||
+                parentEl.closest('[data-user-content]') ||
+                parentEl.closest('.notranslate'))
+            ) {
+              continue;
+            }
             let original = originalTextMap.get(targetNode);
             if (!original) {
               original = targetNode.nodeValue || '';

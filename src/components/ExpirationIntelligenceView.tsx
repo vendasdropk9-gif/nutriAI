@@ -50,7 +50,7 @@ import { generateExpirationIntelligence } from '../lib/gemini';
 import { estimateItemWasteImpact } from '../hooks/usePantrySpoilageChecker';
 import { useTranslation } from '../contexts/LanguageContext';
 import { playSfx, vibrate } from '../lib/sensory';
-import { speak } from '../lib/speech';
+import { speak, resolveAutoLocale } from '../lib/speech';
 
 interface ExpirationIntelligenceViewProps {
   items: PantryItem[];
@@ -169,12 +169,12 @@ export const ExpirationIntelligenceView: React.FC<ExpirationIntelligenceViewProp
       if (targetIngredient) {
         speak(
           `Receitas proativas geradas para aproveitar ${targetIngredient} antes da data prevista de validade.`,
-          { lang: 'pt-BR', voice: 'Aoede' }
+          { lang: resolveAutoLocale(), voice: 'Aoede' }
         );
       } else {
         speak(
           `Inteligência de validade atualizada para ${enriched.itemPredictions.length} alimentos.`,
-          { lang: 'pt-BR', voice: 'Aoede' }
+          { lang: resolveAutoLocale(), voice: 'Aoede' }
         );
       }
     } finally {
@@ -262,7 +262,7 @@ export const ExpirationIntelligenceView: React.FC<ExpirationIntelligenceViewProp
         `${pred.itemName} ${t('exp_bridge_single_added', 'adicionado à Lista de Compras para reposição.')}`
       );
       speak(`${pred.itemName} adicionado à sua lista de compras para reposição.`, {
-        lang: 'pt-BR',
+        lang: resolveAutoLocale(),
         voice: 'Aoede',
       });
     }
@@ -292,7 +292,7 @@ export const ExpirationIntelligenceView: React.FC<ExpirationIntelligenceViewProp
         `${result.addedItems.length} ${
           result.addedItems.length === 1 ? 'item adicionado' : 'itens adicionados'
         } à lista de compras para reposição.`,
-        { lang: 'pt-BR', voice: 'Aoede' }
+        { lang: resolveAutoLocale(), voice: 'Aoede' }
       );
     }
   };
@@ -398,7 +398,7 @@ export const ExpirationIntelligenceView: React.FC<ExpirationIntelligenceViewProp
     }
     setConsumedRecipeId(recipe.id);
     speak(`Ingredientes de ${recipe.title} marcados como consumidos!`, {
-      lang: 'pt-BR',
+      lang: resolveAutoLocale(),
       voice: 'Aoede',
     });
     setTimeout(() => {
@@ -420,7 +420,7 @@ export const ExpirationIntelligenceView: React.FC<ExpirationIntelligenceViewProp
     if (!dateStr) return '—';
     const d = new Date(dateStr);
     if (Number.isNaN(d.getTime())) return dateStr;
-    return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+    return d.toLocaleDateString(resolveAutoLocale(), { day: '2-digit', month: '2-digit' });
   };
 
   if (items.length === 0) {

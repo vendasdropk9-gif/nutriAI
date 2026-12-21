@@ -14,6 +14,7 @@ import {
   ResponsiveContainer, ComposedChart, Line, Area, XAxis, YAxis, CartesianGrid, 
   Tooltip, Legend 
 } from 'recharts';
+import { resolveAutoLocale } from '../lib/speech';
 
 export const MARKER_ICON_OPTIONS: Array<{
   id: AnatomicalMarkerIcon;
@@ -195,7 +196,7 @@ export function BodyAnalyzer({ profile, onUpdateProfile, onAwardPoints }: BodyAn
     for (let i = 29; i >= 0; i--) {
       const d = new Date(today);
       d.setDate(d.getDate() - i);
-      const dateStr = d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+      const dateStr = d.toLocaleDateString(resolveAutoLocale(), { day: '2-digit', month: '2-digit' });
       const progress = (29 - i) / 29;
       const weight = Number((baseW - (progress * 0.6) + Math.sin(i * 0.4) * 0.25).toFixed(1));
       const muscleMass = Number((baseM + (progress * 1.1) + Math.cos(i * 0.3) * 0.15).toFixed(1));

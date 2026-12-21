@@ -37,7 +37,7 @@ import { PrintRecipe } from './PrintRecipe';
 import { ExportRecipePdfButton } from './ExportRecipePdfButton';
 import { useAuth } from '../contexts/AuthContext';
 import { db, doc, setDoc } from '../lib/firebase';
-import { speak, stopSpeech } from '../lib/speech';
+import { speak, stopSpeech, resolveAutoLocale } from '../lib/speech';
 import { RecipeStepTimer } from './RecipeStepTimer';
 import { RecipeNutritionBreakdown } from './RecipeNutritionBreakdown';
 import { RecipePlatePortionGuide } from './RecipePlatePortionGuide';
@@ -131,7 +131,7 @@ export function QuickDishes({
         const recognition = new SpeechRecognitionAPI();
         recognition.continuous = true;
         recognition.interimResults = true;
-        recognition.lang = 'pt-BR';
+        recognition.lang = ((typeof localStorage !== 'undefined' ? localStorage.getItem('nutriai_language') : null) || 'pt-BR').toLowerCase().startsWith('en') ? 'en-US' : 'pt-BR';
 
         recognition.onresult = (event: any) => {
           let transcript = '';
@@ -161,19 +161,19 @@ export function QuickDishes({
               restrictionNotice = ` considerando suas restrições e preferências de perfil: ${combinedList}`;
             }
 
-            speak(`Gerando sugestões de receitas saudáveis${restrictionNotice}!`, { voice: 'Aoede', lang: 'pt-BR' });
+            speak(`Gerando sugestões de receitas saudáveis${restrictionNotice}!`, { voice: 'Aoede', lang: resolveAutoLocale() });
             handleGenerate(selectedGoal);
           } else if (lower.includes('emagrecer') || lower.includes('perder peso') || lower.includes('weight loss')) {
             setSelectedGoal('weight_loss');
-            speak(`Buscando opções para emagrecimento de acordo com suas restrições de perfil!`, { voice: 'Aoede', lang: 'pt-BR' });
+            speak(`Buscando opções para emagrecimento de acordo com suas restrições de perfil!`, { voice: 'Aoede', lang: resolveAutoLocale() });
             handleGenerate('weight_loss');
           } else if (lower.includes('ganhar massa') || lower.includes('hipertrofia') || lower.includes('proteína') || lower.includes('muscle')) {
             setSelectedGoal('muscle_gain');
-            speak(`Buscando opções ricas em proteína adaptadas ao seu perfil!`, { voice: 'Aoede', lang: 'pt-BR' });
+            speak(`Buscando opções ricas em proteína adaptadas ao seu perfil!`, { voice: 'Aoede', lang: resolveAutoLocale() });
             handleGenerate('muscle_gain');
           } else if (lower.includes('lanche') || lower.includes('snack') || lower.includes('fit')) {
             setSelectedGoal('quick_fit_snack');
-            speak(`Buscando opções de lanches rápidos saudáveis do seu perfil!`, { voice: 'Aoede', lang: 'pt-BR' });
+            speak(`Buscando opções de lanches rápidos saudáveis do seu perfil!`, { voice: 'Aoede', lang: resolveAutoLocale() });
             handleGenerate('quick_fit_snack');
           } else if (lower.includes('próximo') || lower.includes('avançar')) {
             if (activeDishForVoice) {
@@ -181,22 +181,22 @@ export function QuickDishes({
               const nextIdx = Math.min(currentStepIndex + 1, maxLen - 1);
               setCurrentStepIndex(nextIdx);
               setModalVisibleSteps(prev => Math.max(prev, nextIdx + 1));
-              speak(`Passo ${nextIdx + 1}. ${activeDishForVoice.instructions[nextIdx]}`, { voice: 'Aoede', lang: 'pt-BR' });
+              speak(`Passo ${nextIdx + 1}. ${activeDishForVoice.instructions[nextIdx]}`, { voice: 'Aoede', lang: resolveAutoLocale() });
             }
           } else if (lower.includes('anterior') || lower.includes('voltar')) {
             if (activeDishForVoice) {
               const prevIdx = Math.max(currentStepIndex - 1, 0);
               setCurrentStepIndex(prevIdx);
-              speak(`Passo ${prevIdx + 1}. ${activeDishForVoice.instructions[prevIdx]}`, { voice: 'Aoede', lang: 'pt-BR' });
+              speak(`Passo ${prevIdx + 1}. ${activeDishForVoice.instructions[prevIdx]}`, { voice: 'Aoede', lang: resolveAutoLocale() });
             }
           } else if (lower.includes('repetir') || lower.includes('ler')) {
             if (activeDishForVoice) {
-              speak(`Passo ${currentStepIndex + 1}. ${activeDishForVoice.instructions[currentStepIndex] || activeDishForVoice.instructions[0]}`, { voice: 'Aoede', lang: 'pt-BR' });
+              speak(`Passo ${currentStepIndex + 1}. ${activeDishForVoice.instructions[currentStepIndex] || activeDishForVoice.instructions[0]}`, { voice: 'Aoede', lang: resolveAutoLocale() });
             }
           } else if (lower.includes('fechar') || lower.includes('sair') || lower.includes('desativar')) {
             stopSpeech();
             setIsVoiceActive(false);
-            speak('Modo de ditado desativado.', { voice: 'Aoede', lang: 'pt-BR' });
+            speak('Modo de ditado desativado.', { voice: 'Aoede', lang: resolveAutoLocale() });
           }
         };
 
@@ -470,7 +470,7 @@ export function QuickDishes({
     } catch (e) {}
 
     // 4. Audio confirmation using Aoede/Malu profile
-    speak(`${dish.name} registrado com sucesso no banco de dados como seu ${mealTypeLabel}!`, { lang: 'pt-BR', voice: 'Aoede' });
+    speak(`${dish.name} registrado com sucesso no banco de dados como seu ${mealTypeLabel}!`, { lang: resolveAutoLocale(), voice: 'Aoede' });
     showToastMessage(`🎉 "${dish.name}" registrado no banco de dados como ${mealTypeLabel}! (+30 XP)`);
   };
 
@@ -1430,7 +1430,7 @@ export function QuickDishes({
                             });
                           } catch (e) {}
                           playSfx('success');
-                          speak("Parabéns! Você concluiu todas as etapas da receita com sucesso!", { lang: 'pt-BR', voice: 'Aoede' });
+                          speak("Parabéns! Você concluiu todas as etapas da receita com sucesso!", { lang: resolveAutoLocale(), voice: 'Aoede' });
                         }
                       }}
                       className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white shadow-md shadow-emerald-500/20 active:scale-95 transition-all cursor-pointer"

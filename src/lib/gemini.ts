@@ -90,23 +90,42 @@ export const callGeminiEndpointStrict = async (functionName: string, args: any[]
     });
     clearTimeout(timeoutId);
 
+    const isEnErr = currentLang.toLowerCase().startsWith('en');
     if (!response.ok) {
       const errBody = await response.json().catch(() => ({}));
       console.warn(`Endpoint /api/gemini [${functionName}] status ${response.status}:`, errBody);
-      throw new Error(`Falha no servidor de IA (status ${response.status}). Tente novamente.`);
+      throw new Error(
+        isEnErr
+          ? `AI server error (status ${response.status}). Please try again.`
+          : `Falha no servidor de IA (status ${response.status}). Tente novamente.`
+      );
     }
 
     const data = await response.json();
     if (data && data.fallback && data.error && Object.keys(data).length <= 2) {
-      throw new Error('Não foi possível gerar os dados pela IA no momento. Tente novamente.');
+      throw new Error(
+        isEnErr
+          ? 'Could not generate AI content right now. Please try again.'
+          : 'Não foi possível gerar os dados pela IA no momento. Tente novamente.'
+      );
     }
     return data;
   } catch (err: any) {
     clearTimeout(timeoutId);
+    const isEnErr = currentLang.toLowerCase().startsWith('en');
     if (err?.name === 'AbortError') {
-      throw new Error('Tempo limite esgotado na solicitação de IA. Tente novamente.');
+      throw new Error(
+        isEnErr
+          ? 'The AI request timed out. Please try again.'
+          : 'Tempo limite esgotado na solicitação de IA. Tente novamente.'
+      );
     }
-    throw new Error(err?.message || 'Falha de conexão com o assistente IA. Tente novamente.');
+    throw new Error(
+      err?.message ||
+        (isEnErr
+          ? 'Connection failed with the AI assistant. Please try again.'
+          : 'Falha de conexão com o assistente IA. Tente novamente.')
+    );
   }
 };
 

@@ -39,39 +39,58 @@ const AuthContext = createContext<AuthContextType>({
 export const useAuth = () => useContext(AuthContext);
 
 export function formatRedirectAuthError(err: any): string {
+  const isEn = typeof window !== 'undefined' && (window.localStorage.getItem('nutriai_language') || '').startsWith('en');
   const code = String(err?.code || '');
   const message = String(err?.message || '');
-  const currentHost = typeof window !== 'undefined' ? window.location.hostname : 'seu domínio';
+  const currentHost = typeof window !== 'undefined' ? window.location.hostname : (isEn ? 'your domain' : 'seu domínio');
 
   if (
     code === 'auth/unauthorized-domain' ||
     message.includes('unauthorized-domain') ||
     message.includes('authorized for OAuth operations')
   ) {
-    return `Domínio "${currentHost}" não autorizado no Firebase. Adicione "${currentHost}" em Firebase Console > Authentication > Settings > Authorized domains.`;
+    return isEn
+      ? `Domain "${currentHost}" is not authorized in Firebase. Add "${currentHost}" in Firebase Console > Authentication > Settings > Authorized domains.`
+      : `Domínio "${currentHost}" não autorizado no Firebase. Adicione "${currentHost}" em Firebase Console > Authentication > Settings > Authorized domains.`;
   }
   if (code === 'auth/account-exists-with-different-credential') {
-    return 'Já existe uma conta cadastrada com este e-mail por outro provedor. Entre usando o método original ou e-mail e senha.';
+    return isEn
+      ? 'An account already exists with this email under another provider. Sign in using your original method or email and password.'
+      : 'Já existe uma conta cadastrada com este e-mail por outro provedor. Entre usando o método original ou e-mail e senha.';
   }
   if (code === 'auth/popup-blocked') {
-    return 'O pop-up de login foi bloqueado pelo navegador. Tente novamente ou permita pop-ups para este site.';
+    return isEn
+      ? 'The sign-in pop-up was blocked by your browser. Try again or allow pop-ups for this site.'
+      : 'O pop-up de login foi bloqueado pelo navegador. Tente novamente ou permita pop-ups para este site.';
   }
   if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
-    return 'Login cancelado antes da conclusão. Tente novamente para entrar.';
+    return isEn
+      ? 'Sign-in canceled before completion. Please try again.'
+      : 'Login cancelado antes da conclusão. Tente novamente para entrar.';
   }
   if (code === 'auth/network-request-failed') {
-    return 'Sem conexão com o servidor de autenticação. Verifique sua internet e tente novamente.';
+    return isEn
+      ? 'No connection to the authentication server. Check your internet and try again.'
+      : 'Sem conexão com o servidor de autenticação. Verifique sua internet e tente novamente.';
   }
   if (code === 'auth/web-storage-unsupported') {
-    return 'Seu navegador bloqueou o armazenamento necessário para concluir o login. Permita cookies para este site ou entre com e-mail e senha.';
+    return isEn
+      ? 'Your browser blocked storage needed to complete sign-in. Allow cookies for this site or sign in with email and password.'
+      : 'Seu navegador bloqueou o armazenamento necessário para concluir o login. Permita cookies para este site ou entre com e-mail e senha.';
   }
   if (code === 'auth/missing-initial-state') {
-    return 'Não foi possível concluir o retorno do login porque a sessão do navegador foi interrompida. Tente novamente ou entre com e-mail e senha.';
+    return isEn
+      ? 'Could not finish returning from sign-in because the browser session was interrupted. Try again or sign in with email and password.'
+      : 'Não foi possível concluir o retorno do login porque a sessão do navegador foi interrompida. Tente novamente ou entre com e-mail e senha.';
   }
   if (code === 'auth/operation-not-allowed') {
-    return 'Este método de login não está ativado no Firebase Console.';
+    return isEn
+      ? 'This sign-in method is not enabled in Firebase Console.'
+      : 'Este método de login não está ativado no Firebase Console.';
   }
-  return 'Não foi possível concluir o login após o redirecionamento. Tente novamente ou entre com e-mail e senha.';
+  return isEn
+    ? 'Could not complete sign-in after redirecting. Please try again or use email and password.'
+    : 'Não foi possível concluir o login após o redirecionamento. Tente novamente ou entre com e-mail e senha.';
 }
 
 function purgeLegacyGuestAndBypassKeys() {

@@ -5,7 +5,7 @@ import { MessageSquare, Star, X, Send, Heart, CheckCircle2, User as UserIcon, Vo
 import { collection, doc, setDoc, serverTimestamp } from '../lib/firebase';
 import { auth, db } from '../lib/firebase';
 import { playSfx, vibrate } from '../lib/sensory';
-import { speak, stopSpeech, getVoiceVolume, setVoiceVolume, unlockAudio } from '../lib/speech';
+import { speak, stopSpeech, getVoiceVolume, setVoiceVolume, unlockAudio, resolveAutoLocale } from '../lib/speech';
 import { UserProfile } from '../types';
 import { useTranslation } from '../contexts/LanguageContext';
 
@@ -159,7 +159,7 @@ export function FeedbackSystem({ profile, isOpen, onClose, addNotification }: Fe
       }
 
       const recognition = new SpeechRecognition();
-      recognition.lang = 'pt-BR';
+      recognition.lang = ((typeof localStorage !== 'undefined' ? localStorage.getItem('nutriai_language') : null) || 'pt-BR').toLowerCase().startsWith('en') ? 'en-US' : 'pt-BR';
       recognition.continuous = true;
       recognition.interimResults = true;
       recognition.maxAlternatives = 1;
@@ -252,7 +252,7 @@ export function FeedbackSystem({ profile, isOpen, onClose, addNotification }: Fe
       voice: 'Aoede',
       model: 'gemini-3.8-flash-tts',
       volume: volumeTarget,
-      lang: 'pt-BR',
+      lang: resolveAutoLocale(),
       onEnded: safeClose,
       onError: safeClose
     });

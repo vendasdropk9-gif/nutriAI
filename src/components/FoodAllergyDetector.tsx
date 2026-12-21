@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import Markdown from 'react-markdown';
 import { useTranslation } from '../contexts/LanguageContext';
+import { resolveAutoLocale } from '../lib/speech';
 
 // Presets for easy 1-click testing of labels & products
 const PRESET_PRODUCTS = [
@@ -312,12 +313,14 @@ export function FoodAllergyDetector() {
         return found ? found.name : id;
       });
 
+      const activeLang = (typeof localStorage !== 'undefined' ? localStorage.getItem('nutriai_language') || localStorage.getItem('i18nextLng') : null) || 'pt-BR';
       const response = await fetch('/api/gemini', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'x-app-language': activeLang },
         body: JSON.stringify({
           functionName: 'analyzeFoodAllergens',
-          args: [imagePayload, humanAllergyNames, selectedFile?.type || "image/jpeg"]
+          args: [imagePayload, humanAllergyNames, selectedFile?.type || "image/jpeg"],
+          language: activeLang
         })
       });
 
@@ -376,12 +379,14 @@ O nível de segurança geral é de **${data.score}/100**. Você deseja tirar alg
         return found ? found.name : id;
       });
 
+      const activeLang = (typeof localStorage !== 'undefined' ? localStorage.getItem('nutriai_language') || localStorage.getItem('i18nextLng') : null) || 'pt-BR';
       const response = await fetch('/api/gemini', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'x-app-language': activeLang },
         body: JSON.stringify({
           functionName: 'chatAboutAllergies',
-          args: [result.productName, humanAllergyNames, chatHistory, textToSend]
+          args: [result.productName, humanAllergyNames, chatHistory, textToSend],
+          language: activeLang
         })
       });
 
@@ -1065,7 +1070,7 @@ O nível de segurança geral é de **${data.score}/100**. Você deseja tirar alg
                                 </span>
                               )}
                               <span className="text-[8px] font-bold text-gray-400">
-                                {new Date(scan.date).toLocaleDateString('pt-BR')}
+                                {new Date(scan.date).toLocaleDateString(resolveAutoLocale())}
                               </span>
                             </div>
                           </div>

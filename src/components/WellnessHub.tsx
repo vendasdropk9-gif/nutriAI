@@ -12,7 +12,7 @@ import {
   Volume2
 } from 'lucide-react';
 import { playSfx, vibrate } from '../lib/sensory';
-import { speak, stopSpeech } from '../lib/speech';
+import { speak, stopSpeech, resolveAutoLocale } from '../lib/speech';
 import { SmartWellnessDashboard } from './SmartWellnessDashboard';
 import { HydrationProPanel } from './HydrationProPanel';
 import { SleepActivityAdvisor } from './SleepActivityAdvisor';
@@ -131,12 +131,12 @@ export function WellnessHub({ profile, onUpdateProfile }: WellnessHubProps) {
           setTimeLeftInStep(activeSession.steps[nextIndex].durationSeconds);
           
           // Speak instruction
-          speak(activeSession.steps[nextIndex].instruction, { voice: 'Aoede', lang: 'pt-BR' });
+          speak(activeSession.steps[nextIndex].instruction, { voice: 'Aoede', lang: resolveAutoLocale() });
           vibrate(20);
         } else {
           setIsFinished(true);
           setIsPlaying(false);
-          speak('Sessão concluída. Bom trabalho!', { voice: 'Aoede', lang: 'pt-BR' });
+          speak('Sessão concluída. Bom trabalho!', { voice: 'Aoede', lang: resolveAutoLocale() });
           playSfx('success');
           vibrate([30, 50, 30]);
         }
@@ -151,7 +151,7 @@ export function WellnessHub({ profile, onUpdateProfile }: WellnessHubProps) {
     setTimeLeftInStep(session.steps[0].durationSeconds);
     setIsPlaying(true);
     setIsFinished(false);
-    speak(session.steps[0].instruction, { voice: 'Aoede', lang: 'pt-BR' });
+    speak(session.steps[0].instruction, { voice: 'Aoede', lang: resolveAutoLocale() });
     playSfx('tap');
     vibrate(15);
   };
@@ -166,7 +166,7 @@ export function WellnessHub({ profile, onUpdateProfile }: WellnessHubProps) {
   const handleResume = () => {
     setIsPlaying(true);
     if (activeSession) {
-      speak(activeSession.steps[currentStepIndex].instruction, { voice: 'Aoede', lang: 'pt-BR' });
+      speak(activeSession.steps[currentStepIndex].instruction, { voice: 'Aoede', lang: resolveAutoLocale() });
     }
     playSfx('tap');
     vibrate(10);

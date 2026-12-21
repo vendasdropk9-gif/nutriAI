@@ -5,6 +5,7 @@ import { Fingerprint, LogOut, Sun, Moon } from 'lucide-react';
 import { auth } from '../lib/firebase';
 import { signOut } from 'firebase/auth';
 import { playSfx, vibrate } from '../lib/sensory';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface LockScreenProps {
   onUnlock: () => void;
@@ -21,6 +22,8 @@ export function LockScreen({
   isDarkMode,
   onToggleDarkMode
 }: LockScreenProps) {
+  const { language } = useLanguage();
+  const isEn = String(language || 'pt-BR').toLowerCase().startsWith('en');
   const [error, setError] = useState(false);
   const [loading, setLoading] = useState(false);
 
@@ -82,16 +85,16 @@ export function LockScreen({
         <button 
           onClick={handleSignOut}
           className="flex items-center gap-2 px-4 py-2.5 rounded-full border border-slate-200/80 dark:border-slate-800/80 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md text-slate-600 dark:text-slate-300 hover:text-emerald-600 dark:hover:text-emerald-400 font-bold text-xs md:text-sm transition-all shadow-sm active:scale-95 cursor-pointer"
-          title="Sair da Conta / Voltar para Login"
+          title={isEn ? 'Sign Out / Back to Sign In' : 'Sair da Conta / Voltar para Login'}
         >
           <LogOut className="w-4 h-4 text-emerald-500" />
-          <span>Sair da Conta</span>
+          <span>{isEn ? 'Sign Out' : 'Sair da Conta'}</span>
         </button>
         
         <button 
           onClick={handleToggleTheme}
           className="p-3 rounded-full border border-slate-200/85 dark:border-slate-800/85 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md text-slate-500 hover:text-amber-500 hover:bg-amber-50 dark:text-slate-400 dark:hover:text-amber-300 dark:hover:bg-slate-800 transition-all shadow-sm active:scale-95 cursor-pointer"
-          title={isDarkMode ? "Mudar para modo claro" : "Mudar para modo escuro"}
+          title={isDarkMode ? (isEn ? 'Switch to light mode' : 'Mudar para modo claro') : (isEn ? 'Switch to dark mode' : 'Mudar para modo escuro')}
         >
           {isDarkMode ? <Sun className="w-4 h-4 text-amber-500 animate-[spin_12s_linear_infinite]" /> : <Moon className="w-4 h-4 text-indigo-400" />}
         </button>
@@ -123,8 +126,8 @@ export function LockScreen({
           
           <div>
             <h2 className="text-3xl font-serif font-bold text-slate-900 dark:text-white mb-2 tracking-tight">NutriAI</h2>
-            <p className="text-xs font-mono text-slate-400 dark:text-slate-500 truncate" title={userEmail || 'Bem-vindo de volta'}>
-              {userEmail || 'bem-vindo@nutriai.com'}
+            <p className="text-xs font-mono text-slate-400 dark:text-slate-500 truncate" title={userEmail || (isEn ? 'Welcome back' : 'Bem-vindo de volta')}>
+              {userEmail || 'welcome@nutriai.com'}
             </p>
           </div>
           
@@ -146,10 +149,10 @@ export function LockScreen({
             </div>
             
             <p className="mt-6 text-sm font-bold text-slate-700 dark:text-slate-300">
-              Toque para desbloquear
+              {isEn ? 'Tap to unlock' : 'Toque para desbloquear'}
             </p>
             <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">
-              Acesso rápido por biometria
+              {isEn ? 'Quick biometric access' : 'Acesso rápido por biometria'}
             </p>
           </div>
 
@@ -166,7 +169,7 @@ export function LockScreen({
               }} 
               className="text-xs font-bold text-slate-400 dark:text-slate-500 hover:text-emerald-500 dark:hover:text-emerald-400 transition-colors cursor-pointer"
             >
-              Desativar Biometria
+              {isEn ? 'Disable Biometrics' : 'Desativar Biometria'}
             </button>
           </div>
         </motion.div>

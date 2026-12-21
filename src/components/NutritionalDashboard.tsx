@@ -17,6 +17,7 @@ import { auth, db } from '../lib/firebase';
 import { doc, setDoc } from 'firebase/firestore';
 import { WeeklyWaterIntakeBarChart } from './WeeklyWaterIntakeBarChart';
 import { resolveUnifiedDailyGoals, applyUnifiedGoalsToProfile } from '../lib/nutritionGoals';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface NutritionalDashboardProps {
   profile?: UserProfile | null;
@@ -24,6 +25,9 @@ interface NutritionalDashboardProps {
 }
 
 export function NutritionalDashboard({ profile, onUpdateProfile }: NutritionalDashboardProps) {
+  const { language } = useLanguage();
+  const isEn = Boolean(language?.toLowerCase().startsWith('en'));
+  const localeStr = isEn ? 'en-US' : 'pt-BR';
   const [selectedMetric, setSelectedMetric] = useState<'all' | 'protein' | 'carbs' | 'fat'>('all');
   const [chartViewMode, setChartViewMode] = useState<'bar' | 'donut'>('bar');
   const [isRefreshingAnimation, setIsRefreshingAnimation] = useState(false);
@@ -89,7 +93,7 @@ export function NutritionalDashboard({ profile, onUpdateProfile }: NutritionalDa
 
     return dates.map((dateKey) => {
       const dObj = new Date(dateKey + 'T12:00:00');
-      const dayLabel = dObj.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit' });
+      const dayLabel = dObj.toLocaleDateString(localeStr, { weekday: 'short', day: '2-digit' });
       const record = map.get(dateKey)!;
 
       return {
@@ -105,7 +109,7 @@ export function NutritionalDashboard({ profile, onUpdateProfile }: NutritionalDa
         hasRealLog: record.count > 0,
       };
     });
-  }, [profile?.intakeLogs, targets]);
+  }, [profile?.intakeLogs, targets, localeStr]);
 
   const weeklySummary = useMemo(() => {
     const loggedDays = weeklyData.filter(d => d.hasRealLog || d.calories > 0);

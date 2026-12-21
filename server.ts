@@ -58,6 +58,7 @@ import { createServer as createViteServer } from "vite";
 import { GoogleGenAI, Modality, LiveServerMessage, GenerateVideosOperation } from "@google/genai";
 import { WebSocketServer } from "ws";
 import * as geminiServer from "./src/lib/gemini.server";
+import { runWithAiLanguage } from "./src/lib/aiLanguage.server";
 import { initializeApp } from "firebase/app";
 import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, updateProfile as updateAuthProfile } from "firebase/auth";
 import { getFirestore, doc, setDoc, updateDoc, collection, getDocs, getDoc, query, where, setLogLevel } from "firebase/firestore";
@@ -797,8 +798,9 @@ async function startServer() {
   // GET Nutritional Tip
   app.post("/api/nutritional-tip", async (req, res) => {
     try {
-      const { profile } = req.body;
-      const tip = await generateNutritionalTip(profile);
+      const { profile, language } = req.body || {};
+      const reqLang = language || req.headers["x-app-language"] || "pt-BR";
+      const tip = await runWithAiLanguage(reqLang, () => generateNutritionalTip(profile, String(reqLang)));
       return res.json({ tip });
     } catch (err: any) {
       console.error("Erro ao obter dica nutricional:", err);
@@ -809,8 +811,9 @@ async function startServer() {
   app.post("/api/generate-next-day-plan", express.json(), async (req, res) => {
     const startTime = Date.now();
     try {
-      const { profile, pantryItems } = req.body || {};
-      const plan = await geminiServer.generateNextDayPlan(profile, pantryItems || []);
+      const { profile, pantryItems, language } = req.body || {};
+      const reqLang = language || req.headers["x-app-language"] || "pt-BR";
+      const plan = await runWithAiLanguage(reqLang, () => geminiServer.generateNextDayPlan(profile, pantryItems || []));
       const durationMs = Date.now() - startTime;
 
       recordAiTelemetry({
@@ -1360,17 +1363,18 @@ async function startServer() {
     }
 
     try {
+      const explicitReqLang = language || req.headers['x-app-language'];
       const finalArgs = (args || []).map((arg: any) => {
         if (arg && typeof arg === 'object' && !Array.isArray(arg) && ('goals' in arg || 'restrictions' in arg || 'name' in arg || 'bodyType' in arg || 'language' in arg)) {
           return {
             ...arg,
-            language: arg.language || reqLang
+            language: explicitReqLang || arg.language || reqLang
           };
         }
         return arg;
       });
 
-      const result = await func(...finalArgs);
+      const result = await runWithAiLanguage(reqLang, () => func(...finalArgs));
       const durationMs = Date.now() - startTime;
 
       recordAiTelemetry({

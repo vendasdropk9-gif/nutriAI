@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { UserProfile } from '../types';
+import { useLanguage } from '../contexts/LanguageContext';
 import {
   Sparkles,
   Sun,
@@ -35,6 +36,9 @@ interface WeatherCondition {
 }
 
 export function GoldenWaterTip({ profile, onUpdateProfile }: GoldenWaterTipProps) {
+  const { language } = useLanguage();
+  const isEn = Boolean(language?.toLowerCase().startsWith('en'));
+  const localeStr = isEn ? 'en-US' : 'pt-BR';
   const currentWeight = profile?.weight || 70;
   const baseWaterGoal = profile?.waterGoal || Math.round(currentWeight * 35) || 2200;
 
@@ -303,18 +307,24 @@ export function GoldenWaterTip({ profile, onUpdateProfile }: GoldenWaterTipProps
               </div>
               <p className="text-xs text-amber-800/90 dark:text-amber-300/90 mt-0.5">
                 {weather.condition === 'hot'
-                  ? 'O calor eleva a perda hídrica basal. Recomendamos acrescentar +450 ml divididos nos picos da tarde.'
+                  ? (isEn
+                      ? 'Heat raises baseline water loss. We recommend adding +450 ml split across afternoon peaks.'
+                      : 'O calor eleva a perda hídrica basal. Recomendamos acrescentar +450 ml divididos nos picos da tarde.')
                   : weather.condition === 'cold'
-                  ? 'No frio, a sensação de sede cai até 40%, mas a perda respiratória continua. Mantenha os copos programados!'
-                  : 'Condição térmica balanceada: siga o cronograma circadiano para maximizar a absorção sem sobrecarregar a bexiga.'}
+                  ? (isEn
+                      ? 'In cold weather, thirst drops up to 40%, while respiratory loss continues. Stick to your scheduled glasses!'
+                      : 'No frio, a sensação de sede cai até 40%, mas a perda respiratória continua. Mantenha os copos programados!')
+                  : (isEn
+                      ? 'Balanced thermal condition: follow the circadian schedule to maximize absorption without overloading the bladder.'
+                      : 'Condição térmica balanceada: siga o cronograma circadiano para maximizar a absorção sem sobrecarregar a bexiga.')}
               </p>
             </div>
           </div>
 
           <div className="sm:text-right shrink-0">
-            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Meta Ajustada Hoje</span>
+            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">{isEn ? 'Adjusted Goal Today' : 'Meta Ajustada Hoje'}</span>
             <span className="text-base font-black text-amber-700 dark:text-amber-400">
-              {targetAdjustedWater.toLocaleString('pt-BR')} ml
+              {targetAdjustedWater.toLocaleString(localeStr)} ml
             </span>
           </div>
         </div>
@@ -324,10 +334,10 @@ export function GoldenWaterTip({ profile, onUpdateProfile }: GoldenWaterTipProps
           <div className="flex items-center justify-between text-xs font-bold text-slate-500 dark:text-slate-400 px-1">
             <span className="flex items-center gap-1.5">
               <Clock className="w-3.5 h-3.5 text-amber-500" />
-              Cronograma Inteligente Recomendado
+              {isEn ? 'Recommended Smart Schedule' : 'Cronograma Inteligente Recomendado'}
             </span>
             <span className="text-[11px] text-amber-600 dark:text-amber-400">
-              Doses fracionadas de 250 a 450 ml
+              {isEn ? 'Split doses of 250 to 450 ml' : 'Doses fracionadas de 250 a 450 ml'}
             </span>
           </div>
 

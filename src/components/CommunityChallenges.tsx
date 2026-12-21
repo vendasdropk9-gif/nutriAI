@@ -6,6 +6,7 @@ import {
 import { useLocalStorage } from '../hooks/useLocalStorage';
 import { playSfx, vibrate } from '../lib/sensory';
 import { useTranslation } from '../contexts/LanguageContext';
+import { resolveAutoLocale } from '../lib/speech';
 
 export interface ChallengeItem {
   id: string;
@@ -203,7 +204,7 @@ export function CommunityChallenges() {
                     </h4>
                     <span className="text-[10px] text-slate-500 dark:text-slate-400 flex items-center gap-1">
                       <Users className="w-3 h-3 text-amber-500" />
-                      <span>{challenge.participantsCount.toLocaleString('pt-BR')} participantes</span>
+                      <span>{challenge.participantsCount.toLocaleString(resolveAutoLocale())} participantes</span>
                     </span>
                   </div>
                 </div>

@@ -20,6 +20,7 @@ import {
   LineChart,
   Line
 } from 'recharts';
+import { resolveAutoLocale } from '../lib/speech';
 
 interface BloodPressureTrackerProps {
   profile: UserProfile | null;
@@ -264,7 +265,7 @@ export function BloodPressureTracker({ profile, onUpdateProfile, onAwardPoints }
   // Evolution chart formatting
   const chartData = useMemo(() => {
     return [...logs].reverse().map(l => ({
-      date: new Date(l.date).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }),
+      date: new Date(l.date).toLocaleDateString(resolveAutoLocale(), { day: '2-digit', month: '2-digit' }),
       systolic: l.systolic,
       diastolic: l.diastolic,
       bpm: l.bpm,
@@ -690,7 +691,7 @@ export function BloodPressureTracker({ profile, onUpdateProfile, onAwardPoints }
                                 </span>
                               </div>
                               <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-slate-400 dark:text-slate-500">
-                                <span>{new Date(log.date).toLocaleString('pt-BR')}</span>
+                                <span>{new Date(log.date).toLocaleString(resolveAutoLocale())}</span>
                                 {log.notes && (
                                   <>
                                     <span>•</span>

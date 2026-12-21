@@ -14,6 +14,7 @@ import {
   AuditTriggerType
 } from '../lib/databaseIntegrityMonitor';
 import { playSfx, vibrate } from '../lib/sensory';
+import { resolveAutoLocale } from '../lib/speech';
 
 interface SystemLogsViewProps {
   addNotification?: (title: string, message: string, type: 'info' | 'success' | 'warning' | 'error') => void;
@@ -299,7 +300,7 @@ export function SystemLogsView({ addNotification }: SystemLogsViewProps) {
           <div className="p-3 rounded-2xl bg-white/5 border border-white/10">
             <span className="text-[11px] text-slate-400 font-medium">Última Atualização Polling</span>
             <p className="text-xs font-mono font-bold text-slate-200 mt-2">
-              {lastPolledAt.toLocaleTimeString('pt-BR')}
+              {lastPolledAt.toLocaleTimeString(resolveAutoLocale())}
             </p>
           </div>
         </div>
@@ -432,7 +433,7 @@ export function SystemLogsView({ addNotification }: SystemLogsViewProps) {
                           {badge.label}
                         </span>
                         <span className="text-[11px] text-slate-400 font-mono">
-                          {new Date(log.timestamp).toLocaleString('pt-BR', {
+                          {new Date(log.timestamp).toLocaleString(resolveAutoLocale(), {
                             day: '2-digit',
                             month: '2-digit',
                             year: 'numeric',

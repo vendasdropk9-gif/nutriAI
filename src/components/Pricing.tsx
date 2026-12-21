@@ -38,6 +38,7 @@ import {
   getKiwifyCheckoutUrl,
   PLAN_AI_LIMITS,
 } from '../lib/entitlements';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface PricingProps {
   profile?: UserProfile | null;
@@ -53,112 +54,155 @@ type BillingCycle = 'monthly' | 'annual';
 interface PlanSpec {
   id: PlanId;
   name: string;
+  nameEn: string;
   shortName: string;
+  shortNameEn: string;
   subtitle: string;
+  subtitleEn: string;
   monthlyPrice: number;
   annualPrice: number;
   monthlyPriceLabel: string;
+  monthlyPriceLabelEn: string;
   annualPriceLabel: string;
   annualMonthlyEquivalent: string;
+  annualMonthlyEquivalentEn: string;
   recommendedBadge?: string;
+  recommendedBadgeEn?: string;
   icon: React.ComponentType<{ className?: string }>;
   accent: 'slate' | 'emerald' | 'gold';
   summary: string;
-  features: { label: string; included: boolean }[];
-  aiLimits: { label: string; value: string; included: boolean }[];
+  summaryEn: string;
+  features: { label: string; labelEn: string; included: boolean }[];
+  aiLimits: { label: string; labelEn: string; value: string; valueEn: string; included: boolean }[];
   voiceSummary: string;
+  voiceSummaryEn: string;
 }
 
-const FIRST_MONTH_PRICE_LABEL = 'R$ 5,90';
+const FIRST_MONTH_PRICE_PT = 'R$ 5,90';
+const FIRST_MONTH_PRICE_EN = 'R$ 5.90';
 
 const PLANS: PlanSpec[] = [
   {
     id: 'essencial',
     name: 'NutriAI Essencial',
+    nameEn: 'NutriAI Essential',
     shortName: 'Essencial',
+    shortNameEn: 'Essential',
     subtitle: 'Organização diária de alimentação, treino e registros básicos.',
+    subtitleEn: 'Daily organization for meals, workouts, and basic tracking.',
     monthlyPrice: 19.9,
     annualPrice: 199,
     monthlyPriceLabel: '19,90',
+    monthlyPriceLabelEn: '19.90',
     annualPriceLabel: '199',
     annualMonthlyEquivalent: '16,58',
+    annualMonthlyEquivalentEn: '16.58',
     icon: Layers,
     accent: 'slate',
     summary: 'Plano alimentar + treino + registro de peso e água.',
+    summaryEn: 'Meal plan + workout + weight & water tracking.',
     features: [
-      { label: 'Plano alimentar estruturado conforme sua meta', included: true },
-      { label: 'Plano de treino integrado', included: true },
-      { label: 'Registro diário de peso e água', included: true },
-      { label: 'Ajustes do plano com IA (até 4 por mês)', included: true },
-      { label: 'Chef Malu IA', included: false },
-      { label: 'Analisador de prato por foto', included: false },
+      { label: 'Plano alimentar estruturado conforme sua meta', labelEn: 'Structured meal plan tailored to your goal', included: true },
+      { label: 'Plano de treino integrado', labelEn: 'Integrated workout plan', included: true },
+      { label: 'Registro diário de peso e água', labelEn: 'Daily weight & water tracking', included: true },
+      { label: 'Ajustes do plano com IA (até 4 por mês)', labelEn: 'AI plan adjustments (up to 4/month)', included: true },
+      { label: 'Chef Malu IA', labelEn: 'Chef Malu AI', included: false },
+      { label: 'Analisador de prato por foto', labelEn: 'Photo Plate Analyzer', included: false },
     ],
     aiLimits: [
-      { label: 'Ajustes do plano com IA', value: 'até 4 por mês', included: true },
-      { label: 'Chef Malu IA', value: 'Não incluso', included: false },
-      { label: 'Analisador de prato', value: 'Não incluso', included: false },
+      { label: 'Ajustes do plano com IA', labelEn: 'AI plan adjustments', value: 'até 4 por mês', valueEn: 'up to 4/month', included: true },
+      { label: 'Chef Malu IA', labelEn: 'Chef Malu AI', value: 'Não incluso', valueEn: 'Not included', included: false },
+      { label: 'Analisador de prato', labelEn: 'Plate Analyzer', value: 'Não incluso', valueEn: 'Not included', included: false },
     ],
     voiceSummary:
       'Plano Essencial: plano alimentar, treino, registro de peso e água, e até 4 ajustes do plano com inteligência artificial por mês. Não inclui Chef Malu IA nem analisador de prato.',
+    voiceSummaryEn:
+      'Essential plan: structured meal plan, workouts, daily weight and water tracking, and up to 4 AI plan adjustments per month. Does not include Chef Malu AI or the Plate Analyzer.',
   },
   {
     id: 'pro',
     name: 'NutriAI Pro',
+    nameEn: 'NutriAI Pro',
     shortName: 'Pro',
+    shortNameEn: 'Pro',
     subtitle: 'Tudo do Essencial com acompanhamento por IA e ajustes semanais.',
+    subtitleEn: 'Everything in Essential with AI coaching and weekly adjustments.',
     monthlyPrice: 34.9,
     annualPrice: 349,
     monthlyPriceLabel: '34,90',
+    monthlyPriceLabelEn: '34.90',
     annualPriceLabel: '349',
     annualMonthlyEquivalent: '29,08',
+    annualMonthlyEquivalentEn: '29.08',
     recommendedBadge: 'RECOMENDADO PARA O SEU OBJETIVO',
+    recommendedBadgeEn: 'RECOMMENDED FOR YOUR GOAL',
     icon: Zap,
     accent: 'emerald',
     summary: 'Tudo do Essencial + Chef Malu IA, analisador de prato, ajustes semanais e desafios.',
+    summaryEn: 'Everything in Essential + Chef Malu AI, Plate Analyzer, weekly adjustments, and challenges.',
     features: [
-      { label: 'Tudo do plano Essencial', included: true },
-      { label: 'Chef Malu IA (até 100 mensagens/mês)', included: true },
-      { label: 'Analisador de prato por foto (até 60 fotos/mês)', included: true },
-      { label: 'Ajustes semanais do plano', included: true },
-      { label: 'Desafios e metas de hábitos', included: true },
+      { label: 'Tudo do plano Essencial', labelEn: 'Everything in Essential', included: true },
+      { label: 'Chef Malu IA (até 100 mensagens/mês)', labelEn: 'Chef Malu AI (up to 100 messages/month)', included: true },
+      { label: 'Analisador de prato por foto (até 60 fotos/mês)', labelEn: 'Photo Plate Analyzer (up to 60 photos/month)', included: true },
+      { label: 'Ajustes semanais do plano', labelEn: 'Weekly plan adjustments', included: true },
+      { label: 'Desafios e metas de hábitos', labelEn: 'Habit challenges & goals', included: true },
     ],
     aiLimits: [
-      { label: 'Chef Malu IA', value: 'até 100 mensagens/mês', included: true },
-      { label: 'Analisador de prato', value: 'até 60 fotos/mês', included: true },
+      { label: 'Chef Malu IA', labelEn: 'Chef Malu AI', value: 'até 100 mensagens/mês', valueEn: 'up to 100 messages/month', included: true },
+      { label: 'Analisador de prato', labelEn: 'Plate Analyzer', value: 'até 60 fotos/mês', valueEn: 'up to 60 photos/month', included: true },
     ],
     voiceSummary:
       'Plano Pro, recomendado para o seu objetivo: inclui tudo do Essencial, Chef Malu IA com até 100 mensagens por mês, analisador de prato com até 60 fotos por mês, ajustes semanais e desafios.',
+    voiceSummaryEn:
+      'Pro plan, recommended for your goal: includes everything in Essential, Chef Malu AI with up to 100 messages per month, Plate Analyzer with up to 60 photos per month, weekly adjustments, and challenges.',
   },
   {
     id: 'elite',
     name: 'NutriAI Elite',
+    nameEn: 'NutriAI Elite',
     shortName: 'Elite',
+    shortNameEn: 'Elite',
     subtitle: 'Limites ampliados de IA, relatórios de evolução e suporte prioritário.',
+    subtitleEn: 'Higher AI limits, progress reports, and priority support.',
     monthlyPrice: 54.9,
     annualPrice: 549,
     monthlyPriceLabel: '54,90',
+    monthlyPriceLabelEn: '54.90',
     annualPriceLabel: '549',
     annualMonthlyEquivalent: '45,75',
+    annualMonthlyEquivalentEn: '45.75',
     icon: Crown,
     accent: 'gold',
     summary: 'Tudo do Pro + limites maiores de IA, relatórios de evolução e suporte prioritário.',
+    summaryEn: 'Everything in Pro + higher AI limits, progress reports, and priority support.',
     features: [
-      { label: 'Tudo do plano Pro', included: true },
-      { label: 'Chef Malu IA (até 300 mensagens/mês)', included: true },
-      { label: 'Analisador de prato por foto (até 200 fotos/mês)', included: true },
-      { label: 'Relatórios de evolução', included: true },
-      { label: 'Suporte prioritário', included: true },
+      { label: 'Tudo do plano Pro', labelEn: 'Everything in Pro', included: true },
+      { label: 'Chef Malu IA (até 300 mensagens/mês)', labelEn: 'Chef Malu AI (up to 300 messages/month)', included: true },
+      { label: 'Analisador de prato por foto (até 200 fotos/mês)', labelEn: 'Photo Plate Analyzer (up to 200 photos/month)', included: true },
+      { label: 'Relatórios de evolução', labelEn: 'Progress reports', included: true },
+      { label: 'Suporte prioritário', labelEn: 'Priority support', included: true },
     ],
     aiLimits: [
-      { label: 'Chef Malu IA', value: 'até 300 mensagens/mês', included: true },
-      { label: 'Analisador de prato', value: 'até 200 fotos/mês', included: true },
+      { label: 'Chef Malu IA', labelEn: 'Chef Malu AI', value: 'até 300 mensagens/mês', valueEn: 'up to 300 messages/month', included: true },
+      { label: 'Analisador de prato', labelEn: 'Plate Analyzer', value: 'até 200 fotos/mês', valueEn: 'up to 200 photos/month', included: true },
     ],
     voiceSummary:
       'Plano Elite: inclui tudo do Pro com até 300 mensagens por mês na Chef Malu IA, até 200 fotos por mês no analisador de prato, relatórios de evolução e suporte prioritário.',
+    voiceSummaryEn:
+      'Elite plan: includes everything in Pro with up to 300 messages per month on Chef Malu AI, up to 200 photos per month on the Plate Analyzer, progress reports, and priority support.',
   },
 ];
 
-function getGoalRecommendationText(goalType: GoalTypeKey): string {
+function getGoalRecommendationText(goalType: GoalTypeKey, isEn: boolean): string {
+  if (isEn) {
+    if (goalType === 'ganhar') {
+      return 'Combines meal planning, workouts, Chef Malu AI, and weekly adjustments to organize your daily intake.';
+    }
+    if (goalType === 'manter') {
+      return 'Brings together meal plans, daily logging, Plate Analyzer, and weekly adjustments to support consistent habits.';
+    }
+    return 'Integrates meal planning, daily logging, Chef Malu AI, and Plate Analyzer to help you stay on track every day.';
+  }
   if (goalType === 'ganhar') {
     return 'Combina plano alimentar, treino, Chef Malu IA e ajustes semanais para organizar sua ingestão diária.';
   }
@@ -168,18 +212,52 @@ function getGoalRecommendationText(goalType: GoalTypeKey): string {
   return 'Integra plano alimentar, registro diário, Chef Malu IA e analisador de prato para acompanhar suas refeições no dia a dia.';
 }
 
-function getPlanCyclePriceText(plan: PlanSpec, cycle: BillingCycle): string {
+function getGoalLabelLocalized(goalType: GoalTypeKey, isEn: boolean): string {
+  if (!isEn) return getGoalDisplayLabel(goalType);
+  if (goalType === 'ganhar') return 'Muscle Gain';
+  if (goalType === 'manter') return 'Maintenance';
+  return 'Weight Loss';
+}
+
+function getPlanCyclePriceText(plan: PlanSpec, cycle: BillingCycle, isEn: boolean): string {
+  if (isEn) {
+    return cycle === 'annual'
+      ? `R$ ${plan.annualPriceLabel}/year`
+      : `R$ ${plan.monthlyPriceLabelEn}/month`;
+  }
   return cycle === 'annual'
     ? `R$ ${plan.annualPriceLabel}/ano`
     : `R$ ${plan.monthlyPriceLabel}/mês`;
 }
 
-function formatWaterLabel(waterMl: number): string {
-  const liters = (waterMl / 1000).toFixed(2).replace('.', ',');
-  return `${liters} L/dia`;
+function formatWaterLabel(waterMl: number, isEn: boolean): string {
+  const liters = isEn
+    ? (waterMl / 1000).toFixed(2)
+    : (waterMl / 1000).toFixed(2).replace('.', ',');
+  return isEn ? `${liters} L/day` : `${liters} L/dia`;
+}
+
+function getPlanLevelLabel(level: string, isEn: boolean): string {
+  if (!isEn) return PLAN_AI_LIMITS[level as keyof typeof PLAN_AI_LIMITS]?.label || 'Gratuito';
+  if (level === 'essencial') return 'Essential';
+  if (level === 'pro') return 'Pro';
+  if (level === 'elite') return 'Elite';
+  return 'Free';
+}
+
+function formatEntitlementDateLocalized(iso: string | null | undefined, isEn: boolean): string | null {
+  if (!iso) return null;
+  if (!isEn) return formatEntitlementDateBr(iso);
+  const ms = Date.parse(iso);
+  if (!Number.isFinite(ms)) return null;
+  return new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
 export function Pricing({ profile, effectiveEntitlement, onRefreshEntitlement }: PricingProps) {
+  const { language } = useLanguage();
+  const isEn = String(language || 'pt-BR').toLowerCase().startsWith('en');
+  const firstMonthLabel = isEn ? FIRST_MONTH_PRICE_EN : FIRST_MONTH_PRICE_PT;
+  const numberLocale = isEn ? 'en-US' : 'pt-BR';
   const [billingCycle, setBillingCycle] = useState<BillingCycle>('annual');
   const [selectedPlanId, setSelectedPlanId] = useState<PlanId>('pro');
   const [expandedPlanId, setExpandedPlanId] = useState<PlanId>('pro');
@@ -189,7 +267,7 @@ export function Pricing({ profile, effectiveEntitlement, onRefreshEntitlement }:
   const topRef = useRef<HTMLDivElement>(null);
 
   const goals = useMemo(() => resolveUnifiedDailyGoals(profile), [profile]);
-  const goalLabel = getGoalDisplayLabel(goals.goalType);
+  const goalLabel = getGoalLabelLocalized(goals.goalType, isEn);
   const hasCompletedOnboarding = useMemo(() => isOnboardingCompleted(profile), [profile]);
 
   const selectedPlan = useMemo(
@@ -207,8 +285,8 @@ export function Pricing({ profile, effectiveEntitlement, onRefreshEntitlement }:
       (activeStatus === 'active' || activeStatus === 'late' || activeStatus === 'canceled') &&
       Boolean(activeAccessUntil) &&
       Date.parse(activeAccessUntil as string) > Date.now());
-  const activeAccessUntilLabel = formatEntitlementDateBr(activeAccessUntil);
-  const activePlanLabel = PLAN_AI_LIMITS[activePlanLevel]?.label || 'Gratuito';
+  const activeAccessUntilLabel = formatEntitlementDateLocalized(activeAccessUntil, isEn);
+  const activePlanLabel = getPlanLevelLabel(activePlanLevel, isEn);
 
   const scrollToTop = () => {
     try {
@@ -257,13 +335,18 @@ export function Pricing({ profile, effectiveEntitlement, onRefreshEntitlement }:
     }
   };
 
-  const cycleLabel = billingCycle === 'annual' ? 'Anual' : 'Mensal';
-  const selectedPriceText = getPlanCyclePriceText(selectedPlan, billingCycle);
+  const cycleLabel = isEn
+    ? (billingCycle === 'annual' ? 'Annual' : 'Monthly')
+    : (billingCycle === 'annual' ? 'Anual' : 'Mensal');
+  const selectedPriceText = getPlanCyclePriceText(selectedPlan, billingCycle, isEn);
   const selectedCheckoutUrl = getKiwifyCheckoutUrl(selectedPlanId, billingCycle);
-  const checkoutSummaryText =
-    billingCycle === 'annual'
-      ? `${selectedPriceText}, renovação automática. Cancele quando quiser.`
-      : `${FIRST_MONTH_PRICE_LABEL} no primeiro mês, depois ${selectedPriceText}. Cancele quando quiser.`;
+  const checkoutSummaryText = isEn
+    ? billingCycle === 'annual'
+      ? `${selectedPriceText}, billed annually in Brazilian reais (BRL) with auto-renewal. Cancel anytime.`
+      : `${firstMonthLabel} for the first month, then ${selectedPriceText}, billed in Brazilian reais (BRL). Cancel anytime.`
+    : billingCycle === 'annual'
+    ? `${selectedPriceText}, renovação automática. Cancele quando quiser.`
+    : `${firstMonthLabel} no primeiro mês, depois ${selectedPriceText}. Cancele quando quiser.`;
 
   if (view === 'checkout') {
     return (
@@ -281,12 +364,12 @@ export function Pricing({ profile, effectiveEntitlement, onRefreshEntitlement }:
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#151B23] hover:bg-[#1C2430] border border-[#232C39] text-slate-200 text-xs font-bold transition-colors cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
-            <span>Voltar aos planos</span>
+            <span>{isEn ? 'Back to plans' : 'Voltar aos planos'}</span>
           </button>
 
           <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#16C784]/10 border border-[#16C784]/30 text-[#16C784] text-[11px] font-semibold">
             <ShieldCheck className="w-3.5 h-3.5" />
-            <span>Pagamento seguro Kiwify</span>
+            <span>{isEn ? 'Secure checkout via Kiwify' : 'Pagamento seguro Kiwify'}</span>
           </span>
         </div>
 
@@ -308,36 +391,47 @@ export function Pricing({ profile, effectiveEntitlement, onRefreshEntitlement }:
                 </div>
                 <div>
                   <p className="text-[11px] font-bold uppercase tracking-wider text-[#B5BDC9]">
-                    Resumo da assinatura
+                    {isEn ? 'Subscription summary' : 'Resumo da assinatura'}
                   </p>
                   <h1 className="text-2xl font-display font-bold text-white">
-                    {selectedPlan.name}
+                    {isEn ? selectedPlan.nameEn : selectedPlan.name}
                   </h1>
                 </div>
               </div>
 
               <span className="px-3 py-1 rounded-full bg-[#0B0F14] border border-[#232C39] text-xs font-bold text-slate-200 shrink-0">
-                Ciclo {cycleLabel}
-                {billingCycle === 'annual' ? ' • 2 meses grátis' : ''}
+                {isEn ? `${cycleLabel} cycle` : `Ciclo ${cycleLabel}`}
+                {billingCycle === 'annual' ? (isEn ? ' • 2 months free' : ' • 2 meses grátis') : ''}
               </span>
             </div>
 
-            {/* Dynamic Entry & Renewal Summary (exact format required) */}
+            {/* Dynamic Entry & Renewal Summary */}
             <div className="p-4 sm:p-5 rounded-2xl bg-[#0B0F14] border border-[#16C784]/30 space-y-2">
               <p
                 data-testid="checkout-dynamic-summary"
+                translate="no"
                 className="text-base sm:text-lg font-bold text-white leading-snug"
               >
                 {checkoutSummaryText}
               </p>
               <p className="text-xs text-[#B5BDC9]">
                 {billingCycle === 'annual' ? (
+                  isEn ? (
+                    <>
+                      Charged today: <strong translate="no" className="text-[#16C784]">R$ {selectedPlan.annualPriceLabel}</strong> • Annual renewal of <strong translate="no" className="text-white">R$ {selectedPlan.annualPriceLabel}</strong> ({selectedPlan.shortNameEn}, annual, billed in BRL).
+                    </>
+                  ) : (
+                    <>
+                      Cobrança de hoje: <strong translate="no" className="text-[#16C784]">R$ {selectedPlan.annualPriceLabel}</strong> • Renovação anual de <strong translate="no" className="text-white">R$ {selectedPlan.annualPriceLabel}</strong> ({selectedPlan.shortName}, anual).
+                    </>
+                  )
+                ) : isEn ? (
                   <>
-                    Cobrança de hoje: <strong className="text-[#16C784]">R$ {selectedPlan.annualPriceLabel}</strong> • Renovação anual de <strong className="text-white">R$ {selectedPlan.annualPriceLabel}</strong> ({selectedPlan.shortName}, anual).
+                    Charged today: <strong translate="no" className="text-[#16C784]">{firstMonthLabel}</strong> • Then: <strong translate="no" className="text-white">{selectedPriceText}</strong> ({selectedPlan.shortNameEn}, monthly, billed in BRL).
                   </>
                 ) : (
                   <>
-                    Cobrança de hoje: <strong className="text-[#16C784]">{FIRST_MONTH_PRICE_LABEL}</strong> • Depois: <strong className="text-white">{selectedPriceText}</strong> ({selectedPlan.shortName}, mensal).
+                    Cobrança de hoje: <strong translate="no" className="text-[#16C784]">{firstMonthLabel}</strong> • Depois: <strong translate="no" className="text-white">{selectedPriceText}</strong> ({selectedPlan.shortName}, mensal).
                   </>
                 )}
               </p>
@@ -350,13 +444,13 @@ export function Pricing({ profile, effectiveEntitlement, onRefreshEntitlement }:
                   key={limit.label}
                   className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-[#0B0F14]/80 border border-[#232C39] text-xs"
                 >
-                  <span className="text-[#B5BDC9]">{limit.label}</span>
+                  <span className="text-[#B5BDC9]">{isEn ? limit.labelEn : limit.label}</span>
                   <span
                     className={`font-bold ${
                       limit.included ? 'text-[#16C784]' : 'text-slate-400'
                     }`}
                   >
-                    {limit.value}
+                    {isEn ? limit.valueEn : limit.value}
                   </span>
                 </div>
               ))}
@@ -364,13 +458,15 @@ export function Pricing({ profile, effectiveEntitlement, onRefreshEntitlement }:
           </div>
 
           <div className="p-6 sm:p-8 space-y-6">
-            {/* Accepted Payment Methods (Informational only — chosen inside Kiwify checkout) */}
+            {/* Accepted Payment Methods */}
             <div className="space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-sm font-bold text-white uppercase tracking-wider">
-                  Formas aceitas na Kiwify
+                  {isEn ? 'Accepted methods on Kiwify' : 'Formas aceitas na Kiwify'}
                 </h2>
-                <span className="text-[11px] text-[#B5BDC9]">Escolha na página da Kiwify</span>
+                <span className="text-[11px] text-[#B5BDC9]">
+                  {isEn ? 'Choose on Kiwify checkout page' : 'Escolha na página da Kiwify'}
+                </span>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -382,9 +478,11 @@ export function Pricing({ profile, effectiveEntitlement, onRefreshEntitlement }:
                     <QrCode className="w-5 h-5" />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <div className="text-sm font-bold text-white">Pix Automático</div>
+                    <div className="text-sm font-bold text-white">
+                      {isEn ? 'Auto Pix (Brazil)' : 'Pix Automático'}
+                    </div>
                     <div className="text-[11px] text-[#B5BDC9]">
-                      Disponível diretamente no checkout da Kiwify
+                      {isEn ? 'Available directly on Kiwify checkout' : 'Disponível diretamente no checkout da Kiwify'}
                     </div>
                   </div>
                 </div>
@@ -397,9 +495,11 @@ export function Pricing({ profile, effectiveEntitlement, onRefreshEntitlement }:
                     <CreditCard className="w-5 h-5" />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <div className="text-sm font-bold text-white">Cartão</div>
+                    <div className="text-sm font-bold text-white">
+                      {isEn ? 'Card' : 'Cartão'}
+                    </div>
                     <div className="text-[11px] text-[#B5BDC9]">
-                      Crédito recorrente processado pela Kiwify
+                      {isEn ? 'Recurring credit card processed by Kiwify' : 'Crédito recorrente processado pela Kiwify'}
                     </div>
                   </div>
                 </div>
@@ -414,11 +514,14 @@ export function Pricing({ profile, effectiveEntitlement, onRefreshEntitlement }:
               <Mail className="w-5 h-5 text-[#16C784] shrink-0 mt-0.5" />
               <div className="space-y-1 text-xs leading-relaxed text-emerald-50">
                 <p className="font-bold text-white">
-                  Use o mesmo e-mail da sua conta do NutriAI na compra para liberar o plano automaticamente.
+                  {isEn
+                    ? 'Use the same email address as your NutriAI account at checkout to unlock your plan automatically.'
+                    : 'Use o mesmo e-mail da sua conta do NutriAI na compra para liberar o plano automaticamente.'}
                 </p>
                 {profile?.email && (
                   <p className="text-emerald-100/85">
-                    E-mail da conta atual: <strong className="text-white">{profile.email}</strong>
+                    {isEn ? 'Current account email: ' : 'E-mail da conta atual: '}
+                    <strong className="text-white">{profile.email}</strong>
                   </p>
                 )}
               </div>
@@ -433,7 +536,7 @@ export function Pricing({ profile, effectiveEntitlement, onRefreshEntitlement }:
                 data-testid="kiwify-checkout-link"
                 className="w-full py-4 px-6 rounded-full bg-gradient-to-r from-[#16C784] to-[#10B981] text-slate-950 font-display font-extrabold text-sm tracking-wide shadow-[0_8px_28px_rgba(22,199,132,0.28)] hover:opacity-95 transition-opacity flex items-center justify-center gap-2 cursor-pointer"
               >
-                <span>Ir para o pagamento seguro na Kiwify</span>
+                <span>{isEn ? 'Go to secure checkout on Kiwify' : 'Ir para o pagamento seguro na Kiwify'}</span>
                 <ExternalLink className="w-4 h-4" />
               </a>
 
@@ -442,7 +545,7 @@ export function Pricing({ profile, effectiveEntitlement, onRefreshEntitlement }:
                 onClick={handleBackToPlans}
                 className="w-full py-3 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 text-xs font-bold transition-colors cursor-pointer"
               >
-                Voltar e alterar plano ou ciclo
+                {isEn ? 'Go back and change plan or billing cycle' : 'Voltar e alterar plano ou ciclo'}
               </button>
 
               {onRefreshEntitlement && (
@@ -454,7 +557,9 @@ export function Pricing({ profile, effectiveEntitlement, onRefreshEntitlement }:
                   className="w-full py-2.5 rounded-full bg-transparent hover:bg-white/5 border border-[#232C39] text-[#B5BDC9] hover:text-white text-[11px] font-semibold transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${isRefreshingEntitlement ? 'animate-spin' : ''}`} />
-                  <span>Já concluí o pagamento? Atualizar status do plano</span>
+                  <span>
+                    {isEn ? 'Already paid? Refresh plan status' : 'Já concluí o pagamento? Atualizar status do plano'}
+                  </span>
                 </button>
               )}
             </div>
@@ -463,25 +568,59 @@ export function Pricing({ profile, effectiveEntitlement, onRefreshEntitlement }:
             <div className="p-4 rounded-2xl bg-[#0B0F14] border border-[#232C39] text-[11px] sm:text-xs text-[#B5BDC9] space-y-1.5 leading-relaxed">
               <p>
                 {billingCycle === 'annual' ? (
+                  isEn ? (
+                    <>
+                      • Full amount of <strong translate="no" className="text-white">{selectedPriceText}</strong> billed annually in Brazilian reais (BRL) with automatic renewal ({selectedPlan.shortNameEn}, annual cycle), no introductory discount.
+                    </>
+                  ) : (
+                    <>
+                      • Valor cheio de <strong translate="no" className="text-white">{selectedPriceText}</strong> com renovação automática anual ({selectedPlan.shortName}, ciclo anual), sem desconto de entrada.
+                    </>
+                  )
+                ) : isEn ? (
                   <>
-                    • Valor cheio de <strong className="text-white">{selectedPriceText}</strong> com renovação automática anual ({selectedPlan.shortName}, ciclo anual), sem desconto de entrada.
+                    • First month for <strong translate="no" className="text-white">{firstMonthLabel}</strong>, then automatically billed <strong translate="no" className="text-white">{selectedPriceText}</strong> in Brazilian reais (BRL) ({selectedPlan.shortNameEn}, monthly cycle).
                   </>
                 ) : (
                   <>
-                    • Primeiro mês por <strong className="text-white">{FIRST_MONTH_PRICE_LABEL}</strong>, depois cobra automaticamente <strong className="text-white">{selectedPriceText}</strong> ({selectedPlan.shortName}, ciclo mensal).
+                    • Primeiro mês por <strong translate="no" className="text-white">{firstMonthLabel}</strong>, depois cobra automaticamente <strong translate="no" className="text-white">{selectedPriceText}</strong> ({selectedPlan.shortName}, ciclo mensal).
                   </>
                 )}
               </p>
               <p>
-                • Cancele quando quiser pelo <strong className="text-white">link de gerenciar assinatura</strong> e pelo caminho <strong className="text-white">Perfil &gt; Assinatura</strong>.
+                {isEn ? (
+                  <>
+                    • Cancel anytime via the <strong className="text-white">manage subscription link</strong> or under <strong className="text-white">Profile &gt; Subscription</strong>.
+                  </>
+                ) : (
+                  <>
+                    • Cancele quando quiser pelo <strong className="text-white">link de gerenciar assinatura</strong> e pelo caminho <strong className="text-white">Perfil &gt; Assinatura</strong>.
+                  </>
+                )}
               </p>
-              <p>• Acesso mantido até o fim do ciclo já pago.</p>
-              <p>• Garantia de reembolso em até 7 dias da primeira cobrança.</p>
+              <p>
+                {isEn
+                  ? '• Access continues until the end of the current paid cycle.'
+                  : '• Acesso mantido até o fim do ciclo já pago.'}
+              </p>
+              <p>
+                {isEn
+                  ? '• 7-day refund guarantee from the first charge.'
+                  : '• Garantia de reembolso em até 7 dias da primeira cobrança.'}
+              </p>
               <p className="flex flex-wrap gap-x-4 gap-y-1 pt-1">
-                <a href="/termos.html" target="_blank" rel="noopener noreferrer" className="underline text-[#16C784] font-bold">Termos de Uso</a>
-                <a href="/privacidade.html" target="_blank" rel="noopener noreferrer" className="underline text-[#16C784] font-bold">Privacidade</a>
-                <a href="/reembolso.html" target="_blank" rel="noopener noreferrer" className="underline text-[#16C784] font-bold">Reembolso e Cancelamento</a>
-                <a href="/suporte.html" target="_blank" rel="noopener noreferrer" className="underline text-[#16C784] font-bold">Suporte</a>
+                <a href="/termos.html" target="_blank" rel="noopener noreferrer" className="underline text-[#16C784] font-bold">
+                  {isEn ? 'Terms of Use' : 'Termos de Uso'}
+                </a>
+                <a href="/privacidade.html" target="_blank" rel="noopener noreferrer" className="underline text-[#16C784] font-bold">
+                  {isEn ? 'Privacy' : 'Privacidade'}
+                </a>
+                <a href="/reembolso.html" target="_blank" rel="noopener noreferrer" className="underline text-[#16C784] font-bold">
+                  {isEn ? 'Refund & Cancellation' : 'Reembolso e Cancelamento'}
+                </a>
+                <a href="/suporte.html" target="_blank" rel="noopener noreferrer" className="underline text-[#16C784] font-bold">
+                  {isEn ? 'Support' : 'Suporte'}
+                </a>
               </p>
             </div>
           </div>
@@ -505,14 +644,29 @@ export function Pricing({ profile, effectiveEntitlement, onRefreshEntitlement }:
           <div className="flex items-center gap-3">
             <ShieldCheck className="w-5 h-5 text-[#16C784] shrink-0" />
             <span>
-              Plano <strong>NutriAI {activePlanLabel}</strong>{' '}
-              {activeStatus === 'canceled'
-                ? 'cancelado'
-                : activeStatus === 'late'
-                ? 'com pagamento em atraso'
-                : 'ativo'}
-              {activeAccessUntilLabel ? ` (acesso até ${activeAccessUntilLabel}).` : '.'}{' '}
-              Você pode gerenciar ou cancelar em <strong>Perfil &gt; Assinatura</strong>.
+              {isEn ? (
+                <>
+                  <strong>NutriAI {activePlanLabel}</strong> plan{' '}
+                  {activeStatus === 'canceled'
+                    ? 'canceled'
+                    : activeStatus === 'late'
+                    ? 'past due'
+                    : 'active'}
+                  {activeAccessUntilLabel ? ` (access until ${activeAccessUntilLabel}).` : '.'}{' '}
+                  You can manage or cancel under <strong>Profile &gt; Subscription</strong>.
+                </>
+              ) : (
+                <>
+                  Plano <strong>NutriAI {activePlanLabel}</strong>{' '}
+                  {activeStatus === 'canceled'
+                    ? 'cancelado'
+                    : activeStatus === 'late'
+                    ? 'com pagamento em atraso'
+                    : 'ativo'}
+                  {activeAccessUntilLabel ? ` (acesso até ${activeAccessUntilLabel}).` : '.'}{' '}
+                  Você pode gerenciar ou cancelar em <strong>Perfil &gt; Assinatura</strong>.
+                </>
+              )}
             </span>
           </div>
           {onRefreshEntitlement && (
@@ -523,13 +677,13 @@ export function Pricing({ profile, effectiveEntitlement, onRefreshEntitlement }:
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/15 text-white text-[11px] font-semibold cursor-pointer"
             >
               <RefreshCw className={`w-3 h-3 ${isRefreshingEntitlement ? 'animate-spin' : ''}`} />
-              <span>Atualizar</span>
+              <span>{isEn ? 'Refresh' : 'Atualizar'}</span>
             </button>
           )}
         </div>
       )}
 
-      {/* 1. RESULTADO DE DIAGNÓSTICO */}
+      {/* 1. DIAGNOSIS RESULT */}
       <section
         data-testid="diagnosis-result-card"
         className="relative rounded-[28px] p-6 sm:p-8 bg-gradient-to-br from-[#151B23] via-[#1A222C] to-[#0B0F14] border border-[#232C39] overflow-hidden shadow-2xl space-y-6"
@@ -541,18 +695,23 @@ export function Pricing({ profile, effectiveEntitlement, onRefreshEntitlement }:
           <div className="space-y-2.5 max-w-2xl">
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#16C784]/15 border border-[#16C784]/30 text-[#16C784] text-[11px] font-bold uppercase tracking-wider">
               <Sparkles className="w-3.5 h-3.5" />
-              <span>Resultado do seu diagnóstico</span>
+              <span>{isEn ? 'Your assessment results' : 'Resultado do seu diagnóstico'}</span>
             </div>
 
             <h1 className="text-2xl sm:text-4xl font-display font-bold text-white tracking-tight leading-tight">
-              Suas metas diárias estimadas e o plano ideal para o seu objetivo
+              {isEn
+                ? 'Your estimated daily targets and the ideal plan for your goal'
+                : 'Suas metas diárias estimadas e o plano ideal para o seu objetivo'}
             </h1>
 
             <p className="text-xs sm:text-sm text-[#B5BDC9] leading-relaxed">
-              Objetivo registrado no perfil: <strong className="text-white">{goalLabel}</strong>.
+              {isEn ? 'Goal saved in your profile: ' : 'Objetivo registrado no perfil: '}
+              <strong className="text-white">{goalLabel}</strong>.
               {!hasCompletedOnboarding && (
                 <span className="block mt-1 text-amber-200/90">
-                  Usando valores de referência do app até você concluir peso, altura, idade e objetivo no perfil.
+                  {isEn
+                    ? 'Using app reference values until you finish adding weight, height, age, and goal in your profile.'
+                    : 'Usando valores de referência do app até você concluir peso, altura, idade e objetivo no perfil.'}
                 </span>
               )}
             </p>
@@ -561,27 +720,32 @@ export function Pricing({ profile, effectiveEntitlement, onRefreshEntitlement }:
           <div className="rounded-2xl bg-[#0B0F14]/90 border border-[#16C784]/35 p-4 lg:max-w-xs w-full space-y-1.5 shrink-0">
             <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[#16C784]">
               <Target className="w-3.5 h-3.5" />
-              <span>Plano recomendado</span>
+              <span>{isEn ? 'Recommended plan' : 'Plano recomendado'}</span>
             </div>
             <div className="text-lg font-display font-bold text-white">
-              {recommendedPlan.name}
+              {isEn ? recommendedPlan.nameEn : recommendedPlan.name}
             </div>
             <p className="text-[11px] text-[#B5BDC9] leading-relaxed">
-              {getGoalRecommendationText(goals.goalType)}
+              {getGoalRecommendationText(goals.goalType, isEn)}
             </p>
           </div>
         </div>
 
-        {/* Unified Daily Goals Metrics (same source of truth as Onboarding/Profile/Home) */}
+        {/* Unified Daily Goals Metrics */}
         <div className="relative z-10 grid grid-cols-1 sm:grid-cols-3 gap-3.5">
           <div className="p-4 rounded-2xl bg-[#0B0F14]/85 border border-[#232C39] flex items-center gap-3.5">
             <div className="w-11 h-11 rounded-2xl bg-amber-500/15 border border-amber-400/25 flex items-center justify-center text-amber-300 shrink-0">
               <Flame className="w-5 h-5" />
             </div>
             <div>
-              <p className="text-[11px] text-[#B5BDC9] font-medium">Calorias estimadas</p>
+              <p className="text-[11px] text-[#B5BDC9] font-medium">
+                {isEn ? 'Estimated calories' : 'Calorias estimadas'}
+              </p>
               <p data-testid="diagnosis-kcal" className="text-xl font-display font-bold text-white">
-                {goals.kcal.toLocaleString('pt-BR')} <span className="text-xs font-medium text-[#B5BDC9]">kcal/dia</span>
+                {goals.kcal.toLocaleString(numberLocale)}{' '}
+                <span className="text-xs font-medium text-[#B5BDC9]">
+                  {isEn ? 'kcal/day' : 'kcal/dia'}
+                </span>
               </p>
             </div>
           </div>
@@ -591,9 +755,14 @@ export function Pricing({ profile, effectiveEntitlement, onRefreshEntitlement }:
               <Activity className="w-5 h-5" />
             </div>
             <div>
-              <p className="text-[11px] text-[#B5BDC9] font-medium">Proteína estimada</p>
+              <p className="text-[11px] text-[#B5BDC9] font-medium">
+                {isEn ? 'Estimated protein' : 'Proteína estimada'}
+              </p>
               <p data-testid="diagnosis-protein" className="text-xl font-display font-bold text-white">
-                {goals.proteinG} <span className="text-xs font-medium text-[#B5BDC9]">g/dia</span>
+                {goals.proteinG}{' '}
+                <span className="text-xs font-medium text-[#B5BDC9]">
+                  {isEn ? 'g/day' : 'g/dia'}
+                </span>
               </p>
             </div>
           </div>
@@ -603,11 +772,13 @@ export function Pricing({ profile, effectiveEntitlement, onRefreshEntitlement }:
               <Droplets className="w-5 h-5" />
             </div>
             <div>
-              <p className="text-[11px] text-[#B5BDC9] font-medium">Água estimada</p>
+              <p className="text-[11px] text-[#B5BDC9] font-medium">
+                {isEn ? 'Estimated water' : 'Água estimada'}
+              </p>
               <p data-testid="diagnosis-water" className="text-xl font-display font-bold text-white">
-                {formatWaterLabel(goals.waterMl)}{' '}
+                {formatWaterLabel(goals.waterMl, isEn)}{' '}
                 <span className="text-xs font-medium text-[#B5BDC9]">
-                  ({goals.waterMl.toLocaleString('pt-BR')} ml)
+                  ({goals.waterMl.toLocaleString(numberLocale)} ml)
                 </span>
               </p>
             </div>
@@ -620,18 +791,25 @@ export function Pricing({ profile, effectiveEntitlement, onRefreshEntitlement }:
           className="relative z-10 text-xs text-[#B5BDC9] bg-white/[0.03] border border-white/10 rounded-xl px-4 py-2.5 flex items-start gap-2.5"
         >
           <Info className="w-4 h-4 text-slate-300 shrink-0 mt-0.5" />
-          <span>Estimativa com base nas suas respostas. Não substitui a avaliação de um profissional de saúde.</span>
+          <span>
+            {isEn
+              ? 'Estimated from your answers. Does not replace evaluation by a healthcare professional.'
+              : 'Estimativa com base nas suas respostas. Não substitui a avaliação de um profissional de saúde.'}
+          </span>
         </p>
       </section>
 
-      {/* 2. ALTERNÂNCIA MENSAL / ANUAL */}
+      {/* 2. MONTHLY / ANNUAL TOGGLE */}
       <section className="space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
             <h2 className="text-xl sm:text-2xl font-display font-bold text-slate-900 dark:text-white">
-              Escolha o seu plano
+              {isEn ? 'Choose your plan' : 'Escolha o seu plano'}
             </h2>
-            <p className="text-xs sm:text-sm text-slate-600 dark:text-[#B5BDC9]">Toque em um plano para selecionar e ver todos os recursos e limites de IA.
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-[#B5BDC9]">
+              {isEn
+                ? 'Tap a plan to select it and view all features and AI limits. All prices are billed in Brazilian reais (BRL).'
+                : 'Toque em um plano para selecionar e ver todos os recursos e limites de IA.'}
             </p>
           </div>
 
@@ -646,7 +824,7 @@ export function Pricing({ profile, effectiveEntitlement, onRefreshEntitlement }:
                   : 'text-[#B5BDC9] hover:text-white'
               }`}
             >
-              Mensal
+              {isEn ? 'Monthly' : 'Mensal'}
             </button>
 
             <button
@@ -659,22 +837,22 @@ export function Pricing({ profile, effectiveEntitlement, onRefreshEntitlement }:
                   : 'text-[#16C784] hover:text-white'
               }`}
             >
-              <span>Anual</span>
+              <span>{isEn ? 'Annual' : 'Anual'}</span>
               <span className="text-[9px] bg-slate-950 text-[#16C784] px-2 py-0.5 rounded-full border border-[#16C784]/40 whitespace-nowrap">
-                2 meses grátis
+                {isEn ? '2 months free' : '2 meses grátis'}
               </span>
             </button>
           </div>
         </div>
 
-        {/* 3. TRÊS PLANOS (accordion/expandable cards; Pro pre-selected & expanded) */}
+        {/* 3. THREE PLANS */}
         <div className="space-y-4">
           {PLANS.map((plan) => {
             const isSelected = selectedPlanId === plan.id;
             const isExpanded = expandedPlanId === plan.id;
             const isGold = plan.accent === 'gold';
             const isEmerald = plan.accent === 'emerald';
-            const planCyclePriceText = getPlanCyclePriceText(plan, billingCycle);
+            const planCyclePriceText = getPlanCyclePriceText(plan, billingCycle, isEn);
 
             return (
               <motion.div
@@ -703,12 +881,12 @@ export function Pricing({ profile, effectiveEntitlement, onRefreshEntitlement }:
                           data-testid="recommended-goal-badge"
                           className="px-3 py-1 rounded-full bg-[#16C784]/20 border border-[#16C784]/45 text-[#16C784] text-[10px] font-extrabold uppercase tracking-wider"
                         >
-                          {plan.recommendedBadge}
+                          {isEn ? plan.recommendedBadgeEn : plan.recommendedBadge}
                         </span>
                       )}
                       {isSelected && (
                         <span className="px-2.5 py-1 rounded-full bg-white/10 text-white text-[10px] font-bold uppercase tracking-wider">
-                          Selecionado
+                          {isEn ? 'Selected' : 'Selecionado'}
                         </span>
                       )}
                     </div>
@@ -717,10 +895,11 @@ export function Pricing({ profile, effectiveEntitlement, onRefreshEntitlement }:
                       <button
                         type="button"
                         data-malu-voice-id="Aoede"
-                        onClick={(e) => handleSpeak(plan.voiceSummary, e)}
+                        onClick={(e) => handleSpeak(isEn ? plan.voiceSummaryEn : plan.voiceSummary, e)}
                         disabled={isPlaying}
                         className="w-8 h-8 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-[#B5BDC9] hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
-                        title="Ouvir detalhes do plano"
+                        title={isEn ? 'Listen to plan details' : 'Ouvir detalhes do plano'}
+                        aria-label={isEn ? 'Listen to plan details' : 'Ouvir detalhes do plano'}
                       >
                         <Volume2 className="w-3.5 h-3.5" />
                       </button>
@@ -750,16 +929,16 @@ export function Pricing({ profile, effectiveEntitlement, onRefreshEntitlement }:
                       </div>
                       <div className="space-y-1">
                         <h3 className="text-xl sm:text-2xl font-display font-bold text-white">
-                          {plan.shortName}
+                          {isEn ? plan.shortNameEn : plan.shortName}
                         </h3>
                         <p className="text-xs sm:text-sm text-[#B5BDC9] leading-snug max-w-xl">
-                          {plan.summary}
+                          {isEn ? plan.summaryEn : plan.summary}
                         </p>
                       </div>
                     </div>
 
-                    {/* Price Display */}
-                    <div className="sm:text-right shrink-0 pl-14 sm:pl-0">
+                    {/* Price Display (strictly BRL, protected with translate="no") */}
+                    <div className="sm:text-right shrink-0 pl-14 sm:pl-0" translate="no">
                       {billingCycle === 'annual' ? (
                         <div>
                           <div className="flex items-baseline sm:justify-end gap-1">
@@ -767,13 +946,19 @@ export function Pricing({ profile, effectiveEntitlement, onRefreshEntitlement }:
                             <span className="text-3xl sm:text-4xl font-display font-black text-white tracking-tight">
                               {plan.annualPriceLabel}
                             </span>
-                            <span className="text-xs text-[#B5BDC9] font-medium">/ano</span>
+                            <span className="text-xs text-[#B5BDC9] font-medium">
+                              {isEn ? '/year' : '/ano'}
+                            </span>
                           </div>
                           <p className="text-[11px] text-[#16C784] font-semibold">
-                            2 meses grátis • eq. R$ {plan.annualMonthlyEquivalent}/mês
+                            {isEn
+                              ? `2 months free • eq. R$ ${plan.annualMonthlyEquivalentEn}/month`
+                              : `2 meses grátis • eq. R$ ${plan.annualMonthlyEquivalent}/mês`}
                           </p>
                           <p className="text-[10px] text-[#B5BDC9]">
-                            Valor cheio • renovação automática anual
+                            {isEn
+                              ? 'Billed annually in Brazilian reais (BRL)'
+                              : 'Valor cheio • renovação automática anual'}
                           </p>
                         </div>
                       ) : (
@@ -781,12 +966,16 @@ export function Pricing({ profile, effectiveEntitlement, onRefreshEntitlement }:
                           <div className="flex items-baseline sm:justify-end gap-1">
                             <span className="text-sm text-[#B5BDC9] font-medium">R$</span>
                             <span className="text-3xl sm:text-4xl font-display font-black text-white tracking-tight">
-                              {plan.monthlyPriceLabel}
+                              {isEn ? plan.monthlyPriceLabelEn : plan.monthlyPriceLabel}
                             </span>
-                            <span className="text-xs text-[#B5BDC9] font-medium">/mês</span>
+                            <span className="text-xs text-[#B5BDC9] font-medium">
+                              {isEn ? '/month' : '/mês'}
+                            </span>
                           </div>
                           <p className="text-[11px] text-[#16C784] font-semibold">
-                            Primeiro mês por {FIRST_MONTH_PRICE_LABEL}, depois {planCyclePriceText}
+                            {isEn
+                              ? `First month ${firstMonthLabel}, then ${planCyclePriceText} (BRL)`
+                              : `Primeiro mês por ${firstMonthLabel}, depois ${planCyclePriceText}`}
                           </p>
                         </div>
                       )}
@@ -794,7 +983,7 @@ export function Pricing({ profile, effectiveEntitlement, onRefreshEntitlement }:
                   </div>
                 </div>
 
-                {/* Expanded Details, AI Limits & Paid Trial CTA */}
+                {/* Expanded Details, AI Limits & CTA */}
                 <AnimatePresence initial={false}>
                   {isExpanded && (
                     <motion.div
@@ -809,7 +998,7 @@ export function Pricing({ profile, effectiveEntitlement, onRefreshEntitlement }:
                           {/* Features list */}
                           <div className="space-y-2.5">
                             <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                              O que está incluído
+                              {isEn ? "What's included" : 'O que está incluído'}
                             </h4>
                             <ul className="space-y-2">
                               {plan.features.map((feat) => (
@@ -835,7 +1024,7 @@ export function Pricing({ profile, effectiveEntitlement, onRefreshEntitlement }:
                                     )}
                                   </span>
                                   <span className={feat.included ? '' : 'line-through decoration-slate-600'}>
-                                    {feat.label}
+                                    {isEn ? feat.labelEn : feat.label}
                                   </span>
                                 </li>
                               ))}
@@ -845,7 +1034,7 @@ export function Pricing({ profile, effectiveEntitlement, onRefreshEntitlement }:
                           {/* Explicit AI Limits */}
                           <div className="space-y-2.5">
                             <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                              Limites mensais de IA
+                              {isEn ? 'Monthly AI limits' : 'Limites mensais de IA'}
                             </h4>
                             <div className="space-y-2">
                               {plan.aiLimits.map((limit) => (
@@ -853,7 +1042,7 @@ export function Pricing({ profile, effectiveEntitlement, onRefreshEntitlement }:
                                   key={limit.label}
                                   className="px-3.5 py-2.5 rounded-xl bg-[#0B0F14] border border-[#232C39] flex items-center justify-between gap-3 text-xs"
                                 >
-                                  <span className="text-[#B5BDC9]">{limit.label}</span>
+                                  <span className="text-[#B5BDC9]">{isEn ? limit.labelEn : limit.label}</span>
                                   <span
                                     className={`font-bold whitespace-nowrap ${
                                       limit.included
@@ -863,7 +1052,7 @@ export function Pricing({ profile, effectiveEntitlement, onRefreshEntitlement }:
                                         : 'text-slate-400'
                                     }`}
                                   >
-                                    {limit.value}
+                                    {isEn ? limit.valueEn : limit.value}
                                   </span>
                                 </div>
                               ))}
@@ -875,12 +1064,22 @@ export function Pricing({ profile, effectiveEntitlement, onRefreshEntitlement }:
                         <div className="space-y-3 pt-1">
                           <div className="text-xs font-semibold text-white text-center sm:text-left">
                             {billingCycle === 'annual' ? (
+                              isEn ? (
+                                <>
+                                  Full price: <span translate="no" className="text-[#16C784]">{planCyclePriceText}</span>, billed annually in Brazilian reais (BRL) with auto-renewal (no intro discount).
+                                </>
+                              ) : (
+                                <>
+                                  Valor cheio: <span translate="no" className="text-[#16C784]">{planCyclePriceText}</span>, renovação automática anual (sem desconto de entrada).
+                                </>
+                              )
+                            ) : isEn ? (
                               <>
-                                Valor cheio: <span className="text-[#16C784]">{planCyclePriceText}</span>, renovação automática anual (sem desconto de entrada).
+                                First month for <span translate="no" className="text-[#16C784]">{firstMonthLabel}</span>, then <span translate="no">{planCyclePriceText}</span> (BRL).
                               </>
                             ) : (
                               <>
-                                Primeiro mês por <span className="text-[#16C784]">{FIRST_MONTH_PRICE_LABEL}</span>, depois {planCyclePriceText}.
+                                Primeiro mês por <span translate="no" className="text-[#16C784]">{firstMonthLabel}</span>, depois <span translate="no">{planCyclePriceText}</span>.
                               </>
                             )}
                           </div>
@@ -895,25 +1094,42 @@ export function Pricing({ profile, effectiveEntitlement, onRefreshEntitlement }:
                                 : 'bg-gradient-to-r from-[#16C784] to-[#10B981] text-slate-950'
                             }`}
                           >
-                            <span>
+                            <span translate="no">
                               {billingCycle === 'annual'
-                                ? 'Assinar o anual'
-                                : `Começar por ${FIRST_MONTH_PRICE_LABEL}`}
+                                ? (isEn ? 'Subscribe to Annual Plan' : 'Assinar o anual')
+                                : (isEn ? `Start for ${firstMonthLabel}` : `Começar por ${firstMonthLabel}`)}
                             </span>
                             <ArrowRight className="w-4 h-4" />
                           </button>
 
                           <p className="text-[11px] sm:text-xs text-[#B5BDC9] leading-relaxed text-center sm:text-left">
-                            {billingCycle === 'annual' ? (
+                            {isEn ? (
                               <>
-                                Cobrança anual de <strong className="text-white">{planCyclePriceText}</strong> com renovação automática ({plan.shortName} • ciclo anual).
+                                {billingCycle === 'annual' ? (
+                                  <>
+                                    Annual charge of <strong translate="no" className="text-white">{planCyclePriceText}</strong> in Brazilian reais (BRL), auto-renewing ({plan.shortNameEn} • annual cycle).
+                                  </>
+                                ) : (
+                                  <>
+                                    First month for <strong translate="no" className="text-white">{firstMonthLabel}</strong>; then automatically billed <strong translate="no" className="text-white">{planCyclePriceText}</strong> in Brazilian reais (BRL) ({plan.shortNameEn} • monthly cycle).
+                                  </>
+                                )}{' '}
+                                Cancel anytime via the <strong className="text-white">manage subscription link</strong> or under <strong className="text-white">Profile &gt; Subscription</strong>. Access continues until the end of the paid cycle. 7-day refund guarantee from the first charge.
                               </>
                             ) : (
                               <>
-                                Primeiro mês por <strong className="text-white">{FIRST_MONTH_PRICE_LABEL}</strong>; depois cobra automaticamente <strong className="text-white">{planCyclePriceText}</strong> ({plan.shortName} • ciclo mensal).
+                                {billingCycle === 'annual' ? (
+                                  <>
+                                    Cobrança anual de <strong translate="no" className="text-white">{planCyclePriceText}</strong> com renovação automática ({plan.shortName} • ciclo anual).
+                                  </>
+                                ) : (
+                                  <>
+                                    Primeiro mês por <strong translate="no" className="text-white">{firstMonthLabel}</strong>; depois cobra automaticamente <strong translate="no" className="text-white">{planCyclePriceText}</strong> ({plan.shortName} • ciclo mensal).
+                                  </>
+                                )}{' '}
+                                Cancele quando quiser pelo <strong className="text-white">link de gerenciar assinatura</strong> e pelo caminho <strong className="text-white">Perfil &gt; Assinatura</strong>. Acesso mantido até o fim do ciclo já pago. Garantia de reembolso em até 7 dias da primeira cobrança.
                               </>
-                            )}{' '}
-                            Cancele quando quiser pelo <strong className="text-white">link de gerenciar assinatura</strong> e pelo caminho <strong className="text-white">Perfil &gt; Assinatura</strong>. Acesso mantido até o fim do ciclo já pago. Garantia de reembolso em até 7 dias da primeira cobrança.
+                            )}
                           </p>
                         </div>
                       </div>
@@ -926,36 +1142,42 @@ export function Pricing({ profile, effectiveEntitlement, onRefreshEntitlement }:
         </div>
       </section>
 
-      {/* Regras transparentes da assinatura */}
+      {/* Transparent Subscription Rules */}
       <section className="pt-6 border-t border-[#232C39]">
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-center sm:text-left">
           <div className="p-4 rounded-2xl bg-[#151B23] border border-[#232C39] space-y-1.5">
             <ShieldCheck className="w-5 h-5 text-[#16C784] mx-auto sm:mx-0" />
             <h4 className="text-xs font-bold text-white uppercase tracking-wider">
-              Cancelamento simples
+              {isEn ? 'Simple cancellation' : 'Cancelamento simples'}
             </h4>
             <p className="text-xs text-[#B5BDC9] leading-relaxed">
-              Cancele quando quiser pelo link de gerenciar assinatura e pelo caminho Perfil &gt; Assinatura. Seu acesso continua até o fim do ciclo já pago.
+              {isEn
+                ? 'Cancel anytime via the manage subscription link or under Profile > Subscription. Your access continues until the end of the paid cycle.'
+                : 'Cancele quando quiser pelo link de gerenciar assinatura e pelo caminho Perfil > Assinatura. Seu acesso continua até o fim do ciclo já pago.'}
             </p>
           </div>
 
           <div className="p-4 rounded-2xl bg-[#151B23] border border-[#232C39] space-y-1.5">
             <Info className="w-5 h-5 text-[#D8B14A] mx-auto sm:mx-0" />
             <h4 className="text-xs font-bold text-white uppercase tracking-wider">
-              Reembolso de 7 dias
+              {isEn ? '7-day refund' : 'Reembolso de 7 dias'}
             </h4>
             <p className="text-xs text-[#B5BDC9] leading-relaxed">
-              Garantia de reembolso em até 7 dias da primeira cobrança do ciclo escolhido.
+              {isEn
+                ? 'Refund guarantee within 7 days of the first charge for your chosen billing cycle.'
+                : 'Garantia de reembolso em até 7 dias da primeira cobrança do ciclo escolhido.'}
             </p>
           </div>
 
           <div className="p-4 rounded-2xl bg-[#151B23] border border-[#232C39] space-y-1.5">
             <Mail className="w-5 h-5 text-[#16C784] mx-auto sm:mx-0" />
             <h4 className="text-xs font-bold text-white uppercase tracking-wider">
-              Ativação automática
+              {isEn ? 'Automatic activation' : 'Ativação automática'}
             </h4>
             <p className="text-xs text-[#B5BDC9] leading-relaxed">
-              Use o mesmo e-mail da sua conta do NutriAI na compra pela Kiwify para liberar o plano automaticamente.
+              {isEn
+                ? 'Use the same email address as your NutriAI account when purchasing via Kiwify to unlock your plan automatically.'
+                : 'Use o mesmo e-mail da sua conta do NutriAI na compra pela Kiwify para liberar o plano automaticamente.'}
             </p>
           </div>
         </div>
@@ -965,16 +1187,16 @@ export function Pricing({ profile, effectiveEntitlement, onRefreshEntitlement }:
 
       <footer className="pt-6 border-t border-[#232C39] flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs font-semibold text-[#B5BDC9]">
         <a href="/termos.html" target="_blank" rel="noopener noreferrer" className="underline text-[#16C784] hover:opacity-80">
-          Termos de Uso
+          {isEn ? 'Terms of Use' : 'Termos de Uso'}
         </a>
         <a href="/privacidade.html" target="_blank" rel="noopener noreferrer" className="underline text-[#16C784] hover:opacity-80">
-          Privacidade
+          {isEn ? 'Privacy' : 'Privacidade'}
         </a>
         <a href="/reembolso.html" target="_blank" rel="noopener noreferrer" className="underline text-[#16C784] hover:opacity-80">
-          Reembolso e Cancelamento
+          {isEn ? 'Refund & Cancellation' : 'Reembolso e Cancelamento'}
         </a>
         <a href="/suporte.html" target="_blank" rel="noopener noreferrer" className="underline text-[#16C784] hover:opacity-80">
-          Suporte
+          {isEn ? 'Support' : 'Suporte'}
         </a>
       </footer>
     </div>

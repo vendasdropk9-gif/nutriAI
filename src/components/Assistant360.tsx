@@ -102,6 +102,7 @@ interface Assistant360Props {
 
 export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile, activeTab = 'assistant360', addNotification }: Assistant360Props) {
   const { language, t } = useLanguage();
+  const isEn = String(language || 'pt-BR').toLowerCase().startsWith('en');
   const [activeTip, setActiveTip] = useState(0);
   const [isMaluSpeaking, setIsMaluSpeaking] = useState(false);
   const avatarPointerStartRef = useRef<{ x: number; y: number } | null>(null);
@@ -124,28 +125,38 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
     return [
       {
         text: remainingWater > 0
-          ? `Faltam ${remainingWater}ml para concluir sua meta diária de hidratação (${goalWater}ml).`
-          : `Parabéns! Você atingiu sua meta diária de hidratação (${goalWater}ml).`,
+          ? (isEn
+              ? `${remainingWater}ml left to complete your daily hydration goal (${goalWater}ml).`
+              : `Faltam ${remainingWater}ml para concluir sua meta diária de hidratação (${goalWater}ml).`)
+          : (isEn
+              ? `Congratulations! You reached your daily hydration goal (${goalWater}ml).`
+              : `Parabéns! Você atingiu sua meta diária de hidratação (${goalWater}ml).`),
         icon: <Droplets className="w-5 h-5 text-blue-500" />,
         type: 'warning'
       },
       {
-        text: 'Registre suas refeições no Analisador de Prato ou Plano para acompanhar calorias e proteínas reais.',
+        text: isEn
+          ? 'Log your meals in the Plate Analyzer or Meal Plan to track real calories and protein.'
+          : 'Registre suas refeições no Analisador de Prato ou Plano para acompanhar calorias e proteínas reais.',
         icon: <Utensils className="w-5 h-5 text-emerald-500" />,
         type: 'suggestion'
       },
       {
-        text: 'Uma caminhada leve de 20 minutos após as refeições ajuda a equilibrar a glicemia.',
+        text: isEn
+          ? 'A light 20-minute walk after meals helps balance blood glucose.'
+          : 'Uma caminhada leve de 20 minutos após as refeições ajuda a equilibrar a glicemia.',
         icon: <Activity className="w-5 h-5 text-amber-500" />,
         type: 'suggestion'
       },
       {
-        text: 'Mantenha seu registro de sono e energia atualizado para ajustar seus treinos com precisão.',
+        text: isEn
+          ? 'Keep your sleep and energy log updated to fine-tune your workouts accurately.'
+          : 'Mantenha seu registro de sono e energia atualizado para ajustar seus treinos com precisão.',
         icon: <Moon className="w-5 h-5 text-indigo-400" />,
         type: 'alert'
       }
     ];
-  }, [profile]);
+  }, [profile, isEn]);
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -174,8 +185,10 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
       }
 
       const noteText = cfg.customNote ? ` (${cfg.customNote})` : '';
-      const title = '💡 Sua Dica Nutricional do Dia Chegou!';
-      const body = `Lembrete diário das ${cfg.time}${noteText}: confira sua sugestão personalizada de macronutrientes no Assistant 360.`;
+      const title = isEn ? '💡 Your Daily Nutrition Tip Has Arrived!' : '💡 Sua Dica Nutricional do Dia Chegou!';
+      const body = isEn
+        ? `Daily reminder at ${cfg.time}${noteText}: check your personalized macronutrient suggestion in Assistant 360.`
+        : `Lembrete diário das ${cfg.time}${noteText}: confira sua sugestão personalizada de macronutrientes no Assistant 360.`;
 
       addNotificationRef.current?.({
         title,
@@ -215,8 +228,13 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
 
       if (!check.shouldTrigger) return;
 
-      const title = '☀️ Bom dia! Registre a qualidade do seu sono';
-      const body = `Lembrete matinal das ${check.scheduledTime} (horário habitual de acordar: ${sleepCfg.wakeTime}): registre a qualidade e duração do seu descanso no Monitor de Sono.`;
+      const isEnLang = (typeof window !== 'undefined' && (localStorage.getItem('nutriai_language') || '').toLowerCase().startsWith('en'));
+      const title = isEnLang
+        ? '☀️ Good morning! Log your sleep quality'
+        : '☀️ Bom dia! Registre a qualidade do seu sono';
+      const body = isEnLang
+        ? `Morning reminder at ${check.scheduledTime} (usual wake time: ${sleepCfg.wakeTime}): log the quality and duration of your rest in the Sleep Monitor.`
+        : `Lembrete matinal das ${check.scheduledTime} (horário habitual de acordar: ${sleepCfg.wakeTime}): registre a qualidade e duração do seu descanso no Monitor de Sono.`;
 
       const nextSleepCfg = saveMorningSleepReminderConfig({
         ...sleepCfg,
@@ -346,8 +364,11 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
 
       const res = await fetch('/api/generate-next-day-plan', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ profile, pantryItems })
+        headers: {
+          'Content-Type': 'application/json',
+          'x-app-language': language || 'pt-BR',
+        },
+        body: JSON.stringify({ profile, pantryItems, language: language || 'pt-BR' })
       });
 
       const data = await res.json();
@@ -638,7 +659,7 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
   // Mood (honest empty state when no emotional logs today)
   const moodLogs = profile?.emotionalLogs?.filter(m => m.date.startsWith(today)) || [];
   const hasMoodToday = moodLogs.length > 0;
-  const currentMood = hasMoodToday ? moodLogs[moodLogs.length - 1].mood : 'Sem registro';
+  const currentMood = hasMoodToday ? moodLogs[moodLogs.length - 1].mood : (isEn ? 'Not logged' : 'Sem registro');
 
   // Next workout calculation from Personal Trainer & Notification System
   const todayDayKey = useMemo(() => {
@@ -670,9 +691,9 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
     if (isWorkoutCompletedToday) {
       return { 
         status: 'completed', 
-        label: t('workout_completed_badge', 'Treino Concluído Hoje!'), 
+        label: t('workout_completed_badge', isEn ? 'Workout Completed Today!' : 'Treino Concluído Hoje!'), 
         urgency: 'done' as const,
-        countdownText: t('workout_done_streak', 'Meta diária atingida!'),
+        countdownText: t('workout_done_streak', isEn ? 'Daily goal reached!' : 'Meta diária atingida!'),
         isUnder30Minutes: false,
         diffMinutes: diff
       };
@@ -680,9 +701,9 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
     if (isUnder30) {
       return { 
         status: 'imminent', 
-        label: t('workout_starts_soon', `Inicia em ${diff} min (${scheduledWorkoutTime})`), 
+        label: t('workout_starts_soon', isEn ? `Starts in ${diff} min (${scheduledWorkoutTime})` : `Inicia em ${diff} min (${scheduledWorkoutTime})`), 
         urgency: 'high' as const,
-        countdownText: `Inicia em ${diff} min`,
+        countdownText: isEn ? `Starts in ${diff} min` : `Inicia em ${diff} min`,
         isUnder30Minutes: true,
         diffMinutes: diff
       };
@@ -690,9 +711,9 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
     if (diff > 30 && diff <= 60) {
       return { 
         status: 'upcoming', 
-        label: t('workout_starts_soon', `Inicia em ${diff} min (${scheduledWorkoutTime})`), 
+        label: t('workout_starts_soon', isEn ? `Starts in ${diff} min (${scheduledWorkoutTime})` : `Inicia em ${diff} min (${scheduledWorkoutTime})`), 
         urgency: 'medium' as const,
-        countdownText: `Faltam ${diff} minutos`,
+        countdownText: isEn ? `${diff} min left` : `Faltam ${diff} minutos`,
         isUnder30Minutes: false,
         diffMinutes: diff
       };
@@ -700,22 +721,22 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
     if (diff <= 0 && diff >= -120) {
       return { 
         status: 'now', 
-        label: t('workout_time_now', `Horário de Treino Agora (${scheduledWorkoutTime})`), 
+        label: t('workout_time_now', isEn ? `Workout Time Now (${scheduledWorkoutTime})` : `Horário de Treino Agora (${scheduledWorkoutTime})`), 
         urgency: 'urgent' as const,
-        countdownText: 'Em andamento',
+        countdownText: isEn ? 'In progress' : 'Em andamento',
         isUnder30Minutes: false,
         diffMinutes: diff
       };
     }
     return { 
       status: 'scheduled', 
-      label: t('workout_scheduled_for', `Hoje às ${scheduledWorkoutTime}`), 
+      label: t('workout_scheduled_for', isEn ? `Today at ${scheduledWorkoutTime}` : `Hoje às ${scheduledWorkoutTime}`), 
       urgency: 'normal' as const,
-      countdownText: `Às ${scheduledWorkoutTime}`,
+      countdownText: isEn ? `At ${scheduledWorkoutTime}` : `Às ${scheduledWorkoutTime}`,
       isUnder30Minutes: false,
       diffMinutes: diff
     };
-  }, [scheduledWorkoutTime, isWorkoutCompletedToday, t]);
+  }, [scheduledWorkoutTime, isWorkoutCompletedToday, t, isEn]);
 
   const handleTriggerWorkoutNotification = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -724,8 +745,12 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
 
     if (addNotification) {
       addNotification({
-        title: `🏋️ Próximo Treino: ${todayWorkout?.workoutTitle || 'Treino do Dia'}!`,
-        message: `Seu treino está programado para às ${scheduledWorkoutTime}. Foco: ${todayWorkout?.workoutFocus || 'Calistenia e força'}. Vamos lá!`,
+        title: isEn
+          ? `🏋️ Next Workout: ${todayWorkout?.workoutTitle || 'Daily Workout'}!`
+          : `🏋️ Próximo Treino: ${todayWorkout?.workoutTitle || 'Treino do Dia'}!`,
+        message: isEn
+          ? `Your workout is scheduled for ${scheduledWorkoutTime}. Focus: ${todayWorkout?.workoutFocus || 'Calisthenics and strength'}. Let's go!`
+          : `Seu treino está programado para às ${scheduledWorkoutTime}. Foco: ${todayWorkout?.workoutFocus || 'Calistenia e força'}. Vamos lá!`,
         type: 'success'
       });
     }
@@ -864,10 +889,10 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
                 <div className="flex items-center gap-2">
                   <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
                   <span className="text-xs font-bold uppercase tracking-wider text-emerald-400">
-                    Humor Atual da Malu:
+                    {isEn ? "Malu's Current Mood:" : 'Humor Atual da Malu:'}
                   </span>
                   <span className="text-[11px] text-slate-400 hidden sm:inline">
-                    (responde em tempo real com voz e humor)
+                    {isEn ? '(responds in real time with voice & tone)' : '(responde em tempo real com voz e humor)'}
                   </span>
                 </div>
 
@@ -881,17 +906,17 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
                         ? 'bg-emerald-500/20 border-emerald-400 text-emerald-300 shadow-[0_0_15px_rgba(16,185,129,0.3)] ring-1 ring-emerald-400/50'
                         : 'bg-white/[0.03] border-white/10 hover:bg-white/[0.08] text-slate-300'
                     }`}
-                    title="Definir humor como Alegre"
+                    title={isEn ? 'Set mood to Cheerful' : 'Definir humor como Alegre'}
                   >
                     <span className="text-2xl">😊</span>
                     <div className="flex flex-col items-center justify-center min-w-0 w-full">
                       <span className="text-xs font-bold tracking-tight text-white flex items-center justify-center gap-1">
-                        Alegre
+                        {isEn ? 'Cheerful' : 'Alegre'}
                         {(currentMaluEmotion === 'alegre' || currentMaluEmotion === 'happy') && (
                           <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
                         )}
                       </span>
-                      <span className="text-[10px] text-slate-400 truncate">Acolhedora</span>
+                      <span className="text-[10px] text-slate-400 truncate">{isEn ? 'Warm' : 'Acolhedora'}</span>
                     </div>
                   </button>
 
@@ -904,17 +929,17 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
                         ? 'bg-amber-500/20 border-amber-400 text-amber-300 shadow-[0_0_15px_rgba(245,158,11,0.3)] ring-1 ring-amber-400/50'
                         : 'bg-white/[0.03] border-white/10 hover:bg-white/[0.08] text-slate-300'
                     }`}
-                    title="Definir humor como Focada"
+                    title={isEn ? 'Set mood to Focused' : 'Definir humor como Focada'}
                   >
                     <span className="text-2xl">🎯</span>
                     <div className="flex flex-col items-center justify-center min-w-0 w-full">
                       <span className="text-xs font-bold tracking-tight text-white flex items-center justify-center gap-1">
-                        Focada
+                        {isEn ? 'Focused' : 'Focada'}
                         {(currentMaluEmotion === 'focada' || currentMaluEmotion === 'motivating') && (
                           <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
                         )}
                       </span>
-                      <span className="text-[10px] text-slate-400 truncate">Metas & Treino</span>
+                      <span className="text-[10px] text-slate-400 truncate">{isEn ? 'Goals & Workout' : 'Metas & Treino'}</span>
                     </div>
                   </button>
 
@@ -927,17 +952,17 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
                         ? 'bg-teal-500/20 border-teal-400 text-teal-300 shadow-[0_0_15px_rgba(20,184,166,0.3)] ring-1 ring-teal-400/50'
                         : 'bg-white/[0.03] border-white/10 hover:bg-white/[0.08] text-slate-300'
                     }`}
-                    title="Definir humor como Calma"
+                    title={isEn ? 'Set mood to Calm' : 'Definir humor como Calma'}
                   >
                     <span className="text-2xl">🌿</span>
                     <div className="flex flex-col items-center justify-center min-w-0 w-full">
                       <span className="text-xs font-bold tracking-tight text-white flex items-center justify-center gap-1">
-                        Calma
+                        {isEn ? 'Calm' : 'Calma'}
                         {currentMaluEmotion === 'calma' && (
                           <span className="w-1.5 h-1.5 rounded-full bg-teal-400 animate-pulse" />
                         )}
                       </span>
-                      <span className="text-[10px] text-slate-400 truncate">Serenidade</span>
+                      <span className="text-[10px] text-slate-400 truncate">{isEn ? 'Serene' : 'Serenidade'}</span>
                     </div>
                   </button>
 
@@ -950,17 +975,17 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
                         ? 'bg-cyan-500/20 border-cyan-400 text-cyan-300 shadow-[0_0_15px_rgba(6,182,212,0.3)] ring-1 ring-cyan-400/50'
                         : 'bg-white/[0.03] border-white/10 hover:bg-white/[0.08] text-slate-300'
                     }`}
-                    title="Definir humor como Pensativa"
+                    title={isEn ? 'Set mood to Thoughtful' : 'Definir humor como Pensativa'}
                   >
                     <span className="text-2xl">💡</span>
                     <div className="flex flex-col items-center justify-center min-w-0 w-full">
                       <span className="text-xs font-bold tracking-tight text-white flex items-center justify-center gap-1">
-                        Pensativa
+                        {isEn ? 'Thoughtful' : 'Pensativa'}
                         {(currentMaluEmotion === 'pensativa' || currentMaluEmotion === 'thoughtful') && (
                           <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse" />
                         )}
                       </span>
-                      <span className="text-[10px] text-slate-400 truncate">Estratégica</span>
+                      <span className="text-[10px] text-slate-400 truncate">{isEn ? 'Strategic' : 'Estratégica'}</span>
                     </div>
                   </button>
                 </div>
@@ -1163,12 +1188,12 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
             {isGeneratingNextDayPlan ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin" />
-                <span>Gerando Menu de Amanhã...</span>
+                <span>{isEn ? "Generating Tomorrow's Menu..." : 'Gerando Menu de Amanhã...'}</span>
               </>
             ) : (
               <>
                 <Sparkles className="w-4 h-4" />
-                <span>GERAR PLANO PARA AMANHÃ</span>
+                <span>{isEn ? 'GENERATE PLAN FOR TOMORROW' : 'GERAR PLANO PARA AMANHÃ'}</span>
               </>
             )}
           </motion.button>
@@ -1285,14 +1310,18 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
                       ? 'bg-purple-500/15 text-purple-700 dark:text-purple-300 border-purple-500/40' 
                       : 'bg-slate-200 dark:bg-slate-800 text-slate-500 border-slate-300 dark:border-slate-700'
                   }`}
-                  title={workoutRemindersEnabled ? `Lembrete diário ativo para às ${scheduledWorkoutTime}` : 'Lembretes de treino desativados'}
+                  title={
+                    workoutRemindersEnabled
+                      ? (isEn ? `Daily reminder active at ${scheduledWorkoutTime}` : `Lembrete diário ativo para às ${scheduledWorkoutTime}`)
+                      : (isEn ? 'Workout reminders disabled' : 'Lembretes de treino desativados')
+                  }
                 >
                   <Bell className={`w-3.5 h-3.5 ${workoutRemindersEnabled ? 'text-purple-400 animate-bounce' : 'text-slate-400'}`} />
                   <Clock className="w-3.5 h-3.5 text-purple-400" />
                   <span>{scheduledWorkoutTime}</span>
                   {workoutRemindersEnabled && (
                     <span className="hidden sm:inline text-[11px] font-normal opacity-80">
-                      • {t('reminder_active', 'Lembrete Ativo')}
+                      • {t('reminder_active', isEn ? 'Reminder Active' : 'Lembrete Ativo')}
                     </span>
                   )}
                 </div>
@@ -1303,7 +1332,7 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
                   data-malu-voice-id="Aoede"
                   onClick={handleTriggerWorkoutNotification}
                   className="p-2 rounded-xl bg-purple-500/20 hover:bg-purple-500/30 text-purple-600 dark:text-purple-300 border border-purple-500/30 hover:border-purple-500/60 transition-all cursor-pointer shadow-sm flex items-center justify-center shrink-0"
-                  title="Testar notificação no sistema e ouvir lembrete da Malu"
+                  title={isEn ? 'Test system notification and hear Malu reminder' : 'Testar notificação no sistema e ouvir lembrete da Malu'}
                 >
                   <Volume2 className="w-4 h-4 text-purple-400" />
                 </button>
@@ -1340,11 +1369,11 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
                         key={idx}
                         className="px-2 py-0.5 rounded-lg bg-white/40 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 border border-slate-200/60 dark:border-slate-700/60 text-[11px] font-semibold"
                       >
-                        {muscle === 'Core' ? 'Abdômen' : muscle}
+                        {muscle === 'Core' ? (isEn ? 'Core' : 'Abdômen') : muscle}
                       </span>
                     ))}
                     <span className="px-2 py-0.5 rounded-lg bg-purple-500/10 text-purple-700 dark:text-purple-300 border border-purple-500/20 text-[11px] font-bold">
-                      {todayWorkout.exercises?.length || 4} exercícios
+                      {todayWorkout.exercises?.length || 4} {isEn ? 'exercises' : 'exercícios'}
                     </span>
                   </div>
                 </div>
@@ -1383,7 +1412,7 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
               <div className="pt-3 border-t border-purple-500/20 flex items-start gap-2 text-xs text-slate-600 dark:text-slate-300">
                 <Sparkles className="w-4 h-4 text-purple-400 shrink-0 mt-0.5" />
                 <p className="leading-relaxed">
-                  <strong className="text-purple-700 dark:text-purple-300">Dica Nutricional Sincronizada:</strong> {todayWorkout.nutritionContext}
+                  <strong className="text-purple-700 dark:text-purple-300">{isEn ? 'Synced Nutrition Tip:' : 'Dica Nutricional Sincronizada:'}</strong> {todayWorkout.nutritionContext}
                 </p>
               </div>
             )}
@@ -1510,7 +1539,7 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
                 <Scale className="w-5 h-5" />
               </div>
               <span className="text-[11px] font-bold text-purple-500 bg-purple-50 dark:bg-purple-950/40 px-2 py-0.5 rounded-full">
-                IMC {bmi}
+                {isEn ? 'BMI' : 'IMC'} {bmi}
               </span>
             </div>
             <div>
@@ -1552,7 +1581,7 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
                 )}
               </div>
               <span className={`text-[11px] font-semibold block mt-0.5 ${hasSleepToday ? 'text-emerald-500' : 'text-slate-400'}`}>
-                {hasSleepToday ? t('sleep_logged_today', 'Sono registrado hoje') : 'Sem registro ainda'}
+                {hasSleepToday ? t('sleep_logged_today', 'Sono registrado hoje') : (isEn ? 'No log yet' : 'Sem registro ainda')}
               </span>
             </div>
           </div>
@@ -1588,22 +1617,24 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
 
         {/* RING CHART RECHARTS */}
         <motion.div variants={staggerCardVariants} className="card-premium p-6 rounded-[32px] w-full border border-slate-200/80 dark:border-slate-800 bg-[#151B23]/90 dark:bg-slate-900/60 shadow-md">
-           <h3 className="text-lg font-display font-bold text-slate-900 dark:text-white mb-2">Meta Nutricional</h3>
+           <h3 className="text-lg font-display font-bold text-slate-900 dark:text-white mb-2">
+             {isEn ? 'Nutritional Goal' : 'Meta Nutricional'}
+           </h3>
            <NutritionalProgressRechartsRing profile={profile} />
         </motion.div>
 
         {/* RECHARTS MACRONUTRIENT PROGRESS CHART */}
         <motion.div variants={staggerCardVariants} className="card-premium p-6 sm:p-8 rounded-[32px] w-full border border-slate-200/80 dark:border-slate-800 bg-[#151B23]/90 dark:bg-slate-900/60 shadow-md relative overflow-hidden">
           <h3 className="text-lg font-display font-bold text-slate-900 dark:text-white mb-6">
-            {t('macro_chart_title', 'Progresso de Macronutrientes (Intake vs Meta)')}
+            {isEn ? 'Macronutrient Progress (Intake vs Goal)' : t('macro_chart_title', 'Progresso de Macronutrientes (Intake vs Meta)')}
           </h3>
           <div className="h-64 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart
                 data={[
-                  { name: 'Proteína', actual: currentProtein, goal: targetProtein, fill: '#10B981' },
-                  { name: 'Carbos', actual: currentCarbs, goal: targetCarbs, fill: '#F59E0B' },
-                  { name: 'Gorduras', actual: currentFat, goal: targetFat, fill: '#38BDF8' },
+                  { name: isEn ? 'Protein' : 'Proteína', actual: currentProtein, goal: targetProtein, fill: '#10B981' },
+                  { name: isEn ? 'Carbs' : 'Carbos', actual: currentCarbs, goal: targetCarbs, fill: '#F59E0B' },
+                  { name: isEn ? 'Fats' : 'Gorduras', actual: currentFat, goal: targetFat, fill: '#38BDF8' },
                 ]}
                 margin={{ top: 20, right: 30, left: 20, bottom: 5 }}
               >
@@ -1612,8 +1643,8 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
                 <YAxis />
                 <Tooltip />
                 <Legend />
-                <Bar dataKey="actual" name="Consumido (g)" fill="#8884d8" />
-                <Bar dataKey="goal" name="Meta (g)" fill="#82ca9d" />
+                <Bar dataKey="actual" name={isEn ? 'Consumed (g)' : 'Consumido (g)'} fill="#8884d8" />
+                <Bar dataKey="goal" name={isEn ? 'Goal (g)' : 'Meta (g)'} fill="#82ca9d" />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -1779,7 +1810,7 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
                   playSfx('tap');
                 }}
                 className="absolute top-5 right-5 z-20 p-2.5 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 transition-all cursor-pointer"
-                title="Fechar"
+                title={isEn ? 'Close' : 'Fechar'}
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1788,10 +1819,10 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
               <div className="space-y-2">
                 <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-teal-500/15 border border-teal-500/30 text-xs font-bold text-teal-400">
                   <Sparkles className="w-3.5 h-3.5" />
-                  <span>Gemini API • Plano para {nextDayPlan.date}</span>
+                  <span>{isEn ? `Gemini API • Plan for ${nextDayPlan.date}` : `Gemini API • Plano para ${nextDayPlan.date}`}</span>
                 </div>
                 <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight flex items-center gap-2.5">
-                  <span>📋 {t('next_day_menu_title', 'Seu Menu Completo para Amanhã')}</span>
+                  <span>📋 {t('next_day_menu_title', isEn ? 'Your Complete Menu for Tomorrow' : 'Seu Menu Completo para Amanhã')}</span>
                 </h2>
                 <p className="text-sm text-slate-300 max-w-2xl leading-relaxed">
                   "{nextDayPlan.summary}"
@@ -1801,24 +1832,24 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
               {/* Macro & Pantry Summary Bar */}
               <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 bg-slate-900/80 p-4 rounded-2xl border border-slate-800 text-center">
                 <div className="flex flex-col items-center justify-center p-2 rounded-xl bg-slate-800/60">
-                  <span className="text-[10px] uppercase font-bold text-slate-400">Calorias</span>
+                  <span className="text-[10px] uppercase font-bold text-slate-400">{isEn ? 'Calories' : 'Calorias'}</span>
                   <span className="text-lg font-black text-orange-400">{nextDayPlan.totalCalories} kcal</span>
                 </div>
                 <div className="flex flex-col items-center justify-center p-2 rounded-xl bg-slate-800/60">
-                  <span className="text-[10px] uppercase font-bold text-slate-400">Proteínas</span>
+                  <span className="text-[10px] uppercase font-bold text-slate-400">{isEn ? 'Protein' : 'Proteínas'}</span>
                   <span className="text-lg font-black text-emerald-400">{nextDayPlan.totalProtein}g</span>
                 </div>
                 <div className="flex flex-col items-center justify-center p-2 rounded-xl bg-slate-800/60">
-                  <span className="text-[10px] uppercase font-bold text-slate-400">Carboidratos</span>
+                  <span className="text-[10px] uppercase font-bold text-slate-400">{isEn ? 'Carbs' : 'Carboidratos'}</span>
                   <span className="text-lg font-black text-amber-400">{nextDayPlan.totalCarbs}g</span>
                 </div>
                 <div className="flex flex-col items-center justify-center p-2 rounded-xl bg-slate-800/60">
-                  <span className="text-[10px] uppercase font-bold text-slate-400">Gorduras</span>
+                  <span className="text-[10px] uppercase font-bold text-slate-400">{isEn ? 'Fat' : 'Gorduras'}</span>
                   <span className="text-lg font-black text-cyan-400">{nextDayPlan.totalFat}g</span>
                 </div>
                 <div className="col-span-2 sm:col-span-1 flex flex-col items-center justify-center p-2 rounded-xl bg-teal-500/10 border border-teal-500/30">
-                  <span className="text-[10px] uppercase font-bold text-teal-400">Despensa Utilizada</span>
-                  <span className="text-lg font-black text-teal-300">{nextDayPlan.pantryUsedCount || nextDayPlan.meals?.reduce((acc: number, m: any) => acc + (m.pantryMatches?.length || 0), 0)} itens</span>
+                  <span className="text-[10px] uppercase font-bold text-teal-400">{isEn ? 'Pantry Used' : 'Despensa Utilizada'}</span>
+                  <span className="text-lg font-black text-teal-300">{nextDayPlan.pantryUsedCount || nextDayPlan.meals?.reduce((acc: number, m: any) => acc + (m.pantryMatches?.length || 0), 0)} {isEn ? 'items' : 'itens'}</span>
                 </div>
               </div>
 
@@ -1845,13 +1876,13 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
                         <span>•</span>
                         <span className="text-amber-400">{meal.carbs}g carb</span>
                         <span>•</span>
-                        <span className="text-cyan-400">{meal.fat}g gord</span>
+                        <span className="text-cyan-400">{meal.fat}g {isEn ? 'fat' : 'gord'}</span>
                       </div>
 
                       {/* Pantry matches tags */}
                       {meal.pantryMatches && meal.pantryMatches.length > 0 && (
                         <div className="flex flex-wrap gap-1.5 pt-1">
-                          <span className="text-[10px] font-bold text-teal-400 uppercase tracking-wider w-full">Da sua despensa:</span>
+                          <span className="text-[10px] font-bold text-teal-400 uppercase tracking-wider w-full">{isEn ? 'From your pantry:' : 'Da sua despensa:'}</span>
                           {meal.pantryMatches.map((match: string, mIdx: number) => (
                             <span key={mIdx} className="px-2 py-0.5 rounded-md bg-teal-500/20 text-teal-300 border border-teal-500/30 text-[10px] font-bold flex items-center gap-1">
                               <CheckCircle2 className="w-3 h-3 text-teal-400" />
@@ -1863,7 +1894,7 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
 
                       {/* Ingredients */}
                       <div className="space-y-1 pt-1">
-                        <span className="text-xs font-bold text-slate-400">Ingredientes:</span>
+                        <span className="text-xs font-bold text-slate-400">{isEn ? 'Ingredients:' : 'Ingredientes:'}</span>
                         <ul className="text-xs text-slate-300 list-disc list-inside space-y-0.5">
                           {meal.ingredients?.map((ing: string, iIdx: number) => (
                             <li key={iIdx}>{ing}</li>
@@ -1875,7 +1906,7 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
                     {/* Simple Instructions */}
                     {meal.instructions && meal.instructions.length > 0 && (
                       <div className="pt-2 border-t border-slate-800/80 text-xs text-slate-400">
-                        <span className="font-bold text-slate-300">Preparo: </span>
+                        <span className="font-bold text-slate-300">{isEn ? 'Prep: ' : 'Preparo: '}</span>
                         <span>{meal.instructions.join(' ')}</span>
                       </div>
                     )}
@@ -1889,7 +1920,7 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
                   onClick={() => setIsNextDayPlanModalOpen(false)}
                   className="w-full sm:w-auto px-6 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs sm:text-sm transition-colors cursor-pointer"
                 >
-                  Fechar
+                  {isEn ? 'Close' : 'Fechar'}
                 </button>
 
                 <button
@@ -1902,7 +1933,7 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
                   }`}
                 >
                   <CheckCircle2 className="w-4 h-4" />
-                  <span>{isNextDayPlanSaved ? 'Plano Salvo para Amanhã!' : 'Aplicar & Salvar no Meu Plano'}</span>
+                  <span>{isNextDayPlanSaved ? (isEn ? 'Plan Saved for Tomorrow!' : 'Plano Salvo para Amanhã!') : (isEn ? 'Apply & Save to My Plan' : 'Aplicar & Salvar no Meu Plano')}</span>
                 </button>
               </div>
 

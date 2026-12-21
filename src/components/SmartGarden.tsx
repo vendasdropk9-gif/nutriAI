@@ -13,6 +13,7 @@ import { diagnosePlantHealth, PlantDiagnosisResult } from '../lib/gemini';
 import { playSfx, vibrate } from '../lib/sensory';
 import basilImg from '../assets/images/basil_growing_garden_1786677988228.jpg';
 import rosemaryImg from '../assets/images/rosemary_growing_garden_1786678004949.jpg';
+import { resolveAutoLocale } from '../lib/speech';
 
 interface GardenCrop {
   id: string;
@@ -666,7 +667,7 @@ export function SmartGarden() {
                             {crop.varietyName}
                           </h4>
                           <p className="font-sans text-xs text-slate-400">
-                            Planted on: {new Date(crop.plantedAt + 'T12:00:00').toLocaleDateString('pt-BR')}
+                            Planted on: {new Date(crop.plantedAt + 'T12:00:00').toLocaleDateString(resolveAutoLocale())}
                           </p>
                         </div>
 

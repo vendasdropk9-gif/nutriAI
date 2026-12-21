@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import Markdown from 'react-markdown';
 import { useTranslation } from '../contexts/LanguageContext';
+import { resolveAutoLocale } from '../lib/speech';
 
 // Helper to extract numeric values from strings like "115 kcal", "6.2g", "5690mg"
 function parseNutrientValue(val: string | number | undefined): number {
@@ -275,12 +276,14 @@ export function ProductComparer() {
       const goalObj = USER_GOALS.find(g => g.id === selectedGoal);
       const goalText = goalObj ? `${goalObj.name} - ${goalObj.desc}` : selectedGoal;
 
+      const activeLang = (typeof localStorage !== 'undefined' ? localStorage.getItem('nutriai_language') || localStorage.getItem('i18nextLng') : null) || 'pt-BR';
       const response = await fetch('/api/gemini', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'x-app-language': activeLang },
         body: JSON.stringify({
           functionName: 'compareTwoProducts',
-          args: [payloadA, payloadB, goalText]
+          args: [payloadA, payloadB, goalText],
+          language: activeLang
         })
       });
 
@@ -1251,7 +1254,7 @@ export function ProductComparer() {
                                 {item.goal}
                               </span>
                               <span className="text-[8px] text-gray-400">
-                                {item.date ? new Date(item.date).toLocaleDateString('pt-BR') : ''}
+                                {item.date ? new Date(item.date).toLocaleDateString(resolveAutoLocale()) : ''}
                               </span>
                             </div>
                           </div>

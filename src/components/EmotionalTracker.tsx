@@ -29,6 +29,7 @@ import {
 } from "../lib/gemini";
 import { VoicePlayButton } from "./VoicePlayButton";
 import { MoodMacronutrientCorrelationChart } from "./MoodMacronutrientCorrelationChart";
+import { resolveAutoLocale } from '../lib/speech';
 
 interface EmotionalTrackerProps {
   profile: UserProfile | null;
@@ -674,10 +675,10 @@ export function EmotionalTracker({
                     </div>
                     <div className="text-right shrink-0">
                       <p className="text-[10px] font-bold text-slate-400 uppercase">
-                        {new Date(log.date).toLocaleDateString("pt-BR")}
+                        {new Date(log.date).toLocaleDateString(resolveAutoLocale())}
                       </p>
                       <p className="text-[10px] text-slate-400">
-                        {new Date(log.date).toLocaleTimeString("pt-BR", {
+                        {new Date(log.date).toLocaleTimeString(resolveAutoLocale(), {
                           hour: "2-digit",
                           minute: "2-digit",
                         })}

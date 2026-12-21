@@ -193,8 +193,11 @@ async function synthesizeLiveAoede(
       })
       .then((session) => {
         liveSession = session;
+        const isPtPrompt = (language || 'pt-BR').toLowerCase().startsWith('pt');
         session.sendRealtimeInput({
-          text: `Por favor, leia integralmente com a voz calorosa da Malu todas as frases deste texto: ${cleanText}`,
+          text: isPtPrompt
+            ? `Por favor, leia integralmente com a voz calorosa da Malu todas as frases deste texto: ${cleanText}`
+            : `Please read every sentence of this text completely in Malu's warm, natural voice: ${cleanText}`,
         });
       })
       .catch((err) => {

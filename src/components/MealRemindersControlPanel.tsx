@@ -28,6 +28,35 @@ import {
   calculatePreMealTime,
 } from '../lib/pushScheduler';
 import { playSfx, vibrate } from '../lib/sensory';
+import { useLanguage } from '../contexts/LanguageContext';
+
+const DAY_NAME_EN: Record<string, string> = {
+  'Segunda-feira': 'Monday',
+  'Terça-feira': 'Tuesday',
+  'Quarta-feira': 'Wednesday',
+  'Quinta-feira': 'Thursday',
+  'Sexta-feira': 'Friday',
+  'Sábado': 'Saturday',
+  'Domingo': 'Sunday',
+};
+
+const MEAL_LABEL_EN: Record<string, string> = {
+  breakfast: 'Breakfast',
+  lunch: 'Lunch',
+  snack: 'Snack',
+  afternoon_snack: 'Afternoon Snack',
+  dinner: 'Dinner',
+  supper: 'Supper',
+};
+
+const MEAL_TIP_EN: Record<string, string> = {
+  breakfast: 'Start your day with protein and hydration',
+  lunch: 'Balanced plate with lean protein and fiber',
+  snack: 'Light snack to keep energy steady',
+  afternoon_snack: 'Smart snack between lunch and dinner',
+  dinner: 'Light and nutritious evening meal',
+  supper: 'Optional light evening snack',
+};
 
 interface MealRemindersControlPanelProps {
   profile?: UserProfile | null;
@@ -48,6 +77,13 @@ export const MealRemindersControlPanel: React.FC<MealRemindersControlPanelProps>
   isExpanded: controlledExpanded,
   onToggleExpand,
 }) => {
+  const { language } = useLanguage();
+  const isEn = String(language || 'pt-BR').toLowerCase().startsWith('en');
+  const displayDay = isEn ? (DAY_NAME_EN[selectedDay] || selectedDay) : selectedDay;
+  const getMealLabel = (meta: { key: string; label: string }) =>
+    isEn ? (MEAL_LABEL_EN[meta.key] || meta.label) : meta.label;
+  const getMealTip = (meta: { key: string; defaultTip: string }) =>
+    isEn ? (MEAL_TIP_EN[meta.key] || meta.defaultTip) : meta.defaultTip;
   const [internalExpanded, setInternalExpanded] = useState(true);
   const expanded = controlledExpanded !== undefined ? controlledExpanded : internalExpanded;
 
@@ -120,8 +156,8 @@ export const MealRemindersControlPanel: React.FC<MealRemindersControlPanelProps>
       config,
       next,
       next
-        ? 'Lembretes de refeições ativados e sincronizados com as notificações.'
-        : 'Lembretes automáticos de refeições pausados.'
+        ? (isEn ? 'Meal reminders enabled and synced with notifications.' : 'Lembretes de refeições ativados e sincronizados com as notificações.')
+        : (isEn ? 'Automatic meal reminders paused.' : 'Lembretes automáticos de refeições pausados.')
     );
   };
 
@@ -142,8 +178,8 @@ export const MealRemindersControlPanel: React.FC<MealRemindersControlPanelProps>
       nextConfig,
       globalEnabled,
       nextEnabled
-        ? `Lembrete de ${label} ativado para às ${current.time}.`
-        : `Lembrete de ${label} silenciado.`
+        ? (isEn ? `${label} reminder enabled for ${current.time}.` : `Lembrete de ${label} ativado para às ${current.time}.`)
+        : (isEn ? `${label} reminder muted.` : `Lembrete de ${label} silenciado.`)
     );
   };
 
@@ -199,7 +235,7 @@ export const MealRemindersControlPanel: React.FC<MealRemindersControlPanelProps>
     await persistChanges(
       resetConfig,
       true,
-      'Horários padrão de todas as refeições restaurados.'
+      isEn ? 'Default times restored for all meals.' : 'Horários padrão de todas as refeições restaurados.'
     );
   };
 
@@ -208,9 +244,9 @@ export const MealRemindersControlPanel: React.FC<MealRemindersControlPanelProps>
     const perm = await requestNotificationPermission();
     setPermission(perm);
     if (perm === 'granted') {
-      showNotice('Notificações push nativas habilitadas no navegador.');
+      showNotice(isEn ? 'Native push notifications enabled in your browser.' : 'Notificações push nativas habilitadas no navegador.');
     } else if (perm === 'denied') {
-      showNotice('Permissão bloqueada pelo navegador. Verifique as permissões do site.');
+      showNotice(isEn ? 'Permission blocked by browser. Check site notification settings.' : 'Permissão bloqueada pelo navegador. Verifique as permissões do site.');
     }
   };
 
@@ -230,20 +266,28 @@ export const MealRemindersControlPanel: React.FC<MealRemindersControlPanelProps>
 
     const leadText =
       itemCfg.leadMinutes > 0
-        ? `Aviso programado para ${itemCfg.leadMinutes} min antes (${calculatePreMealTime(itemCfg.time, itemCfg.leadMinutes)}).`
-        : `Disparo exatamente às ${itemCfg.time}.`;
+        ? (isEn
+            ? `Alert scheduled ${itemCfg.leadMinutes} min before (${calculatePreMealTime(itemCfg.time, itemCfg.leadMinutes)}).`
+            : `Aviso programado para ${itemCfg.leadMinutes} min antes (${calculatePreMealTime(itemCfg.time, itemCfg.leadMinutes)}).`)
+        : (isEn
+            ? `Triggers right at ${itemCfg.time}.`
+            : `Disparo exatamente às ${itemCfg.time}.`);
     const noteSuffix = itemCfg.customMessage?.trim()
-      ? ` · Nota: ${itemCfg.customMessage.trim()}`
+      ? ` · ${isEn ? 'Note' : 'Nota'}: ${itemCfg.customMessage.trim()}`
       : '';
 
     const message = recipeName
-      ? `Refeição de ${selectedDay}: "${recipeName}" às ${itemCfg.time}. ${leadText}${noteSuffix}`
-      : `Lembrete de ${label} configurado para às ${itemCfg.time}. ${leadText}${noteSuffix}`;
+      ? (isEn
+          ? `${displayDay} meal: "${recipeName}" at ${itemCfg.time}. ${leadText}${noteSuffix}`
+          : `Refeição de ${selectedDay}: "${recipeName}" às ${itemCfg.time}. ${leadText}${noteSuffix}`)
+      : (isEn
+          ? `${label} reminder scheduled for ${itemCfg.time}. ${leadText}${noteSuffix}`
+          : `Lembrete de ${label} configurado para às ${itemCfg.time}. ${leadText}${noteSuffix}`);
 
     window.dispatchEvent(
       new CustomEvent('app:notification', {
         detail: {
-          title: `🍲 Lembrete de ${label}`,
+          title: isEn ? `🍲 ${label} Reminder` : `🍲 Lembrete de ${label}`,
           message,
           type: 'info',
         },
@@ -263,7 +307,7 @@ export const MealRemindersControlPanel: React.FC<MealRemindersControlPanelProps>
       // Ignore native notification errors in environments without SW/Notification API
     } finally {
       setTestingMealKey(null);
-      showNotice(`Notificação de teste enviada para ${label} (${itemCfg.time}).`);
+      showNotice(isEn ? `Test notification sent for ${label} (${itemCfg.time}).` : `Notificação de teste enviada para ${label} (${itemCfg.time}).`);
     }
   };
 
@@ -290,18 +334,18 @@ export const MealRemindersControlPanel: React.FC<MealRemindersControlPanelProps>
           </div>
           <div>
             <h4 className="font-serif text-lg font-semibold text-slate-800 dark:text-slate-100">
-              Painel de Lembretes por Refeição
+              {isEn ? 'Meal Reminders Panel' : 'Painel de Lembretes por Refeição'}
             </h4>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
-              {globalEnabled ? 'Ativo' : 'Pausado'} · {activeMealsCount} de{' '}
-              {MEAL_REMINDER_METADATA.length} refeições habilitadas · Permissão push:{' '}
+              {globalEnabled ? (isEn ? 'Active' : 'Ativo') : (isEn ? 'Paused' : 'Pausado')} · {activeMealsCount} {isEn ? 'of' : 'de'}{' '}
+              {MEAL_REMINDER_METADATA.length} {isEn ? 'meals enabled' : 'refeições habilitadas'} · {isEn ? 'Push permission:' : 'Permissão push:'}{' '}
               {permission === 'granted'
-                ? 'Permitida'
+                ? (isEn ? 'Allowed' : 'Permitida')
                 : permission === 'denied'
-                ? 'Bloqueada'
+                ? (isEn ? 'Blocked' : 'Bloqueada')
                 : permission === 'unsupported'
-                ? 'In-app ativa'
-                : 'Aguardando permissão'}
+                ? (isEn ? 'In-app active' : 'In-app ativa')
+                : (isEn ? 'Awaiting permission' : 'Aguardando permissão')}
             </p>
           </div>
         </div>
@@ -315,7 +359,7 @@ export const MealRemindersControlPanel: React.FC<MealRemindersControlPanelProps>
               className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition flex items-center gap-1.5 cursor-pointer"
             >
               <Volume2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-              <span>Ativar Push Nativo</span>
+              <span>{isEn ? 'Enable Native Push' : 'Ativar Push Nativo'}</span>
             </button>
           )}
 
@@ -329,7 +373,7 @@ export const MealRemindersControlPanel: React.FC<MealRemindersControlPanelProps>
                 : 'bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-800 dark:text-slate-200'
             }`}
           >
-            {globalEnabled ? 'Lembretes Ativos' : 'Ativar Lembretes'}
+            {globalEnabled ? (isEn ? 'Reminders On' : 'Lembretes Ativos') : (isEn ? 'Enable Reminders' : 'Ativar Lembretes')}
           </button>
 
           <button
@@ -344,7 +388,7 @@ export const MealRemindersControlPanel: React.FC<MealRemindersControlPanelProps>
             }}
             aria-expanded={expanded}
             className="p-2 rounded-lg text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
-            title={expanded ? 'Recolher painel' : 'Expandir painel'}
+            title={expanded ? (isEn ? 'Collapse panel' : 'Recolher painel') : (isEn ? 'Expand panel' : 'Expandir painel')}
           >
             {expanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
           </button>
@@ -365,7 +409,9 @@ export const MealRemindersControlPanel: React.FC<MealRemindersControlPanelProps>
         <div className="space-y-3 pt-2 border-t border-slate-200/70 dark:border-slate-700/60">
           <div className="flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
             <span>
-              Defina o horário exato, antecedência do pré-aviso e mensagem opcional para cada refeição.
+              {isEn
+                ? 'Set the exact time, advance alert, and optional note for each meal.'
+                : 'Defina o horário exato, antecedência do pré-aviso e mensagem opcional para cada refeição.'}
             </span>
             <button
               type="button"
@@ -374,7 +420,7 @@ export const MealRemindersControlPanel: React.FC<MealRemindersControlPanelProps>
               className="inline-flex items-center gap-1 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-emerald-600 dark:hover:text-emerald-400 transition shrink-0 cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              <span>Restaurar Padrões</span>
+              <span>{isEn ? 'Reset Defaults' : 'Restaurar Padrões'}</span>
             </button>
           </div>
 
@@ -398,10 +444,10 @@ export const MealRemindersControlPanel: React.FC<MealRemindersControlPanelProps>
                   <div className="flex items-center justify-between gap-2">
                     <div className="min-w-0">
                       <p className="text-sm font-semibold text-slate-800 dark:text-slate-100 truncate">
-                        {meta.label}
+                        {getMealLabel(meta)}
                       </p>
                       <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate tabular-nums">
-                        {recipeTitle ? `Planejado (${selectedDay}): ${recipeTitle}` : meta.defaultTip}
+                        {recipeTitle ? `${isEn ? 'Planned' : 'Planejado'} (${displayDay}): ${recipeTitle}` : getMealTip(meta)}
                       </p>
                     </div>
 
@@ -410,14 +456,14 @@ export const MealRemindersControlPanel: React.FC<MealRemindersControlPanelProps>
                       role="switch"
                       aria-checked={cfg.enabled}
                       data-testid={`meal-reminder-toggle-${meta.key}`}
-                      onClick={() => handleToggleMealItem(meta.key, meta.label)}
+                      onClick={() => handleToggleMealItem(meta.key, getMealLabel(meta))}
                       className={`px-2.5 py-1 rounded-md text-xs font-semibold transition shrink-0 cursor-pointer ${
                         cfg.enabled
                           ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800'
                           : 'bg-slate-200/80 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
                       }`}
                     >
-                      {cfg.enabled ? 'Ativo' : 'Pausado'}
+                      {cfg.enabled ? (isEn ? 'On' : 'Ativo') : (isEn ? 'Paused' : 'Pausado')}
                     </button>
                   </div>
 
@@ -425,7 +471,7 @@ export const MealRemindersControlPanel: React.FC<MealRemindersControlPanelProps>
                     <label className="block">
                       <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 flex items-center gap-1 mb-1">
                         <Clock className="w-3 h-3" />
-                        Horário
+                        {isEn ? 'Time' : 'Horário'}
                       </span>
                       <input
                         type="time"
@@ -439,7 +485,7 @@ export const MealRemindersControlPanel: React.FC<MealRemindersControlPanelProps>
 
                     <label className="block">
                       <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block mb-1">
-                        Pré-aviso
+                        {isEn ? 'Lead Alert' : 'Pré-aviso'}
                       </span>
                       <select
                         data-testid={`meal-reminder-lead-${meta.key}`}
@@ -448,11 +494,11 @@ export const MealRemindersControlPanel: React.FC<MealRemindersControlPanelProps>
                         onChange={(e) => handleLeadChange(meta.key, Number(e.target.value))}
                         className="w-full px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-emerald-500/30 disabled:opacity-60"
                       >
-                        <option value={0}>No horário exato</option>
-                        <option value={10}>10 min antes</option>
-                        <option value={15}>15 min antes</option>
-                        <option value={30}>30 min antes</option>
-                        <option value={60}>1 hora antes</option>
+                        <option value={0}>{isEn ? 'At exact time' : 'No horário exato'}</option>
+                        <option value={10}>{isEn ? '10 min before' : '10 min antes'}</option>
+                        <option value={15}>{isEn ? '15 min before' : '15 min antes'}</option>
+                        <option value={30}>{isEn ? '30 min before' : '30 min antes'}</option>
+                        <option value={60}>{isEn ? '1 hour before' : '1 hora antes'}</option>
                       </select>
                     </label>
                   </div>
@@ -464,19 +510,19 @@ export const MealRemindersControlPanel: React.FC<MealRemindersControlPanelProps>
                       value={cfg.customMessage || ''}
                       disabled={!globalEnabled}
                       onChange={(e) => handleCustomMessageChange(meta.key, e.target.value)}
-                      placeholder="Nota opcional (ex: beber 300ml de água)"
+                      placeholder={isEn ? 'Optional note (e.g., drink 300ml water)' : 'Nota opcional (ex: beber 300ml de água)'}
                       className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-700 dark:text-slate-200 placeholder-slate-400 outline-none focus:ring-2 focus:ring-emerald-500/30 disabled:opacity-60"
                     />
                     <button
                       type="button"
                       data-testid={`meal-reminder-test-${meta.key}`}
                       disabled={testingMealKey === meta.key}
-                      onClick={() => handleTestMealReminder(meta.key, meta.label, meta.planKey)}
+                      onClick={() => handleTestMealReminder(meta.key, getMealLabel(meta), meta.planKey)}
                       className="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-slate-700 dark:text-slate-200 hover:text-emerald-700 dark:hover:text-emerald-300 transition flex items-center gap-1 shrink-0 cursor-pointer"
-                      title={`Testar notificação de ${meta.label}`}
+                      title={isEn ? `Test ${getMealLabel(meta)} notification` : `Testar notificação de ${meta.label}`}
                     >
                       <Send className="w-3 h-3" />
-                      <span>Testar</span>
+                      <span>{isEn ? 'Test' : 'Testar'}</span>
                     </button>
                   </div>
                 </div>

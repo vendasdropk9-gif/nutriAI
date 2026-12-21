@@ -19,6 +19,8 @@ interface DailyEnergyLevelCardProps {
 
 export function DailyEnergyLevelCard({ profile, onUpdateProfile, onNavigate }: DailyEnergyLevelCardProps) {
   const { language, t } = useLanguage();
+  const isEn = (language || 'pt-BR').toLowerCase().startsWith('en');
+  const localeStr = isEn ? 'en-US' : 'pt-BR';
   const [isCheckInOpen, setIsCheckInOpen] = useState(false);
   const [checkInType, setCheckInType] = useState<'pos-treino' | 'pos-refeicao' | 'geral'>('geral');
   const [selectedMood, setSelectedMood] = useState<string>('energizado');
@@ -46,13 +48,15 @@ export function DailyEnergyLevelCard({ profile, onUpdateProfile, onNavigate }: D
       return {
         hasLogs: false,
         score: 0,
-        levelLabel: 'Sem registros',
+        levelLabel: isEn ? 'No logs yet' : 'Sem registros',
         colorClass: 'from-slate-500 to-slate-600',
         textClass: 'text-slate-400',
         borderClass: 'border-slate-500/30',
         bgBadge: 'bg-slate-500/15 text-slate-300',
         icon: <Battery className="w-5 h-5 text-slate-400" />,
-        desc: 'Nenhum registro de energia hoje ainda. Faça um check-in abaixo para acompanhar seu ritmo diário.'
+        desc: isEn
+          ? 'No energy logs recorded today yet. Complete a check-in below to track your daily rhythm.'
+          : 'Nenhum registro de energia hoje ainda. Faça um check-in abaixo para acompanhar seu ritmo diário.'
       };
     }
 
@@ -113,15 +117,15 @@ export function DailyEnergyLevelCard({ profile, onUpdateProfile, onNavigate }: D
     }
 
     return { hasLogs: true, score, levelLabel, colorClass, textClass, borderClass, bgBadge, icon, desc };
-  }, [todayEmotionalLogs, todayBodyLogs, t]);
+  }, [todayEmotionalLogs, todayBodyLogs, t, isEn]);
 
   // Mood options for manual logging
   const moodOptions = [
-    { key: 'energizado', label: 'Energizado ⚡', icon: '⚡', color: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/40' },
-    { key: 'excelente', label: 'Excelente 🔥', icon: '🔥', color: 'bg-teal-500/20 text-teal-400 border-teal-500/40' },
-    { key: 'satisfeito', label: 'Satisfeito 🥗', icon: '🥗', color: 'bg-blue-500/20 text-blue-400 border-blue-500/40' },
-    { key: 'cansado', label: 'Cansado 🥱', icon: '🥱', color: 'bg-amber-500/20 text-amber-400 border-amber-500/40' },
-    { key: 'estressado', label: 'Estressado 🌀', icon: '🌀', color: 'bg-rose-500/20 text-rose-400 border-rose-500/40' },
+    { key: 'energizado', label: isEn ? 'Energized ⚡' : 'Energizado ⚡', icon: '⚡', color: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/40' },
+    { key: 'excelente', label: isEn ? 'Excellent 🔥' : 'Excelente 🔥', icon: '🔥', color: 'bg-teal-500/20 text-teal-400 border-teal-500/40' },
+    { key: 'satisfeito', label: isEn ? 'Satisfied 🥗' : 'Satisfeito 🥗', icon: '🥗', color: 'bg-blue-500/20 text-blue-400 border-blue-500/40' },
+    { key: 'cansado', label: isEn ? 'Tired 🥱' : 'Cansado 🥱', icon: '🥱', color: 'bg-amber-500/20 text-amber-400 border-amber-500/40' },
+    { key: 'estressado', label: isEn ? 'Stressed 🌀' : 'Estressado 🌀', icon: '🌀', color: 'bg-rose-500/20 text-rose-400 border-rose-500/40' },
   ];
 
   const handleOpenCheckIn = (type: 'pos-treino' | 'pos-refeicao' | 'geral') => {
@@ -139,7 +143,11 @@ export function DailyEnergyLevelCard({ profile, onUpdateProfile, onNavigate }: D
     playSfx('success');
     vibrate([30, 50, 30]);
 
-    const labelContext = checkInType === 'pos-treino' ? 'Pós-Treino' : checkInType === 'pos-refeicao' ? 'Pós-Refeição' : 'Registro Manual';
+    const labelContext = checkInType === 'pos-treino'
+      ? (isEn ? 'Post-Workout' : 'Pós-Treino')
+      : checkInType === 'pos-refeicao'
+        ? (isEn ? 'Post-Meal' : 'Pós-Refeição')
+        : (isEn ? 'Manual Log' : 'Registro Manual');
     const newLog: EmotionalLog = {
       id: crypto.randomUUID(),
       date: new Date().toISOString(),
@@ -251,7 +259,7 @@ export function DailyEnergyLevelCard({ profile, onUpdateProfile, onNavigate }: D
                 {energyMetrics.score}%
               </span>
               <span className="text-[10px] font-bold text-slate-400">
-                {todayEmotionalLogs.length} {todayEmotionalLogs.length === 1 ? 'registro' : 'registros'}
+                {todayEmotionalLogs.length} {isEn ? (todayEmotionalLogs.length === 1 ? 'log' : 'logs') : (todayEmotionalLogs.length === 1 ? 'registro' : 'registros')}
               </span>
             </div>
           </div>
@@ -281,7 +289,7 @@ export function DailyEnergyLevelCard({ profile, onUpdateProfile, onNavigate }: D
               className="px-3.5 py-2 rounded-xl bg-purple-500/15 hover:bg-purple-500/25 text-purple-600 dark:text-purple-300 border border-purple-500/30 text-xs font-extrabold flex items-center gap-1.5 transition cursor-pointer"
             >
               <Dumbbell className="w-3.5 h-3.5" />
-              <span>Pós-Treino</span>
+              <span>{isEn ? 'Post-Workout' : 'Pós-Treino'}</span>
             </motion.button>
             <motion.button
               whileHover={{ scale: 1.04 }}
@@ -290,7 +298,7 @@ export function DailyEnergyLevelCard({ profile, onUpdateProfile, onNavigate }: D
               className="px-3.5 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-600 dark:text-amber-300 border border-amber-500/30 text-xs font-extrabold flex items-center gap-1.5 transition cursor-pointer"
             >
               <Utensils className="w-3.5 h-3.5" />
-              <span>Pós-Refeição</span>
+              <span>{isEn ? 'Post-Meal' : 'Pós-Refeição'}</span>
             </motion.button>
             <motion.button
               whileHover={{ scale: 1.04 }}
@@ -299,7 +307,7 @@ export function DailyEnergyLevelCard({ profile, onUpdateProfile, onNavigate }: D
               className="px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-600 dark:text-emerald-300 border border-emerald-500/30 text-xs font-extrabold flex items-center gap-1.5 transition cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>Registrar Geral</span>
+              <span>{isEn ? 'Log General' : 'Registrar Geral'}</span>
             </motion.button>
           </div>
         </div>
@@ -312,10 +320,10 @@ export function DailyEnergyLevelCard({ profile, onUpdateProfile, onNavigate }: D
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
               <Clock className="w-3.5 h-3.5 text-slate-400" />
-              {t('today_energy_checkins', 'Registros de Energia de Hoje')}
+              {t('today_energy_checkins', isEn ? "Today's Energy Check-Ins" : 'Registros de Energia de Hoje')}
             </span>
             <span className="text-[11px] text-emerald-400 font-semibold">
-              Avatar 3D reage em tempo real 🌟
+              {isEn ? '3D Avatar reacts in real time 🌟' : 'Avatar 3D reage em tempo real 🌟'}
             </span>
           </div>
 
@@ -332,7 +340,7 @@ export function DailyEnergyLevelCard({ profile, onUpdateProfile, onNavigate }: D
                   </span>
                 )}
                 <span className="text-[10px] text-slate-400 font-mono">
-                  {new Date(log.date).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
+                  {new Date(log.date).toLocaleTimeString(localeStr, { hour: '2-digit', minute: '2-digit' })}
                 </span>
               </div>
             ))}
@@ -351,7 +359,11 @@ export function DailyEnergyLevelCard({ profile, onUpdateProfile, onNavigate }: D
           >
             <div className="flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4" />
-              <span>Nível de energia registrado com sucesso! O avatar de perfil recebeu sua reação!</span>
+              <span>
+                {isEn
+                  ? 'Energy level saved! Your profile avatar received your reaction.'
+                  : 'Nível de energia registrado com sucesso! O avatar de perfil recebeu sua reação!'}
+              </span>
             </div>
           </motion.div>
         )}

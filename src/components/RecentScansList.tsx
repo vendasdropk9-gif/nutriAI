@@ -14,6 +14,7 @@ import { PantryItem } from '../types';
 import { adjustScannedQuantity } from '../lib/recentScans';
 import { useTranslation } from '../contexts/LanguageContext';
 import { playSfx, vibrate } from '../lib/sensory';
+import { resolveAutoLocale } from '../lib/speech';
 
 export interface RecentScanEntry {
   id: string;
@@ -249,11 +250,11 @@ export const RecentScansList: React.FC<RecentScansListProps> = ({
                     <span>·</span>
                     <span className="inline-flex items-center gap-1">
                       <Clock className="w-3 h-3" />
-                      {new Date(scan.scannedAt).toLocaleDateString('pt-BR', {
+                      {new Date(scan.scannedAt).toLocaleDateString(resolveAutoLocale(), {
                         day: '2-digit',
                         month: '2-digit',
                       })}{' '}
-                      {new Date(scan.scannedAt).toLocaleTimeString('pt-BR', {
+                      {new Date(scan.scannedAt).toLocaleTimeString(resolveAutoLocale(), {
                         hour: '2-digit',
                         minute: '2-digit',
                       })}

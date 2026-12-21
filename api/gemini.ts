@@ -1,4 +1,5 @@
 import * as geminiServer from '../src/lib/gemini.server.js';
+import { runWithAiLanguage } from '../src/lib/aiLanguage.server.js';
 
 export const config = {
   api: {
@@ -15,7 +16,7 @@ export default async function handler(req: any, res: any) {
   res.setHeader('Access-Control-Allow-Methods', 'GET,OPTIONS,PATCH,DELETE,POST,PUT');
   res.setHeader(
     'Access-Control-Allow-Headers',
-    'X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version'
+    'X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version, X-App-Language'
   );
 
   if (req.method === 'OPTIONS') {
@@ -36,7 +37,8 @@ export default async function handler(req: any, res: any) {
       }
     }
 
-    const { functionName, args } = body || {};
+    const { functionName, args, language } = body || {};
+    const reqLang = language || req.headers?.['x-app-language'] || 'pt-BR';
 
     if (!functionName || typeof functionName !== 'string') {
       return res.status(400).json({ error: 'Nome de função Gemini inválido ou ausente.' });
@@ -55,7 +57,18 @@ export default async function handler(req: any, res: any) {
       });
     }
 
-    const result = await func(...(args || []));
+    const explicitReqLang = language || req.headers?.['x-app-language'];
+    const finalArgs = (args || []).map((arg: any) => {
+      if (arg && typeof arg === 'object' && !Array.isArray(arg) && ('goals' in arg || 'restrictions' in arg || 'name' in arg || 'bodyType' in arg || 'language' in arg)) {
+        return {
+          ...arg,
+          language: explicitReqLang || arg.language || reqLang,
+        };
+      }
+      return arg;
+    });
+
+    const result = await runWithAiLanguage(reqLang, () => func(...finalArgs));
     return res.status(200).json(result !== undefined ? result : null);
   } catch (err: any) {
     console.error('Erro na execução da API Gemini Serverless Function:', err);

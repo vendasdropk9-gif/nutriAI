@@ -226,11 +226,14 @@ export function DailyNutritionalTipCard({ profile, onNavigate, onOpenReminderMod
     vibrate(20);
     setIsSpeaking(true);
 
-    const speechText = `Olá! Aqui está sua Dica Nutricional do Dia, personalizada pelo seu perfil no Firestore. ${tipData.headline}. ${tipData.content} Como sugestão prática: ${tipData.recommendations.map(r => `${r.food}, ${r.portion}, fornecendo ${r.gain}`).join('. ')}. Continue firme nas suas metas!`;
+    const isEn = ((typeof localStorage !== 'undefined' ? localStorage.getItem('nutriai_language') : null) || 'pt-BR').toLowerCase().startsWith('en');
+    const speechText = isEn
+      ? `Hi! Here is your Daily Nutrition Tip, personalized for your profile. ${tipData.headline}. ${tipData.content} As a practical suggestion: ${tipData.recommendations.map(r => `${r.food}, ${r.portion}, providing ${r.gain}`).join('. ')}. Keep going strong toward your goals!`
+      : `Olá! Aqui está sua Dica Nutricional do Dia, personalizada pelo seu perfil no Firestore. ${tipData.headline}. ${tipData.content} Como sugestão prática: ${tipData.recommendations.map(r => `${r.food}, ${r.portion}, fornecendo ${r.gain}`).join('. ')}. Continue firme nas suas metas!`;
 
     speak(speechText, {
       voice: MALU_VOICE_ID,
-      lang: 'pt-BR'
+      lang: isEn ? 'en-US' : 'pt-BR'
     });
 
     setTimeout(() => {

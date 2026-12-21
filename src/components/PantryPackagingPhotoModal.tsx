@@ -21,7 +21,7 @@ import {
 } from '../lib/pantryPackaging';
 import { useTranslation } from '../contexts/LanguageContext';
 import { playSfx, vibrate } from '../lib/sensory';
-import { speak } from '../lib/speech';
+import { speak, resolveAutoLocale } from '../lib/speech';
 
 export interface PantryPackagingPhotoModalProps {
   isOpen: boolean;
@@ -211,7 +211,7 @@ export const PantryPackagingPhotoModal: React.FC<PantryPackagingPhotoModalProps>
       playSfx('success');
       vibrate([20, 40]);
       if (resolvedName) {
-        speak(resolvedName, { lang: 'pt-BR', voice: 'Aoede' });
+        speak(resolvedName, { lang: resolveAutoLocale(), voice: 'Aoede' });
       }
     } catch {
       setAnalysisError(

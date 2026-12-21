@@ -23,7 +23,7 @@ import {
 } from 'lucide-react';
 import { TopWastedCategoryItem, WasteAiCategoryReport, UserProfile } from '../types';
 import { generateWasteAiCategoryReport, buildHeuristicWasteAiReport } from '../lib/gemini';
-import { speak } from '../lib/speech';
+import { speak, resolveAutoLocale } from '../lib/speech';
 import { playSfx, vibrate } from '../lib/sensory';
 
 interface WasteCategoryReportDashboardProps {
@@ -82,7 +82,7 @@ export const WasteCategoryReportDashboard: React.FC<WasteCategoryReportDashboard
       vibrate(40);
       speak(
         `Relatório visual da IA de Desperdício gerado com sucesso. As 5 categorias com maior histórico de perdas foram mapeadas com potencial de economia de R$ ${generated.potentialMonthlySavingsReais.toFixed(2)}.`,
-        { voice: 'Aoede', lang: 'pt-BR' }
+        { voice: 'Aoede', lang: resolveAutoLocale() }
       );
     } catch (err) {
       console.warn('Erro ao gerar relatório visual com IA de Desperdício:', err);
@@ -96,7 +96,7 @@ export const WasteCategoryReportDashboard: React.FC<WasteCategoryReportDashboard
     playSfx('tap');
     vibrate(20);
     const spokenSummary = `${report.executiveSummary} As cinco categorias identificadas são: ${report.topCategories.map((c) => `${c.category}, responsável por ${c.percentageOfTotal} por cento dos descartes`).join('; ')}. Economia mensal projetada: ${report.potentialMonthlySavingsReais.toFixed(2)} reais.`;
-    speak(spokenSummary, { voice: 'Aoede', lang: 'pt-BR' });
+    speak(spokenSummary, { voice: 'Aoede', lang: resolveAutoLocale() });
   };
 
   const handleCopyReport = () => {
@@ -104,7 +104,7 @@ export const WasteCategoryReportDashboard: React.FC<WasteCategoryReportDashboard
     playSfx('pop');
     vibrate(15);
     const text = `📊 RELATÓRIO VISUAL DA IA DE DESPERDÍCIO - NUTRIAI
-Data: ${new Date(report.generatedAt).toLocaleDateString('pt-BR')}
+Data: ${new Date(report.generatedAt).toLocaleDateString(resolveAutoLocale())}
 
 ${report.executiveSummary}
 
@@ -335,7 +335,7 @@ ${report.aiKeyInsights.map((ins, idx) => `${idx + 1}. ${ins}`).join('\n')}
                 playSfx('success');
                 vibrate(25);
                 const recipeTitle = `Receita de Aproveitamento com ${selectedCategory.mostWastedIngredient}`;
-                speak(`Sugerindo receita rápida utilizando ${selectedCategory.mostWastedIngredient} da categoria ${selectedCategory.category}.`, { voice: 'Aoede', lang: 'pt-BR' });
+                speak(`Sugerindo receita rápida utilizando ${selectedCategory.mostWastedIngredient} da categoria ${selectedCategory.category}.`, { voice: 'Aoede', lang: resolveAutoLocale() });
                 onCookRecipe?.(recipeTitle);
               }}
               className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white text-xs font-bold transition flex items-center gap-1.5 shadow-sm cursor-pointer"

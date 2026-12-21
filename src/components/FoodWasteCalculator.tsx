@@ -8,7 +8,7 @@ import {
 import { UserProfile, Recipe, PantryItem, PantryRecipeSuggestion } from '../types';
 import { generatePantryExpiringRecipes } from '../lib/gemini';
 import { playSfx, vibrate } from '../lib/sensory';
-import { speak } from '../lib/speech';
+import { speak, resolveAutoLocale } from '../lib/speech';
 
 interface FoodWasteCalculatorProps {
   items?: PantryItem[];
@@ -163,7 +163,7 @@ export function FoodWasteCalculator({
       const recipes = await generatePantryExpiringRecipes(processedItems, profile || undefined);
       setZeroWasteRecipes(recipes);
       if (recipes.length > 0) {
-        speak(`Geradas ${recipes.length} receitas focadas no resgate de alimentos com maior prioridade.`, { lang: 'pt-BR', voice: 'Aoede' });
+        speak(`Geradas ${recipes.length} receitas focadas no resgate de alimentos com maior prioridade.`, { lang: resolveAutoLocale(), voice: 'Aoede' });
       }
     } catch (e) {
       console.warn("Erro ao gerar receitas zero desperdício:", e);
@@ -193,7 +193,7 @@ export function FoodWasteCalculator({
     } catch (e) {}
 
     setConsumedSuccessId(recipe.id);
-    speak("Ingredientes resgatados! Seu Índice de Desperdício diminuiu.", { lang: 'pt-BR', voice: 'Aoede' });
+    speak("Ingredientes resgatados! Seu Índice de Desperdício diminuiu.", { lang: resolveAutoLocale(), voice: 'Aoede' });
 
     if (onItemsUpdated) {
       onItemsUpdated();
@@ -402,7 +402,7 @@ export function FoodWasteCalculator({
                     {item.daysRemaining <= 0 ? 'Vencido' : `${item.daysRemaining}d restantes`}
                   </span>
                   <span className="text-[9px] text-slate-400 block mt-1">
-                    Val: {new Date(item.expirationDate + 'T12:00:00').toLocaleDateString('pt-BR')}
+                    Val: {new Date(item.expirationDate + 'T12:00:00').toLocaleDateString(resolveAutoLocale())}
                   </span>
                 </div>
               </div>

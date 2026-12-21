@@ -1,6 +1,7 @@
 import React from 'react';
 import { Trophy, Star, TrendingUp, Award, Zap, History, ChevronRight } from 'lucide-react';
 import { UserProfile } from '../types';
+import { resolveAutoLocale } from '../lib/speech';
 
 interface RankingViewProps {
   profile: UserProfile | null;
@@ -125,7 +126,7 @@ export function RankingView({ profile }: RankingViewProps) {
                        </div>
                        <div>
                           <p className="font-bold text-slate-700 dark:text-slate-200">{entry.reason}</p>
-                          <p className="text-xs text-slate-400">{new Date(entry.date).toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', hour: '2-digit', minute: '2-digit' })}</p>
+                          <p className="text-xs text-slate-400">{new Date(entry.date).toLocaleDateString(resolveAutoLocale(), { day: '2-digit', month: 'long', hour: '2-digit', minute: '2-digit' })}</p>
                        </div>
                     </div>
                     <div className="text-xl font-serif font-bold text-emerald-600">

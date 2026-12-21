@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface AnimatedCounterProps {
   value: number;
@@ -17,6 +18,8 @@ export function AnimatedCounter({
   suffix = '',
   className = ''
 }: AnimatedCounterProps) {
+  const { language } = useLanguage();
+  const localeStr = language?.toLowerCase().startsWith('en') ? 'en-US' : 'pt-BR';
   const [displayValue, setDisplayValue] = useState<number>(value);
   const prevValueRef = useRef<number>(value);
 
@@ -51,7 +54,7 @@ export function AnimatedCounter({
   }, [value, duration]);
 
   const num = isNaN(displayValue) ? 0 : displayValue;
-  const formattedNumber = num.toLocaleString('pt-BR', {
+  const formattedNumber = num.toLocaleString(localeStr, {
     minimumFractionDigits: decimals,
     maximumFractionDigits: decimals
   });

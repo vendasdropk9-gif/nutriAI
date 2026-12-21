@@ -138,11 +138,12 @@ export function LanguageModal({ isOpen, onClose, profile, onUpdateProfile }: Lan
               <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400">
                 <Globe className="h-5 w-5 animate-spin-slow" />
                 <h3 className="font-serif text-lg font-bold tracking-wide">
-                  {t('settings_language', 'Idioma e Região / Language & Region')}
+                  {currentLanguage.startsWith('en') ? 'Language & Region' : 'Idioma e Região'}
                 </h3>
               </div>
               <button
                 onClick={onClose}
+                aria-label={currentLanguage.startsWith('en') ? 'Close language selector' : 'Fechar seletor de idioma'}
                 className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-slate-300 transition-colors cursor-pointer"
                 id="close-language-modal-btn"
               >
@@ -152,7 +153,9 @@ export function LanguageModal({ isOpen, onClose, profile, onUpdateProfile }: Lan
 
             {/* Subtitle / Description */}
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-3 mb-3 leading-relaxed">
-              {t('settings_select_lang', 'Selecione a sua localização para adaptar o idioma, métricas e moedas.')}
+              {currentLanguage.startsWith('en')
+                ? 'Choose your preferred language for the interface, AI responses, and voice.'
+                : 'Escolha o idioma preferido para a interface, respostas da IA e voz.'}
             </p>
 
             {/* Instant Search Bar */}
@@ -162,7 +165,7 @@ export function LanguageModal({ isOpen, onClose, profile, onUpdateProfile }: Lan
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder={t('settings_search_placeholder', 'Buscar por país, idioma ou ISO...')}
+                placeholder={currentLanguage.startsWith('en') ? 'Search language...' : 'Buscar idioma...'}
                 className="w-full pl-10 pr-9 py-2.5 rounded-2xl bg-slate-50 dark:bg-slate-950/40 border border-slate-100 dark:border-slate-800/60 text-xs font-medium text-slate-700 dark:text-slate-200 placeholder-slate-450 dark:placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-emerald-500/50 focus:border-emerald-500/50 transition-all"
               />
               {searchQuery && (
@@ -181,12 +184,12 @@ export function LanguageModal({ isOpen, onClose, profile, onUpdateProfile }: Lan
               {!hasResults ? (
                 <div className="text-center py-8 text-slate-450 dark:text-slate-500 text-xs">
                   <Globe className="w-8 h-8 mx-auto mb-2 opacity-30 animate-pulse" />
-                  <p>{t('settings_no_results', 'Nenhum idioma encontrado para a busca.')}</p>
+                  <p>{currentLanguage.startsWith('en') ? 'No language found.' : 'Nenhum idioma encontrado para a busca.'}</p>
                 </div>
               ) : (
                 <div className="space-y-2">
                   <h5 className="text-[10px] uppercase tracking-wider font-bold text-slate-400 dark:text-slate-500 pl-1">
-                    {t('settings_supported_markets', 'Países e Regiões Disponíveis')}
+                    {currentLanguage.startsWith('en') ? 'Available Languages' : 'Idiomas Disponíveis'}
                   </h5>
                   <div className="space-y-2">
                     {filtered.map(renderLanguageButton)}
@@ -197,10 +200,10 @@ export function LanguageModal({ isOpen, onClose, profile, onUpdateProfile }: Lan
 
             {/* Bottom Accent Decoration */}
             <div className="mt-5 pt-3 border-t border-slate-100 dark:border-slate-800/60 flex items-center justify-between text-slate-400 dark:text-slate-500">
-              <span className="text-[10px] text-slate-400 dark:text-slate-500">🇧🇷 Português • 🇺🇸 English • 🇪🇸 Español • 🇫🇷 Français</span>
+              <span className="text-[10px] text-slate-400 dark:text-slate-500">🇧🇷 Português • 🇺🇸 English</span>
               <div className="flex items-center gap-1.5">
                 <Heart className="w-3.5 h-3.5 text-emerald-500 animate-pulse" />
-                <span className="text-[10px] uppercase tracking-widest font-mono">NutriAI Global</span>
+                <span className="text-[10px] uppercase tracking-widest font-mono">NutriAI</span>
               </div>
             </div>
           </motion.div>

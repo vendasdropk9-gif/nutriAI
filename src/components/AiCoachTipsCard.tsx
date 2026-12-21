@@ -3,7 +3,7 @@ import { Sparkles, Brain, Zap, ShieldAlert, CheckCircle2, RefreshCw, Volume2, Ar
 import { motion, AnimatePresence } from 'motion/react';
 import { UserProfile, WeeklyWorkoutPlan, WeeklyWorkoutDay } from '../types';
 import { chatWithAssistant } from '../lib/gemini';
-import { speak, stopSpeech } from '../lib/speech';
+import { speak, stopSpeech, resolveAutoLocale } from '../lib/speech';
 import { playSfx, vibrate } from '../lib/sensory';
 import avatarGlobalStore from '../lib/avatarGlobalState';
 import { resolveUnifiedDailyGoals } from '../lib/nutritionGoals';
@@ -430,7 +430,7 @@ export const AiCoachTipsCard: React.FC<AiCoachTipsCardProps> = ({
     try {
       await speak(text, {
         voice: 'Aoede',
-        lang: 'pt-BR',
+        lang: resolveAutoLocale(),
         onEnded: () => setIsSpeaking(false),
         onError: () => setIsSpeaking(false),
       });
@@ -536,7 +536,7 @@ Contexto do usuário:
     try {
       await speak(textToSpeak, {
         voice: 'Aoede',
-        lang: 'pt-BR',
+        lang: resolveAutoLocale(),
         onEnded: () => setIsSpeaking(false),
         onError: () => setIsSpeaking(false),
       });
