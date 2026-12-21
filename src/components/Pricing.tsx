@@ -488,7 +488,7 @@ export function Pricing({ profile, effectiveEntitlement, onRefreshEntitlement }:
     <div
       ref={topRef}
       data-testid="pricing-screen"
-      className="max-w-6xl mx-auto px-4 pt-6 pb-36 space-y-8 animate-in fade-in duration-500"><nav className="flex flex-wrap gap-x-4 gap-y-1 text-xs font-bold"><a href="/termos" target="_blank" rel="noreferrer" className="underline text-emerald-700 dark:text-emerald-400">Termos de Uso</a><a href="/privacidade" target="_blank" rel="noreferrer" className="underline text-emerald-700 dark:text-emerald-400">Privacidade</a><a href="/reembolso" target="_blank" rel="noreferrer" className="underline text-emerald-700 dark:text-emerald-400">Reembolso e Cancelamento</a><a href="/suporte" target="_blank" rel="noreferrer" className="underline text-emerald-700 dark:text-emerald-400">Suporte</a></nav><div className="hidden"
+      className="max-w-6xl mx-auto px-4 pt-6 pb-36 space-y-8 animate-in fade-in duration-500"><div className="hidden"
     
       {/* Verified active subscription status from Firestore entitlement */}
       {isRealActiveSubscriber && (
