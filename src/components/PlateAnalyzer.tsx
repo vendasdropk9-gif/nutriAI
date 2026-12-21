@@ -528,7 +528,7 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
     }
   };
 
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleExamplePhoto = async () => { try { setPlateError(null); const res = await fetch('https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=900&q=80'); if (!res.ok) throw new Error('foto de exemplo indisponível'); const blob = await res.blob(); const file = new File([blob], 'prato-exemplo.jpg', { type: blob.type || 'image/jpeg' }); setIsScanning(true); setAnalysisResult(null); setPreviewImage(URL.createObjectURL(file)); const optimized = await optimizeImage(file); setPreviewImage(optimized.previewUrl); await processPlateAnalysis(optimized.base64, optimized.mimeType); } catch { setIsScanning(false); setPlateError('Não foi possível carregar a foto de exemplo. Verifique sua conexão e toque em Usar foto de exemplo para tentar de novo.'); } }; const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
