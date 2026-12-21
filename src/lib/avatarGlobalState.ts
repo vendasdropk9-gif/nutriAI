@@ -5,7 +5,7 @@ import {
   AvatarCustomizationConfig,
   AvatarHairColorId,
   AvatarHairStyleId,
-  AvatarOutfitColorId,
+  AvatarOutfitColorId, AvatarOutfitId,
   AvatarSkinToneId,
   extractCustomizationFromProfile,
   getBodyBuildPreset,
