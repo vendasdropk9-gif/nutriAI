@@ -496,7 +496,7 @@ export function createProceduralHairController(
       }
     } else {
       // 'short'
-      if (!isFemale && nativeHairMeshes.length > 0) {
+      if (false) { // Ch28_Hair nativo do David nao renderiza (careca): usar sempre o curto procedural, que respeita a cor do painel
         // David's native Ch28_Hair IS a short athletic crop — show & recolor it cleanly
         nativeHairMeshes.forEach((m) => {
           m.visible = true;
