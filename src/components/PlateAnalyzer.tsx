@@ -597,7 +597,7 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
         </div>
 
         <h2 className="font-serif text-3xl md:text-5xl font-black tracking-tight text-slate-900 dark:text-white">
-          Análise de Prato (Análise de Prato)
+          Análise de Prato
         </h2>
         
         <p className="font-sans text-slate-600 dark:text-slate-400 max-w-2xl mx-auto text-sm sm:text-base md:text-lg leading-relaxed">
@@ -699,7 +699,7 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
                   className="bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-bold px-6 py-3.5 sm:px-8 sm:py-4 rounded-full transition-all duration-300 flex items-center justify-center gap-2.5 active:scale-98 text-sm sm:text-base border border-slate-300 dark:border-slate-700 text-center w-full"
                 >
                   <Upload className="w-5 h-5 shrink-0" />
-                  <span>Carregar Foto da Galeria</span>
+                  <span>Carregar Foto da Galeria</span></button><button onClick={handleExamplePhoto} disabled={isScanning} className="flex items-center justify-center gap-2 py-3.5 px-6 rounded-2xl font-bold text-xs sm:text-sm border border-emerald-500/40 text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/20 transition disabled:opacity-50">Usar foto de exemplo
                 </button>
               </div>
             </div>
