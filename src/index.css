@@ -643,7 +643,7 @@ html[dir="rtl"] input[type="tel"] {
   border: 1px solid #334155 !important;
 }
 
-.introjs-skipbutton {
+.introjs-tooltiptext { padding-right: 104px !important; } .introjs-skipbutton { white-space: nowrap !important; top: 12px !important; right: 14px !important; z-index: 2; } .introjs-skipbutton {
   background: transparent !important;
   color: #64748b !important;
   border: none !important;
