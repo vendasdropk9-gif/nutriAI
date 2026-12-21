@@ -1340,7 +1340,7 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
                         key={idx}
                         className="px-2 py-0.5 rounded-lg bg-white/40 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 border border-slate-200/60 dark:border-slate-700/60 text-[11px] font-semibold"
                       >
-                        {muscle}
+                        {muscle === 'Core' ? 'Abdômen' : muscle}
                       </span>
                     ))}
                     <span className="px-2 py-0.5 rounded-lg bg-purple-500/10 text-purple-700 dark:text-purple-300 border border-purple-500/20 text-[11px] font-bold">
