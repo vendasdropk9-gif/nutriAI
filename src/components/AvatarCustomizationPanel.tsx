@@ -5,7 +5,7 @@ import {
   BODY_BUILD_PRESETS,
   HAIR_COLOR_PRESETS,
   HAIR_STYLE_PRESETS,
-  OUTFIT_COLOR_PRESETS,
+  AVATAR_OUTFIT_PRESETS, OUTFIT_COLOR_PRESETS, type AvatarOutfitId,
   SKIN_TONE_PRESETS,
   type AvatarBodyBuildId,
   type AvatarCustomizationConfig,
@@ -97,7 +97,7 @@ export function AvatarCustomizationPanel({
     commit(next);
   };
 
-  const handleOutfitColor = (id: AvatarOutfitColorId) => {
+  const handleOutfit = (id: AvatarOutfitId) => { playSfx('tap'); vibrate(10); const next = avatarGlobalStore.setOutfit(id); commit(next); }; const handleOutfitColor = (id: AvatarOutfitColorId) => {
     playSfx('tap');
     vibrate(10);
     const next = avatarGlobalStore.setOutfitColorId(id);
@@ -297,7 +297,7 @@ export function AvatarCustomizationPanel({
         </div>
       </div>
 
-      {/* 4. Cor da Roupa */}
+      {/* 3b. Roupa de academia */} <div className="space-y-2"><p className="text-xs font-bold text-slate-200">Roupa de academia</p><div className="grid grid-cols-2 gap-2">{AVATAR_OUTFIT_PRESETS.map((o) => (<button key={o.id} type="button" aria-pressed={customization.outfit === o.id} onClick={() => handleOutfit(o.id)} className={`min-h-11 rounded-xl border px-2 py-2 text-xs font-bold ${customization.outfit === o.id ? 'border-emerald-400 bg-emerald-500/20 text-white' : 'border-slate-700 bg-slate-900 text-slate-300'}`}>{customization.gender === 'female' ? o.labelFemale : o.labelMale}</button>))}</div></div> {/* 4. Cor da Roupa */}
       <div className="space-y-2 text-left">
         <div className="flex items-center justify-between gap-2">
           <label className="text-xs font-bold text-slate-200 flex items-center gap-1.5">
