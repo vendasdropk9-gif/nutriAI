@@ -179,7 +179,7 @@ export interface UserProfile {
     hairStyle: 'shoulder' | 'bun' | 'short';
     hairStyleCustomized?: boolean;
     hairColor: 'black' | 'brown' | 'blonde' | 'red';
-    outfitColorId: 'emerald' | 'onyx' | 'cobalt' | 'ruby' | 'slate' | 'amber';
+    outfit?: 'conjunto' | 'regata_bermuda' | 'camiseta_legging' | 'moletom'; outfitColorId: 'emerald' | 'onyx' | 'cobalt' | 'ruby' | 'slate' | 'amber';
     bodyBuild: 'lean' | 'athletic' | 'strong';
   };
   avatarDracoOptimized?: boolean;
