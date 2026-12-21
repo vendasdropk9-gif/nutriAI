@@ -412,7 +412,7 @@ export function extractCustomizationFromProfile(
       hairStyle: saved?.hairStyle || base.hairStyle,
       hairStyleCustomized: Boolean(saved?.hairStyleCustomized),
       hairColor: saved?.hairColor || (profile.hairColor ? getHairColorPreset(profile.hairColor).id : base.hairColor),
-      outfitColorId: saved?.outfitColorId || (profile.avatarAccentColor ? getOutfitColorPreset(profile.avatarAccentColor).id : base.outfitColorId),
+      outfit: saved?.outfit || base.outfit, outfitColorId: saved?.outfitColorId || (profile.avatarAccentColor ? getOutfitColorPreset(profile.avatarAccentColor).id : base.outfitColorId),
       bodyBuild: saved?.bodyBuild || (profile.bodyType ? getBodyBuildPreset(profile.bodyType).id : base.bodyBuild),
     },
     profileGender
