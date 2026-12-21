@@ -104,7 +104,7 @@ export function progressToNextLevel(sets: number): number {
   return Math.min(100, Math.round(((sets - start) / (end - start)) * 100));
 }
 
-export const trainingScale = (sets: number) => 1 + Math.min(0.32, Math.sqrt(Math.max(0, sets)) * 0.08);
+export const trainingScale = (sets: number) => 1 + Math.min(0.35, Math.sqrt(Math.max(0, sets)) * 0.10);
 
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 
