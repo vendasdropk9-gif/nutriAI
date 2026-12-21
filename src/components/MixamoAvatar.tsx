@@ -452,7 +452,7 @@ function attachFabricTintShader(mat: THREE.MeshStandardMaterial, cacheKey: strin
   const uniforms = {
     uOutfitColor: { value: new THREE.Color('#10B981') }, uOutfitMode: { value: 0 }, uOutfitKind: { value: cacheKey.includes('bottom') ? 1 : 0 },
   };
-  mat.customProgramCacheKey = () => cacheKey + '-v3';
+  mat.onBeforeCompile = () => {}; mat.customProgramCacheKey = () => cacheKey + '-v4';
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uOutfitColor = uniforms.uOutfitColor; shader.uniforms.uOutfitMode = uniforms.uOutfitMode; shader.uniforms.uOutfitKind = uniforms.uOutfitKind; shader.vertexShader = '  ' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex> vBindPos = position;');
     shader.fragmentShader =
@@ -467,7 +467,7 @@ function attachFabricTintShader(mat: THREE.MeshStandardMaterial, cacheKey: strin
         }`
       );
   };
-  return uniforms;
+  mat.onBeforeCompile = () => {}; return uniforms;
 }
 
 function attachNativeHairTintShader(mat: THREE.MeshStandardMaterial) {
