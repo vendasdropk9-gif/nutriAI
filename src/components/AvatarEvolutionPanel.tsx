@@ -78,13 +78,13 @@ export default function AvatarEvolutionPanel({ profile, onUpdateProfile }: Props
           <div className="grid grid-cols-2 gap-3">
             <figure className="rounded-2xl bg-white/5 p-2 text-center">
               <div className="h-64 overflow-hidden rounded-xl">
-                <AvatarAnatomico profile={beforeProfile} />
+                <AvatarAnatomico profile={beforeProfile} exerciseId="pose-flex-biceps" isPlaying={false} />
               </div>
               <figcaption className="py-2 text-sm font-bold">Antes</figcaption>
             </figure>
             <figure className="rounded-2xl bg-emerald-500/10 p-2 text-center ring-1 ring-emerald-500/40">
               <div className="h-64 overflow-hidden rounded-xl">
-                <AvatarAnatomico profile={nowProfile} />
+                <AvatarAnatomico profile={nowProfile} exerciseId="pose-flex-biceps" isPlaying={false} />
               </div>
               <figcaption className="py-2 text-sm font-bold text-emerald-300">Agora</figcaption>
             </figure>
