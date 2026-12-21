@@ -125,7 +125,13 @@ export function AllModulesModal({ isOpen, onClose, onSelectTab, activeTab }: All
 
           {/* Footer */}
           <div className="p-4 border-t border-slate-800 bg-slate-950/60 text-center text-xs text-slate-500">
-            NutriAI • Plataforma Completa de Saúde e Nutrição Personalizada<p className="flex flex-wrap justify-center gap-x-4 gap-y-1 mt-2 text-[11px] font-bold"><a href="/termos" target="_blank" rel="noreferrer" className="underline text-emerald-400">Termos de Uso</a><a href="/privacidade" target="_blank" rel="noreferrer" className="underline text-emerald-400">Privacidade</a><a href="/reembolso" target="_blank" rel="noreferrer" className="underline text-emerald-400">Reembolso e Cancelamento</a><a href="/suporte" target="_blank" rel="noreferrer" className="underline text-emerald-400">Suporte</a></p>
+            NutriAI • Plataforma Completa de Saúde e Nutrição Personalizada
+            <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 mt-2 text-[11px] font-bold">
+              <a href="/termos.html" target="_blank" rel="noopener noreferrer" className="underline text-emerald-400 hover:text-emerald-300">Termos de Uso</a>
+              <a href="/privacidade.html" target="_blank" rel="noopener noreferrer" className="underline text-emerald-400 hover:text-emerald-300">Privacidade</a>
+              <a href="/reembolso.html" target="_blank" rel="noopener noreferrer" className="underline text-emerald-400 hover:text-emerald-300">Reembolso e Cancelamento</a>
+              <a href="/suporte.html" target="_blank" rel="noopener noreferrer" className="underline text-emerald-400 hover:text-emerald-300">Suporte</a>
+            </div>
           </div>
         </motion.div>
       </div>

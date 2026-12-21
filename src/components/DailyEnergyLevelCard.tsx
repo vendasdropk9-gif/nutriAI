@@ -197,7 +197,7 @@ export function DailyEnergyLevelCard({ profile, onUpdateProfile, onNavigate }: D
           <div>
             <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[10px] font-bold uppercase tracking-wider mb-0.5">
               <Sparkles className="w-3 h-3" />
-              <span>{t('emotional_energy_tracker', 'EmotionalTracker • Ritmo Vital')}</span>
+              <span>{t('emotional_energy_tracker', 'Rastreador Emocional • Ritmo Vital')}</span>
             </div>
             <h3 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
               ⚡ {t('daily_energy_level_title', 'Nível de Energia Diário')}

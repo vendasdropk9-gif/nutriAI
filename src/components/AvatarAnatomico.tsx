@@ -375,30 +375,30 @@ function CameraRig({
   const { camera } = useThree();
   const isTransitioning = useRef(false);
   const lastViewRef = useRef<string | null>(null);
-  const targetPosVec = useRef(new THREE.Vector3(0.68, 0.82, 3.45));
-  const targetLookVec = useRef(new THREE.Vector3(0, 0.36, 0.08));
-  const targetFovRef = useRef(38);
+  const targetPosVec = useRef(new THREE.Vector3(0.68, 0.88, 3.95));
+  const targetLookVec = useRef(new THREE.Vector3(0, 0.52, 0.08));
+  const targetFovRef = useRef(40);
 
   const target = useMemo(() => {
     if (cameraView === 'top') {
       return {
-        pos: [0.05, 3.35, 1.15] as [number, number, number],
-        lookAt: [0, 0.36, 0.08] as [number, number, number],
+        pos: [0.05, 3.55, 1.25] as [number, number, number],
+        lookAt: [0, 0.48, 0.08] as [number, number, number],
         fov: 40,
       };
     }
     if (cameraView === 'back') {
       return {
-        pos: [0.58, 0.82, -3.45] as [number, number, number],
-        lookAt: [0, 0.36, 0.06] as [number, number, number],
-        fov: 38,
+        pos: [0.58, 0.88, -3.95] as [number, number, number],
+        lookAt: [0, 0.52, 0.06] as [number, number, number],
+        fov: 40,
       };
     }
     if (cameraView === 'side') {
       return {
-        pos: [3.45, 0.72, 0.22] as [number, number, number],
-        lookAt: [0, 0.36, 0.10] as [number, number, number],
-        fov: 38,
+        pos: [3.95, 0.78, 0.22] as [number, number, number],
+        lookAt: [0, 0.52, 0.10] as [number, number, number],
+        fov: 40,
       };
     }
     if (cameraView === 'detail') {
@@ -445,9 +445,9 @@ function CameraRig({
     }
     // 3/4 front view calibrated with generous margin so head, raised dumbbells, and feet fit in mobile cards & desktop studio
     return {
-      pos: [0.68, 0.82, 3.45] as [number, number, number],
-      lookAt: [0, 0.36, 0.08] as [number, number, number],
-      fov: 38,
+      pos: [0.68, 0.88, 3.95] as [number, number, number],
+      lookAt: [0, 0.52, 0.08] as [number, number, number],
+      fov: 40,
     };
   }, [cameraView, category]);
 
@@ -7831,7 +7831,7 @@ export class AvatarAnatomico
               }}
             >
               <AvatarStudioEnvironment />
-              <PerspectiveCamera makeDefault fov={38} position={[0.68, 0.82, 3.45]} />
+              <PerspectiveCamera makeDefault fov={40} position={[0.68, 0.88, 3.95]} />
               <CameraRig
                 cameraView={cameraView}
                 category={exerciseWithMuscles.category}

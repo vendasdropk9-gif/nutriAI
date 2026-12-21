@@ -861,7 +861,13 @@ export function PersonalTrainer({ profile, onAwardPoints, onUpdateProfile }: Per
         </h2>
         {weatherInfo && (
            <div className="bg-slate-100 dark:bg-slate-800 p-4 rounded-xl text-sm text-slate-600 dark:text-slate-300">
-             Clima Atual: {weatherInfo.temp}°C, {weatherInfo.condition}.
+             Clima Atual: {weatherInfo.temp}°C, {({
+               calor_extremo: 'Calor extremo',
+               quente: 'Quente',
+               moderado: 'Moderado',
+               frio: 'Frio',
+               indisponivel: 'Indisponível',
+             } as Record<string, string>)[weatherInfo.condition] || weatherInfo.condition.replace(/_/g, ' ')}.
              {weatherSuggestion && <p className="mt-2 text-emerald-700 dark:text-emerald-300 font-semibold">{weatherSuggestion}</p>}
            </div>
         )}
@@ -1396,221 +1402,226 @@ export function PersonalTrainer({ profile, onAwardPoints, onUpdateProfile }: Per
       ) : (
         <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-8 items-start justify-center">
            {/* Left Column: Avatar and Visuals */}
-           <div className="lg:col-span-7 space-y-6 relative w-full">
-             <div className="relative w-full min-h-[420px] rounded-[32px] md:rounded-[40px] overflow-hidden bg-slate-950/80 dark:bg-slate-900/90 shadow-2xl border border-emerald-500/20 flex items-center justify-center">
+           <div className="lg:col-span-7 space-y-3 relative w-full">
+             {/* Top Action Bar (outside canvas so buttons never cover avatar's head) */}
+             <div className="flex flex-wrap items-center justify-between gap-2 w-full">
+               <div className="flex flex-wrap items-center gap-2">
+                 {currentExercise?.primaryMuscles?.[0] && (
+                   <div className="bg-slate-900 border border-emerald-400/40 px-3 py-1.5 rounded-full shadow-md flex items-center gap-1.5">
+                     <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                     <span className="text-[10px] md:text-xs font-bold text-white uppercase tracking-wider">
+                       {currentExercise.primaryMuscles[0]}
+                     </span>
+                   </div>
+                 )}
+
+                 {/* Estúdio Interativo do Avatar 3D */}
+                 <button
+                   type="button"
+                   onClick={() => {
+                     playSfx('tap');
+                     vibrate(12);
+                     setIsAvatarStudioOpen(true);
+                   }}
+                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[10px] md:text-xs font-bold bg-emerald-950/90 hover:bg-emerald-900 text-emerald-300 border border-emerald-500/40 transition-all cursor-pointer shadow-md active:scale-95"
+                   title="Abrir Estúdio Interativo do Avatar 3D (Poses, Giro 360°, Músculos)"
+                 >
+                   <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
+                   <span>Estúdio do Avatar 3D</span>
+                 </button>
+
+                 {/* Modo Treino Focado */}
+                 <button
+                   type="button"
+                   onClick={() => {
+                     playSfx('tap');
+                     vibrate(15);
+                     setIsFocusedWorkoutActive(true);
+                   }}
+                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[10px] md:text-xs font-bold bg-amber-500/20 hover:bg-amber-500/30 text-amber-700 dark:text-amber-300 border border-amber-500/40 transition-all cursor-pointer shadow-md active:scale-95"
+                   title="Ativar Modo Treino Focado (Silencia Notificações & Timer de Descanso)"
+                 >
+                   <Zap className="w-3.5 h-3.5 text-amber-500 dark:text-amber-400" />
+                   <span>Treino Focado</span>
+                 </button>
+
+                 {/* Detalhes do Exercício NutriAi (Card de Referência) */}
+                 <button
+                   type="button"
+                   onClick={() => {
+                     playSfx('tap');
+                     vibrate(12);
+                     setIsExerciseCardModalOpen(true);
+                   }}
+                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[10px] md:text-xs font-bold bg-[#09152e]/90 hover:bg-[#0c1e42] text-sky-300 border border-sky-500/40 transition-all cursor-pointer shadow-md active:scale-95"
+                   title="Abrir Card de Detalhes do Exercício NutriAi"
+                 >
+                   <Sparkles className="w-3.5 h-3.5 text-sky-400" />
+                   <span>Detalhes do Exercício</span>
+                 </button>
+                 <button
+                   type="button"
+                   onClick={() => {
+                     playSfx('tap');
+                     vibrate(12);
+                     setIsPostureActive(!isPostureActive);
+                   }}
+                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[10px] md:text-xs font-bold ${isPostureActive ? 'bg-red-600 text-white' : 'bg-[#09152e]/90 text-red-300 border border-red-500/40'} transition-all cursor-pointer shadow-md active:scale-95`}
+                   title="Ativar Análise de Postura"
+                 >
+                   <Video className="w-3.5 h-3.5" />
+                   <span>{isPostureActive ? 'Desativar Postura' : 'Ativar Postura'}</span>
+                 </button>
+               </div>
+
+               {/* Ambient Music Controls */}
+               <motion.div
+                 initial={{ opacity: 0, x: 12 }}
+                 animate={{ opacity: 1, x: 0 }}
+                 className="bg-white/90 dark:bg-slate-900/90 backdrop-blur-md p-1.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-md flex items-center gap-2 group shrink-0"
+               >
+                 <button
+                   data-malu-voice-id="Aoede"
+                   onClick={toggleBgMusic}
+                   title={isBgMusicPlaying ? "Pausar música" : "Tocar música"}
+                   className={`w-8 h-8 rounded-lg flex items-center justify-center transition-all cursor-pointer ${isBgMusicPlaying ? 'bg-emerald-500 text-white shadow-lg shadow-emerald-500/30' : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'}`}
+                 >
+                   {isBgMusicPlaying ? <Music className="w-4 h-4 animate-pulse" /> : <VolumeX className="w-4 h-4" />}
+                 </button>
+
+                 <div className="w-0 group-hover:w-28 overflow-hidden transition-all duration-300 flex items-center gap-2">
+                   <div className="h-1 bg-slate-200 dark:bg-slate-800 rounded-full flex-1 relative">
+                     <input
+                       type="range"
+                       min="0"
+                       max="1"
+                       step="0.01"
+                       value={bgMusicVolume}
+                       onChange={(e) => setBgMusicVolume(parseFloat(e.target.value))}
+                       className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
+                     />
+                     <div
+                       className="h-full bg-emerald-500 rounded-full relative"
+                       style={{ width: `${bgMusicVolume * 100}%` }}
+                     >
+                       <div className="absolute right-0 top-1/2 -translate-y-1/2 w-2.5 h-2.5 bg-white border-2 border-emerald-500 rounded-full shadow-md" />
+                     </div>
+                   </div>
+                   <span className="text-[10px] font-mono font-bold text-slate-500 shrink-0">
+                     {Math.round(bgMusicVolume * 100)}%
+                   </span>
+                 </div>
+               </motion.div>
+             </div>
+
+             {/* Explicit-height 3D Avatar Stage so Canvas never collapses to 0px */}
+             <div className="relative w-full h-[460px] sm:h-[520px] md:h-[560px] rounded-[32px] md:rounded-[40px] overflow-hidden bg-slate-950/95 shadow-2xl border border-emerald-500/20">
                <Suspense
                  fallback={
-                   <div className="w-full h-full min-h-[420px] flex items-center justify-center">
+                   <div className="w-full h-full flex items-center justify-center bg-[#0a0e17]">
                      <div className="w-10 h-10 rounded-full border-2 border-emerald-500/30 border-t-emerald-500 animate-spin" />
                    </div>
                  }
                >
-                 <AvatarAnatomico
-                   profile={profile}
-                   exercise={activeDetailedExercise}
-                   gender={effectiveGender}
-                   cameraView={cameraView}
-                   isPlaying={isTimerActive}
-                   playbackSpeed={playbackSpeed}
-                   realtimeHeartRate={hrSync.heartRate}
-                   heartRateSource={hrSync.source}
-                   showReferenceControls={true}
-                   showOverlayBadges={false}
-                   positiveFeedback={showSuccessAnimation}
-                   onTogglePlay={(p) => setIsTimerActive(p)}
-                 />
+                 <div className="w-full h-full">
+                   <AvatarAnatomico
+                     profile={profile}
+                     exercise={activeDetailedExercise}
+                     gender={effectiveGender}
+                     cameraView={cameraView}
+                     isPlaying={true}
+                     playbackSpeed={playbackSpeed}
+                     realtimeHeartRate={hrSync.heartRate}
+                     heartRateSource={hrSync.source}
+                     showReferenceControls={true}
+                     showOverlayBadges={false}
+                     positiveFeedback={showSuccessAnimation}
+                     onTogglePlay={(p) => setIsTimerActive(p)}
+                   />
+                 </div>
                </Suspense>
 
-              {/* Live Posture Analysis Overlay with MediaPipe */}
-              {isPostureActive && (
-                <div className="absolute inset-0 z-15 bg-black/85 backdrop-blur-xs flex items-center justify-center rounded-[32px] md:rounded-[40px] overflow-hidden">
-                  <PostureAnalyzer
-                    exerciseId={currentExercise?.id || activeDetailedExercise?.id || 'squat'}
-                    isActive={isPostureActive}
-                  />
-                </div>
-              )}
+               {/* Live Posture Analysis Overlay with MediaPipe */}
+               {isPostureActive && (
+                 <div className="absolute inset-0 z-15 bg-black/85 backdrop-blur-xs flex items-center justify-center rounded-[32px] md:rounded-[40px] overflow-hidden">
+                   <PostureAnalyzer
+                     exerciseId={currentExercise?.id || activeDetailedExercise?.id || 'squat'}
+                     isActive={isPostureActive}
+                   />
+                 </div>
+               )}
 
-              {/* Top Left: Active Target Muscle Badge & Demonstração Inteligente Button */}
-              <div className="absolute top-4 left-4 md:top-6 md:left-6 z-20 flex flex-wrap items-center gap-2 pointer-events-auto">
-                {currentExercise?.primaryMuscles?.[0] && (
-                  <div className="bg-slate-950/85 backdrop-blur-md border border-emerald-400/40 px-3 py-1.5 rounded-full shadow-lg flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                    <span className="text-[10px] md:text-xs font-bold text-white uppercase tracking-wider">
-                      {currentExercise.primaryMuscles[0]}
-                    </span>
-                  </div>
-                )}
-
-                {/* Estúdio Interativo do Avatar 3D */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    playSfx('tap');
-                    vibrate(12);
-                    setIsAvatarStudioOpen(true);
-                  }}
-                  className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[10px] md:text-xs font-bold bg-emerald-950/90 hover:bg-emerald-900 text-emerald-300 border border-emerald-500/40 backdrop-blur-md transition-all cursor-pointer shadow-lg active:scale-95"
-                  title="Abrir Estúdio Interativo do Avatar 3D (Poses, Giro 360°, Músculos)"
-                >
-                  <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
-                  <span>Estúdio do Avatar 3D</span>
-                </button>
-
-                {/* Modo Treino Focado */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    playSfx('tap');
-                    vibrate(15);
-                    setIsFocusedWorkoutActive(true);
-                  }}
-                  className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[10px] md:text-xs font-bold bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 backdrop-blur-md transition-all cursor-pointer shadow-lg active:scale-95 animate-pulse"
-                  title="Ativar Modo Treino Focado (Silencia Notificações & Timer de Descanso)"
-                >
-                  <Zap className="w-3.5 h-3.5 text-amber-400" />
-                  <span>Treino Focado ⚡</span>
-                </button>
-
-                {/* Detalhes do Exercício NutriAi (Card de Referência) */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    playSfx('tap');
-                    vibrate(12);
-                    setIsExerciseCardModalOpen(true);
-                  }}
-                  className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[10px] md:text-xs font-bold bg-[#09152e]/90 hover:bg-[#0c1e42] text-sky-300 border border-sky-500/40 backdrop-blur-md transition-all cursor-pointer shadow-lg active:scale-95"
-                  title="Abrir Card de Detalhes do Exercício NutriAi"
-                >
-                  <Sparkles className="w-3.5 h-3.5 text-sky-400" />
-                  <span>Detalhes do Exercício</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    playSfx('tap');
-                    vibrate(12);
-                    setIsPostureActive(!isPostureActive);
-                  }}
-                  className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[10px] md:text-xs font-bold ${isPostureActive ? 'bg-red-600 text-white' : 'bg-[#09152e]/90 text-red-300 border border-red-500/40'} backdrop-blur-md transition-all cursor-pointer shadow-lg active:scale-95`}
-                  title="Ativar Análise de Postura"
-                >
-                  <Video className="w-3.5 h-3.5" />
-                  <span>{isPostureActive ? 'Desativar Postura' : 'Ativar Postura'}</span>
-                </button>
-              </div>
-
-              {/* View-specific feedback HUD overlays */}
-              <AnimatePresence>
-                {cameraView === 'detail' && (
-                  <motion.div
-                    initial={{ opacity: 0, y: -8, scale: 0.96 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    exit={{ opacity: 0, y: -8, scale: 0.96 }}
-                    transition={{ duration: 0.25 }}
-                    className="absolute top-16 left-4 md:left-6 z-20 max-w-[270px] bg-slate-950/90 backdrop-blur-md border border-emerald-500/40 p-2.5 rounded-2xl shadow-xl pointer-events-none"
-                  >
-                    <div className="flex items-center gap-1.5 text-emerald-400 font-bold text-[10px] uppercase tracking-wider mb-0.5">
-                      <Zap className="w-3 h-3 text-emerald-400 animate-pulse" />
-                      <span>Zoom Biomecânico Ativo</span>
-                    </div>
-                    <p className="text-[11px] text-slate-200 font-medium leading-snug">
-                      Foco em <strong className="text-emerald-300">{currentExercise?.primaryMuscles?.join(', ') || 'Músculo Alvo'}</strong> sob tensão constante.
-                    </p>
-                  </motion.div>
-                )}
-
-                {cameraView === 'side' && (
-                  <motion.div
-                    initial={{ opacity: 0, y: -8, scale: 0.96 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    exit={{ opacity: 0, y: -8, scale: 0.96 }}
-                    transition={{ duration: 0.25 }}
-                    className="absolute top-16 left-4 md:left-6 z-20 max-w-[270px] bg-slate-950/90 backdrop-blur-md border border-cyan-500/40 p-2.5 rounded-2xl shadow-xl pointer-events-none"
-                  >
-                    <div className="flex items-center gap-1.5 text-cyan-400 font-bold text-[10px] uppercase tracking-wider mb-0.5">
-                      <Compass className="w-3 h-3 text-cyan-400" />
-                      <span>Visão Lateral Sagital</span>
-                    </div>
-                    <p className="text-[11px] text-slate-200 font-medium leading-snug">
-                      Avalie alinhamento de coluna, joelhos e trajetória articular.
-                    </p>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-
-              {/* Bottom Center: Camera View Perspective Controls (Frente, Lateral, Detalhe) */}
-              <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1 p-1 bg-slate-950/90 backdrop-blur-md rounded-2xl border border-slate-700/60 shadow-2xl">
-                {([
-                  { id: 'front' as const, label: 'Frente', icon: Eye, title: 'Visão Frontal • Simetria e amplitude' },
-                  { id: 'side' as const, label: 'Lateral', icon: Compass, title: 'Visão Lateral • Alinhamento postural' },
-                  { id: 'detail' as const, label: 'Detalhe', icon: ZoomIn, title: 'Zoom de Detalhe • Músculo sob tensão' },
-                ]).map(({ id, label, icon: Icon, title }) => {
-                  const isSelected = cameraView === id;
-                  return (
-                    <button
-                      key={id}
-                      type="button"
-                      title={title}
-                      onClick={() => {
-                        playSfx('tap');
-                        vibrate(14);
-                        setCameraView(id);
-                      }}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer outline-none select-none ${
-                        isSelected
-                          ? 'bg-emerald-500 text-white shadow-md shadow-emerald-500/30 scale-102 font-black'
-                          : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/80 active:scale-98'
-                      }`}
-                    >
-                      <Icon className={`w-3.5 h-3.5 ${isSelected ? 'text-white' : 'text-slate-400'}`} />
-                      <span>{label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Ambient Music Controls Overlay */}
-              <div className="absolute top-6 right-6 md:top-8 md:right-8 z-10">
-                <motion.div 
-                  initial={{ opacity: 0, x: 20 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  className="bg-white/80 dark:bg-slate-900/80 backdrop-blur-md p-1.5 md:p-2 rounded-xl md:rounded-2xl border border-white/60 dark:border-slate-800 shadow-xl flex items-center gap-2 md:gap-3 group"
-                >
-                   <button 
-                     data-malu-voice-id="Aoede"
-                     onClick={toggleBgMusic}
-                     title={isBgMusicPlaying ? "Pausar música" : "Tocar música"}
-                     className={`w-8 h-8 md:w-10 md:h-10 rounded-lg md:rounded-xl flex items-center justify-center transition-all ${isBgMusicPlaying ? 'bg-emerald-500 text-white shadow-lg shadow-emerald-500/30' : 'bg-slate-100 dark:bg-slate-800 text-slate-400'}`}
+               {/* View-specific feedback HUD overlays */}
+               <AnimatePresence>
+                 {cameraView === 'detail' && (
+                   <motion.div
+                     initial={{ opacity: 0, y: -8, scale: 0.96 }}
+                     animate={{ opacity: 1, y: 0, scale: 1 }}
+                     exit={{ opacity: 0, y: -8, scale: 0.96 }}
+                     transition={{ duration: 0.25 }}
+                     className="absolute bottom-16 left-4 md:left-6 z-20 max-w-[270px] bg-slate-950/90 backdrop-blur-md border border-emerald-500/40 p-2.5 rounded-2xl shadow-xl pointer-events-none"
                    >
-                     {isBgMusicPlaying ? <Music className="w-4 h-4 md:w-5 md:h-5 animate-pulse" /> : <VolumeX className="w-4 h-4 md:w-5 md:h-5" />}
-                   </button>
-                   
-                   <div className="w-0 group-hover:w-32 md:group-hover:w-36 overflow-hidden transition-all duration-300 flex items-center gap-2 md:gap-3">
-                      <div className="h-1 bg-slate-100 dark:bg-slate-800 rounded-full flex-1 relative">
-                        <input 
-                          type="range" 
-                          min="0" 
-                          max="1" 
-                          step="0.01" 
-                          value={bgMusicVolume} 
-                          onChange={(e) => setBgMusicVolume(parseFloat(e.target.value))}
-                          className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
-                        />
-                        <div 
-                          className="h-full bg-emerald-500 rounded-full relative"
-                          style={{ width: `${bgMusicVolume * 100}%` }}
-                        >
-                          <div className="absolute right-0 top-1/2 -translate-y-1/2 w-2 h-2 md:w-3 md:h-3 bg-white border-2 border-emerald-500 rounded-full shadow-md" />
-                        </div>
-                      </div>
-                      <span className="text-[9px] md:text-[10px] font-mono font-bold text-slate-500 shrink-0">
-                         {Math.round(bgMusicVolume * 100)}%
-                       </span>
-                   </div>
-                </motion.div>
-              </div>
+                     <div className="flex items-center gap-1.5 text-emerald-400 font-bold text-[10px] uppercase tracking-wider mb-0.5">
+                       <Zap className="w-3 h-3 text-emerald-400 animate-pulse" />
+                       <span>Zoom Biomecânico Ativo</span>
+                     </div>
+                     <p className="text-[11px] text-slate-200 font-medium leading-snug">
+                       Foco em <strong className="text-emerald-300">{currentExercise?.primaryMuscles?.join(', ') || 'Músculo Alvo'}</strong> sob tensão constante.
+                     </p>
+                   </motion.div>
+                 )}
+
+                 {cameraView === 'side' && (
+                   <motion.div
+                     initial={{ opacity: 0, y: -8, scale: 0.96 }}
+                     animate={{ opacity: 1, y: 0, scale: 1 }}
+                     exit={{ opacity: 0, y: -8, scale: 0.96 }}
+                     transition={{ duration: 0.25 }}
+                     className="absolute bottom-16 left-4 md:left-6 z-20 max-w-[270px] bg-slate-950/90 backdrop-blur-md border border-cyan-500/40 p-2.5 rounded-2xl shadow-xl pointer-events-none"
+                   >
+                     <div className="flex items-center gap-1.5 text-cyan-400 font-bold text-[10px] uppercase tracking-wider mb-0.5">
+                       <Compass className="w-3 h-3 text-cyan-400" />
+                       <span>Visão Lateral Sagital</span>
+                     </div>
+                     <p className="text-[11px] text-slate-200 font-medium leading-snug">
+                       Avalie alinhamento de coluna, joelhos e trajetória articular.
+                     </p>
+                   </motion.div>
+                 )}
+               </AnimatePresence>
+             </div>
+
+             {/* Camera View Perspective Controls (outside canvas below avatar) */}
+             <div className="flex justify-center w-full">
+               <div className="inline-flex items-center gap-1 p-1 bg-slate-950/90 backdrop-blur-md rounded-2xl border border-slate-700/60 shadow-lg">
+                 {([
+                   { id: 'front' as const, label: 'Frente', icon: Eye, title: 'Visão Frontal • Simetria e amplitude' },
+                   { id: 'side' as const, label: 'Lateral', icon: Compass, title: 'Visão Lateral • Alinhamento postural' },
+                   { id: 'detail' as const, label: 'Detalhe', icon: ZoomIn, title: 'Zoom de Detalhe • Músculo sob tensão' },
+                 ]).map(({ id, label, icon: Icon, title }) => {
+                   const isSelected = cameraView === id;
+                   return (
+                     <button
+                       key={id}
+                       type="button"
+                       title={title}
+                       onClick={() => {
+                         playSfx('tap');
+                         vibrate(14);
+                         setCameraView(id);
+                       }}
+                       className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer outline-none select-none ${
+                         isSelected
+                           ? 'bg-emerald-500 text-white shadow-md shadow-emerald-500/30 font-black'
+                           : 'text-slate-300 hover:text-white hover:bg-slate-800/80 active:scale-98'
+                       }`}
+                     >
+                       <Icon className={`w-3.5 h-3.5 ${isSelected ? 'text-white' : 'text-slate-400'}`} />
+                       <span>{label}</span>
+                     </button>
+                   );
+                 })}
+               </div>
              </div>
              
              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 md:gap-6">
@@ -1819,49 +1830,53 @@ export function PersonalTrainer({ profile, onAwardPoints, onUpdateProfile }: Per
                      </div>
 
                      <div className="pt-4 md:pt-8 space-y-4 w-full max-w-full">
-                        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 sm:gap-3 md:gap-4 w-full overflow-hidden">
+                        <div className="flex flex-wrap items-center gap-2 sm:gap-3 w-full">
                            {!isTimerActive ? (
                              <button
                                onClick={startExercise}
-                               className="flex-1 py-4 md:py-5 bg-emerald-500 text-white hover:clay-primary px-3 sm:px-6 py-3 md:rounded-2xl rounded-xl font-bold text-xs sm:text-base md:text-lg min-w-0 flex-1 shadow-xl shadow-emerald-500/20 transition-all flex items-center justify-center gap-2 md:gap-3 active:scale-95"
+                               className="flex-1 min-w-[140px] px-4 py-3.5 md:py-4 bg-emerald-500 text-white hover:bg-emerald-600 rounded-xl md:rounded-2xl font-bold text-sm sm:text-base shadow-xl shadow-emerald-500/20 transition-all flex items-center justify-center gap-2 active:scale-95 cursor-pointer"
                              >
-                               <Play className="w-5 h-5 md:w-6 md:h-6 fill-current" />
-                               Começar
+                               <Play className="w-5 h-5 fill-current shrink-0" />
+                               <span>Começar</span>
                              </button>
                            ) : (
                              <button
                                onClick={handlePauseWorkoutAndSave}
-                               className="flex-1 py-4 md:py-5 bg-amber-500 hover:bg-amber-600 text-white rounded-xl md:rounded-2xl font-bold text-base md:text-lg shadow-xl shadow-amber-500/20 transition-all flex items-center justify-center gap-2 md:gap-3 active:scale-95"
+                               className="flex-1 min-w-[140px] px-4 py-3.5 md:py-4 bg-amber-500 hover:bg-amber-600 text-white rounded-xl md:rounded-2xl font-bold text-sm sm:text-base shadow-xl shadow-amber-500/20 transition-all flex items-center justify-center gap-2 active:scale-95 cursor-pointer"
                              >
-                               <Pause className="w-5 h-5 md:w-6 md:h-6 fill-current" />
-                               Pausar
+                               <Pause className="w-5 h-5 fill-current shrink-0" />
+                               <span>Pausar</span>
                              </button>
                            )}
-                           
-                           <button
-                             onClick={startTutorial}
-                             className="p-3 sm:px-4 md:px-6 bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-200 rounded-xl md:rounded-2xl font-bold active:bg-slate-200 transition-all flex items-center justify-center gap-1.5 shrink-0"
-                             title="Ver Tutorial"
-                           >
-                              <Info className="w-5 h-5 md:w-6 md:h-6" />
-                              <span className="hidden sm:inline text-sm md:text-base">Tutorial</span>
-                           </button>
 
                            <button
                              onClick={handleExerciseSuccess}
-                             className="p-3 sm:px-4 md:px-6 bg-emerald-500 text-white rounded-xl md:rounded-2xl font-bold hover:bg-emerald-600 active:bg-emerald-700 transition-all flex items-center justify-center shrink-0"
-                             title="Concluir O Movimento"
+                             className="flex-1 min-w-[170px] px-4 py-3.5 md:py-4 bg-emerald-600 text-white rounded-xl md:rounded-2xl font-bold text-xs sm:text-sm hover:bg-emerald-700 active:bg-emerald-800 transition-all flex items-center justify-center gap-2 cursor-pointer"
+                             title="Concluir o movimento"
                            >
-                              <CheckCircle2 className="w-5 h-5 md:w-6 md:h-6" />
+                              <CheckCircle2 className="w-5 h-5 shrink-0" />
+                              <span>Concluir o movimento</span>
                            </button>
 
-                           <button
-                             onClick={nextExercise}
-                             className="p-3 sm:px-4 md:px-6 bg-slate-200 dark:bg-slate-600 text-slate-800 dark:text-white rounded-xl md:rounded-2xl font-bold active:bg-slate-300 transition-all flex items-center justify-center shrink-0"
-                             title="Pular"
-                           >
-                              <SkipForward className="w-5 h-5 md:w-6 md:h-6" />
-                           </button>
+                           <div className="flex items-center gap-2 w-full sm:w-auto">
+                             <button
+                               onClick={startTutorial}
+                               className="flex-1 sm:flex-none px-4 py-3 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl md:rounded-2xl font-bold text-xs sm:text-sm active:bg-slate-200 transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                               title="Ver Tutorial"
+                             >
+                                <Info className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
+                                <span>Tutorial</span>
+                             </button>
+
+                             <button
+                               onClick={nextExercise}
+                               className="flex-1 sm:flex-none px-4 py-3 bg-slate-200 dark:bg-slate-600 text-slate-800 dark:text-white rounded-xl md:rounded-2xl font-bold text-xs sm:text-sm active:bg-slate-300 transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                               title="Pular"
+                             >
+                                <SkipForward className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
+                                <span>Pular</span>
+                             </button>
+                           </div>
                         </div>
 
                         {/* Dedicated Pausar Treino Button */}

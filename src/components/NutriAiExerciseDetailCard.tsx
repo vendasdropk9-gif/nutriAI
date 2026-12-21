@@ -366,112 +366,66 @@ export function NutriAiExerciseDetailCard({
       </div>
 
       {/* ==================================================================== */}
-      {/* 3. CENTRAL 3D ANATOMICAL STAGE WITH HUD OVERLAYS                     */}
+      {/* 3. CENTRAL 3D ANATOMICAL STAGE WITH CONTROLS ABOVE HEAD              */}
       {/* ==================================================================== */}
-      <div
-        className="relative z-10 w-full rounded-2xl overflow-hidden my-2 border border-sky-500/40 bg-[#050813] flex items-center justify-center shadow-inner"
-        style={{
-          height: '350px',
-          boxShadow: 'inset 0 0 35px rgba(6, 182, 212, 0.15)'
-        }}
-      >
-        {/* Futuristic Cyber Viewport Corner Reticles */}
-        <div className="absolute top-2.5 left-2.5 z-20 pointer-events-none text-sky-400/50 font-mono text-[10px] flex items-center gap-1">
-          <span className="w-2.5 h-2.5 border-t border-l border-sky-400 block" />
-          <span>SYS.ANATOMY//01</span>
-        </div>
-        <div className="absolute top-2.5 right-2.5 z-20 pointer-events-none text-sky-400/50 font-mono text-[10px]">
-          <span className="w-2.5 h-2.5 border-t border-r border-sky-400 block" />
-        </div>
-        <div className="absolute bottom-2.5 left-2.5 z-20 pointer-events-none text-sky-400/50 font-mono text-[10px]">
-          <span className="w-2.5 h-2.5 border-b border-l border-sky-400 block" />
-        </div>
-        <div className="absolute bottom-2.5 right-2.5 z-20 pointer-events-none text-sky-400/50 font-mono text-[10px]">
-          <span className="w-2.5 h-2.5 border-b border-r border-sky-400 block" />
-        </div>
+      <div className="relative z-10 w-full my-2 space-y-2">
+        {/* Controls Bar above viewport so nothing covers the avatar's head */}
+        <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+          {/* Muscle Highlighting Mode Selector: Todos | Apenas Primário | Secundários */}
+          <div className="flex items-center p-0.5 rounded-full bg-slate-950/90 border border-sky-500/35 shadow-md">
+            <button
+              type="button"
+              onClick={() => {
+                playSfx('tap');
+                vibrate(10);
+                setMuscleHighlightMode('all');
+              }}
+              className={`px-2.5 py-1 rounded-full text-[10px] font-bold font-mono transition-all cursor-pointer ${
+                muscleHighlightMode === 'all'
+                  ? 'bg-gradient-to-r from-red-600 to-orange-500 text-white shadow-sm'
+                  : 'text-sky-300 hover:text-white'
+              }`}
+              title="Destacar todos os músculos ativos no atlas 3D"
+            >
+              Todos
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                playSfx('tap');
+                vibrate(10);
+                setMuscleHighlightMode('primary-only');
+              }}
+              className={`px-2.5 py-1 rounded-full text-[10px] font-bold font-mono transition-all cursor-pointer ${
+                muscleHighlightMode === 'primary-only'
+                  ? 'bg-gradient-to-r from-red-600 to-red-500 text-white shadow-sm shadow-red-500/50'
+                  : 'text-sky-300 hover:text-white'
+              }`}
+              title="Destacar apenas músculo primário em vermelho neon"
+            >
+              Primário
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                playSfx('tap');
+                vibrate(10);
+                setMuscleHighlightMode('secondary-only');
+              }}
+              className={`px-2.5 py-1 rounded-full text-[10px] font-bold font-mono transition-all cursor-pointer ${
+                muscleHighlightMode === 'secondary-only'
+                  ? 'bg-gradient-to-r from-amber-600 to-orange-500 text-white shadow-sm shadow-orange-500/50'
+                  : 'text-sky-300 hover:text-white'
+              }`}
+              title="Destacar apenas músculos secundários (sinergistas) em âmbar"
+            >
+              Secundário
+            </button>
+          </div>
 
-        {/* Muscle Highlighting Mode Selector: Todos | Apenas Primário | Secundários */}
-        <div className="absolute top-2.5 left-1/2 -translate-x-1/2 z-30 flex items-center p-0.5 rounded-full bg-slate-950/85 backdrop-blur-md border border-sky-500/35 shadow-lg">
-          <button
-            type="button"
-            onClick={() => {
-              playSfx('tap');
-              vibrate(10);
-              setMuscleHighlightMode('all');
-            }}
-            className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold font-mono transition-all cursor-pointer ${
-              muscleHighlightMode === 'all'
-                ? 'bg-gradient-to-r from-red-600 to-orange-500 text-white shadow-sm'
-                : 'text-sky-300 hover:text-white'
-            }`}
-            title="Destacar todos os músculos ativos no atlas 3D"
-          >
-            Todos
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              playSfx('tap');
-              vibrate(10);
-              setMuscleHighlightMode('primary-only');
-            }}
-            className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold font-mono transition-all cursor-pointer ${
-              muscleHighlightMode === 'primary-only'
-                ? 'bg-gradient-to-r from-red-600 to-red-500 text-white shadow-sm shadow-red-500/50'
-                : 'text-sky-300 hover:text-white'
-            }`}
-            title="Destacar apenas músculo primário em vermelho neon"
-          >
-            Primário
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              playSfx('tap');
-              vibrate(10);
-              setMuscleHighlightMode('secondary-only');
-            }}
-            className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold font-mono transition-all cursor-pointer ${
-              muscleHighlightMode === 'secondary-only'
-                ? 'bg-gradient-to-r from-amber-600 to-orange-500 text-white shadow-sm shadow-orange-500/50'
-                : 'text-sky-300 hover:text-white'
-            }`}
-            title="Destacar apenas músculos secundários (sinergistas) em âmbar"
-          >
-            Secundário
-          </button>
-        </div>
-
-        {/* 3D Model Rendering */}
-        <div className="w-full h-full relative">
-          <Suspense
-            fallback={
-              <div className="w-full h-full flex flex-col items-center justify-center space-y-3 bg-[#060a16]">
-                <div className="w-9 h-9 rounded-full border-2 border-sky-400/30 border-t-sky-400 animate-spin" />
-                <p className="text-[11px] font-mono text-sky-300 tracking-wider">
-                  Carregando Biomecânica...
-                </p>
-              </div>
-            }
-          >
-            <AvatarAnatomico
-              profile={profile}
-              gender={selectedGender}
-              exercise={currentExercise}
-              cameraView={selectedAngle}
-              highlightMode={muscleHighlightMode}
-              isPlaying={isPlaying}
-              playbackSpeed={1}
-              enableOrbitControls={true}
-              showReferenceControls={false}
-              showOverlayBadges={false}
-            />
-          </Suspense>
-
-          {/* Compact Camera & Character Bar (non-intrusive strip under top controls) */}
-          <div className="absolute top-10 left-2.5 right-2.5 z-30 flex items-center justify-between gap-1.5 pointer-events-none">
+          <div className="flex flex-wrap items-center gap-1.5">
             {/* Homem / Mulher character switch */}
-            <div className="pointer-events-auto flex items-center p-0.5 rounded-full bg-slate-950/85 backdrop-blur-md border border-emerald-500/35 shadow-md">
+            <div className="flex items-center p-0.5 rounded-full bg-slate-950/90 border border-emerald-500/35 shadow-md">
               <button
                 type="button"
                 onClick={() => {
@@ -480,7 +434,7 @@ export function NutriAiExerciseDetailCard({
                   const next = avatarGlobalStore.setGender('male');
                   persistAvatarCustomizationToProfile(next, profile, onUpdateProfile);
                 }}
-                className={`px-2 py-0.5 rounded-full text-[10px] font-bold transition-all cursor-pointer ${
+                className={`px-2.5 py-1 rounded-full text-[10px] font-bold transition-all cursor-pointer ${
                   selectedGender === 'male'
                     ? 'bg-emerald-500 text-slate-950 shadow-sm'
                     : 'text-slate-300 hover:text-white'
@@ -497,7 +451,7 @@ export function NutriAiExerciseDetailCard({
                   const next = avatarGlobalStore.setGender('female');
                   persistAvatarCustomizationToProfile(next, profile, onUpdateProfile);
                 }}
-                className={`px-2 py-0.5 rounded-full text-[10px] font-bold transition-all cursor-pointer ${
+                className={`px-2.5 py-1 rounded-full text-[10px] font-bold transition-all cursor-pointer ${
                   selectedGender === 'female'
                     ? 'bg-emerald-500 text-slate-950 shadow-sm'
                     : 'text-slate-300 hover:text-white'
@@ -508,63 +462,95 @@ export function NutriAiExerciseDetailCard({
               </button>
             </div>
 
-            {/* Play/Pause & Quick Angle Strip: Frente / Lado / Costas / Cima */}
-            <div className="pointer-events-auto flex items-center gap-1">
-              <div className="hidden sm:flex items-center p-0.5 rounded-full bg-slate-950/85 backdrop-blur-md border border-sky-500/30 shadow-md">
-                {([
-                  { id: 'front' as const, label: 'Frente' },
-                  { id: 'side' as const, label: 'Lado' },
-                  { id: 'back' as const, label: 'Costas' },
-                  { id: 'top' as const, label: 'Cima' },
-                ]).map((v) => (
-                  <button
-                    key={v.id}
-                    type="button"
-                    onClick={() => {
-                      playSfx('tap');
-                      vibrate(8);
-                      setSelectedAngle(v.id);
-                    }}
-                    className={`px-1.5 py-0.5 rounded-full text-[9px] font-mono font-bold transition-all cursor-pointer ${
-                      selectedAngle === v.id
-                        ? 'bg-sky-500 text-white'
-                        : 'text-slate-400 hover:text-white'
-                    }`}
-                  >
-                    {v.label}
-                  </button>
-                ))}
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  playSfx('tap');
-                  vibrate(8);
-                  setSelectedAngle(selectedAngle === 'top' ? 'front' : 'top');
-                }}
-                className={`sm:hidden px-2 py-0.5 rounded-full text-[10px] font-mono font-bold border backdrop-blur-md transition-all cursor-pointer ${
-                  selectedAngle === 'top'
-                    ? 'bg-sky-500 text-white border-sky-400'
-                    : 'bg-slate-950/85 text-sky-300 border-sky-500/35'
-                }`}
-                title="Alternar vista de cima"
-              >
-                Cima
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  playSfx('tap');
-                  vibrate(8);
-                  setIsPlaying((prev) => !prev);
-                }}
-                className="w-6 h-6 rounded-full bg-slate-950/85 border border-sky-500/35 text-sky-300 hover:text-white flex items-center justify-center backdrop-blur-md cursor-pointer"
-                title={isPlaying ? 'Pausar animação' : 'Reproduzir animação'}
-              >
-                {isPlaying ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3 fill-current" />}
-              </button>
+            {/* Quick Angle Strip: Frente / Lado / Costas / Cima */}
+            <div className="flex items-center p-0.5 rounded-full bg-slate-950/90 border border-sky-500/30 shadow-md">
+              {([
+                { id: 'front' as const, label: 'Frente' },
+                { id: 'side' as const, label: 'Lado' },
+                { id: 'back' as const, label: 'Costas' },
+                { id: 'top' as const, label: 'Cima' },
+              ]).map((v) => (
+                <button
+                  key={v.id}
+                  type="button"
+                  onClick={() => {
+                    playSfx('tap');
+                    vibrate(8);
+                    setSelectedAngle(v.id);
+                  }}
+                  className={`px-2 py-1 rounded-full text-[10px] font-mono font-bold transition-all cursor-pointer ${
+                    selectedAngle === v.id
+                      ? 'bg-sky-500 text-white'
+                      : 'text-slate-300 hover:text-white'
+                  }`}
+                >
+                  {v.label}
+                </button>
+              ))}
             </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                playSfx('tap');
+                vibrate(8);
+                setIsPlaying((prev) => !prev);
+              }}
+              className="w-7 h-7 rounded-full bg-slate-950/90 border border-sky-500/35 text-sky-300 hover:text-white flex items-center justify-center cursor-pointer"
+              title={isPlaying ? 'Pausar animação' : 'Reproduzir animação'}
+            >
+              {isPlaying ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3 fill-current" />}
+            </button>
           </div>
+        </div>
+
+        <div
+          className="relative w-full rounded-2xl overflow-hidden border border-sky-500/40 bg-[#050813] shadow-inner"
+          style={{
+            height: '420px',
+            boxShadow: 'inset 0 0 35px rgba(6, 182, 212, 0.15)'
+          }}
+        >
+          {/* Futuristic Cyber Viewport Corner Reticles */}
+          <div className="absolute top-2.5 left-2.5 z-20 pointer-events-none text-sky-400/50 font-mono text-[10px] flex items-center gap-1">
+            <span className="w-2.5 h-2.5 border-t border-l border-sky-400 block" />
+            <span>SYS.ANATOMY//01</span>
+          </div>
+          <div className="absolute top-2.5 right-2.5 z-20 pointer-events-none text-sky-400/50 font-mono text-[10px]">
+            <span className="w-2.5 h-2.5 border-t border-r border-sky-400 block" />
+          </div>
+          <div className="absolute bottom-2.5 left-2.5 z-20 pointer-events-none text-sky-400/50 font-mono text-[10px]">
+            <span className="w-2.5 h-2.5 border-b border-l border-sky-400 block" />
+          </div>
+          <div className="absolute bottom-2.5 right-2.5 z-20 pointer-events-none text-sky-400/50 font-mono text-[10px]">
+            <span className="w-2.5 h-2.5 border-b border-r border-sky-400 block" />
+          </div>
+
+          {/* 3D Model Rendering */}
+          <div className="w-full h-full relative">
+            <Suspense
+              fallback={
+                <div className="w-full h-full flex flex-col items-center justify-center space-y-3 bg-[#060a16]">
+                  <div className="w-9 h-9 rounded-full border-2 border-sky-400/30 border-t-sky-400 animate-spin" />
+                  <p className="text-[11px] font-mono text-sky-300 tracking-wider">
+                    Carregando Biomecânica...
+                  </p>
+                </div>
+              }
+            >
+              <AvatarAnatomico
+                profile={profile}
+                gender={selectedGender}
+                exercise={currentExercise}
+                cameraView={selectedAngle}
+                highlightMode={muscleHighlightMode}
+                isPlaying={isPlaying}
+                playbackSpeed={1}
+                enableOrbitControls={true}
+                showReferenceControls={false}
+                showOverlayBadges={false}
+              />
+            </Suspense>
 
           {/* Subtle Activated Muscle Legend Badge */}
           {(currentExercise.category === 'shoulders' ||
@@ -672,6 +658,7 @@ export function NutriAiExerciseDetailCard({
             </div>
           );
         })()}
+        </div>
       </div>
 
       {/* ==================================================================== */}

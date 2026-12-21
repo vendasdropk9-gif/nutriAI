@@ -476,7 +476,13 @@ export function Pricing({ profile, effectiveEntitlement, onRefreshEntitlement }:
                 • Cancele quando quiser pelo <strong className="text-white">link de gerenciar assinatura</strong> e pelo caminho <strong className="text-white">Perfil &gt; Assinatura</strong>.
               </p>
               <p>• Acesso mantido até o fim do ciclo já pago.</p>
-              <p>• Garantia de reembolso em até 7 dias da primeira cobrança.</p><p className="flex flex-wrap gap-x-4 gap-y-1 pt-1"><a href="/termos" target="_blank" rel="noreferrer" className="underline text-[#16C784] font-bold">Termos de Uso</a><a href="/privacidade" target="_blank" rel="noreferrer" className="underline text-[#16C784] font-bold">Privacidade</a><a href="/reembolso" target="_blank" rel="noreferrer" className="underline text-[#16C784] font-bold">Reembolso e Cancelamento</a><a href="/suporte" target="_blank" rel="noreferrer" className="underline text-[#16C784] font-bold">Suporte</a></p>
+              <p>• Garantia de reembolso em até 7 dias da primeira cobrança.</p>
+              <p className="flex flex-wrap gap-x-4 gap-y-1 pt-1">
+                <a href="/termos.html" target="_blank" rel="noopener noreferrer" className="underline text-[#16C784] font-bold">Termos de Uso</a>
+                <a href="/privacidade.html" target="_blank" rel="noopener noreferrer" className="underline text-[#16C784] font-bold">Privacidade</a>
+                <a href="/reembolso.html" target="_blank" rel="noopener noreferrer" className="underline text-[#16C784] font-bold">Reembolso e Cancelamento</a>
+                <a href="/suporte.html" target="_blank" rel="noopener noreferrer" className="underline text-[#16C784] font-bold">Suporte</a>
+              </p>
             </div>
           </div>
         </div>
@@ -956,6 +962,21 @@ export function Pricing({ profile, effectiveEntitlement, onRefreshEntitlement }:
       </section>
 
       <PWAInstallButton variant="banner" />
+
+      <footer className="pt-6 border-t border-[#232C39] flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs font-semibold text-[#B5BDC9]">
+        <a href="/termos.html" target="_blank" rel="noopener noreferrer" className="underline text-[#16C784] hover:opacity-80">
+          Termos de Uso
+        </a>
+        <a href="/privacidade.html" target="_blank" rel="noopener noreferrer" className="underline text-[#16C784] hover:opacity-80">
+          Privacidade
+        </a>
+        <a href="/reembolso.html" target="_blank" rel="noopener noreferrer" className="underline text-[#16C784] hover:opacity-80">
+          Reembolso e Cancelamento
+        </a>
+        <a href="/suporte.html" target="_blank" rel="noopener noreferrer" className="underline text-[#16C784] hover:opacity-80">
+          Suporte
+        </a>
+      </footer>
     </div>
   );
 }

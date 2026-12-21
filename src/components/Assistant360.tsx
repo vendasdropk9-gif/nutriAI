@@ -1005,7 +1005,7 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
           <div className="flex flex-col items-center sm:items-start">
             <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-[10px] font-bold uppercase tracking-wider mb-1">
               <Sparkles className="w-3 h-3" />
-              <span>{t('hands_free_voice_nav', 'Navegação Hands-Free por Voz (Malu / Aoede)')}</span>
+              <span>{t('hands_free_voice_nav', 'Navegação Mãos Livres por Voz (Malu / Aoede)')}</span>
             </div>
             <h4 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white leading-snug">
               {isVoiceActive ? t('listening_commands', 'Ouvindo comandos (Início, Receitas, Metas, Próximo)...') : t('voice_control_prompt', 'Fale com a Malu para navegar sem as mãos')}
@@ -1404,7 +1404,7 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
           </div>
           <div>
             <div className="text-[10px] font-bold text-slate-400 dark:text-[#B5BDC9] uppercase tracking-wider mb-0.5">
-              {t('realtime_insight', 'Real-time Insight')}
+              {t('realtime_insight', 'Dica em Tempo Real')}
             </div>
             <p className="text-sm font-semibold text-slate-800 dark:text-white leading-snug">
               {proactiveTips[activeTip]?.text}

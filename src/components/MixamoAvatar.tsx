@@ -401,11 +401,19 @@ interface MixamoAppearanceTargets {
   }>;
   outfitTopMats: Array<{
     mat: THREE.MeshStandardMaterial;
-    uniforms: { uOutfitColor: { value: THREE.Color } };
+    uniforms: {
+      uOutfitColor: { value: THREE.Color };
+      uOutfitMode: { value: number };
+      uOutfitKind: { value: number };
+    };
   }>;
   outfitBottomMats: Array<{
     mat: THREE.MeshStandardMaterial;
-    uniforms: { uOutfitColor: { value: THREE.Color } };
+    uniforms: {
+      uOutfitColor: { value: THREE.Color };
+      uOutfitMode: { value: number };
+      uOutfitKind: { value: number };
+    };
   }>;
   nativeHairMeshes: THREE.Mesh[];
   nativeHairMats: Array<{

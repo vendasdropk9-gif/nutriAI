@@ -24,6 +24,18 @@ const FIELDS: { key: keyof BodyMeasurement; label: string; unit: string }[] = [
 const today = () => new Date().toISOString().slice(0, 10);
 const fmtDate = (iso: string) => { const [y, m, d] = iso.split('-'); return `${d}/${m}/${y}`; };
 
+const latestMeasurementToValues = (m?: BodyMeasurement): Record<string, string> => {
+  if (!m) return {};
+  const out: Record<string, string> = {};
+  for (const f of FIELDS) {
+    const val = m[f.key];
+    if (typeof val === 'number' && Number.isFinite(val) && val > 0) {
+      out[f.key] = String(val);
+    }
+  }
+  return out;
+};
+
 export default function AvatarEvolutionPanel({ profile, onUpdateProfile }: Props) {
   const [open, setOpen] = useState(false);
   const [date, setDate] = useState(today());
@@ -34,6 +46,17 @@ export default function AvatarEvolutionPanel({ profile, onUpdateProfile }: Props
   const totalSets = MUSCLES.reduce((sum, m) => sum + (data.setsByMuscle[m.key] || 0), 0);
   const beforeProfile = { ...profile, avatarEvolution: { setsByMuscle: {}, measurements: data.measurements.slice(0, 1) } } as UserProfile;
   const nowProfile = { ...profile, avatarEvolution: data } as UserProfile;
+
+  const handleToggleOpen = () => {
+    const nextOpen = !open;
+    if (nextOpen) {
+      const latest = data.measurements[data.measurements.length - 1];
+      setValues(latestMeasurementToValues(latest));
+      setDate(today());
+      setSavedMsg('');
+    }
+    setOpen(nextOpen);
+  };
 
   const saveMeasurement = () => {
     const measurement: BodyMeasurement = { date: date || today() };
@@ -63,7 +86,7 @@ export default function AvatarEvolutionPanel({ profile, onUpdateProfile }: Props
             {totalSets} {totalSets === 1 ? 'série concluída' : 'séries concluídas'} somando progresso nos músculos treinados.
           </p>
         </div>
-        <button type="button" onClick={() => setOpen(!open)} className="rounded-full bg-emerald-500 px-4 py-2 text-sm font-bold text-slate-950 hover:bg-emerald-400">
+        <button type="button" onClick={handleToggleOpen} className="rounded-full bg-emerald-500 px-4 py-2 text-sm font-bold text-slate-950 hover:bg-emerald-400">
           {open ? 'Fechar evolução' : 'Ver evolução do avatar'}
         </button>
       </div>

@@ -802,7 +802,12 @@ export const AdaptiveCoach: React.FC<AdaptiveCoachProps> = ({ profile, onUpdateP
                 {behavioralIntervention.suggestedAction && (
                   <div className="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-indigo-100 dark:border-indigo-800/50">
                     <p className="text-sm font-bold text-indigo-700 dark:text-indigo-400 mb-1">
-                      Ajuste sugerido: {behavioralIntervention.suggestedAction.type.replace('_', ' ')}
+                      Ajuste sugerido: {({
+                        INCREASE_WORKOUT: 'Aumentar o treino',
+                        REDUCE_WORKOUT: 'Reduzir o treino',
+                        SIMPLIFY_MEALS: 'Simplificar as refeições',
+                        ADJUST_MACROS: 'Ajustar os macros',
+                      } as Record<string, string>)[behavioralIntervention.suggestedAction.type] || behavioralIntervention.suggestedAction.type.replace(/_/g, ' ')}
                     </p>
                     <p className="text-sm text-slate-600 dark:text-slate-300">
                       {behavioralIntervention.suggestedAction.description}

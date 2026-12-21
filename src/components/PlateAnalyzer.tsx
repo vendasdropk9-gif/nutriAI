@@ -41,7 +41,7 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
   const [cameraStream, setCameraStream] = useState<MediaStream | null>(null);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [plateError, setPlateError] = useState<string | null>(null);
-  const [lastPhotoPayload, setLastPhotoPayload] = useState<{ base64: string; mimeType: string } | null>(null);
+  const [lastPhotoPayload, setLastPhotoPayload] = useState<{ base64: string; mimeType: string; isDemo?: boolean } | null>(null);
 
   // Social Card Customization State
   const [cardTheme, setCardTheme] = useState<CardTheme>('emerald');
@@ -414,41 +414,43 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
     }
   };
 
-  const processPlateAnalysis = async (base64Data: string, mimeType: string) => {
+  const processPlateAnalysis = async (base64Data: string, mimeType: string, isDemo = false) => {
     const activePlan = profile?.planLevel || 'free';
     const planLimits = PLAN_AI_LIMITS[activePlan] || PLAN_AI_LIMITS.free;
     const usedPhotos = getMonthlyAiUsageCount(profile?.id || auth.currentUser?.uid, 'plate_analyzer');
 
-    if (!planLimits.hasPlateAnalyzer) {
-      window.dispatchEvent(new CustomEvent('app:notification', {
-        detail: {
-          title: 'Recurso dos planos Pro e Elite',
-          message: 'O analisador de prato por foto está disponível nos planos NutriAI Pro (até 60 fotos/mês) e Elite (até 200 fotos/mês).',
-          type: 'warning',
-          actionLabel: 'Ver planos',
-          onAction: () => window.dispatchEvent(new CustomEvent('navigate', { detail: 'pricing' })),
-        },
-      }));
-      return;
-    }
+    if (!isDemo) {
+      if (!planLimits.hasPlateAnalyzer) {
+        window.dispatchEvent(new CustomEvent('app:notification', {
+          detail: {
+            title: 'Recurso dos planos Pro e Elite',
+            message: 'O analisador de prato por foto está disponível nos planos NutriAI Pro (até 60 fotos/mês) e Elite (até 200 fotos/mês).',
+            type: 'warning',
+            actionLabel: 'Ver planos',
+            onAction: () => window.dispatchEvent(new CustomEvent('navigate', { detail: 'pricing' })),
+          },
+        }));
+        return;
+      }
 
-    if (usedPhotos >= planLimits.plateAnalyzerPhotosPerMonth) {
-      window.dispatchEvent(new CustomEvent('app:notification', {
-        detail: {
-          title: 'Limite mensal atingido',
-          message: `Você atingiu o limite de ${planLimits.plateAnalyzerPhotosPerMonth} fotos neste mês no plano ${planLimits.label}.`,
-          type: 'warning',
-          actionLabel: 'Ver planos',
-          onAction: () => window.dispatchEvent(new CustomEvent('navigate', { detail: 'pricing' })),
-        },
-      }));
-      return;
+      if (usedPhotos >= planLimits.plateAnalyzerPhotosPerMonth) {
+        window.dispatchEvent(new CustomEvent('app:notification', {
+          detail: {
+            title: 'Limite mensal atingido',
+            message: `Você atingiu o limite de ${planLimits.plateAnalyzerPhotosPerMonth} fotos neste mês no plano ${planLimits.label}.`,
+            type: 'warning',
+            actionLabel: 'Ver planos',
+            onAction: () => window.dispatchEvent(new CustomEvent('navigate', { detail: 'pricing' })),
+          },
+        }));
+        return;
+      }
     }
 
     try {
       setIsScanning(true);
       setPlateError(null);
-      setLastPhotoPayload({ base64: base64Data, mimeType });
+      setLastPhotoPayload({ base64: base64Data, mimeType, isDemo });
       setAnalysisResult(null);
       setScanStepIndex(0);
       setScanStepMessage("Identificando grupos alimentares no prato...");
@@ -468,20 +470,26 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
       clearTimeout(stepTimer2);
 
       if (data && data.nutrition) {
-        incrementMonthlyAiUsageCount(profile?.id || auth.currentUser?.uid, 'plate_analyzer');
+        if (!isDemo) {
+          incrementMonthlyAiUsageCount(profile?.id || auth.currentUser?.uid, 'plate_analyzer');
+        }
         setAnalysisResult(data);
         if ((data as any).isFallbackEstimate) {
-          setPlateError('A análise detalhada por IA demorou mais que o esperado e carregou uma estimativa padrão. Você pode tentar novamente com a mesma foto.');
+          setPlateError(
+            isDemo
+              ? 'Não foi possível concluir a análise detalhada da foto de exemplo agora. Exibindo uma estimativa educativa em português.'
+              : 'A análise detalhada por IA demorou mais que o esperado e carregou uma estimativa padrão. Você pode tentar novamente com a mesma foto.'
+          );
         }
         if (data.assistantMessage) {
           playTTS(data.assistantMessage);
         }
-        if (onAwardPoints) onAwardPoints(50, 'Análise de prato via foto concluída');
+        if (!isDemo && onAwardPoints) onAwardPoints(50, 'Análise de prato via foto concluída');
 
-        if (auth.currentUser) {
+        if (!isDemo && auth.currentUser) {
           await addDoc(collection(db, 'users', auth.currentUser.uid, 'foodLabelAnalyses'), {
             photoURL: base64Data,
-            productName: data.foods?.[0] || 'Unknown',
+            productName: data.foods?.[0] || 'Alimento',
             nutrients: data.nutrition,
             category: 'prepared_meal',
             date: new Date().toISOString(),
@@ -490,7 +498,7 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
           });
         }
       } else {
-        setPlateError('Não foi possível obter a leitura completa da IA agora. Mostrando estimativa educativa — clique em "Tentar novamente" se quiser reanalisar.');
+        setPlateError('Não foi possível obter a leitura completa da IA agora. Mostrando estimativa educativa — clique em "Tentar de novo" para repetir a análise.');
         setAnalysisResult({
           foods: ["Alimentos saudáveis variados", "Proteína leve", "Vegetais da estação"],
           nutrition: {
@@ -508,27 +516,56 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
       }
     } catch (error) {
       console.warn("Erro no processamento da imagem do prato:", error);
-      setPlateError('Ocorreu uma falha de conexão durante a análise desta foto. Clique em "Tentar novamente" ou revise os valores.');
-      setAnalysisResult({
-        foods: ["Refeição combinada", "Proteína", "Guarnição balanceada"],
-        nutrition: {
-          calories: 390,
-          protein: 27,
-          carbs: 36,
-          fat: 12,
-          fiber: 6
-        },
-        nutriScore: 85,
-        nutriScoreExplanation: "Estimativa calculada pelo motor inteligente de nutrição enquanto a chamada de IA falhou.",
-        assistantMessage: "Prato registrado com estimativa base! Clique em tentar novamente se quiser reanalisar a foto.",
-        suggestions: ["Mantenha-se bem hidratado", "Priorize vegetais frescos e fibras"]
-      });
+      setPlateError('Ocorreu uma falha de conexão durante a análise desta foto. Clique em "Tentar de novo" para repetir a análise.');
+      if (!isDemo) {
+        setAnalysisResult({
+          foods: ["Refeição combinada", "Proteína", "Guarnição balanceada"],
+          nutrition: {
+            calories: 390,
+            protein: 27,
+            carbs: 36,
+            fat: 12,
+            fiber: 6
+          },
+          nutriScore: 85,
+          nutriScoreExplanation: "Estimativa calculada pelo motor inteligente de nutrição enquanto a chamada de IA falhou.",
+          assistantMessage: "Prato registrado com estimativa base! Clique em tentar novamente se quiser reanalisar a foto.",
+          suggestions: ["Mantenha-se bem hidratado", "Priorize vegetais frescos e fibras"]
+        });
+      } else {
+        setPreviewImage(null);
+      }
     } finally {
       setIsScanning(false);
     }
   };
 
-  const handleExamplePhoto = async () => { try { setPlateError(null); const res = await fetch('https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=900&q=80'); if (!res.ok) throw new Error('foto de exemplo indisponível'); const blob = await res.blob(); const file = new File([blob], 'prato-exemplo.jpg', { type: blob.type || 'image/jpeg' }); setIsScanning(true); setAnalysisResult(null); setPreviewImage(URL.createObjectURL(file)); const optimized = await optimizeImage(file); setPreviewImage(optimized.previewUrl); await processPlateAnalysis(optimized.base64, optimized.mimeType); setIsScanning(false); } catch { setIsScanning(false); setPlateError('Não foi possível carregar a foto de exemplo. Verifique sua conexão e toque em Usar foto de exemplo para tentar de novo.'); } }; const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleExamplePhoto = async () => {
+    try {
+      stopAudio();
+      setPlateError(null);
+      setIsScanning(true);
+      setAnalysisResult(null);
+      setScanStepIndex(0);
+      setScanStepMessage("Carregando foto de exemplo...");
+      const res = await fetch('https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=900&q=80');
+      if (!res.ok) throw new Error('foto de exemplo indisponível');
+      const blob = await res.blob();
+      const file = new File([blob], 'prato-exemplo.jpg', { type: blob.type || 'image/jpeg' });
+      setPreviewImage(URL.createObjectURL(file));
+      const optimized = await optimizeImage(file);
+      setPreviewImage(optimized.previewUrl);
+      await processPlateAnalysis(optimized.base64, optimized.mimeType, true);
+    } catch (err) {
+      console.warn('Falha ao carregar foto de exemplo:', err);
+      setPreviewImage(null);
+      setAnalysisResult(null);
+      setIsScanning(false);
+      setPlateError('Não foi possível analisar a foto de exemplo agora. Verifique sua conexão e tente novamente.');
+    }
+  };
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
@@ -699,9 +736,46 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
                   className="bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-bold px-6 py-3.5 sm:px-8 sm:py-4 rounded-full transition-all duration-300 flex items-center justify-center gap-2.5 active:scale-98 text-sm sm:text-base border border-slate-300 dark:border-slate-700 text-center w-full"
                 >
                   <Upload className="w-5 h-5 shrink-0" />
-                  <span>Carregar Foto da Galeria</span></button><button onClick={handleExamplePhoto} disabled={isScanning} className="flex items-center justify-center gap-2 py-3.5 px-6 rounded-2xl font-bold text-xs sm:text-sm border border-emerald-500/40 text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/20 transition disabled:opacity-50">Usar foto de exemplo
+                  <span>Carregar Foto da Galeria</span>
                 </button>
               </div>
+
+              <button
+                type="button"
+                onClick={handleExamplePhoto}
+                disabled={isScanning}
+                className="mt-3 flex items-center justify-center gap-2 py-3 px-6 rounded-full font-bold text-xs sm:text-sm border border-emerald-500/40 text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/20 transition disabled:opacity-50 cursor-pointer"
+              >
+                <Sparkles className="w-4 h-4 shrink-0" />
+                <span>Usar foto de exemplo (demonstração grátis)</span>
+              </button>
+
+              {plateError && (
+                <div
+                  role="alert"
+                  className="mt-5 w-full max-w-md p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-900 dark:text-amber-200 text-xs sm:text-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs"
+                >
+                  <div className="flex items-start gap-2.5">
+                    <AlertCircle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+                    <span className="font-medium leading-relaxed">{plateError}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (lastPhotoPayload?.base64) {
+                        processPlateAnalysis(lastPhotoPayload.base64, lastPhotoPayload.mimeType, lastPhotoPayload.isDemo);
+                      } else {
+                        handleExamplePhoto();
+                      }
+                    }}
+                    disabled={isScanning}
+                    className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs flex items-center gap-1.5 shrink-0 cursor-pointer transition active:scale-95 disabled:opacity-50"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    <span>Tentar de novo</span>
+                  </button>
+                </div>
+              )}
             </div>
           )}
 
@@ -976,12 +1050,12 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
                   {lastPhotoPayload && (
                     <button
                       type="button"
-                      onClick={() => processPlateAnalysis(lastPhotoPayload.base64, lastPhotoPayload.mimeType)}
+                      onClick={() => processPlateAnalysis(lastPhotoPayload.base64, lastPhotoPayload.mimeType, lastPhotoPayload.isDemo)}
                       disabled={isScanning}
                       className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs flex items-center gap-1.5 shrink-0 cursor-pointer transition active:scale-95"
                     >
                       <RefreshCw className="w-3.5 h-3.5" />
-                      <span>Tentar novamente</span>
+                      <span>Tentar de novo</span>
                     </button>
                   )}
                 </div>

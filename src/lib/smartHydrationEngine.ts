@@ -186,10 +186,18 @@ export async function analyzeSmartHydration(profile: UserProfile | null): Promis
     intervalMinutes = Math.max(25, intervalMinutes - 15);
   }
 
+  const climateConditionLabel = ({
+    calor_extremo: 'Calor extremo',
+    quente: 'Quente',
+    moderado: 'Moderado',
+    frio: 'Frio',
+    indisponivel: 'Indisponível',
+  } as Record<string, string>)[climateCondition] || climateCondition;
+
   let pushTitle = '💧 Pausa Inteligente de Hidratação';
   let pushMessage =
     temperature !== undefined
-      ? `Clima atual: ${Math.round(temperature)}°C (${climateCondition}).`
+      ? `Clima atual: ${Math.round(temperature)}°C (${climateConditionLabel}).`
       : 'Mantenha sua meta diária de hidratação em dia para máxima energia e foco.';
   let heatSuggestionMessage: string | undefined;
 

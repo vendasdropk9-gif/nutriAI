@@ -668,7 +668,7 @@ export function Login() {
                       onChange={(e) => setAgreeTerms(e.target.checked)}
                       className="mt-0.5 rounded border-[#232C39] bg-[#0B0F14] text-[#16C784] focus:ring-0 focus:ring-offset-0 cursor-pointer"
                     />
-                    <span>Concordo com os <a href="/termos" target="_blank" className="text-[#16C784] underline">Termos de Uso</a> e diretrizes do NutriAI.</span>
+                    <span>Concordo com os <a href="/termos.html" target="_blank" rel="noopener noreferrer" className="text-[#16C784] underline">Termos de Uso</a> e diretrizes do NutriAI.</span>
                   </label>
 
                   <label className="flex items-start gap-2 cursor-pointer select-none">
@@ -678,7 +678,7 @@ export function Login() {
                       onChange={(e) => setAgreePrivacy(e.target.checked)}
                       className="mt-0.5 rounded border-[#232C39] bg-[#0B0F14] text-[#16C784] focus:ring-0 focus:ring-offset-0 cursor-pointer"
                     />
-                    <span>Aceito o processamento e a <a href="/privacidade" target="_blank" className="text-[#16C784] underline">Política de Privacidade</a> de dados biométricos.</span>
+                    <span>Aceito o processamento e a <a href="/privacidade.html" target="_blank" rel="noopener noreferrer" className="text-[#16C784] underline">Política de Privacidade</a> de dados biométricos.</span>
                   </label>
                 </div>
               )}
@@ -779,6 +779,22 @@ export function Login() {
                 </button>
               </div>
             )}
+
+            {/* Legal Links Footer (Login & Cadastro) */}
+            <footer className="mt-6 pt-4 border-t border-[#232C39] flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-[11px] font-medium text-slate-400">
+              <a href="/termos.html" target="_blank" rel="noopener noreferrer" className="hover:text-[#16C784] underline transition-colors">
+                Termos de Uso
+              </a>
+              <a href="/privacidade.html" target="_blank" rel="noopener noreferrer" className="hover:text-[#16C784] underline transition-colors">
+                Privacidade
+              </a>
+              <a href="/reembolso.html" target="_blank" rel="noopener noreferrer" className="hover:text-[#16C784] underline transition-colors">
+                Reembolso e Cancelamento
+              </a>
+              <a href="/suporte.html" target="_blank" rel="noopener noreferrer" className="hover:text-[#16C784] underline transition-colors">
+                Suporte
+              </a>
+            </footer>
 
           </motion.div>
         </AnimatePresence>

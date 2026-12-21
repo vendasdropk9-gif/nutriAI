@@ -319,7 +319,7 @@ export const GlucoseSmartSnacksCard: React.FC<GlucoseSmartSnacksCardProps> = ({
               onNavigate('glucose');
             }}
             className={`flex items-center gap-2.5 px-4 py-2.5 rounded-2xl border cursor-pointer hover:opacity-90 transition-all ${statusStyle.bg}`}
-            title="Ver histórico completo no GlucoseTracker"
+            title="Ver histórico completo em Glicemia"
           >
             <Activity className="w-4 h-4 shrink-0 animate-pulse" />
             <div>
@@ -337,7 +337,7 @@ export const GlucoseSmartSnacksCard: React.FC<GlucoseSmartSnacksCardProps> = ({
               onNavigate('glucose');
             }}
             className="flex items-center gap-2.5 px-4 py-2.5 rounded-2xl border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300 cursor-pointer hover:opacity-90 transition-all"
-            title="Registrar medição no GlucoseTracker"
+            title="Registrar medição em Glicemia"
           >
             <Activity className="w-4 h-4 shrink-0" />
             <div>
@@ -424,7 +424,7 @@ export const GlucoseSmartSnacksCard: React.FC<GlucoseSmartSnacksCardProps> = ({
       <div className="mt-5 p-3.5 rounded-2xl bg-emerald-50/60 dark:bg-emerald-950/20 border border-emerald-500/20 text-xs text-emerald-800 dark:text-emerald-300 flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
           <Activity className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-          <span>As sugestões são ajustadas automaticamente conforme você registra novas medições na aba <strong>GlucoseTracker</strong>.</span>
+          <span>As sugestões são ajustadas automaticamente conforme você registra novas medições na aba <strong>Glicemia</strong>.</span>
         </div>
         <button
           type="button"
@@ -434,7 +434,7 @@ export const GlucoseSmartSnacksCard: React.FC<GlucoseSmartSnacksCardProps> = ({
           }}
           className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shrink-0 transition-all cursor-pointer shadow-xs"
         >
-          Abrir GlucoseTracker
+          Abrir Glicemia
         </button>
       </div>
 

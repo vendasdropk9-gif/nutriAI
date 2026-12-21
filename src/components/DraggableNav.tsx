@@ -353,7 +353,7 @@ export function DraggableNav({ activeTab, onTabChange, onOpenMore }: DraggableNa
               </div>
 
               {/* Grid */}
-              <div className="p-6 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5">
+              <div className="p-6 overflow-y-auto flex-1 min-h-0 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5">
                 {ALL_MODULES_LIST.map(mod => {
                   const isActive = activeTab === mod.id;
                   return (
@@ -394,6 +394,12 @@ export function DraggableNav({ activeTab, onTabChange, onOpenMore }: DraggableNa
               {/* Footer */}
               <div className="p-4 border-t border-slate-800 bg-slate-950/60 text-center text-xs text-slate-500">
                 NutriAI • Plataforma Completa de Saúde e Nutrição Personalizada
+                <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 mt-2 text-[11px] font-bold">
+                  <a href="/termos.html" target="_blank" rel="noopener noreferrer" className="underline text-emerald-400 hover:text-emerald-300">Termos de Uso</a>
+                  <a href="/privacidade.html" target="_blank" rel="noopener noreferrer" className="underline text-emerald-400 hover:text-emerald-300">Privacidade</a>
+                  <a href="/reembolso.html" target="_blank" rel="noopener noreferrer" className="underline text-emerald-400 hover:text-emerald-300">Reembolso e Cancelamento</a>
+                  <a href="/suporte.html" target="_blank" rel="noopener noreferrer" className="underline text-emerald-400 hover:text-emerald-300">Suporte</a>
+                </div>
               </div>
             </motion.div>
           </div>
