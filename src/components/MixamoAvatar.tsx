@@ -467,7 +467,7 @@ function attachFabricTintShader(mat: THREE.MeshStandardMaterial, cacheKey: strin
         }`
       );
   };
-  mat.onBeforeCompile = () => {}; return uniforms;
+  mat.onBeforeCompile = () => {}; uniforms.uOutfitColor.value = mat.color; return uniforms;
 }
 
 function attachNativeHairTintShader(mat: THREE.MeshStandardMaterial) {
