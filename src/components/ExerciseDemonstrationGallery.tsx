@@ -34,7 +34,7 @@ const GALLERY_EXERCISES: GalleryExercise[] = [
     imageMale: avatarMaleSquat,
     imageFemale: avatarFemaleSquat,
     description: 'Movimento fundamental para fortalecimento de quadríceps, glúteos e estabilidade lombar com ativação completa do core.',
-    primaryMuscles: ['Quadríceps', 'Glúteos', 'Core'],
+    primaryMuscles: ['Quadríceps', 'Glúteos', 'Abdômen'],
     repsOrDuration: '15 Repetições',
     audioPrompt: 'Agachamento livre. Mantenha os pés na largura dos ombros, coluna reta, e desça o quadril como se fosse sentar em uma cadeira invisível.',
     animationType: 'squat'
@@ -73,7 +73,7 @@ const GALLERY_EXERCISES: GalleryExercise[] = [
     imageMale: avatarMalePlank,
     imageFemale: avatarFemalePlank,
     description: 'Isometria máxima para fortalecimento profundo do abdômen transverso, oblíquos e estabilização lombar.',
-    primaryMuscles: ['Abdômen', 'Core', 'Lombar'],
+    primaryMuscles: ['Abdômen', 'Abdômen', 'Lombar'],
     repsOrDuration: '45 Segundos',
     audioPrompt: 'Prancha isométrica. Apoie os antebraços no solo, contraia glúteos e abdômen, mantendo o corpo perfeitamente alinhado.',
     animationType: 'plank'

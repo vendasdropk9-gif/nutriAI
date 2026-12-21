@@ -98,7 +98,7 @@ export const AVATAR_SPECIAL_POSES: AvatarPoseItem[] = [
     name: 'Postura de Guarda & Foco',
     category: 'pose',
     icon: '🥊',
-    targetMuscles: ['Core', 'Deltóides', 'Antebraço'],
+    targetMuscles: ['Abdômen', 'Deltóides', 'Antebraço'],
     description: 'Postura atlética com queixo protegido, cotovelos fechados e core sob tensão contínua.',
     maluTip: 'Postura de guarda ativa: queixo protegido, abdômen firme e pés bem apoiados para rápida resposta motora.'
   },
@@ -261,7 +261,7 @@ export function InteractiveAvatarStudioModal({
         categoryLabel: 'Pose Interativa',
         position: 'standing',
         primaryMuscles: pose.targetMuscles,
-        secondaryMuscles: ['Core', 'Estabilizadores'],
+        secondaryMuscles: ['Abdômen', 'Estabilizadores'],
         suggestedSets: 3,
         suggestedReps: 'Contração isométrica',
         restSeconds: 30,

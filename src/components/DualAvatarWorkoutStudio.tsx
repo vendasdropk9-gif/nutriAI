@@ -157,7 +157,7 @@ export const DUMBBELL_ARM_WORKOUTS: DumbbellArmExercise[] = [
     targetMuscle: 'triceps',
     targetMuscleLabel: 'Tríceps Braquial',
     targetMuscleHead: 'Cabeça Longa',
-    secondaryMuscles: ['Deltóide Posterior', 'Core'],
+    secondaryMuscles: ['Deltóide Posterior', 'Abdômen'],
     position: 'standing',
     grip: 'neutral',
     difficulty: 'Iniciante',
