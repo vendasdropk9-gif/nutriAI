@@ -18,7 +18,20 @@ const getEnvVar = (name: string): string => {
   return (val || '').trim().replace(/^["']|["']$/g, '');
 };
 
-const supabaseUrl = getEnvVar('SUPABASE_URL');
+const PLACEHOLDER_SUPABASE_URL = 'https://placeholder-project.supabase.co';
+
+const isValidHttpUrl = (value: string): boolean => {
+  if (!value) return false;
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+};
+
+const rawSupabaseUrl = getEnvVar('SUPABASE_URL');
+const supabaseUrl = isValidHttpUrl(rawSupabaseUrl) ? rawSupabaseUrl : '';
 const supabaseAnonKey = getEnvVar('SUPABASE_ANON_KEY');
 
 // A valid Supabase anon key must be present, must NOT equal the URL, and must start with "eyJ" (classic JWT) or "sb_" (new publishable key format)
@@ -45,7 +58,7 @@ if (!isSupabaseConfigured && typeof console.debug === 'function') {
 }
 
 export const supabase = createClient(
-  supabaseUrl || 'https://placeholder-project.supabase.co',
+  isValidHttpUrl(supabaseUrl) ? supabaseUrl : PLACEHOLDER_SUPABASE_URL,
   supabaseAnonKey || 'placeholder-anon-key',
   {
     auth: {

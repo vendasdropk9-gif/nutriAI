@@ -31,7 +31,9 @@ export default async function handler(req: any, res: any) {
     if (typeof body === 'string') {
       try {
         body = JSON.parse(body);
-      } catch (e) {}
+      } catch {
+        return res.status(400).json({ error: 'Corpo JSON inválido.', fallback: true });
+      }
     }
 
     const { functionName, args } = body || {};
@@ -43,6 +45,14 @@ export default async function handler(req: any, res: any) {
     const func = (geminiServer as any)[functionName];
     if (!func || typeof func !== 'function') {
       return res.status(404).json({ error: `Função '${functionName}' não localizada no backend do Gemini.` });
+    }
+
+    if (!geminiServer.getGeminiApiKey()) {
+      return res.status(503).json({
+        error: 'GEMINI_API_KEY não configurada no servidor.',
+        code: 'GEMINI_API_KEY_MISSING',
+        fallback: true,
+      });
     }
 
     const result = await func(...(args || []));

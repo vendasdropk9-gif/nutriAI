@@ -110,4 +110,82 @@ describe('NutriAI Fix Round Regressions', () => {
       expect(PLAN_AI_LIMITS.elite.plateAnalyzerPhotosPerMonth).toBe(200);
     });
   });
+
+  describe('5) Serverless /api/tts & /api/gemini sem Supabase e erro controlado sem GEMINI_API_KEY', () => {
+    function createMockRes() {
+      const headers: Record<string, string> = {};
+      const state: { statusCode: number; body: any } = { statusCode: 200, body: null };
+      const res: any = {
+        setHeader: (k: string, v: string) => {
+          headers[k] = v;
+        },
+        status: (code: number) => {
+          state.statusCode = code;
+          return res;
+        },
+        json: (payload: any) => {
+          state.body = payload;
+          return res;
+        },
+        end: () => res,
+      };
+      return { res, state, headers };
+    }
+
+    it('importa e executa /api/tts e /api/gemini mesmo sem variáveis do Supabase e sem GEMINI_API_KEY (JSON controlado)', async () => {
+      const savedEnv = { ...process.env };
+      try {
+        delete process.env.SUPABASE_URL;
+        delete process.env.VITE_SUPABASE_URL;
+        delete process.env.SUPABASE_ANON_KEY;
+        delete process.env.VITE_SUPABASE_ANON_KEY;
+        delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+        delete process.env.GEMINI_API_KEY;
+        delete process.env.API_KEY;
+        delete process.env.VITE_GEMINI_API_KEY;
+        delete process.env.VITE_API_KEY;
+        delete process.env.GOOGLE_API_KEY;
+        delete process.env.GOOGLE_GENAI_API_KEY;
+        delete process.env.VITE_GOOGLE_API_KEY;
+        delete process.env.NEXT_PUBLIC_GEMINI_API_KEY;
+
+        const { default: ttsHandler } = await import('../../api/tts.js');
+        const { default: geminiHandler } = await import('../../api/gemini.js');
+        const { searchScientificLibrary } = await import('../lib/libraryController.js');
+
+        // Mesmo se SUPABASE_URL vier inválida, não pode quebrar
+        process.env.SUPABASE_URL = 'not-a-valid-url';
+        process.env.VITE_SUPABASE_URL = 'invalid-url';
+        expect(await searchScientificLibrary('proteína')).toEqual([]);
+
+        const ttsMock = createMockRes();
+        await ttsHandler({ method: 'POST', body: { text: 'Olá, tudo bem?' }, headers: {} }, ttsMock.res);
+        expect(ttsMock.state.statusCode).toBe(503);
+        expect(ttsMock.state.body.success).toBe(false);
+        expect(ttsMock.state.body.code).toBe('GEMINI_API_KEY_MISSING');
+        expect(ttsMock.state.body.error).toMatch(/GEMINI_API_KEY/i);
+
+        const geminiMock = createMockRes();
+        await geminiHandler({ method: 'POST', body: { functionName: 'generateSingleTip', args: ['pt-BR'] }, headers: {} }, geminiMock.res);
+        expect(geminiMock.state.statusCode).toBe(503);
+        expect(geminiMock.state.body.fallback).toBe(true);
+        expect(geminiMock.state.body.code).toBe('GEMINI_API_KEY_MISSING');
+      } finally {
+        process.env = savedEnv;
+      }
+    });
+
+    it('carrega src/lib/supabase mesmo com VITE_SUPABASE_URL inválida sem lançar Invalid supabaseUrl', async () => {
+      const prevUrl = process.env.VITE_SUPABASE_URL;
+      process.env.VITE_SUPABASE_URL = 'not-a-url';
+      try {
+        const mod = await import('../lib/supabase.js');
+        expect(mod.supabase).toBeDefined();
+        expect(typeof mod.isSupabaseConfigured).toBe('boolean');
+      } finally {
+        if (prevUrl === undefined) delete process.env.VITE_SUPABASE_URL;
+        else process.env.VITE_SUPABASE_URL = prevUrl;
+      }
+    });
+  });
 });

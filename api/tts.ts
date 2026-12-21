@@ -1,4 +1,4 @@
-import * as geminiServer from '../src/lib/gemini.server.js';
+import { getGeminiApiKey, textToSpeech } from '../src/lib/tts.server.js';
 
 export const config = {
   api: {
@@ -30,16 +30,28 @@ export default async function handler(req: any, res: any) {
     if (typeof body === 'string') {
       try {
         body = JSON.parse(body);
-      } catch (e) {}
+      } catch {
+        return res.status(400).json({ audio: null, audioBase64: null, success: false, error: 'Corpo JSON inválido.' });
+      }
     }
 
     const { text, language, model, voiceName, emotion, style } = body || {};
     if (!text || typeof text !== 'string' || !text.trim()) {
-      return res.status(400).json({ error: 'Nenhum texto informado.' });
+      return res.status(400).json({ audio: null, audioBase64: null, success: false, error: 'Nenhum texto informado.' });
+    }
+
+    if (!getGeminiApiKey()) {
+      return res.status(503).json({
+        audio: null,
+        audioBase64: null,
+        success: false,
+        code: 'GEMINI_API_KEY_MISSING',
+        error: 'GEMINI_API_KEY não configurada no servidor.',
+      });
     }
 
     const reqLang = String(language || req.headers?.['x-app-language'] || 'pt-BR');
-    const audio = await geminiServer.textToSpeech(text, reqLang, {
+    const audio = await textToSpeech(text, reqLang, {
       model: model || 'gemini-3.8-flash-tts',
       voiceName: voiceName || 'Aoede',
       emotion,
@@ -52,7 +64,12 @@ export default async function handler(req: any, res: any) {
     });
   } catch (err: any) {
     console.error('Erro no TTS Serverless handler:', err);
-    return res.status(200).json({ audio: null, audioBase64: null, success: false, error: err?.message || 'Erro ao gerar áudio.' });
+    return res.status(200).json({
+      audio: null,
+      audioBase64: null,
+      success: false,
+      error: err?.message || 'Erro ao gerar áudio.',
+    });
   }
 }
 
