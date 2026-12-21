@@ -182,7 +182,7 @@ export interface UserProfile {
     outfit?: 'conjunto' | 'regata_bermuda' | 'camiseta_legging' | 'moletom'; outfitColorId: 'emerald' | 'onyx' | 'cobalt' | 'ruby' | 'slate' | 'amber';
     bodyBuild: 'lean' | 'athletic' | 'strong';
   };
-  avatarDracoOptimized?: boolean;
+  avatarEvolution?: import('./lib/avatarEvolution').AvatarEvolutionData;  avatarDracoOptimized?: boolean;
   avatarLowMemoryMode?: boolean;
   visualizerPreferences?: VisualizerPreferences;
   bodyType?: BodyType;
