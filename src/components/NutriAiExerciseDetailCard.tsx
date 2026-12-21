@@ -1,4 +1,4 @@
-import React, { useState, useMemo, Suspense, lazy } from 'react';
+import React, { useState, useEffect, useMemo, Suspense, lazy } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   Play,
@@ -93,6 +93,16 @@ export function NutriAiExerciseDetailCard({
   const [isSpeaking, setIsSpeaking] = useState<boolean>(false);
   const [showPersonalizeModal, setShowPersonalizeModal] = useState<boolean>(false);
   const [isStudioModalOpen, setIsStudioModalOpen] = useState<boolean>(false);
+
+  // Synchronize steppers and stop stale voice narration whenever selected exercise changes
+  useEffect(() => {
+    setSets(currentExercise.suggestedSets || 3);
+    const match = currentExercise.suggestedReps?.match(/\d+/);
+    setReps(match ? parseInt(match[0], 10) : 10);
+    setRest(currentExercise.restSeconds || 60);
+    stopSpeech();
+    setIsSpeaking(false);
+  }, [currentExercise.id]);
 
   // Stepper Handlers with sensory feedback
   const handleStep = (
@@ -580,68 +590,80 @@ export function NutriAiExerciseDetailCard({
         </div>
 
         {/* ================================================================== */}
-        {/* SCI-FI HUD CALLOUT LABELS & LEADER LINES (EXACTLY LIKE IMAGE.PNG)   */}
+        {/* SCI-FI HUD CALLOUT LABELS & LEADER LINES (DYNAMIC PER EXERCISE)    */}
         {/* ================================================================== */}
-        <div className="absolute inset-0 pointer-events-none z-20">
-          {/* Top Left: DELTÓIDES: ATIVAÇÃO */}
-          <div className="absolute top-12 left-3 sm:left-4 text-left">
-            <div className="flex items-center gap-1.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-sky-400 animate-ping" />
-              <p className="text-[10px] sm:text-[11px] font-bold text-sky-300 tracking-wider font-mono drop-shadow-[0_0_6px_rgba(56,189,248,0.7)]">
-                DELTÓIDES:
-              </p>
+        {(() => {
+          const formatHudMuscle = (raw: string | undefined, fallback: string) =>
+            (raw || fallback).split('(')[0].trim().toUpperCase().slice(0, 18);
+          const primaryHud = formatHudMuscle(currentExercise.primaryMuscles?.[0], currentExercise.categoryLabel || 'ALVO');
+          const primarySecondaryHud = formatHudMuscle(currentExercise.primaryMuscles?.[1] || currentExercise.secondaryMuscles?.[0], 'ESTABILIZADORES');
+          const secHud1 = formatHudMuscle(currentExercise.secondaryMuscles?.[0], 'CORE');
+          const secHud2 = formatHudMuscle(currentExercise.secondaryMuscles?.[1], 'SUPORTE');
+          const categoryHud = (currentExercise.categoryLabel || 'FOCO').toUpperCase().slice(0, 16);
+
+          return (
+            <div className="absolute inset-0 pointer-events-none z-20">
+              {/* Top Left: Focus / Primary Synergist */}
+              <div className="absolute top-12 left-3 sm:left-4 text-left max-w-[135px]">
+                <div className="flex items-center gap-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-sky-400 animate-ping shrink-0" />
+                  <p className="text-[10px] sm:text-[11px] font-bold text-sky-300 tracking-wider font-mono drop-shadow-[0_0_6px_rgba(56,189,248,0.7)] truncate">
+                    {categoryHud}:
+                  </p>
+                </div>
+                <p className="text-[9px] font-mono text-sky-400/80 pl-3 truncate">{primarySecondaryHud}</p>
+                <div className="w-16 h-[1px] bg-gradient-to-r from-sky-400/70 to-transparent mt-0.5 ml-2" />
+              </div>
+
+              {/* Top Right: Primary Muscle MAX ACTIVATION (BRIGHT RED!) */}
+              <div className="absolute top-12 right-3 sm:right-4 text-right max-w-[145px]">
+                <div className="flex items-center justify-end gap-1.5">
+                  <p className="text-[10px] sm:text-[11px] font-black text-[#ff0033] tracking-wider font-mono drop-shadow-[0_0_8px_rgba(255,0,51,0.9)] animate-pulse truncate">
+                    {primaryHud}:
+                  </p>
+                  <span className="w-2 h-2 rounded-full bg-[#ff0033] shadow-[0_0_10px_#ff0033] animate-pulse shrink-0" />
+                </div>
+                <p className="text-[9px] font-mono font-bold text-[#ff2244] pr-3 drop-shadow-[0_0_6px_rgba(255,0,51,0.8)]">
+                  ATIVAÇÃO MÁXIMA
+                </p>
+                <div className="w-20 h-[1.5px] bg-gradient-to-l from-[#ff0033] to-transparent mt-0.5 mr-1 ml-auto" />
+              </div>
+
+              {/* Mid Right: Secondary Stabilizer */}
+              <div className="absolute top-[48%] right-3 sm:right-5 text-right max-w-[125px]">
+                <p className="text-[9px] sm:text-[10px] font-bold text-sky-300 font-mono truncate">
+                  {secHud1}:
+                </p>
+                <p className="text-[8px] font-mono text-sky-400/80">
+                  ESTABILIZAÇÃO
+                </p>
+                <div className="w-12 h-[1px] bg-gradient-to-l from-sky-400/60 to-transparent mt-0.5 mr-0 ml-auto" />
+              </div>
+
+              {/* Bottom Right: Secondary Support */}
+              <div className="absolute bottom-12 right-3 sm:right-5 text-right max-w-[125px]">
+                <p className="text-[9px] sm:text-[10px] font-bold text-sky-300 font-mono truncate">
+                  {secHud2}:
+                </p>
+                <p className="text-[8px] font-mono text-sky-400/80">
+                  SUPORTE
+                </p>
+                <div className="w-12 h-[1px] bg-gradient-to-l from-sky-400/60 to-transparent mt-0.5 mr-0 ml-auto" />
+              </div>
+
+              {/* Bottom Left: Telemetry */}
+              <div className="absolute bottom-12 left-3 sm:left-4 text-left max-w-[135px]">
+                <p className="text-[9px] sm:text-[10px] font-bold text-sky-300 font-mono truncate">
+                  {primaryHud}:
+                </p>
+                <p className="text-[8px] font-mono text-sky-400/80">
+                  ATIVAÇÃO
+                </p>
+                <div className="w-14 h-[1px] bg-gradient-to-r from-sky-400/60 to-transparent mt-0.5 ml-0" />
+              </div>
             </div>
-            <p className="text-[9px] font-mono text-sky-400/80 pl-3">ATIVAÇÃO</p>
-            <div className="w-16 h-[1px] bg-gradient-to-r from-sky-400/70 to-transparent mt-0.5 ml-2" />
-          </div>
-
-          {/* Top Right: DELTÓIDES: ATIVAÇÃO MÁXIMA (BRIGHT RED!) */}
-          <div className="absolute top-12 right-3 sm:right-4 text-right">
-            <div className="flex items-center justify-end gap-1.5">
-              <p className="text-[10px] sm:text-[11px] font-black text-[#ff0033] tracking-wider font-mono drop-shadow-[0_0_8px_rgba(255,0,51,0.9)] animate-pulse">
-                DELTÓIDES:
-              </p>
-              <span className="w-2 h-2 rounded-full bg-[#ff0033] shadow-[0_0_10px_#ff0033] animate-pulse" />
-            </div>
-            <p className="text-[9px] font-mono font-bold text-[#ff2244] pr-3 drop-shadow-[0_0_6px_rgba(255,0,51,0.8)]">
-              ATIVAÇÃO MÁXIMA
-            </p>
-            <div className="w-20 h-[1.5px] bg-gradient-to-l from-[#ff0033] to-transparent mt-0.5 mr-1" />
-          </div>
-
-          {/* Mid Right: ABDS: ATIVAÇÃO / ESTABILIZAÇÃO */}
-          <div className="absolute top-[48%] right-3 sm:right-5 text-right">
-            <p className="text-[9px] sm:text-[10px] font-bold text-sky-300 font-mono">
-              ABDS:
-            </p>
-            <p className="text-[8px] font-mono text-sky-400/80">
-              ESTABILIZAÇÃO
-            </p>
-            <div className="w-12 h-[1px] bg-gradient-to-l from-sky-400/60 to-transparent mt-0.5 mr-0" />
-          </div>
-
-          {/* Bottom Right: QUADRÍCEPS: SUPORTE / ATIVAÇÃO */}
-          <div className="absolute bottom-12 right-3 sm:right-5 text-right">
-            <p className="text-[9px] sm:text-[10px] font-bold text-sky-300 font-mono">
-              QUADES:
-            </p>
-            <p className="text-[8px] font-mono text-sky-400/80">
-              ATIVAÇÃO
-            </p>
-            <div className="w-12 h-[1px] bg-gradient-to-l from-sky-400/60 to-transparent mt-0.5 mr-0" />
-          </div>
-
-          {/* Bottom Left: DELTÓIDES: ATIVAÇÃO / TELEMETRIA */}
-          <div className="absolute bottom-12 left-3 sm:left-4 text-left">
-            <p className="text-[9px] sm:text-[10px] font-bold text-sky-300 font-mono">
-              DELTÓIDES:
-            </p>
-            <p className="text-[8px] font-mono text-sky-400/80">
-              ATIVAÇÃO
-            </p>
-            <div className="w-14 h-[1px] bg-gradient-to-r from-sky-400/60 to-transparent mt-0.5 ml-0" />
-          </div>
-        </div>
+          );
+        })()}
       </div>
 
       {/* ==================================================================== */}

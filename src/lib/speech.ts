@@ -65,7 +65,7 @@ export const setVoiceVolume = (volume: number): void => {
  * 4. Fallback default ('pt-BR')
  */
 export const resolveAutoLocale = (requestedLang?: string): string => {
-  let raw = 'en-US';
+  let raw = '';
   if (requestedLang && requestedLang.trim()) {
     raw = requestedLang.trim();
   } else if (typeof localStorage !== 'undefined') {
@@ -75,7 +75,9 @@ export const resolveAutoLocale = (requestedLang?: string): string => {
         raw = saved.trim();
       }
     } catch (e) {}
-  } else if (typeof window !== 'undefined' && typeof navigator !== 'undefined') {
+  }
+
+  if (!raw && typeof window !== 'undefined' && typeof navigator !== 'undefined') {
     if (navigator.language && navigator.language.trim()) {
       raw = navigator.language.trim();
     } else if (navigator.languages && navigator.languages.length > 0 && navigator.languages[0]) {
@@ -83,10 +85,11 @@ export const resolveAutoLocale = (requestedLang?: string): string => {
     }
   }
 
+  if (!raw) return 'pt-BR';
   const clean = raw.toLowerCase();
   if (clean.startsWith('en')) return 'en-US';
   if (clean.startsWith('pt')) return 'pt-BR';
-  return 'en-US';
+  return 'pt-BR';
 };
 
 let activeAudio: HTMLAudioElement | null = null;
@@ -248,21 +251,13 @@ export const speak = async (text: string, options?: SpeechOptions) => {
     if (isPt && (cleanLower === 'nutri ai' || cleanLower === 'nutriai')) {
       audioUrl = '/audio/nutri_ai_malu.wav';
     } else {
-      // Synthesize through centralized Gemini 3.8 TTS engine
-      // Prioritize explicit voice (defaulting to Malu's canonical 'Aoede' voice ID)
-      let voiceToUse = options?.voice || MALU_VOICE_ID;
-      let storedVoice: string | null = null;
-      try {
-        storedVoice = localStorage.getItem('nutriai_elevenlabs_voice');
-        if (!options?.voice && storedVoice) {
-          voiceToUse = storedVoice;
-        }
-      } catch (e) {}
+      // Synthesize through centralized Gemini 3.8 TTS engine with Malu's canonical female Aoede voice
+      const voiceToUse = options?.voice || MALU_VOICE_ID;
 
       audioUrl = await textToSpeech(textToSpeak, activeLang, {
         model: options?.model || 'gemini-3.8-flash-tts',
-        voiceName: voiceToUse || MALU_VOICE_ID,
-        isElevenLabs: !!storedVoice && voiceToUse === storedVoice && voiceToUse !== MALU_VOICE_ID,
+        voiceName: voiceToUse,
+        isElevenLabs: false,
         emotion: options?.emotion || detectedEmotion,
         style: options?.style
       });
@@ -344,7 +339,11 @@ export const speak = async (text: string, options?: SpeechOptions) => {
   } catch (error) {
     detachAudioLipSync();
     if (speechId !== currentSpeechId) return { method: 'none' as const };
-    console.warn("TTS playback encountered error:", error);
+    console.warn("TTS playback encountered error, trying WebSpeech fallback:", error);
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      const success = speakWithWebSpeech(textToSpeak, options);
+      if (success) return { method: 'webspeech' as const };
+    }
     options?.onError?.(error);
     options?.onEnded?.();
     return { method: 'none' as const };

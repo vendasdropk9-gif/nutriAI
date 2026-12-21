@@ -83,6 +83,25 @@ export function SmartExerciseDemonstration({
     return getExercisesByCategory(selectedCategory);
   }, [selectedCategory]);
 
+  const activeGroupMeta = useMemo(() => {
+    return MUSCLE_GROUPS_CONFIG.find((g) => g.id === selectedCategory) || MUSCLE_GROUPS_CONFIG[0];
+  }, [selectedCategory]);
+
+  const exerciseListRef = React.useRef<HTMLDivElement | null>(null);
+
+  const handleSelectMuscleGroup = (groupId: MuscleGroupCategory) => {
+    playSfx('tap');
+    vibrate(12);
+    setSelectedCategory(groupId);
+    const matches = getExercisesByCategory(groupId);
+    if (matches.length > 0) {
+      setSelectedExerciseId(matches[0].id);
+    }
+    if (exerciseListRef.current) {
+      exerciseListRef.current.scrollTo({ left: 0, behavior: 'smooth' });
+    }
+  };
+
   // Explanation Modal / Accordion
   const [isExplanationOpen, setIsExplanationOpen] = useState<boolean>(false);
 
@@ -106,20 +125,24 @@ export function SmartExerciseDemonstration({
       </div>
 
       {/* MUSCLE GROUP SELECTOR TABS */}
-      <div className="w-full overflow-x-auto no-scrollbar py-1">
-        <div className="flex items-center justify-start md:justify-center gap-2 min-w-max px-2">
+      <div className="w-full">
+        <div
+          role="tablist"
+          aria-label="Grupos musculares"
+          className="flex flex-wrap items-center justify-center gap-2 px-2 py-1"
+        >
           {MUSCLE_GROUPS_CONFIG.map((group) => {
             const isSelected = selectedCategory === group.id;
             return (
               <button
                 key={group.id}
                 type="button"
-                onClick={() => {
-                  playSfx('tap');
-                  vibrate(12);
-                  setSelectedCategory(group.id as MuscleGroupCategory);
-                  const firstEx = getExercisesByCategory(group.id as MuscleGroupCategory)[0];
-                  if (firstEx) setSelectedExerciseId(firstEx.id);
+                role="tab"
+                aria-selected={isSelected}
+                data-muscle-group={group.id}
+                onClick={(e) => {
+                  handleSelectMuscleGroup(group.id as MuscleGroupCategory);
+                  e.currentTarget.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
                 }}
                 className={`flex items-center gap-2 px-3.5 py-2 rounded-2xl text-xs sm:text-sm font-bold transition-all cursor-pointer select-none border shadow-xs ${
                   isSelected
@@ -128,7 +151,7 @@ export function SmartExerciseDemonstration({
                 }`}
               >
                 <span
-                  className="w-2.5 h-2.5 rounded-full"
+                  className="w-2.5 h-2.5 rounded-full shrink-0"
                   style={{ backgroundColor: group.color }}
                 />
                 <span>{t(`muscle_cat_${group.id}`, group.label)}</span>
@@ -139,28 +162,45 @@ export function SmartExerciseDemonstration({
       </div>
 
       {/* EXERCISE PILLS FOR CURRENT MUSCLE GROUP */}
-      <div className="w-full flex items-center justify-start md:justify-center gap-2 overflow-x-auto no-scrollbar py-1">
-        {categoryExercises.map((ex) => {
-          const isSelected = ex.id === selectedExerciseId;
-          return (
-            <button
-              key={ex.id}
-              type="button"
-              onClick={() => {
-                playSfx('tap');
-                vibrate(10);
-                setSelectedExerciseId(ex.id);
-              }}
-              className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
-                isSelected
-                  ? 'bg-sky-500 text-white font-bold shadow-md shadow-sky-500/30 scale-102'
-                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-              }`}
-            >
-              {t(ex.name)}
-            </button>
-          );
-        })}
+      <div className="w-full space-y-2">
+        <div className="flex items-center justify-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
+          <span
+            className="w-2 h-2 rounded-full"
+            style={{ backgroundColor: activeGroupMeta.color }}
+          />
+          <span>
+            {t(`muscle_cat_${activeGroupMeta.id}`, activeGroupMeta.label)} — {categoryExercises.length}{' '}
+            {categoryExercises.length === 1 ? 'exercício disponível' : 'exercícios disponíveis'}
+          </span>
+        </div>
+
+        <div
+          ref={exerciseListRef}
+          className="w-full flex flex-wrap items-center justify-center gap-2 py-1 px-2"
+        >
+          {categoryExercises.map((ex) => {
+            const isSelected = ex.id === selectedExerciseId;
+            return (
+              <button
+                key={ex.id}
+                type="button"
+                aria-pressed={isSelected}
+                onClick={() => {
+                  playSfx('tap');
+                  vibrate(10);
+                  setSelectedExerciseId(ex.id);
+                }}
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                  isSelected
+                    ? 'bg-sky-500 text-white font-bold shadow-md shadow-sky-500/30 scale-102'
+                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                {t(ex.name)}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* ======================================================== */}

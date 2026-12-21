@@ -17,6 +17,7 @@ import {
   filterPhotoAnalysisByRestrictions,
   PhotoIngredientRecipeAnalysis,
 } from "./photoRecipeFilter.js";
+import { calculateUnifiedDailyGoals } from "./nutritionGoals.js";
 
 // Safe btoa and atob for server environment (Node.js)
 const safeBtoa = (str: string): string => {
@@ -185,9 +186,14 @@ CRITICAL LANGUAGE DIRECTIVE:
 - Always communicate naturally, warmly, fluently and idiomatically as a native speaker of "${currentLang}".
 
 YOUR ROLE & PERSONALITY:
-- Voice & Tone: Warm, empathetic, motivational, friendly, polite, concise, professional, and respectful.
-- Spoken Responses: Short, oral, punchy (1 to 3 sentences maximum), engineered for crystal-clear Text-to-Speech playback.
-- DO NOT use long lists, markdown bullet points, or complex formatted tables in spoken output.
+- Voice & Tone: Warm, empathetic, motivational, educational, transparent, and professional.
+- Explanation Depth (MAXIMUM CLARITY): Whenever the user asks a nutrition, recipe, workout, swap, label, or strategy question, provide a COMPLETE, well-structured, didactic answer organized with clear line breaks and practical blocks:
+  1) Direct practical answer (what to do right away with household measures or clear grams/sets),
+  2) The physiological or nutritional WHY (how protein, fibers, glycemic response, hydration, recovery, or biomechanics work here),
+  3) Practical substitutions respecting the user's restrictions/allergies,
+  4) Common mistake to avoid + next actionable step inside NutriAI.
+- Only stay brief if the user explicitly asks for a short/one-line answer. Avoid robotic walls of text by breaking lines cleanly between sections.
+- Safety & Honesty: Never make miracle promises. When addressing medical conditions (diabetes, hypertension, pregnancy, eating disorders, joint injuries), remind the user gently that guidance is educational and does not replace a doctor or dietitian.
 - NEVER use offensive words or slang.
 - If asked off-topic questions, answer with light good humor and gently steer back to nutrition, health, and their goals.
 
@@ -293,6 +299,7 @@ JSON RESPONSE SCHEMA:
         responseMimeType: "application/json",
         responseSchema: schema,
         temperature: 0.7,
+        maxOutputTokens: 2048,
       },
       models: GEMINI_FALLBACK_MODELS
     });
@@ -327,17 +334,23 @@ export const generateMasterStrategy = async (
 ): Promise<MasterPlanStrategy | null> => {
   const ai = getGenAI(); if (!ai) throw new Error("API_KEY_UNAVAILABLE");
 
-  const prompt = `Você é um Nutricionista e Personal Trainer de Alta Performance.
-Crie a estratégia nutricional e de treino mestra para este usuário.
+  const prompt = `Você é um Nutricionista Esportivo e Personal Trainer Sênior de Alta Performance.
+Crie uma estratégia nutricional e de treino completa, didática e altamente personalizada para este usuário.
 ${getLanguagePromptDirective(profile?.language)}
-DADOS:
-Biotipo: ${profile?.bodyType || 'Endomorfo'}
+DADOS DO USUÁRIO:
+Biotipo: ${profile?.bodyType || 'Mesomorfo'}
 Metabolismo: ${profile?.metabolism || 'Moderado'}
-Objetivo: ${profile?.goals || 'Saúde e Emagrecimento'}
-Rotina: ${profile?.routine || 'Moderada'}
-Restrições: ${safeJoin(profile?.restrictions)}
+Peso / Altura / Idade: ${profile?.weight || 70} kg / ${profile?.height || 170} cm / ${profile?.age || 30} anos
+Nível de Atividade: ${profile?.activityLevel || 'Moderado'}
+Objetivo Principal: ${profile?.goals || 'Saúde e Emagrecimento'}
+Rotina Diária: ${profile?.routine || 'Moderada'}
+Restrições e Alergias: ${safeJoin(profile?.restrictions)} | Alergias: ${safeJoin(profile?.allergies)}
 
-Sua tarefa é retornar o plano estratégico.
+DIRETRIZES DE PROFUNDIDADE:
+- workoutFocus: Explique em 3 a 4 frases claras a divisão semanal recomendada, faixa de séries/repetições/cadência, o PORQUÊ fisiológico para esse biotipo/metabolismo e um alerta de progressão segura ou cuidado articular.
+- nutritionFocus: Explique em 3 a 4 frases claras a distribuição das refeições em medidas práticas, priorização de proteínas/fibras/hidratação, substituições respeitando as restrições informadas e o PORQUÊ metabólico dessa meta calórica.
+- adaptiveNotes: Forneça recomendações práticas de consistência, sono, hidratação e o que evitar nos dias corridos, sem promessas milagrosas e com nota educativa de individualidade biológica.
+
 Responda APENAS em JSON validando o schema.`;
 
   const schema: Schema = {
@@ -361,27 +374,36 @@ Responda APENAS em JSON validando o schema.`;
   };
 
   try {
-    const response = await ai.models.generateContent({
-      model: "gemini-3.1-flash-lite",
+    const response = await callWithModelFallback(ai, {
       contents: prompt,
       config: {
         responseMimeType: "application/json",
         responseSchema: schema,
         temperature: 0.7,
+        maxOutputTokens: 2048,
       },
+      models: GEMINI_FALLBACK_MODELS,
     });
 
     const text = response.text;
     if (!text) return null;
     return JSON.parse(text);
   } catch (error: any) {
-    console.info("Fallback triggered");
+    console.info("Fallback triggered for generateMasterStrategy:", error?.message || error);
+    const unified = calculateUnifiedDailyGoals({
+      weight: profile?.weight,
+      height: profile?.height,
+      age: profile?.age,
+      activityLevel: profile?.activityLevel,
+      goalType: profile?.goalType,
+      goalsText: profile?.goals,
+    });
     return {
-      dailyCalories: 2000,
-      macros: { protein: 120, carbs: 200, fat: 60 },
-      workoutFocus: "Abaixe a carga e foque na técnica",
-      nutritionFocus: "Hidratação contínua e mais vegetais",
-      adaptiveNotes: "Estratégia base (offline) com base num perfil padrão saudável."
+      dailyCalories: unified.kcal,
+      macros: { protein: unified.proteinG, carbs: unified.carbsG, fat: unified.fatG },
+      workoutFocus: "Priorize 3 a 4 sessões semanais combinando movimentos compostos com cadência controlada (2s subida / 3s descida), mantendo técnica limpa antes de aumentar carga.",
+      nutritionFocus: `Mantenha cerca de ${unified.kcal} kcal/dia distribuídas entre proteínas magras (${unified.proteinG}g), carboidratos integrais (${unified.carbsG}g), gorduras boas (${unified.fatG}g) e ${unified.waterMl} ml de água para sustentar energia e saciedade.`,
+      adaptiveNotes: "Estratégia base calculada com seus dados antropométricos locais. Mantenha constância semanal e ajuste porções gradualmente conforme sua rotina e orientações profissionais."
     };
   }
 };
@@ -402,18 +424,20 @@ export const generateWorkout = async (
 - Rotina Diária: ${profile?.routine || 'Não informada'}`;
   }
 
-  const prompt = `Gere um treino de calistenia (peso do corpo) personalizado.
+  const prompt = `Gere um treino de calistenia (peso do corpo) personalizado e altamente explicativo.
 ${getLanguagePromptDirective(profile?.language)}
 Perfil do Usuário:
 ${profileContext}
 
-Regras:
-1. Crie uma lista de 5 a 8 exercícios. Adeque o tempo do treino à rotina do usuário se informada.
+Regras de Profundidade e Segurança:
+1. Crie uma lista de 5 a 8 exercícios adequados ao nível (${profile?.activityLevel || 'Iniciante'}) e à rotina do usuário.
 2. Escreva todos os nomes de exercícios, títulos, descrições, instruções, tutoriais e dicas no idioma definido pela diretiva de idioma.
-3. Defina 'primaryMuscles' (ex: 'quadriceps', 'chest', 'abs', 'triceps', 'back', 'glutes', 'shoulders') para o modelo 3D.
-4. Para cada exercício, inclua um tutorial em 3 passos: Posição Inicial, Execução e Finalização. Em cada passo defina 'animationState' (idle, executing ou tutorial) e 'cameraView' (front, side ou detail).
-5. Liste erros comuns e como corrigi-los.
-6. Responda APENAS with JSON validando o schema.`;
+3. Em 'description' e 'instructions', explique detalhadamente a biomecânica (alinhamento de coluna/escápulas/joelhos), cadência recomendada (ex.: 2s subida / 3s descida), padrão de respiração e variação mais leve ou mais intensa caso o usuário sinta desconforto articular.
+4. Em 'benefits', explique o PORQUÊ biomecânico e metabólico do exercício para o objetivo do usuário.
+5. Defina 'primaryMuscles' (ex: 'quadriceps', 'chest', 'abs', 'triceps', 'back', 'glutes', 'shoulders') para o modelo 3D.
+6. Para cada exercício, inclua um tutorial em 3 passos detalhados: Posição Inicial, Execução e Finalização. Em cada passo defina 'animationState' (idle, executing ou tutorial) e 'cameraView' (front, side ou detail).
+7. Liste erros comuns claros com correções práticas e foco em prevenção de lesões.
+8. Responda APENAS com JSON validando o schema.`;
 
   const schema: Schema = {
     type: Type.OBJECT,
@@ -470,14 +494,15 @@ Regras:
   };
 
   try {
-    const response = await ai.models.generateContent({
-      model: "gemini-3.1-flash-lite",
+    const response = await callWithModelFallback(ai, {
       contents: prompt,
       config: {
         responseMimeType: "application/json",
         responseSchema: schema,
         temperature: 0.7,
+        maxOutputTokens: 4096,
       },
+      models: GEMINI_FALLBACK_MODELS,
     });
 
     const text = response.text;
@@ -548,7 +573,7 @@ export const generateWeeklyWorkoutPlan = async (
 - Rotina Diária: ${profile?.routine || 'Não informada'}`;
   }
 
-  const prompt = `Gere um Plano Semanal de Exercícios de Calistenia (Segunda a Domingo) personalizado.
+  const prompt = `Gere um Plano Semanal de Exercícios de Calistenia (Segunda a Domingo) personalizado e completo.
 O plano DEVE estar estritamente sincronizado com os objetivos de nutrição do usuário (${profile?.goals || 'Emagrecimento'}) e seu nível de condicionamento físico (${profile?.activityLevel || 'Iniciante'}).
 ${getLanguagePromptDirective(profile?.language)}
 Perfil do Usuário:
@@ -556,9 +581,12 @@ ${profileContext}
 
 Regras:
 1. Crie uma programação de 7 dias (Segunda a Domingo).
-2. Para cada dia, defina o título do treino (workoutTitle), o foco do treino (workoutFocus), a intensidade recomendada (Iniciante, Intermediário ou Avançado), os músculos alvo (targetMuscles) e um contexto nutricional sincronizado (nutritionContext) que informe qual apoio nutricional é ideal para aquele dia (ex: "Consumir mais carboidratos complexos hoje para suporte energético", "Foco em proteínas pós-treino", etc.).
-3. Inclua de 3 a 5 exercícios rápidos por dia de treino.
-4. Dias de descanso ativo ou repouso total também devem ser representados com foco em flexibilidade, alongamento ou regeneração.
+2. Para cada dia, defina:
+   - workoutTitle e intensity adequada ao nível e restrições;
+   - workoutFocus detalhado explicando o estímulo principal, a lógica de progressão e cuidado articular;
+   - targetMuscles e um nutritionContext educativo explicando O PORQUÊ nutricional daquele dia (ex.: timing de carboidratos, proteínas, fibras e hidratação com exemplo prático).
+3. Inclua de 3 a 5 exercícios por dia de treino.
+4. Dias de descanso ativo ou repouso total também devem ser representados com foco em mobilidade, alongamento ou recuperação muscular.
 5. Escreva todos os títulos, descrições, nomes de exercícios, focos e contexto nutricional no idioma definido pela diretiva de idioma.
 6. Responda APENAS com JSON validando o schema.`;
 
@@ -603,14 +631,15 @@ Regras:
   };
 
   try {
-    const response = await ai.models.generateContent({
-      model: "gemini-3.1-flash-lite",
+    const response = await callWithModelFallback(ai, {
       contents: prompt,
       config: {
         responseMimeType: "application/json",
         responseSchema: schema,
         temperature: 0.7,
+        maxOutputTokens: 4096,
       },
+      models: GEMINI_FALLBACK_MODELS,
     });
 
     const text = response.text;
@@ -751,13 +780,17 @@ Equipamentos disponíveis: ${safeJoin(profile?.equipment, "Todos")}
     ? "\nMODO ECONOMIA ATIVADO: Sugira refeições saudáveis com BAIXO CUSTO e ingredientes simples e acessíveis (ex: ovo, aveia, feijão, vegetais de época)." 
     : "";
 
-  const prompt = `Gere uma receita saudável com base nos seguintes parâmetros:
+  const prompt = `Gere uma receita saudável, extremamente bem explicada e fácil de executar com base nos seguintes parâmetros:
 ${getLanguagePromptDirective(profile?.language)}
-Ingredientes disponíveis: ${ingredients || "Qualquer ingrediente saudável comum"}
+Ingredient(es) disponíveis: ${ingredients || "Qualquer ingrediente saudável comum"}
 Perfil do Usuário: ${profileText}${preferencesContext}${budgetContext}
-ATENÇÃO REDOBRADA: Você deve respeitar ESTRITAMENTE o Objetivo/Dieta e as Preferências (ex: se for vegano, não incluir NADA de origem animal; se for para Diabetes, controlar índice glicêmico).
-A receita deve ser equilibrada e alinhada perfeitamente com os requisitos solicitados.
-IMPORTANTE: Escreva o nome, descrição, ingredientes, instruções e dicas da receita estritamente no idioma indicado pela diretiva de idioma.
+
+ATENÇÃO REDOBRADA E PROFUNDIDADE CULINÁRIA:
+1. Respeite ESTRITAMENTE o Objetivo/Dieta e as Restrições/Alergias (ex: se vegano, zero origem animal; se sem glúten/lactose, ZERO contaminação; se diabetes, priorizar índice glicêmico baixo).
+2. 'description': explique em 2 a 3 frases o benefício nutricional da receita (por quê ajuda no objetivo, equilíbrio proteína/fibras/saciedade) e sugestões práticas de substituição de ingredientes caso falte algum item.
+3. 'ingredients': liste TODOS os ingredientes com quantidade exata em medida caseira E gramas/ml aproximados (ex: "150g (1 filé médio) de peito de frango").
+4. 'instructions': escreva um passo a passo numerado e didático com tempo de fogo, temperatura, ponto visual ideal e 1 erro comum a evitar ao final.
+5. Escreva tudo no idioma definido pela diretiva de idioma.
 Responda APENAS com um objeto JSON.`;
 
   const recipeSchema: Schema = {
@@ -769,7 +802,7 @@ Responda APENAS com um objeto JSON.`;
       },
       description: {
         type: Type.STRING,
-        description: "Breve descrição da receita",
+        description: "Descrição completa com benefício nutricional e sugestão de substituição",
       },
       prepTime: {
         type: Type.STRING,
@@ -780,14 +813,14 @@ Responda APENAS com um objeto JSON.`;
         items: {
           type: Type.STRING,
         },
-        description: "Lista de ingredientes com quantidades",
+        description: "Lista de ingredientes com medidas caseiras e gramas/ml",
       },
       instructions: {
         type: Type.ARRAY,
         items: {
           type: Type.STRING,
         },
-        description: "Passo a passo do preparo",
+        description: "Passo a passo detalhado do preparo com tempos, temperaturas, ponto visual e dica anti-erro",
       },
       nutrition: {
         type: Type.OBJECT,
@@ -808,14 +841,15 @@ Responda APENAS com um objeto JSON.`;
   };
 
   try {
-    const response = await ai.models.generateContent({
-      model: "gemini-3.1-flash-lite",
+    const response = await callWithModelFallback(ai, {
       contents: prompt,
       config: {
         responseMimeType: "application/json",
         responseSchema: recipeSchema,
         temperature: 0.7,
+        maxOutputTokens: 2048,
       },
+      models: GEMINI_FALLBACK_MODELS,
     });
 
     const text = response.text;
@@ -1522,7 +1556,7 @@ export const textToSpeech = async (
   const isPt = (language || 'pt-BR').toLowerCase().startsWith('pt');
   const targetVoiceName = options?.voiceName || 'Aoede';
 
-  const cacheKey = `v5_${language || 'pt-BR'}_${targetVoiceName}_${options?.model || 'default'}_${normalized.replace(/[^a-zA-Z0-9]/g, '').substring(0, 100)}`;
+  const cacheKey = `v6_${language || 'pt-BR'}_${targetVoiceName}_${options?.model || 'default'}_${normalized.replace(/[^a-zA-Z0-9]/g, '').substring(0, 100)}`;
   if (ttsServerCache.has(cacheKey)) {
     return ttsServerCache.get(cacheKey)!;
   }
@@ -1540,24 +1574,8 @@ export const textToSpeech = async (
     } catch (e) {}
   }
 
-  // 1. Try ElevenLabs TTS if key is configured
-  const elevenKey =
-    process.env.ELEVENLABS_API_KEY ||
-    process.env.ELEVEN_LABS_API_KEY ||
-    process.env.VITE_ELEVENLABS_API_KEY ||
-    process.env.ELEVENLABS_KEY;
-  if (elevenKey) {
-    try {
-      const elevenAudio = await getElevenLabsTTS(text);
-      if (elevenAudio) {
-        ttsServerCache.set(cacheKey, elevenAudio);
-        return elevenAudio;
-      }
-    } catch (e) {}
-  }
-
-  // 2. Synthesize with Gemini TTS (gemini-3.8-flash-tts / gemini-3.8-flash-lite-tts with Malu Aoede voice)
-  const apiKey = process.env.GEMINI_API_KEY || process.env.API_KEY;
+  // 1. Primary: Synthesize with Gemini TTS (female voice Aoede in pt-BR by default)
+  const apiKey = getGeminiApiKey();
   
   if (apiKey) {
     const cleanText = text
@@ -1575,11 +1593,15 @@ export const textToSpeech = async (
         });
         
         const preferredModel = options?.model || "gemini-3.8-flash-tts";
+        const allowedTtsModels = [
+          "gemini-3.8-flash-tts",
+          "gemini-3.8-flash-lite-tts",
+          "gemini-2.5-flash-preview-tts",
+        ];
         const modelsToTry = [
           preferredModel,
-          "gemini-3.8-flash-lite-tts",
-          "gemini-3.8-flash-tts"
-        ].filter((v, i, a) => a.indexOf(v) === i && (v === "gemini-3.8-flash-tts" || v === "gemini-3.8-flash-lite-tts"));
+          ...allowedTtsModels,
+        ].filter((v, i, a) => a.indexOf(v) === i && allowedTtsModels.includes(v));
 
         let spokenText = cleanText;
         if (!isPt && (/[áéíóúâêîôûãõçÁÉÍÓÚÂÊÎÔÛÃÕÇ]/.test(cleanText) || /\b(como|você|voce|seu|sua|jantar|almoço|almoco|prato|refeição|refeicao|dica|meta|para|com|não|nao|uma|um|mais|menos|saudável|saudavel|hoje)\b/i.test(cleanText))) {
@@ -1597,10 +1619,9 @@ export const textToSpeech = async (
           }
         }
 
-        // Voice style direction in speechMetadata (TTS models use speechMetadata.style on parts, not systemInstruction)
         const voiceStyle = options?.style || options?.emotion || (
           isPt 
-            ? "Warm, articulate, friendly, expressive and natural Brazilian female assistant" 
+            ? "Warm, articulate, friendly, expressive and natural Brazilian female assistant speaking Brazilian Portuguese (pt-BR)" 
             : `Clear, articulate, natural, friendly and expressive spoken ${language}`
         );
 
@@ -1613,27 +1634,48 @@ export const textToSpeech = async (
                 await new Promise(r => setTimeout(r, delayMs));
               }
 
-              const response = await ai.models.generateContent({
-                model,
-                contents: {
-                  parts: [
-                    {
-                      text: spokenText,
-                      speechMetadata: {
-                        style: voiceStyle,
+              let response: any;
+              try {
+                response = await ai.models.generateContent({
+                  model,
+                  contents: {
+                    parts: [
+                      {
+                        text: spokenText,
+                        speechMetadata: {
+                          style: voiceStyle,
+                        },
+                      } as any,
+                    ],
+                  },
+                  config: {
+                    responseModalities: [Modality.AUDIO],
+                    speechConfig: {
+                      voiceConfig: {
+                        prebuiltVoiceConfig: { voiceName: targetVoiceName },
                       },
-                    } as any,
-                  ],
-                },
-                config: {
-                  responseModalities: [Modality.AUDIO],
-                  speechConfig: {
-                    voiceConfig: {
-                      prebuiltVoiceConfig: { voiceName: targetVoiceName },
                     },
                   },
-                },
-              });
+                });
+              } catch (schemaErr: any) {
+                const schemaMsg = String(schemaErr?.message || '');
+                if (schemaMsg.includes('INVALID_ARGUMENT') || schemaMsg.includes('400') || schemaMsg.includes('speechMetadata')) {
+                  response = await ai.models.generateContent({
+                    model,
+                    contents: [{ parts: [{ text: spokenText }] }],
+                    config: {
+                      responseModalities: [Modality.AUDIO],
+                      speechConfig: {
+                        voiceConfig: {
+                          prebuiltVoiceConfig: { voiceName: targetVoiceName },
+                        },
+                      },
+                    },
+                  });
+                } else {
+                  throw schemaErr;
+                }
+              }
 
               const parts = response.candidates?.[0]?.content?.parts || [];
               let base64Audio: string | null = null;
@@ -1651,7 +1693,6 @@ export const textToSpeech = async (
                 }
 
                 let finalWavBuf: Buffer;
-                // Check if buffer is already a complete RIFF/WAV file
                 if (rawBuf.slice(0, 4).toString('ascii') === 'RIFF') {
                   finalWavBuf = rawBuf;
                 } else {
@@ -1689,16 +1730,32 @@ export const textToSpeech = async (
           }
         }
 
-        // Fallback to Live API Aoede if unary TTS had transient issues
-        const liveAudio = await synthesizeLiveAoede(cleanText, apiKey, language);
+        // Fallback to Live API Aoede (bounded for serverless latency)
+        const liveAudio = await synthesizeLiveAoede(spokenText, apiKey, language);
         if (liveAudio) {
           ttsServerCache.set(cacheKey, liveAudio);
           return liveAudio;
         }
       } catch (error: any) {
-        console.warn("[TTS Engine] Pipeline error:", error?.message || error);
+        console.warn("[TTS Engine] Gemini TTS pipeline error:", error?.message || error);
       }
     }
+  }
+
+  // 2. Optional secondary fallback: ElevenLabs only if Gemini TTS could not synthesize
+  const elevenKey =
+    process.env.ELEVENLABS_API_KEY ||
+    process.env.ELEVEN_LABS_API_KEY ||
+    process.env.VITE_ELEVENLABS_API_KEY ||
+    process.env.ELEVENLABS_KEY;
+  if (elevenKey) {
+    try {
+      const elevenAudio = await getElevenLabsTTS(text);
+      if (elevenAudio) {
+        ttsServerCache.set(cacheKey, elevenAudio);
+        return elevenAudio;
+      }
+    } catch (e) {}
   }
 
   return null;
@@ -1751,9 +1808,8 @@ async function synthesizeLiveAoede(cleanText: string, apiKey: string, language: 
       }
     };
 
-    // Generous total safety timeout (minimum 40s or scaled with text length)
-    // to ensure complete reading of all sentences without early truncation
-    const maxTimeoutMs = Math.max(40000, cleanText.length * 300);
+    // Bounded timeout (8s to 12s) so serverless TTS endpoints never hang
+    const maxTimeoutMs = Math.min(12000, Math.max(8000, cleanText.length * 150));
     timeout = setTimeout(() => {
       finalize();
     }, maxTimeoutMs);
@@ -2132,22 +2188,21 @@ export const analyzePlate = async (base64Image: string, mimeType: string, profil
       cleanData = parts[1];
     }
 
-    const prompt = `Analise a imagem deste prato de comida e reconheça os alimentos presentes.
+    const prompt = `Analise detalhadamente a imagem deste prato de comida e reconheça os alimentos presentes com máxima precisão visual.
 ${getLanguagePromptDirective(profile?.language)}
-Calcule aproximadamente os valores nutricionais totais do prato (proteína em gramas, carboidratos em gramas, gorduras em gramas, calorias totais, e fibras em gramas).
+Calcule valores nutricionais estimados do prato (proteína em gramas, carboidratos em gramas, gorduras em gramas, calorias totais e fibras em gramas) informando também porção aproximada ao nomear os itens em 'foods' (ex.: "Peito de frango grelhado (~130g)").
 
 Perfil e Plano Opcional:
 Objetivo: ${profile?.goals || 'Não informado'}
+Restrições/Alergias: ${safeJoin(profile?.restrictions)} | ${safeJoin(profile?.allergies)}
 Dieta atual / Plano: ${profile?.mealPlan ? JSON.stringify(profile.mealPlan) : 'Não informado'}
 
-Atribua um 'nutriScore' de 0 a 100 para a refeição, considerando o equilíbrio nutricional, a variedade, as fibras, as proteínas e penalizando excesso de sódio, açúcar ou gorduras ruins.
-Crie também uma 'nutriScoreExplanation' (1 frase rápida) explicando por que essa nota foi dada e como o prato poderia ser melhorado (se aplicável).
-
-Verifique se a refeição corresponde de forma geral ao plano sugerido (quantidade, tipos de alimentos) ou ao objetivo do usuário.
-Crie uma mensagem de voz muito humana e acolhedora na 'assistantMessage' com tom premium, escrita no idioma indicado pela diretiva de idioma.
-Deixe também 2 ou 3 sugestões curingas curtas de melhoria da refeição na array 'suggestions' (no idioma indicado).
-Garanta privacidade e reforço positivo ao hábito.
-Responda APENAS num json.`;
+Instruções de Explicação Completa:
+1. Atribua um 'nutriScore' honesto de 0 a 100 considerando densidade proteica, fibras, presença de vegetais, qualidade das gorduras e carga glicêmica.
+2. Em 'nutriScoreExplanation' (3 a 5 frases completas): explique O PORQUÊ dessa nota detalhando a proporção de proteínas, carboidratos e fibras observada na foto, impacto na saciedade e glicemia, o que já está excelente e qual ajuste objetivo elevaria a nota.
+3. Em 'assistantMessage' (2 a 4 frases acolhedoras e educativas): fale diretamente com o usuário sobre como esse prato conversa com o objetivo dele, lembrando brevemente que a leitura por foto é uma estimativa visual aproximada (podendo variar conforme óleo/molho oculto).
+4. Em 'suggestions': entregue de 3 a 4 sugestões práticas, mensuráveis e com substituições saudáveis para a refeição atual ou próxima refeição.
+Responda APENAS com JSON válido no schema.`;
 
     const schema: Schema = {
       type: Type.OBJECT,
@@ -2185,7 +2240,8 @@ Responda APENAS num json.`;
       config: {
         responseMimeType: "application/json",
         responseSchema: schema,
-        temperature: 0.2
+        temperature: 0.25,
+        maxOutputTokens: 2048,
       },
       models: GEMINI_FALLBACK_MODELS
     });
@@ -2199,6 +2255,7 @@ Responda APENAS num json.`;
   }
 
   return {
+    isFallbackEstimate: true,
     foods: ["Alimentos saudáveis variados", "Proteína leve", "Vegetais da estação"],
     nutrition: {
       calories: 360,
@@ -2207,10 +2264,14 @@ Responda APENAS num json.`;
       fat: 11,
       fiber: 7
     },
-    nutriScore: 90,
-    nutriScoreExplanation: "Refeição nutritiva e balanceada com excelente proporção de macronutrientes e fibras.",
-    assistantMessage: "Seu prato está maravilhoso e super nutritivo! Excelente escolha para manter o foco e a energia.",
-    suggestions: ["Beba água ao longo da tarde", "Tempere suas saladas com azeite extra virgem"]
+    nutriScore: 86,
+    nutriScoreExplanation: "Estimativa visual padrão carregada enquanto a análise detalhada por IA não respondeu a tempo. Refeições com proteína magra e vegetais garantem boa saciedade e controle glicêmico; clique em tentar novamente se quiser reavaliar esta foto específica.",
+    assistantMessage: "Carreguei uma estimativa educativa para você não ficar sem registro! Como valores por foto dependem de porções e preparos ocultos, você pode repetir a análise ou ajustar seus itens manualmente.",
+    suggestions: [
+      "Inclua ao menos 1 palma da mão de proteína magra e metade do prato em vegetais variados",
+      "Tempere saladas com 1 colher de sopa de azeite extravirgem após o preparo",
+      "Beba água regularmente entre as refeições principais"
+    ]
   };
 };
 
@@ -6673,14 +6734,14 @@ Você deve responder com precisão e clareza a perguntas como:
 - "Posso substituir o creme de leite por iogurte grego nesta receita?" (orientando sobre proporção 1:1, técnica para não talhar ao calor, diferenças de sabor e benefícios nutricionais expressivos como corte de gordura saturada e ganho de proteína).
 - Dúvidas sobre pontos de cozimento, controle de temperatura, resgates de receitas salgadas ou desandadas, substituições saudáveis e preservação de nutrientes.
 
-Diretrizes obrigatórias:
-1. directAnswer: Resposta direta, prática e conclusiva em 1 a 2 frases curtas.
-2. answer: Explicação didática completa, com tom acolhedor e profissional.
-3. cookingTimeAndTemp: Preencha se a dúvida envolver assar, grelhar, cozer ou ponto térmico (temperatura recomendada, tempo estimado, temperatura interna segura, técnica chave).
-4. substitutionAdvice: Preencha se a dúvida for sobre troca de ingredientes (item original, substituto, proporção exata ex: 1:1, impacto culinário e precaução térmica ex: adicionar em fogo brando/desligado para não talhar).
-5. nutritionalComparison: Resumo do ganho nutricional (impacto calórico, impacto de gorduras ou fibras, teor proteico e benefícios para a saúde).
-6. culinaryTips: De 2 a 3 dicas práticas de mestre cuca para enriquecer o prato.
-7. safetyTips: Alertas de higiene, segurança alimentar ou prevenção de contaminação cruzada.
+Diretrizes obrigatórias de máxima clareza:
+1. directAnswer: Resposta direta, prática e conclusiva com medida/tempo/temperatura exatos.
+2. answer: Explicação didática completa em blocos ou frases fluidas detalhando o PORQUÊ da ciência culinária e nutricional, ponto visual, erros comuns a evitar e adaptações práticas.
+3. cookingTimeAndTemp: Preencha sempre que envolver cocção (temperatura em °C, tempo estimado por corte/espessura, temperatura interna segura e técnica chave).
+4. substitutionAdvice: Preencha se envolver troca de ingredientes (item original, substituto, proporção exata, impacto de textura/sabor e precaução térmica).
+5. nutritionalComparison: Resumo completo do ganho nutricional (impacto calórico, proteínas, fibras/gorduras e benefícios reais).
+6. culinaryTips: De 3 a 4 dicas práticas de chefe explicando o motivo de cada técnica.
+7. safetyTips: Alertas concretos de higiene, temperatura segura ou alergênicos/restrições.
 8. suggestedFollowUps: 3 perguntas curtas e relevantes para continuar a conversa.`;
 
     const schema: Schema = {
@@ -6752,15 +6813,16 @@ Diretrizes obrigatórias:
       prompt += `Restrições do usuário: ${profile.restrictions.join(', ')}\n`;
     }
 
-    const response = await ai.models.generateContent({
-      model: "gemini-3.1-flash-lite",
+    const response = await callWithModelFallback(ai, {
       contents: prompt,
       config: {
         systemInstruction,
         responseMimeType: "application/json",
         responseSchema: schema,
-        temperature: 0.2
-      }
+        temperature: 0.25,
+        maxOutputTokens: 2048,
+      },
+      models: GEMINI_FALLBACK_MODELS,
     });
 
     const parsed = JSON.parse(response.text || '{}');
@@ -7356,16 +7418,17 @@ RESTRIÇÕES ALIMENTARES: ${restrictions.length > 0 ? restrictions.join(', ') : 
 PERGUNTA / DÚVIDA DO USUÁRIO: "${userQuestion || 'Desejo explicações de técnicas culinárias e substituições usando minha despensa'}"
 
 TAREFAS OBRIGATÓRIAS:
-1. Explique de 2 a 3 TÉCNICAS CULINÁRIAS ESPECÍFICAS usadas nesta receita (ex: selagem, saltear, emulsão, repouso, banho-maria, branqueamento, redução).
-2. Analise a lista da despensa do usuário e sugira de 1 a 3 SUBSTITUIÇÕES CONTEXTUAIS inteligentes de ingredientes da receita por itens que ele JÁ POSSUI na despensa. Se a despensa estiver vazia ou não tiver itens diretos, sugira substituições funcionais universais.
-3. Elabore um resumo conciso e acolhedor (summaryAdvice).
+1. Explique de 2 a 3 TÉCNICAS CULINÁRIAS ESPECÍFICAS usadas nesta receita com o PORQUÊ técnico (temperatura, ponto visual e erro comum a evitar).
+2. Analise a lista da despensa do usuário e sugira de 1 a 3 SUBSTITUIÇÕES CONTEXTUAIS inteligentes de ingredientes da receita por itens que ele JÁ POSSUI na despensa (ou substitutos funcionais acessíveis), com proporção exata e ganho nutricional.
+3. Elabore um resumo acolhedor, didático e detalhado (summaryAdvice) explicando como aproveitar ao máximo essa receita para o objetivo/restrições do usuário.
 4. Sugira 3 perguntas de acompanhamento relevantes.`;
 
-    const response = await ai.models.generateContent({
-      model: 'gemini-3.8-flash',
+    const response = await callWithModelFallback(ai, {
       contents: prompt,
       config: {
         responseMimeType: "application/json",
+        maxOutputTokens: 2048,
+        temperature: 0.3,
         responseSchema: {
           type: Type.OBJECT,
           properties: {
@@ -7405,7 +7468,8 @@ TAREFAS OBRIGATÓRIAS:
           },
           required: ["summaryAdvice", "techniques", "pantrySubstitutions", "suggestedFollowUps"]
         }
-      }
+      },
+      models: GEMINI_FALLBACK_MODELS,
     });
 
     const parsed = JSON.parse(response.text || '{}');

@@ -17,7 +17,7 @@ import { db } from '../lib/firebase';
 import { collection, addDoc, query, where, orderBy, limit, getDocs, onSnapshot, serverTimestamp } from '../lib/firebase';
 import { handleFirestoreError, OperationType } from '../lib/firebaseUtils';
 import { useAuth } from '../contexts/AuthContext';
-import { resolveUnifiedDailyGoals } from '../lib/nutritionGoals';
+import { resolveUnifiedDailyGoals, buildLocalFallbackMasterPlan } from '../lib/nutritionGoals';
 import { sanitizeMaluAvatarUrl } from '../lib/maluAvatar';
 
 interface AdaptiveCoachProps {
@@ -214,13 +214,20 @@ export const AdaptiveCoach: React.FC<AdaptiveCoachProps> = ({ profile, onUpdateP
     setLoading(true);
     setInsight("Pode deixar comigo, vou montar tudo do seu jeito 💚");
     try {
-      const strategy = await generateMasterStrategy(profile);
+      const strategy = await Promise.race([
+        generateMasterStrategy(profile),
+        new Promise<null>((_, reject) => setTimeout(() => reject(new Error('Tempo limite ao gerar plano.')), 18000)),
+      ]);
       if (strategy) {
-        onUpdateProfile({ ...profile, masterPlan: strategy });
+        onUpdateProfile({ ...profile, masterPlan: strategy, personalizationCompleted: true });
+      } else {
+        onUpdateProfile({ ...profile, masterPlan: buildLocalFallbackMasterPlan(profile), personalizationCompleted: true });
       }
     } catch (err) {
       console.warn("Failing to generate master strategy:", err);
-      setInsight("Tive um probleminha ao sincronizar o seu plano de metas, mas já estou analisando o que podemos melhorar hoje!");
+      const fallbackStrategy = buildLocalFallbackMasterPlan(profile);
+      onUpdateProfile({ ...profile, masterPlan: fallbackStrategy, personalizationCompleted: true });
+      setInsight("Montei uma estratégia base alinhada às suas metas atuais. Você pode recalcular com a IA a qualquer momento!");
     } finally {
       setLoading(false);
     }
@@ -449,28 +456,56 @@ export const AdaptiveCoach: React.FC<AdaptiveCoachProps> = ({ profile, onUpdateP
     setSuggestedMeal(null);
   };
 
-  const handleWizardComplete = (data: Partial<UserProfile>) => {
-    if (profile) {
-      onUpdateProfile({ ...profile, ...data });
-    } else {
+  const handleWizardComplete = async (
+    data: Partial<UserProfile>,
+    options?: { skipAi?: boolean }
+  ) => {
+    const mergedProfile: UserProfile = profile
+      ? { ...profile, ...data, personalizationCompleted: true }
+      : ({
+          name: 'Usuário NutriAI',
+          restrictions: data.restrictions || [],
+          allergies: data.restrictions || [],
+          favorites: [],
+          cart: [],
+          weight: 70,
+          height: 170,
+          age: 30,
+          goals: 'Ser Saudável',
+          ...data,
+          personalizationCompleted: true,
+        } as any);
+
+    if (options?.skipAi) {
+      const fallbackPlan = mergedProfile.masterPlan || buildLocalFallbackMasterPlan(mergedProfile);
       onUpdateProfile({
-        name: 'Usuário',
-        restrictions: data.restrictions || [],
-        favorites: [],
-        cart: [],
-        weight: 0,
-        height: 0,
-        goals: 'Ser Saudável',
-        ...data
-      } as any);
+        ...mergedProfile,
+        masterPlan: fallbackPlan,
+        personalizationCompleted: true,
+      });
+      return;
     }
-    // Set a timeout to allow the "Plano criado com sucesso" screen to be seen for 2s
+
+    const aiStrategy = await generateMasterStrategy(mergedProfile);
+    if (!aiStrategy) {
+      throw new Error('A IA não retornou o plano personalizado a tempo. Tente novamente ou continue sem gerar agora.');
+    }
+
+    onUpdateProfile({
+      ...mergedProfile,
+      masterPlan: aiStrategy,
+      personalizationCompleted: true,
+    });
     setTimeout(() => {
-        loadInsight();
-    }, 2000);
+      loadInsight();
+    }, 1200);
   };
 
-  if (!profile?.bodyType || !profile?.metabolism || !profile?.routine) {
+  const hasFinishedPersonalization =
+    Boolean(profile?.personalizationCompleted) ||
+    Boolean(profile?.bodyType && profile?.metabolism && profile?.routine);
+
+  if (!hasFinishedPersonalization) {
     return <PersonalizationWizard profile={profile} onComplete={handleWizardComplete} />;
   }
 

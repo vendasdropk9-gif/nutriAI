@@ -212,6 +212,7 @@ export function InteractiveAvatarStudioModal({
   // Active Pose / Exercise Selection
   const [selectedPoseId, setSelectedPoseId] = useState<string>('pose-flex-biceps');
   const [selectedExerciseId, setSelectedExerciseId] = useState<string>(initialExerciseId);
+  const [exerciseCategoryFilter, setExerciseCategoryFilter] = useState<string>('all');
   const [isSpecialPoseActive, setIsSpecialPoseActive] = useState(true);
 
   // 3D Viewport Controls (gender synced & persisted via avatarGlobalStore)
@@ -692,8 +693,44 @@ export function InteractiveAvatarStudioModal({
               {/* TAB CONTENT 2: EXERCISES 3D */}
               {activeTab === 'exercises' && (
                 <div className="space-y-2 pt-1">
+                  <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
+                    <button
+                      type="button"
+                      onClick={() => setExerciseCategoryFilter('all')}
+                      className={`shrink-0 px-2.5 py-1 rounded-xl border text-[11px] font-bold transition-all cursor-pointer ${
+                        exerciseCategoryFilter === 'all'
+                          ? 'bg-cyan-500/20 text-cyan-300 border-cyan-400/50'
+                          : 'bg-slate-900/70 text-slate-400 border-slate-800 hover:text-slate-200'
+                      }`}
+                    >
+                      Todos ({EXERCISE_DATABASE.length})
+                    </button>
+                    {MUSCLE_GROUPS_CONFIG.map((g) => (
+                      <button
+                        key={g.id}
+                        type="button"
+                        onClick={() => {
+                          playSfx('tap');
+                          setExerciseCategoryFilter(g.id);
+                          const firstMatch = EXERCISE_DATABASE.find((ex) => ex.category === g.id);
+                          if (firstMatch) handleSelectExercise(firstMatch);
+                        }}
+                        className={`shrink-0 px-2.5 py-1 rounded-xl border text-[11px] font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+                          exerciseCategoryFilter === g.id
+                            ? 'bg-cyan-500/20 text-cyan-300 border-cyan-400/50'
+                            : 'bg-slate-900/70 text-slate-400 border-slate-800 hover:text-slate-200'
+                        }`}
+                      >
+                        <span className="w-2 h-2 rounded-full" style={{ backgroundColor: g.color }} />
+                        <span>{g.label}</span>
+                      </button>
+                    ))}
+                  </div>
                   <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
-                    {EXERCISE_DATABASE.slice(0, 10).map((ex) => {
+                    {(exerciseCategoryFilter === 'all'
+                      ? EXERCISE_DATABASE
+                      : EXERCISE_DATABASE.filter((ex) => ex.category === exerciseCategoryFilter)
+                    ).map((ex) => {
                       const isSelected = !isSpecialPoseActive && selectedExerciseId === ex.id;
                       return (
                         <button
@@ -713,7 +750,7 @@ export function InteractiveAvatarStudioModal({
                     })}
                   </div>
                   <p className="text-[11px] text-slate-400 px-1">
-                    Selecione para ver o avatar executando o movimento completo com biomecânica e ativação muscular em tempo real.
+                    Selecione um grupo muscular e exercício para ver o avatar executando o movimento completo com biomecânica e ativação em tempo real.
                   </p>
                 </div>
               )}

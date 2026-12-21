@@ -148,6 +148,7 @@ export interface UserProfile {
   goals: string;
   goalType?: 'perder' | 'manter' | 'ganhar';
   onboardingCompleted?: boolean;
+  personalizationCompleted?: boolean;
   dailyGoals?: {
     kcal: number;
     proteinG: number;

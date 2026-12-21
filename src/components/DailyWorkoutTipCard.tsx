@@ -17,28 +17,28 @@ export function DailyWorkoutTipCard({ profile, onNavigate }: DailyWorkoutTipCard
 
   const fitnessLevel = (profile?.fitnessLevel || profile?.experienceLevel || 'intermediario').toLowerCase();
   
-  // Tailor tip based on fitness level
+  // Tailor tip based on fitness level with complete didactic explanation
   const getTipContent = () => {
     if (fitnessLevel.includes('iniciante') || fitnessLevel.includes('beginner')) {
       return {
-        title: 'Dica de Treino para Iniciantes • Foco em Execução',
-        tip: 'Como iniciante, priorize a amplitude completa dos movimentos e o controle excêntrico (descida lenta). Não tenha pressa em aumentar a carga; a estabilidade articular é a base para evitar lesões e acelerar o ganho de massa magra.',
+        title: 'Dica de Treino para Iniciantes • Execução, Cadência e Proteção Articular',
+        tip: 'Por quê funciona: controlar a descida por 3 segundos e subir em 1 a 2 segundos fortalece tendões e aumenta o tempo sob tensão sem sobrecarregar ombros, joelhos ou lombar. Passo a passo: estabilize o abdômen antes de iniciar cada repetição, mantenha a respiração contínua (solte o ar no esforço) e use amplitude confortável. Erro comum a evitar: apressar as repetições com impulso para pegar mais peso — pare 2 repetições antes da falha se a postura ceder.',
         category: 'Fundamentos & Postura',
-        recs: '3 séries de 12 repetições • Descanso de 60s'
+        recs: '3 séries de 10–12 repetições • Cadência 3s descida / 1s subida • Descanso de 60–90s'
       };
     } else if (fitnessLevel.includes('avancado') || fitnessLevel.includes('advanced')) {
       return {
-        title: 'Dica de Treino Avançado • Sobrecarga & Intensidade',
-        tip: 'Para atletas avançados, incorpore técnicas de alta intensidade como drop-sets ou pausa-descanso nas últimas séries. Monitore o seu volume semanal de recuperação no EmotionalTracker para evitar overtraining.',
+        title: 'Dica de Treino Avançado • Sobrecarga Inteligente e Recuperação Muscular',
+        tip: 'Por quê funciona: técnicas como pausa-descanso ou drop-set concentram o estímulo metabólico e mecânico na última série sem multiplicar lesões pelo volume excessivo. Passo a passo: execute as primeiras séries com técnica limpa até RPE 8 e aplique a técnica intensificadora apenas no exercício final do grupo muscular. Erro comum a evitar: somar carga acima do limite articular ou ignorar sono/hidratação; em qualquer dor aguda, reduza 15% da carga ou substitua por movimento guiado.',
         category: 'Intensidade Máxima',
-        recs: '4-5 séries pesadas • RPE 8-9'
+        recs: '4 séries controladas • RPE 8–9 • Técnica de intensidade só na última série • Descanso 90s'
       };
     } else {
       return {
-        title: 'Dica de Treino Intermediário • Progressão Contínua',
-        tip: 'Mantenha um registro rigoroso das cargas e tempos de descanso. O princípio da sobrecarga progressiva é fundamental: tente adicionar 1 a 2 repetições ou um pequeno incremento de carga quando completar todas as séries com facilidade.',
+        title: 'Dica de Treino Intermediário • Progressão Contínua e Micro-Sobrecarga',
+        tip: 'Por quê funciona: evoluir 1 a 2 repetições ou ~2 kg somente depois de completar todas as séries com controle gera adaptação contínua de força e hipertrofia sem estagnação. Passo a passo: anote sua carga atual, estabilize escápulas e core e mantenha pausa real entre séries (60–75s). Erro comum a evitar: encurtar a amplitude quando o peso sobe — prefira repetir a mesma carga com execução limpa e respeite sinais de fadiga articular.',
         category: 'Progressão de Carga',
-        recs: '3-4 séries de 8-10 repetições'
+        recs: '3–4 séries de 8–12 repetições • Cadência 2s–3s • Descanso 60–75s'
       };
     }
   };

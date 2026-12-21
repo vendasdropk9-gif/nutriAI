@@ -284,3 +284,78 @@ export function applyUnifiedGoalsToProfile(
     updatedAt: new Date().toISOString(),
   };
 }
+
+/**
+ * Parses weight string accepting comma or dot decimals (e.g. "80,5" -> 80.5).
+ */
+export function parseWeightInput(raw: string): number | null {
+  const normalized = String(raw ?? '').trim().replace(',', '.');
+  if (!normalized || !/^\d+(\.\d+)?$/.test(normalized)) return null;
+  const val = Number(normalized);
+  if (!Number.isFinite(val) || val < 30 || val > 300) return null;
+  return Number(val.toFixed(1));
+}
+
+/**
+ * Parses height string accepting cm ("170", "170,5") or meters ("1,70", "1.70" -> 170 cm).
+ */
+export function parseHeightInput(raw: string): number | null {
+  const normalized = String(raw ?? '').trim().replace(',', '.');
+  if (!normalized || !/^\d+(\.\d+)?$/.test(normalized)) return null;
+  let val = Number(normalized);
+  if (!Number.isFinite(val)) return null;
+  if (val >= 1.0 && val <= 2.5) {
+    val = Math.round(val * 100);
+  } else {
+    val = Math.round(val);
+  }
+  if (val < 100 || val > 250) return null;
+  return val;
+}
+
+/**
+ * Parses integer age between 12 and 120 years.
+ */
+export function parseAgeInput(raw: string): number | null {
+  const trimmed = String(raw ?? '').trim();
+  if (!trimmed || !/^\d+$/.test(trimmed)) return null;
+  const val = Number(trimmed);
+  if (!Number.isInteger(val) || val < 12 || val > 120) return null;
+  return val;
+}
+
+/**
+ * Builds a complete, didactic local MasterPlanStrategy fallback when offline or if AI generation fails/times out.
+ */
+export function buildLocalFallbackMasterPlan(profile?: UserProfile | null): MasterPlanStrategy {
+  const goals = resolveUnifiedDailyGoals(profile);
+  const bodyTypeNote = profile?.bodyType ? `Biotipo ${profile.bodyType}` : 'Perfil metabólico equilibrado';
+  const metabolismNote = profile?.metabolism ? `metabolismo ${profile.metabolism.toLowerCase()}` : 'ritmo metabólico padrão';
+
+  const workoutFocus =
+    goals.goalType === 'ganhar'
+      ? `Foco em hipertrofia e progressão de força: 3 a 5 treinos estruturados por semana com descanso adequado (60–90s), priorizando exercícios compostos e técnica controlada.`
+      : goals.goalType === 'manter'
+      ? `Foco em equilíbrio e condicionamento: combine treinos resistidos (2 a 4x/semana) com caminhadas ou cardio leve para preservar massa magra e disposição.`
+      : `Foco em gasto calórico sustentável e preservação muscular: combine treino de força (2 a 4x/semana) com cardio moderado, mantendo constância sem sobrecarga articular.`;
+
+  const nutritionFocus =
+    goals.goalType === 'ganhar'
+      ? `Superávit controlado com ${goals.proteinG} g/dia de proteína distribuída em 3 a 5 refeições e ${goals.waterMl} ml/dia de água para apoiar a síntese muscular.`
+      : goals.goalType === 'manter'
+      ? `Equilíbrio calórico com ${goals.proteinG} g/dia de proteína, carboidratos integrais, fibras (~${goals.fiberG} g/dia) e ${goals.waterMl} ml/dia de água.`
+      : `Déficit moderado sustentável priorizando ${goals.proteinG} g/dia de proteína e vegetais ricos em fibras para saciedade com ${goals.waterMl} ml/dia de água.`;
+
+  return {
+    dailyCalories: goals.kcal,
+    macros: {
+      protein: goals.proteinG,
+      carbs: goals.carbsG,
+      fat: goals.fatG,
+    },
+    workoutFocus,
+    nutritionFocus,
+    adaptiveNotes: `Plano inicial calculado localmente (${bodyTypeNote}, ${metabolismNote}) com base nas suas metas (${goals.kcal} kcal/dia). Você pode regenerar com a IA quando quiser. Estas orientações apoiam seus hábitos e não substituem acompanhamento de nutricionista ou médico.`,
+  };
+}
+

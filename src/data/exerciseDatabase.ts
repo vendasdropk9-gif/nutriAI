@@ -1473,8 +1473,53 @@ export const MUSCLE_GROUPS_CONFIG = [
   { id: 'mobility', label: 'Mobilidade', shortLabel: 'MOBILITY', icon: 'mobility', color: '#14b8a6' },
 ] as const;
 
-export function getExercisesByCategory(cat: MuscleGroupCategory): DetailedExercise[] {
-  return EXERCISE_DATABASE.filter(ex => ex.category === cat);
+const MUSCLE_CATEGORY_ALIASES: Record<string, MuscleGroupCategory> = {
+  shoulders: 'shoulders',
+  shoulder: 'shoulders',
+  ombros: 'shoulders',
+  ombro: 'shoulders',
+  delts: 'shoulders',
+  deltoides: 'shoulders',
+  chest: 'chest',
+  peito: 'chest',
+  peitoral: 'chest',
+  back: 'back',
+  costas: 'back',
+  dorsal: 'back',
+  dorsais: 'back',
+  biceps: 'biceps',
+  triceps: 'triceps',
+  legs: 'legs',
+  leg: 'legs',
+  pernas: 'legs',
+  perna: 'legs',
+  quads: 'legs',
+  quadriceps: 'legs',
+  glutes: 'glutes',
+  glute: 'glutes',
+  gluteos: 'glutes',
+  gluteo: 'glutes',
+  core: 'core',
+  abs: 'core',
+  abdomen: 'core',
+  'core / abdomen': 'core',
+  cardio: 'cardio',
+  mobility: 'mobility',
+  mobilidade: 'mobility',
+};
+
+export function normalizeMuscleGroupCategory(cat: string): MuscleGroupCategory | null {
+  const key = String(cat || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+  return MUSCLE_CATEGORY_ALIASES[key] || null;
+}
+
+export function getExercisesByCategory(cat: MuscleGroupCategory | string): DetailedExercise[] {
+  const normalized = normalizeMuscleGroupCategory(cat) || (cat as MuscleGroupCategory);
+  return EXERCISE_DATABASE.filter(ex => ex.category === normalized);
 }
 
 export function getExerciseById(id: string): DetailedExercise | undefined {

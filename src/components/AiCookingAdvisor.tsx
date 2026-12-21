@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { 
   ChefHat, Sparkles, Clock, Thermometer, ArrowRightLeft, 
   HeartPulse, Lightbulb, AlertTriangle, Volume2, Mic, MicOff, 
-  Loader2, Send, CheckCircle2, RotateCcw, Flame, ChevronRight, ChevronLeft, Hand, Square, Settings
+  Loader2, Send, CheckCircle2, RotateCcw, Flame, ChevronRight, ChevronLeft, Hand, Square, Settings, AlertCircle, RefreshCw
 } from 'lucide-react';
 import { askCookingAssistant } from '../lib/gemini';
 import { speak, stopSpeech } from '../lib/speech';
@@ -74,6 +74,7 @@ export const AiCookingAdvisor: React.FC<AiCookingAdvisorProps> = ({
   const [result, setResult] = useState<CookingAdviceResult | null>(null);
   const [isListening, setIsListening] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
+  const [adviceError, setAdviceError] = useState<string | null>(null);
 
   // Voice speed & Verbosity configuration state
   const [voiceSpeed, setVoiceSpeed] = useState<number>(() => {
@@ -281,14 +282,15 @@ export const AiCookingAdvisor: React.FC<AiCookingAdvisorProps> = ({
     const q = questionText.trim();
     if (!q) return;
     setLoading(true);
+    setAdviceError(null);
     setQuery(q);
 
     try {
       const augmentedQuery = verbosityLevel === 'minimal' 
         ? `${q} (Responda de forma extremamente concisa e direta)`
         : verbosityLevel === 'detailed'
-        ? `${q} (Forneça instruções detalhadas, dicas científicas e explicações completas)`
-        : q;
+        ? `${q} (Forneça instruções detalhadas, porquê científico/nutricional, erros comuns a evitar e explicações completas)`
+        : `${q} (Explique com o porquê culinário e nutricional, medidas práticas e erros comuns a evitar)`;
 
       const advice = await askCookingAssistant(augmentedQuery, recipeContext, profile || undefined);
       setResult(advice);
@@ -298,8 +300,9 @@ export const AiCookingAdvisor: React.FC<AiCookingAdvisorProps> = ({
           : `${advice.directAnswer}. ${advice.answer}`;
         speak(textToSpeak, { voice: 'Aoede', lang: 'pt-BR', rate: voiceSpeed });
       }
-    } catch (err) {
+    } catch (err: any) {
       console.warn("Erro ao consultar Chef Malu:", err);
+      setAdviceError(err?.message || 'Não foi possível consultar a Chef Malu agora. Clique em tentar novamente.');
     } finally {
       setLoading(false);
     }
@@ -613,6 +616,27 @@ export const AiCookingAdvisor: React.FC<AiCookingAdvisorProps> = ({
               </button>
             </div>
           </form>
+
+          {adviceError && (
+            <div
+              role="alert"
+              className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs flex items-center justify-between gap-3"
+            >
+              <div className="flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 text-rose-500 shrink-0" />
+                <span>{adviceError}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => handleAsk(query)}
+                disabled={loading || !query.trim()}
+                className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold text-[11px] flex items-center gap-1 shrink-0 cursor-pointer"
+              >
+                <RefreshCw className="w-3 h-3" />
+                <span>Tentar novamente</span>
+              </button>
+            </div>
+          )}
 
           {/* Quick Suggestions Chips */}
           <div>

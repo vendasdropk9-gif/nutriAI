@@ -293,6 +293,11 @@ export function useProfileSync(
               goals: data.goals || data.objective || sameUserLocalProfile?.goals || '',
               goalType: data.goalType || sameUserLocalProfile?.goalType,
               onboardingCompleted: resolvedOnboardingCompleted,
+              personalizationCompleted: Boolean(
+                data.personalizationCompleted ||
+                  sameUserLocalProfile?.personalizationCompleted ||
+                  (data.bodyType && data.metabolism && data.routine)
+              ),
               dailyGoals:
                 data.dailyGoals ||
                 sameUserLocalProfile?.dailyGoals ||
@@ -400,6 +405,7 @@ export function useProfileSync(
               goals: sameUserLocalProfile?.goals || '',
               goalType: sameUserLocalProfile?.goalType || null,
               onboardingCompleted: sameUserLocalProfile?.onboardingCompleted ?? false,
+              personalizationCompleted: sameUserLocalProfile?.personalizationCompleted ?? false,
               dailyGoals: sameUserLocalProfile?.dailyGoals || null,
               macroTargets: sameUserLocalProfile?.macroTargets || null,
               masterPlan: sameUserLocalProfile?.masterPlan || null,
@@ -448,6 +454,7 @@ export function useProfileSync(
               goals: initialData.goals,
               goalType: initialData.goalType ?? undefined,
               onboardingCompleted: initialData.onboardingCompleted,
+              personalizationCompleted: initialData.personalizationCompleted,
               dailyGoals: initialData.dailyGoals ?? undefined,
               macroTargets: initialData.macroTargets ?? undefined,
               masterPlan: initialData.masterPlan ?? undefined,
@@ -603,6 +610,7 @@ export function useProfileSync(
         goals: newProfile.goals || '',
         goalType: newProfile.goalType || null,
         onboardingCompleted: Boolean(newProfile.onboardingCompleted),
+        personalizationCompleted: Boolean(newProfile.personalizationCompleted),
         dailyGoals: newProfile.dailyGoals || null,
         macroTargets: newProfile.macroTargets || null,
         masterPlan: newProfile.masterPlan || null,

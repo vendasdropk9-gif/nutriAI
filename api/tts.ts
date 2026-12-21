@@ -33,16 +33,26 @@ export default async function handler(req: any, res: any) {
       } catch (e) {}
     }
 
-    const { text } = body || {};
-    if (!text) {
+    const { text, language, model, voiceName, emotion, style } = body || {};
+    if (!text || typeof text !== 'string' || !text.trim()) {
       return res.status(400).json({ error: 'Nenhum texto informado.' });
     }
 
-    const audio = await geminiServer.textToSpeech(text);
-    return res.status(200).json({ audio: audio || null });
+    const reqLang = String(language || req.headers?.['x-app-language'] || 'pt-BR');
+    const audio = await geminiServer.textToSpeech(text, reqLang, {
+      model: model || 'gemini-3.8-flash-tts',
+      voiceName: voiceName || 'Aoede',
+      emotion,
+      style,
+    });
+    return res.status(200).json({
+      audio: audio || null,
+      audioBase64: audio || null,
+      success: Boolean(audio),
+    });
   } catch (err: any) {
     console.error('Erro no TTS Serverless handler:', err);
-    return res.status(200).json({ audio: null, error: err?.message || 'Erro ao gerar áudio.' });
+    return res.status(200).json({ audio: null, audioBase64: null, success: false, error: err?.message || 'Erro ao gerar áudio.' });
   }
 }
 

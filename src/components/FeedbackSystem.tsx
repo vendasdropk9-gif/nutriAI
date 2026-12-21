@@ -242,88 +242,16 @@ export function FeedbackSystem({ profile, isOpen, onClose, addNotification }: Fe
       onClose();
     };
 
-    // Segurança contra bloqueio de áudio ou travamento: fecha em até 4.5s se nenhum evento disparar
+    // Segurança contra bloqueio de áudio ou travamento: fecha em até 8s se nenhum evento disparar
     if (closeTimeoutRef.current) clearTimeout(closeTimeoutRef.current);
-    closeTimeoutRef.current = setTimeout(safeClose, 4500);
+    closeTimeoutRef.current = setTimeout(safeClose, 8000);
 
-    // 1. Inicialização da API Web Speech (window.speechSynthesis) com SpeechSynthesisUtterance
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined') {
-      try {
-        // Desbloqueia e cancela execuções pendentes para evitar bloqueio da fila de áudio do navegador
-        window.speechSynthesis.cancel();
-        if (window.speechSynthesis.paused) {
-          window.speechSynthesis.resume();
-        }
-
-        const utterance = new SpeechSynthesisUtterance(speechText);
-        utterance.lang = 'pt-BR';
-
-        const currentVol = getVoiceVolume();
-        utterance.volume = Math.max(0.8, typeof currentVol === 'number' && currentVol > 0 ? currentVol : 1.0);
-        utterance.rate = 1.0;
-        utterance.pitch = 1.0;
-
-        // Localiza e configura um objeto de voz brasileiro (pt-BR)
-        const selectBrazilianVoice = () => {
-          try {
-            const voices = window.speechSynthesis.getVoices();
-            if (voices && voices.length > 0) {
-              // Prioriza vozes brasileiras femininas com entonação suave
-              const femaleBrazilianVoice = voices.find(v => 
-                (v.lang.replace('_', '-').toLowerCase() === 'pt-br' || v.lang.toLowerCase().startsWith('pt')) &&
-                /malu|luciana|maria|leticia|fernanda|helena|francisca|female|mulher|google português/i.test(v.name)
-              );
-              const anyBrazilianVoice = voices.find(v => 
-                v.lang.replace('_', '-').toLowerCase() === 'pt-br'
-              );
-              const anyPortugueseVoice = voices.find(v => 
-                v.lang.toLowerCase().startsWith('pt')
-              );
-
-              const chosenVoice = femaleBrazilianVoice || anyBrazilianVoice || anyPortugueseVoice;
-              if (chosenVoice) {
-                utterance.voice = chosenVoice;
-              }
-            }
-          } catch (e) {}
-        };
-
-        selectBrazilianVoice();
-
-        // Se o navegador carregar as vozes assincronamente, atualiza a voz
-        if (!utterance.voice && window.speechSynthesis.onvoiceschanged !== undefined) {
-          window.speechSynthesis.onvoiceschanged = () => {
-            selectBrazilianVoice();
-          };
-        }
-
-        utterance.onend = () => {
-          safeClose();
-        };
-
-        utterance.onerror = (event) => {
-          console.warn('SpeechSynthesisUtterance error, executando fechamento seguro:', event);
-          safeClose();
-        };
-
-        // Dispara a fala através do window.speechSynthesis
-        window.speechSynthesis.speak(utterance);
-
-        // Tratamento adicional contra bloqueio no Chrome/Safari: chamar resume() após speak()
-        if (window.speechSynthesis.paused) {
-          window.speechSynthesis.resume();
-        }
-        return;
-      } catch (speechErr) {
-        console.warn('Falha ao usar window.speechSynthesis, usando fallback:', speechErr);
-      }
-    }
-
-    // 2. Fallback de voz externa através do speak()
+    // Prioriza a voz natural da Malu (Gemini Aoede em pt-BR via /api/tts), com fallback automático para Web Speech pt-BR em speech.ts
+    const volumeTarget = Math.max(0.8, typeof voiceVolume === 'number' && voiceVolume > 0 ? voiceVolume : getVoiceVolume());
     speak(speechText, {
       voice: 'Aoede',
       model: 'gemini-3.8-flash-tts',
-      volume: Math.max(0.8, voiceVolume || 1.0),
+      volume: volumeTarget,
       lang: 'pt-BR',
       onEnded: safeClose,
       onError: safeClose

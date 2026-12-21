@@ -5,7 +5,7 @@ import {
   Camera, Upload, Loader2, Target, CheckCircle2, RefreshCw, Brain, 
   Share2, Download, Sparkles, Copy, Check, Flame, Zap, Award, Leaf, 
   Sliders, Eye, Image as ImageIcon, Smartphone, Square, LayoutTemplate,
-  Scan, Cpu, ShieldCheck, Activity, X
+  Scan, Cpu, ShieldCheck, Activity, X, AlertCircle
 } from 'lucide-react';
 import { analyzePlate } from '../lib/gemini';
 import { speak } from '../lib/speech';
@@ -40,6 +40,8 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
   const [isArModeActive, setIsArModeActive] = useState(false);
   const [cameraStream, setCameraStream] = useState<MediaStream | null>(null);
   const [cameraError, setCameraError] = useState<string | null>(null);
+  const [plateError, setPlateError] = useState<string | null>(null);
+  const [lastPhotoPayload, setLastPhotoPayload] = useState<{ base64: string; mimeType: string } | null>(null);
 
   // Social Card Customization State
   const [cardTheme, setCardTheme] = useState<CardTheme>('emerald');
@@ -445,6 +447,8 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
 
     try {
       setIsScanning(true);
+      setPlateError(null);
+      setLastPhotoPayload({ base64: base64Data, mimeType });
       setAnalysisResult(null);
       setScanStepIndex(0);
       setScanStepMessage("Identificando grupos alimentares no prato...");
@@ -466,6 +470,9 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
       if (data && data.nutrition) {
         incrementMonthlyAiUsageCount(profile?.id || auth.currentUser?.uid, 'plate_analyzer');
         setAnalysisResult(data);
+        if ((data as any).isFallbackEstimate) {
+          setPlateError('A análise detalhada por IA demorou mais que o esperado e carregou uma estimativa padrão. Você pode tentar novamente com a mesma foto.');
+        }
         if (data.assistantMessage) {
           playTTS(data.assistantMessage);
         }
@@ -483,7 +490,7 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
           });
         }
       } else {
-        // Fallback guaranteed structure
+        setPlateError('Não foi possível obter a leitura completa da IA agora. Mostrando estimativa educativa — clique em "Tentar novamente" se quiser reanalisar.');
         setAnalysisResult({
           foods: ["Alimentos saudáveis variados", "Proteína leve", "Vegetais da estação"],
           nutrition: {
@@ -493,14 +500,15 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
             fat: 12,
             fiber: 7
           },
-          nutriScore: 92,
-          nutriScoreExplanation: "Refeição balanceada com ótima variedade de macronutrientes e fibras.",
-          assistantMessage: "Seu prato está com uma aparência ótima e super equilibrado com suas metas!",
-          suggestions: ["Beba água ao longo da tarde", "Tempere suas saladas com azeite extra virgem"]
+          nutriScore: 86,
+          nutriScoreExplanation: "Estimativa visual padrão carregada enquanto a análise detalhada por IA não respondeu a tempo.",
+          assistantMessage: "Seu prato foi registrado com estimativa educativa! Você pode repetir a análise para obter os detalhes completos da imagem.",
+          suggestions: ["Inclua proteína magra e metade do prato em vegetais variados", "Beba água regularmente ao longo do dia", "Tempere saladas com azeite extravirgem"]
         });
       }
     } catch (error) {
       console.warn("Erro no processamento da imagem do prato:", error);
+      setPlateError('Ocorreu uma falha de conexão durante a análise desta foto. Clique em "Tentar novamente" ou revise os valores.');
       setAnalysisResult({
         foods: ["Refeição combinada", "Proteína", "Guarnição balanceada"],
         nutrition: {
@@ -510,10 +518,10 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
           fat: 12,
           fiber: 6
         },
-        nutriScore: 88,
-        nutriScoreExplanation: "Estimativa calculada pelo motor inteligente de nutrição.",
-        assistantMessage: "Prato registrado com sucesso! Ótima distribuição para o seu objetivo.",
-        suggestions: ["Mantenha-se bem hidratado", "Priorize vegetais frescos"]
+        nutriScore: 85,
+        nutriScoreExplanation: "Estimativa calculada pelo motor inteligente de nutrição enquanto a chamada de IA falhou.",
+        assistantMessage: "Prato registrado com estimativa base! Clique em tentar novamente se quiser reanalisar a foto.",
+        suggestions: ["Mantenha-se bem hidratado", "Priorize vegetais frescos e fibras"]
       });
     } finally {
       setIsScanning(false);
@@ -955,6 +963,29 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
           {/* State 4: Analysis Done */}
           {previewImage && analysisResult && !isScanning && (
             <div className="space-y-8 animate-in fade-in slide-in-from-bottom-6 duration-700">
+
+              {plateError && (
+                <div
+                  role="alert"
+                  className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-900 dark:text-amber-200 text-xs sm:text-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs"
+                >
+                  <div className="flex items-start gap-2.5">
+                    <AlertCircle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+                    <span className="font-medium leading-relaxed">{plateError}</span>
+                  </div>
+                  {lastPhotoPayload && (
+                    <button
+                      type="button"
+                      onClick={() => processPlateAnalysis(lastPhotoPayload.base64, lastPhotoPayload.mimeType)}
+                      disabled={isScanning}
+                      className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs flex items-center gap-1.5 shrink-0 cursor-pointer transition active:scale-95"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5" />
+                      <span>Tentar novamente</span>
+                    </button>
+                  )}
+                </div>
+              )}
               
               {/* Top Banner & Quick Actions */}
               <div className="flex flex-col md:flex-row gap-6 items-center clay-card p-5 sm:p-6 w-full bg-slate-50 dark:bg-slate-900/90 rounded-[24px] border border-slate-200 dark:border-slate-800">

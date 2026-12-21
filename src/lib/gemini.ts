@@ -10,7 +10,7 @@ import {
   PhotoIngredientRecipeAnalysis,
 } from "./photoRecipeFilter";
 
-const callGeminiEndpoint = async (functionName: string, args: any[], timeoutMs: number = 20000) => {
+const callGeminiEndpoint = async (functionName: string, args: any[], timeoutMs: number = 35000) => {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
@@ -59,7 +59,7 @@ const callGeminiEndpoint = async (functionName: string, args: any[], timeoutMs: 
   }
 };
 
-export const callGeminiEndpointStrict = async (functionName: string, args: any[], timeoutMs: number = 25000) => {
+export const callGeminiEndpointStrict = async (functionName: string, args: any[], timeoutMs: number = 45000) => {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
@@ -196,10 +196,10 @@ export interface TtsOptions {
 
 export const textToSpeech = async (text: string, language?: string, options?: TtsOptions): Promise<string | null> => {
   if (!text || !text.trim()) return null;
-  const currentLang = language || (typeof localStorage !== 'undefined' ? localStorage.getItem('nutriai_language') || localStorage.getItem('i18nextLng') : null) || 'en-US';
+  const currentLang = language || (typeof localStorage !== 'undefined' ? localStorage.getItem('nutriai_language') || localStorage.getItem('i18nextLng') : null) || 'pt-BR';
   const resolvedVoiceName = options?.voiceName || MALU_VOICE_ID;
   const cleanKey = text.replace(/[^a-zA-Z0-9]/g, '').substring(0, 40);
-  const cacheKey = `tts_v5_${currentLang}_${resolvedVoiceName}_${cleanKey}`;
+  const cacheKey = `tts_v6_${currentLang}_${resolvedVoiceName}_${cleanKey}`;
   
   if (!options) {
     try {
@@ -210,7 +210,9 @@ export const textToSpeech = async (text: string, language?: string, options?: Tt
     }
   }
 
-  // 1. Try /api/tts endpoint directly
+  // 1. Try /api/tts endpoint directly with 15s AbortController guard
+  const ttsController = new AbortController();
+  const ttsTimeoutId = setTimeout(() => ttsController.abort(), 15000);
   try {
     const response = await fetch('/api/tts', {
       method: 'POST',
@@ -221,29 +223,32 @@ export const textToSpeech = async (text: string, language?: string, options?: Tt
       body: JSON.stringify({ 
         text, 
         language: currentLang,
-        model: options?.model,
+        model: options?.model || 'gemini-3.8-flash-tts',
         voiceName: resolvedVoiceName,
-        isElevenLabs: options?.isElevenLabs,
+        isElevenLabs: options?.isElevenLabs ?? false,
         emotion: options?.emotion,
         style: options?.style
       }),
+      signal: ttsController.signal,
     });
+    clearTimeout(ttsTimeoutId);
     if (response.ok) {
       const data = await response.json();
-      const audioData = typeof data === 'string' ? data : data?.audio || null;
+      const audioData = typeof data === 'string' ? data : (data?.audio || data?.audioBase64 || null);
       if (audioData) {
         if (!options) safeSet(cacheKey, audioData);
         return audioData;
       }
     }
   } catch (e) {
+    clearTimeout(ttsTimeoutId);
     console.warn("Direct /api/tts failed:", e);
   }
 
   // 2. Try /api/gemini proxy fallback
   try {
-    const res = await callGeminiEndpoint('textToSpeech', [text, currentLang, { ...(options || {}), voiceName: resolvedVoiceName }]);
-    const audioData = typeof res === 'string' ? res : res?.audio || null;
+    const res = await callGeminiEndpoint('textToSpeech', [text, currentLang, { ...(options || {}), voiceName: resolvedVoiceName }], 20000);
+    const audioData = typeof res === 'string' ? res : (res?.audio || res?.audioBase64 || null);
     if (audioData) {
       if (!options) safeSet(cacheKey, audioData);
       return audioData;
@@ -1228,7 +1233,7 @@ export const askCookingAssistant = async (
   profile?: UserProfile
 ): Promise<CookingAdviceResult> => {
   try {
-    const result = await callGeminiEndpoint('askCookingAssistant', [question, context, profile], 22000);
+    const result = await callGeminiEndpoint('askCookingAssistant', [question, context, profile], 35000);
     if (result && result.directAnswer && result.answer) {
       return result;
     }
@@ -1441,7 +1446,7 @@ export const generateContextualRecipeAdvice = async (
   userQuestion: string = "",
   profile?: UserProfile | null
 ): Promise<ContextualRecipeAdvice | null> => {
-  return callGeminiEndpoint('generateContextualRecipeAdvice', [recipe, pantryItems, userQuestion, profile], 20000);
+  return callGeminiEndpoint('generateContextualRecipeAdvice', [recipe, pantryItems, userQuestion, profile], 35000);
 };
 
 export const analyzeWeeklyMealPlanForShopping = async (

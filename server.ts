@@ -1414,40 +1414,26 @@ async function startServer() {
     }
 
     try {
-      let audioData;
-      if (isElevenLabs) {
-        const response = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voiceName}`, {
-          method: "POST",
-          headers: { 
-            "xi-api-key": process.env.ELEVENLABS_API_KEY || "",
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify({ text })
-        });
-        const buffer = await response.arrayBuffer();
-        audioData = Buffer.from(buffer).toString('base64');
-      } else {
-        audioData = await geminiServer.textToSpeech(text, String(reqLang), {
-          model,
-          voiceName: voiceName || 'Aoede',
-          emotion,
-          style
-        });
-      }
+      const audioData = await geminiServer.textToSpeech(String(text), String(reqLang || 'pt-BR'), {
+        model: model || 'gemini-3.8-flash-tts',
+        voiceName: voiceName || 'Aoede',
+        emotion,
+        style
+      });
       const durationMs = Date.now() - startTime;
 
       recordAiTelemetry({
         functionName: "textToSpeech",
         durationMs,
-        success: !!audio,
-        error: !audio ? "Falha na geração de áudio TTS" : undefined,
+        success: Boolean(audioData),
+        error: !audioData ? "Falha na geração de áudio TTS" : undefined,
         type: "tts"
       });
 
       res.status(200).json({
-        audio: audio || null,
-        audioBase64: audio || null,
-        success: !!audio
+        audio: audioData || null,
+        audioBase64: audioData || null,
+        success: Boolean(audioData)
       });
     } catch (e: any) {
       const durationMs = Date.now() - startTime;
