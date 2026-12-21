@@ -1,5 +1,19 @@
 import { useSyncExternalStore } from 'react';
 import { UserProfile } from '../types';
+import {
+  AvatarBodyBuildId,
+  AvatarCustomizationConfig,
+  AvatarHairColorId,
+  AvatarHairStyleId,
+  AvatarOutfitColorId,
+  AvatarSkinToneId,
+  extractCustomizationFromProfile,
+  getBodyBuildPreset,
+  getDefaultCustomizationForGender,
+  getOutfitColorPreset,
+  normalizeAvatarCustomization,
+  switchAvatarCustomizationGender,
+} from './avatarCustomization';
 
 export type AvatarGenderType = 'male' | 'female';
 export type AvatarCameraViewType = 'front' | 'side' | 'detail' | 'back' | 'top';
@@ -10,6 +24,7 @@ export type SomatotypeType = 'ectomorph' | 'mesomorph' | 'endomorph';
 
 export interface AvatarGlobalState {
   gender: AvatarGenderType;
+  customization: AvatarCustomizationConfig;
   cameraView: AvatarCameraViewType;
   isPlaying: boolean;
   playbackSpeed: number;
@@ -62,6 +77,7 @@ export type MaluEmotionType =
 const STORAGE_MALU_MOOD_KEY = 'nutriai_malu_mood_pref';
 
 const STORAGE_GENDER_KEY = 'nutriai_avatar_gender_pref';
+const STORAGE_CUSTOMIZATION_KEY = 'nutriai_avatar_customization_v1';
 const STORAGE_BODYFAT_KEY = 'nutriai_avatar_bodyfat';
 const STORAGE_SOMATOTYPE_KEY = 'nutriai_avatar_somatotype';
 const STORAGE_HEIGHT_KEY = 'nutriai_avatar_height';
@@ -70,6 +86,11 @@ const STORAGE_SW_RATIO_KEY = 'nutriai_avatar_sw_ratio';
 function getInitialGender(): AvatarGenderType {
   if (typeof window !== 'undefined') {
     try {
+      const customStr = localStorage.getItem(STORAGE_CUSTOMIZATION_KEY);
+      if (customStr) {
+        const parsed = JSON.parse(customStr);
+        if (parsed?.gender === 'male' || parsed?.gender === 'female') return parsed.gender;
+      }
       const stored = localStorage.getItem(STORAGE_GENDER_KEY);
       if (stored === 'male' || stored === 'female') return stored;
       
@@ -86,6 +107,27 @@ function getInitialGender(): AvatarGenderType {
     }
   }
   return 'male';
+}
+
+function getInitialCustomization(gender: AvatarGenderType): AvatarCustomizationConfig {
+  if (typeof window !== 'undefined') {
+    try {
+      const stored = localStorage.getItem(STORAGE_CUSTOMIZATION_KEY);
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        return normalizeAvatarCustomization(parsed, gender);
+      }
+      const profileStr = localStorage.getItem('nutri-profile');
+      if (profileStr) {
+        const p = JSON.parse(profileStr) as UserProfile;
+        const fromProfile = extractCustomizationFromProfile(p, gender);
+        if (fromProfile) return fromProfile;
+      }
+    } catch {
+      // fallback
+    }
+  }
+  return getDefaultCustomizationForGender(gender);
 }
 
 function getInitialBodyFat(gender: AvatarGenderType): number {
@@ -144,8 +186,12 @@ function getInitialSWRatio(): number {
 
 class AvatarGlobalStateStore {
   private initialGender = getInitialGender();
+  private initialCustomization = getInitialCustomization(this.initialGender);
+  private lastSyncedProfileUid: string | null = null;
+  private lastSyncedCustomizationJson: string | null = null;
   private state: AvatarGlobalState = {
-    gender: this.initialGender,
+    gender: this.initialCustomization.gender,
+    customization: this.initialCustomization,
     cameraView: 'front',
     isPlaying: true,
     playbackSpeed: 1,
@@ -165,13 +211,13 @@ class AvatarGlobalStateStore {
     microExpressionType: 'none',
     microExpressionIntensity: 0,
     microExpressionTimestamp: 0,
-    bodyFatPercentage: getInitialBodyFat(this.initialGender),
-    somatotype: getInitialSomatotype(),
+    bodyFatPercentage: getInitialBodyFat(this.initialCustomization.gender),
+    somatotype: getBodyBuildPreset(this.initialCustomization.bodyBuild).somatotype || getInitialSomatotype(),
     heightCm: getInitialHeight(),
     shoulderWaistRatio: getInitialSWRatio(),
     outfitTop: 'tank_top',
     outfitBottom: 'shorts',
-    outfitColor: '#10b981',
+    outfitColor: getOutfitColorPreset(this.initialCustomization.outfitColorId).swatchHex,
     accessories: {
       smartwatch: true,
       wristbands: false,
@@ -219,7 +265,22 @@ class AvatarGlobalStateStore {
     }
   }
 
-  public setGender(gender: AvatarGenderType | string) {
+  private persistCustomization(next: AvatarCustomizationConfig) {
+    this.state.customization = next;
+    this.state.gender = next.gender;
+    this.state.outfitColor = getOutfitColorPreset(next.outfitColorId).swatchHex;
+    this.state.somatotype = getBodyBuildPreset(next.bodyBuild).somatotype;
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.setItem(STORAGE_GENDER_KEY, next.gender);
+        localStorage.setItem(STORAGE_CUSTOMIZATION_KEY, JSON.stringify(next));
+      } catch {
+        // ignore storage errors
+      }
+    }
+  }
+
+  public setGender(gender: AvatarGenderType | string): AvatarCustomizationConfig {
     const normalized: AvatarGenderType =
       gender.toLowerCase().includes('fem') ||
       gender.toLowerCase().includes('mulher') ||
@@ -227,17 +288,16 @@ class AvatarGlobalStateStore {
         ? 'female'
         : 'male';
 
-    if (this.state.gender !== normalized) {
-      this.state.gender = normalized;
-      if (typeof window !== 'undefined') {
-        try {
-          localStorage.setItem(STORAGE_GENDER_KEY, normalized);
-        } catch {
-          // ignore
-        }
-      }
+    const nextCustom = switchAvatarCustomizationGender(this.state.customization, normalized);
+    if (
+      this.state.gender !== normalized ||
+      this.state.customization.gender !== normalized ||
+      this.state.customization.hairStyle !== nextCustom.hairStyle
+    ) {
+      this.persistCustomization(nextCustom);
       this.emitChange();
     }
+    return this.state.customization;
   }
 
   public toggleGender(): AvatarGenderType {
@@ -246,9 +306,126 @@ class AvatarGlobalStateStore {
     return next;
   }
 
+  public setSkinTone(skinToneId: AvatarSkinToneId): AvatarCustomizationConfig {
+    const next = normalizeAvatarCustomization(
+      { ...this.state.customization, skinToneId },
+      this.state.gender
+    );
+    this.persistCustomization(next);
+    this.emitChange();
+    return next;
+  }
+
+  public setHairStyle(hairStyle: AvatarHairStyleId): AvatarCustomizationConfig {
+    const next = normalizeAvatarCustomization(
+      { ...this.state.customization, hairStyle, hairStyleCustomized: true },
+      this.state.gender
+    );
+    this.persistCustomization(next);
+    this.emitChange();
+    return next;
+  }
+
+  public setHairColor(hairColor: AvatarHairColorId): AvatarCustomizationConfig {
+    const next = normalizeAvatarCustomization(
+      { ...this.state.customization, hairColor },
+      this.state.gender
+    );
+    this.persistCustomization(next);
+    this.emitChange();
+    return next;
+  }
+
+  public setOutfitColorId(outfitColorId: AvatarOutfitColorId): AvatarCustomizationConfig {
+    const next = normalizeAvatarCustomization(
+      { ...this.state.customization, outfitColorId },
+      this.state.gender
+    );
+    this.persistCustomization(next);
+    this.emitChange();
+    return next;
+  }
+
+  public setBodyBuild(bodyBuild: AvatarBodyBuildId): AvatarCustomizationConfig {
+    const next = normalizeAvatarCustomization(
+      { ...this.state.customization, bodyBuild },
+      this.state.gender
+    );
+    this.persistCustomization(next);
+    try {
+      localStorage.setItem(STORAGE_SOMATOTYPE_KEY, getBodyBuildPreset(bodyBuild).somatotype);
+    } catch {}
+    this.emitChange();
+    return next;
+  }
+
+  public updateCustomization(partial: Partial<AvatarCustomizationConfig>): AvatarCustomizationConfig {
+    const base = partial.gender && partial.gender !== this.state.customization.gender
+      ? switchAvatarCustomizationGender(this.state.customization, partial.gender)
+      : this.state.customization;
+    const next = normalizeAvatarCustomization({ ...base, ...partial }, base.gender);
+    this.persistCustomization(next);
+    this.emitChange();
+    return next;
+  }
+
+  public resetCustomization(): AvatarCustomizationConfig {
+    const next = getDefaultCustomizationForGender(this.state.gender);
+    this.persistCustomization(next);
+    this.emitChange();
+    return next;
+  }
+
+  public clearForLogout() {
+    this.lastSyncedProfileUid = null;
+    this.lastSyncedCustomizationJson = null;
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.removeItem(STORAGE_CUSTOMIZATION_KEY);
+        localStorage.removeItem(STORAGE_GENDER_KEY);
+      } catch {}
+    }
+    const next = getDefaultCustomizationForGender('male');
+    this.state.customization = next;
+    this.state.gender = 'male';
+    this.state.outfitColor = getOutfitColorPreset(next.outfitColorId).swatchHex;
+    this.emitChange();
+  }
+
   public syncWithUserProfile(profile?: UserProfile | null) {
     if (!profile) return;
-    // Respect explicit user choice already saved via the Homem / Mulher selector
+    const uid = profile.id || null;
+    const uidChanged = uid !== null && this.lastSyncedProfileUid !== uid;
+    const extracted = extractCustomizationFromProfile(profile, this.state.gender);
+    const hasExplicitSaved = Boolean(profile.avatarCustomization);
+    const extractedJson = extracted ? JSON.stringify(extracted) : null;
+
+    if (hasExplicitSaved && extracted && (uidChanged || extractedJson !== this.lastSyncedCustomizationJson)) {
+      this.lastSyncedProfileUid = uid;
+      this.lastSyncedCustomizationJson = extractedJson;
+      if (JSON.stringify(this.state.customization) !== extractedJson) {
+        this.persistCustomization(extracted);
+        this.emitChange();
+      }
+      return;
+    }
+
+    if (uidChanged) {
+      this.lastSyncedProfileUid = uid;
+      this.lastSyncedCustomizationJson = extractedJson;
+      // New account without saved avatarCustomization: apply coherent profile gender defaults (female -> shoulder hair)
+      if (!hasExplicitSaved) {
+        const hasLocal =
+          typeof window !== 'undefined' && Boolean(localStorage.getItem(STORAGE_CUSTOMIZATION_KEY));
+        if (!hasLocal && extracted) {
+          this.persistCustomization(extracted);
+          this.emitChange();
+          return;
+        }
+      }
+    }
+
+    // Respect explicit user choice already saved via the Homem / Mulher selector when no profile avatarCustomization exists
     if (typeof window !== 'undefined') {
       try {
         const stored = localStorage.getItem(STORAGE_GENDER_KEY);
@@ -455,7 +632,13 @@ class AvatarGlobalStateStore {
   }
 
   public setOutfitColor(color: string) {
-    if (this.state.outfitColor !== color) {
+    const preset = getOutfitColorPreset(color);
+    const next = normalizeAvatarCustomization(
+      { ...this.state.customization, outfitColorId: preset.id },
+      this.state.gender
+    );
+    if (this.state.outfitColor !== color || this.state.customization.outfitColorId !== preset.id) {
+      this.persistCustomization(next);
       this.state.outfitColor = color;
       this.emitChange();
     }

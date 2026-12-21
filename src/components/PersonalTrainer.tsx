@@ -1999,6 +1999,7 @@ export function PersonalTrainer({ profile, onAwardPoints, onUpdateProfile }: Per
           isOpen={isAvatarStudioOpen}
           onClose={() => setIsAvatarStudioOpen(false)}
           profile={profile}
+          onUpdateProfile={onUpdateProfile}
           initialExerciseId={activeDetailedExercise?.id || 'seated-lateral-raises'}
         />
       </Suspense>

@@ -40,11 +40,18 @@ import { UserProfile } from '../types';
 import { playSfx, vibrate } from '../lib/sensory';
 import { speak, stopSpeech } from '../lib/speech';
 import { avatarGlobalStore, useAvatarGlobalState, SomatotypeType } from '../lib/avatarGlobalState';
+import {
+  AvatarCustomizationPanel,
+  persistAvatarCustomizationToProfile,
+} from './AvatarCustomizationPanel';
 
 export interface InteractiveAvatarStudioModalProps {
   isOpen: boolean;
   onClose: () => void;
   profile?: UserProfile | null;
+  onUpdateProfile?: (
+    profile: UserProfile | null | ((prev: UserProfile | null) => UserProfile | null)
+  ) => void;
   initialExerciseId?: string;
 }
 
@@ -199,6 +206,7 @@ export function InteractiveAvatarStudioModal({
   isOpen,
   onClose,
   profile,
+  onUpdateProfile,
   initialExerciseId = 'seated-lateral-raises'
 }: InteractiveAvatarStudioModalProps) {
   // Global Avatar Morphing State
@@ -220,17 +228,15 @@ export function InteractiveAvatarStudioModal({
   const gender = globalAvatarState.gender;
   const setGender = (next: 'male' | 'female' | ((prev: 'male' | 'female') => 'male' | 'female')) => {
     const resolved = typeof next === 'function' ? next(globalAvatarState.gender) : next;
-    avatarGlobalStore.setGender(resolved);
+    const updated = avatarGlobalStore.setGender(resolved);
+    persistAvatarCustomizationToProfile(updated, profile, onUpdateProfile);
   };
   const [playbackSpeed, setPlaybackSpeed] = useState<number>(1.0);
   const [isPlaying, setIsPlaying] = useState<boolean>(true);
   const [activeGlowPreset, setActiveGlowPreset] = useState(GLOW_PRESETS[1]); // Emerald
   const [selectedMuscle, setSelectedMuscle] = useState<string | null>(null);
-
-  // Ajustes Finos de Músculo & Pele do Avatar
-  const [muscleDefinition, setMuscleDefinition] = useState<number>(1.35);
-  const [skinTexture, setSkinTexture] = useState<number>(0.65);
-  const [customSkinTone, setCustomSkinTone] = useState<string | undefined>(profile?.skinTone || undefined);
+  const muscleDefinition = 1.35;
+  const skinTexture = 0.65;
 
   // Audio & Speech & Modals
   const [isSpeaking, setIsSpeaking] = useState<boolean>(false);
@@ -456,7 +462,7 @@ export function InteractiveAvatarStudioModal({
         {/* ================================================================ */}
         <div className="w-full h-full relative cursor-grab active:cursor-grabbing flex items-center justify-center">
           <AvatarAnatomico
-            profile={customSkinTone ? { ...profile, skinTone: customSkinTone } as any : profile}
+            profile={profile}
             exercise={activeExerciseFor3D}
             gender={gender}
             cameraView={cameraView}
@@ -798,108 +804,20 @@ export function InteractiveAvatarStudioModal({
                 </div>
               )}
 
-              {/* TAB CONTENT 4: STYLE & LIGHTING */}
+              {/* TAB CONTENT 4: PERSONALIZAR AVATAR & STYLE */}
               {activeTab === 'style' && (
-                <div className="space-y-3 pt-1">
-                  {/* Seletor de Definição Muscular */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-2xl bg-slate-900/60 border border-slate-800">
-                    <span className="text-xs text-slate-300 font-bold flex items-center gap-1.5">
-                      <Sparkles className="w-3.5 h-3.5 text-amber-400" /> Definição Muscular:
-                    </span>
-                    <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-                      {[
-                        { label: 'Suave', val: 0.85 },
-                        { label: 'Atlético', val: 1.20 },
-                        { label: 'Esculpido', val: 1.45 },
-                        { label: 'Hipertrofia', val: 1.85 },
-                      ].map((item) => (
-                        <button
-                          key={item.label}
-                          type="button"
-                          onClick={() => {
-                            playSfx('tap');
-                            vibrate(10);
-                            setMuscleDefinition(item.val);
-                          }}
-                          className={`px-3 py-1 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                            Math.abs(muscleDefinition - item.val) < 0.1
-                              ? 'bg-amber-500 text-white shadow-md shadow-amber-500/20'
-                              : 'bg-slate-950/80 text-slate-400 border border-slate-800 hover:text-white'
-                          }`}
-                        >
-                          {item.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Seletor de Textura & Tom de Pele */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-2xl bg-slate-900/60 border border-slate-800">
-                    <span className="text-xs text-slate-300 font-bold flex items-center gap-1.5">
-                      <Activity className="w-3.5 h-3.5 text-rose-400" /> Tom & Textura da Pele:
-                    </span>
-                    <div className="flex items-center gap-2">
-                      {/* Tons rápidos */}
-                      <div className="flex items-center gap-1.5">
-                        {[
-                          { label: 'Claro', color: '#dfb39a' },
-                          { label: 'Moreno', color: '#c68b59' },
-                          { label: 'Bronze', color: '#cca080' },
-                          { label: 'Quente', color: '#b57c58' },
-                          { label: 'Escuro', color: '#684534' },
-                        ].map((tone) => (
-                          <button
-                            key={tone.label}
-                            type="button"
-                            onClick={() => {
-                              playSfx('tap');
-                              vibrate(10);
-                              setCustomSkinTone(tone.color);
-                            }}
-                            className={`w-6 h-6 rounded-full border-2 transition-all cursor-pointer ${
-                              customSkinTone === tone.color
-                                ? 'border-white scale-110 shadow-lg'
-                                : 'border-transparent hover:scale-105'
-                            }`}
-                            style={{ backgroundColor: tone.color }}
-                            title={`Tom de pele ${tone.label}`}
-                          />
-                        ))}
-                      </div>
-
-                      {/* Sheen / Acabamento */}
-                      <div className="flex items-center gap-1 border-l border-slate-700/60 pl-2">
-                        {[
-                          { label: 'Natural', val: 0.45 },
-                          { label: 'Bronzeado', val: 0.70 },
-                          { label: 'Pós-Treino', val: 0.95 },
-                        ].map((tex) => (
-                          <button
-                            key={tex.label}
-                            type="button"
-                            onClick={() => {
-                              playSfx('tap');
-                              vibrate(10);
-                              setSkinTexture(tex.val);
-                            }}
-                            className={`px-2 py-0.5 rounded-lg text-[10px] font-bold transition-all cursor-pointer ${
-                              Math.abs(skinTexture - tex.val) < 0.12
-                                ? 'bg-rose-500 text-white'
-                                : 'bg-slate-950/80 text-slate-400 hover:text-white'
-                            }`}
-                          >
-                            {tex.label}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
+                <div className="space-y-3 pt-1 max-h-[300px] overflow-y-auto pr-1">
+                  <AvatarCustomizationPanel
+                    compact
+                    profile={profile}
+                    onUpdateProfile={onUpdateProfile}
+                  />
 
                   {/* Glow Color Palettes & Playback speed */}
                   <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                     <div className="flex items-center gap-2">
                       <span className="text-xs text-slate-400 font-bold">Brilho Muscular:</span>
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex items-center gap-1.5 flex-wrap">
                         {GLOW_PRESETS.map((p) => {
                           const isSelected = activeGlowPreset.id === p.id;
                           return (
@@ -1006,9 +924,9 @@ export function InteractiveAvatarStudioModal({
 
                     <div className="grid grid-cols-3 gap-2">
                       {[
-                        { id: 'ectomorph' as const, label: '⚡ Ectomorfo', bf: 10, sw: 1.1, desc: 'Longilíneo / Esbelto' },
-                        { id: 'mesomorph' as const, label: '💪 Mesomorfo', bf: 14, sw: 1.3, desc: 'Atlético / V-Taper' },
-                        { id: 'endomorph' as const, label: '🔥 Endomorfo', bf: 22, sw: 1.0, desc: 'Robusto / Força' },
+                        { id: 'ectomorph' as const, build: 'lean' as const, label: '⚡ Mais magro (Ectomorfo)', bf: 10, sw: 1.1, desc: 'Silhueta esbelta' },
+                        { id: 'mesomorph' as const, build: 'athletic' as const, label: '💪 Atlético (Mesomorfo)', bf: 14, sw: 1.3, desc: 'Proporção equilibrada' },
+                        { id: 'endomorph' as const, build: 'strong' as const, label: '🔥 Mais forte (Endomorfo)', bf: 22, sw: 1.0, desc: 'Estrutura mais robusta' },
                       ].map((s) => {
                         const isSelected = somatotype === s.id;
                         return (
@@ -1021,6 +939,8 @@ export function InteractiveAvatarStudioModal({
                               avatarGlobalStore.setSomatotype(s.id);
                               avatarGlobalStore.setBodyFatPercentage(s.bf);
                               avatarGlobalStore.setShoulderWaistRatio(s.sw);
+                              const next = avatarGlobalStore.setBodyBuild(s.build);
+                              persistAvatarCustomizationToProfile(next, profile, onUpdateProfile);
                             }}
                             className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-1 active:scale-95 ${
                               isSelected
@@ -1101,152 +1021,14 @@ export function InteractiveAvatarStudioModal({
                 </div>
               )}
 
-              {/* TAB CONTENT 6: OUTFIT STUDIO (ROUPAS & ACESSÓRIOS) */}
+              {/* TAB CONTENT 6: OUTFIT STUDIO */}
               {activeTab === 'outfit' && (
-                <div className="space-y-3 pt-1">
-                  {/* Top Wear Selection */}
-                  <div className="p-3 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-2">
-                    <span className="text-xs text-slate-200 font-bold flex items-center gap-1.5">
-                      <Layers className="w-4 h-4 text-emerald-400" />
-                      <span>Traje Superior (Camisa / Regata):</span>
-                    </span>
-
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                      {[
-                        { id: 'tank_top' as const, label: '🎽 Regata Atlético' },
-                        { id: 'compression_shirt' as const, label: '👕 Compressão' },
-                        { id: 'tshirt' as const, label: '👕 Camiseta Pro' },
-                        { id: 'bare_chest' as const, label: '💪 Sem Camisa' },
-                      ].map((item) => {
-                        const isSelected = globalAvatarState.outfitTop === item.id;
-                        return (
-                          <button
-                            key={item.id}
-                            type="button"
-                            onClick={() => {
-                              playSfx('tap');
-                              vibrate(10);
-                              avatarGlobalStore.setOutfitTop(item.id);
-                            }}
-                            className={`p-2.5 rounded-xl border text-xs font-bold transition-all cursor-pointer text-center active:scale-95 ${
-                              isSelected
-                                ? 'bg-emerald-500 text-slate-950 font-black border-emerald-300 shadow-md shadow-emerald-500/20'
-                                : 'bg-slate-950/80 text-slate-300 border-slate-800 hover:border-slate-700'
-                            }`}
-                          >
-                            {item.label}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  {/* Bottom Wear Selection */}
-                  <div className="p-3 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-2">
-                    <span className="text-xs text-slate-200 font-bold flex items-center gap-1.5">
-                      <Layers className="w-4 h-4 text-cyan-400" />
-                      <span>Traje Inferior (Shorts / Legging / Jogger):</span>
-                    </span>
-
-                    <div className="grid grid-cols-3 gap-2">
-                      {[
-                        { id: 'shorts' as const, label: '🩳 Shorts Esportivo' },
-                        { id: 'leggings' as const, label: '👖 Legging Compressão' },
-                        { id: 'jogger' as const, label: '👖 Calça Jogger' },
-                      ].map((item) => {
-                        const isSelected = globalAvatarState.outfitBottom === item.id;
-                        return (
-                          <button
-                            key={item.id}
-                            type="button"
-                            onClick={() => {
-                              playSfx('tap');
-                              vibrate(10);
-                              avatarGlobalStore.setOutfitBottom(item.id);
-                            }}
-                            className={`p-2.5 rounded-xl border text-xs font-bold transition-all cursor-pointer text-center active:scale-95 ${
-                              isSelected
-                                ? 'bg-cyan-500 text-slate-950 font-black border-cyan-300 shadow-md shadow-cyan-500/20'
-                                : 'bg-slate-950/80 text-slate-300 border-slate-800 hover:border-slate-700'
-                            }`}
-                          >
-                            {item.label}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  {/* Outfit Palette & Accessories Grid */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {/* Color Palette */}
-                    <div className="p-3 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-2">
-                      <span className="text-xs text-slate-200 font-bold flex items-center gap-1.5">
-                        <Sparkles className="w-3.5 h-3.5 text-amber-400" /> Cor do Traje:
-                      </span>
-                      <div className="flex items-center gap-2 pt-1">
-                        {[
-                          { label: 'Esmeralda', hex: '#10b981' },
-                          { label: 'Azul Cyber', hex: '#3b82f6' },
-                          { label: 'Vermelho Ruby', hex: '#ef4444' },
-                          { label: 'Grafite', hex: '#334155' },
-                          { label: 'Roxo Ametista', hex: '#8b5cf6' },
-                          { label: 'Âmbar', hex: '#f59e0b' },
-                        ].map((c) => (
-                          <button
-                            key={c.hex}
-                            type="button"
-                            onClick={() => {
-                              playSfx('tap');
-                              vibrate(8);
-                              avatarGlobalStore.setOutfitColor(c.hex);
-                            }}
-                            className={`w-7 h-7 rounded-full border-2 transition-all cursor-pointer ${
-                              globalAvatarState.outfitColor === c.hex
-                                ? 'border-white scale-110 shadow-lg'
-                                : 'border-transparent hover:scale-105'
-                            }`}
-                            style={{ backgroundColor: c.hex }}
-                            title={c.label}
-                          />
-                        ))}
-                      </div>
-                    </div>
-
-                    {/* Accessories Toggles */}
-                    <div className="p-3 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-2">
-                      <span className="text-xs text-slate-200 font-bold flex items-center gap-1.5">
-                        <Activity className="w-3.5 h-3.5 text-purple-400" /> Acessórios Fitness:
-                      </span>
-                      <div className="flex flex-wrap items-center gap-2 pt-1">
-                        {[
-                          { key: 'smartwatch' as const, label: '⌚ Smartwatch' },
-                          { key: 'wristbands' as const, label: '🧵 Faixas de Pulso' },
-                          { key: 'liftingStraps' as const, label: '🥊 Luvas / Straps' },
-                        ].map((acc) => {
-                          const isActive = globalAvatarState.accessories[acc.key];
-                          return (
-                            <button
-                              key={acc.key}
-                              type="button"
-                              onClick={() => {
-                                playSfx('tap');
-                                vibrate(8);
-                                avatarGlobalStore.setAccessory(acc.key, !isActive);
-                              }}
-                              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer active:scale-95 border ${
-                                isActive
-                                  ? 'bg-purple-500 text-white border-purple-300 shadow-md shadow-purple-500/20'
-                                  : 'bg-slate-950/80 text-slate-400 border-slate-800 hover:text-white'
-                              }`}
-                            >
-                              {acc.label} {isActive ? '✓' : ''}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  </div>
+                <div className="space-y-3 pt-1 max-h-[280px] overflow-y-auto pr-1">
+                  <AvatarCustomizationPanel
+                    compact
+                    profile={profile}
+                    onUpdateProfile={onUpdateProfile}
+                  />
                 </div>
               )}
             </motion.div>

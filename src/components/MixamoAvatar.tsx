@@ -3,7 +3,21 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { DetailedExercise } from '../data/exerciseDatabase';
-import type { MuscleHighlightMode } from '../lib/avatarGlobalState';
+import {
+  useAvatarGlobalState,
+  type MuscleHighlightMode,
+} from '../lib/avatarGlobalState';
+import {
+  getBodyBuildPreset,
+  getHairColorPreset,
+  getOutfitColorPreset,
+  getSkinTonePreset,
+  type AvatarCustomizationConfig,
+} from '../lib/avatarCustomization';
+import {
+  createProceduralHairController,
+  type ProceduralHairController,
+} from '../lib/proceduralHair';
 
 export type MixamoCharacter = 'david' | 'jody';
 
@@ -19,6 +33,7 @@ export interface MixamoAvatarProps {
   playbackSpeed?: number;
   highlightMode?: MuscleHighlightMode;
   highlightColorPrimary?: string;
+  customization?: AvatarCustomizationConfig;
   onProgress?: (percent: number) => void;
   onLoaded?: (character: MixamoCharacter) => void;
   onError?: (character: MixamoCharacter, err: unknown) => void;
@@ -376,7 +391,116 @@ function createDeltoidGlowMesh(colorHex: string): { mesh: THREE.Mesh; mat: THREE
   return { mesh, mat };
 }
 
-function tuneMixamoMaterials(root: THREE.Object3D) {
+interface MixamoAppearanceTargets {
+  skinMats: Array<{
+    mat: THREE.MeshStandardMaterial;
+    uniforms: {
+      uSkinColor: { value: THREE.Color };
+      uSkinContrast: { value: number };
+    };
+  }>;
+  outfitTopMats: Array<{
+    mat: THREE.MeshStandardMaterial;
+    uniforms: { uOutfitColor: { value: THREE.Color } };
+  }>;
+  outfitBottomMats: Array<{
+    mat: THREE.MeshStandardMaterial;
+    uniforms: { uOutfitColor: { value: THREE.Color } };
+  }>;
+  nativeHairMeshes: THREE.Mesh[];
+  nativeHairMats: Array<{
+    mat: THREE.MeshStandardMaterial;
+    uniforms: { uHairColor: { value: THREE.Color } };
+  }>;
+}
+
+function attachSkinRecolorShader(mat: THREE.MeshStandardMaterial) {
+  const uniforms = {
+    uSkinColor: { value: new THREE.Color('#D8A276') },
+    uSkinContrast: { value: 0.96 },
+  };
+  mat.customProgramCacheKey = () => 'nutriai-mixamo-skin-v1';
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uSkinColor = uniforms.uSkinColor;
+    shader.uniforms.uSkinContrast = uniforms.uSkinContrast;
+    shader.fragmentShader =
+      `uniform vec3 uSkinColor;\nuniform float uSkinContrast;\n` +
+      shader.fragmentShader.replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
+        {
+          vec3 baseRgb = diffuseColor.rgb;
+          float luma = dot(baseRgb, vec3(0.299, 0.587, 0.114));
+          float maxC = max(baseRgb.r, max(baseRgb.g, baseRgb.b));
+          float minC = min(baseRgb.r, min(baseRgb.g, baseRgb.b));
+          float sat = maxC - minC;
+          // Preserve eye sclera (bright + neutral chroma), blue/green irises, and dark pupils/eyelashes
+          float isSclera = smoothstep(0.42, 0.60, luma) * (1.0 - smoothstep(0.025, 0.095, sat));
+          float isWarmTone = smoothstep(-0.015, 0.035, baseRgb.r - max(baseRgb.g, baseRgb.b) * 0.94);
+          float isNotDeepPupil = smoothstep(0.012, 0.045, luma);
+          float skinMask = clamp((1.0 - isSclera) * isWarmTone * isNotDeepPupil, 0.0, 1.0);
+          float relLuma = clamp(luma / 0.44, 0.30, 1.42);
+          vec3 recolored = uSkinColor * pow(relLuma, uSkinContrast);
+          diffuseColor.rgb = mix(baseRgb, recolored, skinMask);
+        }`
+      );
+  };
+  return uniforms;
+}
+
+function attachFabricTintShader(mat: THREE.MeshStandardMaterial, cacheKey: string) {
+  const uniforms = {
+    uOutfitColor: { value: new THREE.Color('#10B981') },
+  };
+  mat.customProgramCacheKey = () => cacheKey;
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uOutfitColor = uniforms.uOutfitColor;
+    shader.fragmentShader =
+      `uniform vec3 uOutfitColor;\n` +
+      shader.fragmentShader.replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
+        {
+          float fabricLuma = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+          float shaded = clamp(0.32 + fabricLuma * 1.15, 0.22, 1.25);
+          diffuseColor.rgb = uOutfitColor * shaded;
+        }`
+      );
+  };
+  return uniforms;
+}
+
+function attachNativeHairTintShader(mat: THREE.MeshStandardMaterial) {
+  const uniforms = {
+    uHairColor: { value: new THREE.Color('#593622') },
+  };
+  mat.customProgramCacheKey = () => 'nutriai-mixamo-hair-v1';
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uHairColor = uniforms.uHairColor;
+    shader.fragmentShader =
+      `uniform vec3 uHairColor;\n` +
+      shader.fragmentShader.replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
+        {
+          float hairLuma = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+          float strandShade = clamp(0.42 + smoothstep(0.02, 0.55, hairLuma) * 0.85, 0.35, 1.30);
+          diffuseColor.rgb = uHairColor * strandShade;
+        }`
+      );
+  };
+  return uniforms;
+}
+
+function tuneMixamoMaterials(root: THREE.Object3D): MixamoAppearanceTargets {
+  const targets: MixamoAppearanceTargets = {
+    skinMats: [],
+    outfitTopMats: [],
+    outfitBottomMats: [],
+    nativeHairMeshes: [],
+    nativeHairMats: [],
+  };
+
   root.traverse((obj) => {
     const mesh = obj as THREE.Mesh;
     if (!mesh.isMesh) return;
@@ -384,14 +508,21 @@ function tuneMixamoMaterials(root: THREE.Object3D) {
     const lowerName = (mesh.name || '').toLowerCase();
     const isHair = lowerName.includes('hair');
     const isLashes = lowerName.includes('eyelash') || lowerName.includes('eyeleash');
+    const isBodySkin = lowerName.includes('body');
+    const isTopOutfit = lowerName.includes('shirt') || lowerName.includes('hoody') || lowerName.includes('hoodie');
+    const isBottomOutfit = lowerName.includes('pants') || lowerName.includes('shorts');
 
     mesh.castShadow = !isLashes;
     mesh.receiveShadow = !isHair && !isLashes;
     mesh.frustumCulled = false;
 
+    if (isHair) {
+      targets.nativeHairMeshes.push(mesh);
+    }
+
     const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
     const clonedMats = mats.map((rawMat) => {
-      // Clone per mesh so tuning hair/body independently never collides when sharing a material
+      // Clone per mesh so tuning hair/skin/clothes independently never collides when sharing a material
       const mat = rawMat.clone() as THREE.MeshStandardMaterial;
       if (mat.map) {
         mat.map.colorSpace = THREE.SRGBColorSpace;
@@ -404,8 +535,10 @@ function tuneMixamoMaterials(root: THREE.Object3D) {
         mat.alphaTest = 0.35;
         mat.depthWrite = true;
         mat.side = THREE.DoubleSide;
-        mat.metalness = Math.min(mat.metalness ?? 0.1, 0.10);
-        mat.roughness = Math.max(mat.roughness ?? 0.65, 0.62);
+        mat.metalness = Math.min(mat.metalness ?? 0.1, 0.08);
+        mat.roughness = Math.max(mat.roughness ?? 0.65, 0.58);
+        const uniforms = attachNativeHairTintShader(mat);
+        targets.nativeHairMats.push({ mat, uniforms });
       } else if (isLashes) {
         mat.transparent = true;
         mat.alphaTest = 0.25;
@@ -417,8 +550,19 @@ function tuneMixamoMaterials(root: THREE.Object3D) {
         mat.alphaTest = 0;
         mat.depthWrite = true;
         mat.side = THREE.FrontSide;
-        mat.roughness = Math.max(mat.roughness ?? 0.72, 0.56);
-        mat.metalness = Math.min(mat.metalness ?? 0.05, 0.12);
+        mat.roughness = Math.max(mat.roughness ?? 0.72, 0.52);
+        mat.metalness = Math.min(mat.metalness ?? 0.05, 0.10);
+
+        if (isBodySkin) {
+          const uniforms = attachSkinRecolorShader(mat);
+          targets.skinMats.push({ mat, uniforms });
+        } else if (isTopOutfit) {
+          const uniforms = attachFabricTintShader(mat, 'nutriai-mixamo-top-v1');
+          targets.outfitTopMats.push({ mat, uniforms });
+        } else if (isBottomOutfit) {
+          const uniforms = attachFabricTintShader(mat, 'nutriai-mixamo-bottom-v1');
+          targets.outfitBottomMats.push({ mat, uniforms });
+        }
       }
       mat.needsUpdate = true;
       return mat;
@@ -426,6 +570,8 @@ function tuneMixamoMaterials(root: THREE.Object3D) {
 
     mesh.material = Array.isArray(mesh.material) ? clonedMats : clonedMats[0];
   });
+
+  return targets;
 }
 
 function curlHandFingers(rig: RigData, side: 'Left' | 'Right', curlAmount: number) {
@@ -474,6 +620,7 @@ export function MixamoAvatar({
   playbackSpeed = 1,
   highlightMode = 'all',
   highlightColorPrimary = '#ff3b30',
+  customization: customizationProp,
   onProgress,
   onLoaded,
   onError,
@@ -482,6 +629,8 @@ export function MixamoAvatar({
   const containerRef = useRef<THREE.Group>(null);
   const rigRef = useRef<RigData | null>(null);
   const modelRootRef = useRef<THREE.Object3D | null>(null);
+  const appearanceRef = useRef<MixamoAppearanceTargets | null>(null);
+  const hairControllerRef = useRef<ProceduralHairController | null>(null);
   const glowMatsRef = useRef<THREE.ShaderMaterial[]>([]);
   const dumbbellsRef = useRef<THREE.Group[]>([]);
   const phaseTimeRef = useRef(0.32); // Start mid-raise so initial frame looks dynamic and clear
@@ -491,8 +640,50 @@ export function MixamoAvatar({
 
   const [loadedRoot, setLoadedRoot] = useState<THREE.Object3D | null>(null);
 
+  const globalAvatarState = useAvatarGlobalState();
+  const activeCustomization = customizationProp || globalAvatarState.customization;
+
   const callbacksRef = useRef({ onProgress, onLoaded, onError, onCycleUpdate });
   callbacksRef.current = { onProgress, onLoaded, onError, onCycleUpdate };
+
+  const activeCustomizationRef = useRef(activeCustomization);
+  activeCustomizationRef.current = activeCustomization;
+
+  const applyAppearanceToRig = (
+    root: THREE.Object3D,
+    appearance: MixamoAppearanceTargets | null,
+    hairCtrl: ProceduralHairController | null,
+    cfg: AvatarCustomizationConfig
+  ) => {
+    const skinPreset = getSkinTonePreset(cfg.skinToneId);
+    const hairPreset = getHairColorPreset(cfg.hairColor);
+    const outfitPreset = getOutfitColorPreset(cfg.outfitColorId);
+    const buildPreset = getBodyBuildPreset(cfg.bodyBuild);
+
+    if (appearance) {
+      for (const s of appearance.skinMats) {
+        s.uniforms.uSkinColor.value.set(skinPreset.shaderHex);
+        s.uniforms.uSkinContrast.value = skinPreset.contrast;
+        s.mat.roughness = skinPreset.roughness;
+      }
+      for (const top of appearance.outfitTopMats) {
+        top.uniforms.uOutfitColor.value.set(outfitPreset.topHex);
+      }
+      for (const bottom of appearance.outfitBottomMats) {
+        bottom.uniforms.uOutfitColor.value.set(outfitPreset.bottomHex);
+      }
+      for (const h of appearance.nativeHairMats) {
+        h.uniforms.uHairColor.value.set(hairPreset.albedoHex);
+      }
+      if (hairCtrl) {
+        hairCtrl.updateStyle(cfg.hairStyle, appearance.nativeHairMeshes);
+        hairCtrl.updateColor(cfg.hairColor);
+      }
+    }
+
+    // Gentle proportional X/Z build scaling (Y remains 1.0 so feet stay flush on the studio floor and dumbbell pose stays intact)
+    root.scale.set(buildPreset.scaleXZ[0], 1.0, buildPreset.scaleXZ[1]);
+  };
 
   const isSeated = useMemo(() => {
     const pos = (exercise?.position || '').toLowerCase();
@@ -515,6 +706,25 @@ export function MixamoAvatar({
       mat.uniforms.uColor.value.copy(col);
     }
   }, [highlightColorPrimary]);
+
+  // Apply skin tone, hairstyle, hair color, outfit color, and body build live without reloading GLB
+  useEffect(() => {
+    if (!loadedRoot || !appearanceRef.current) return;
+    applyAppearanceToRig(
+      loadedRoot,
+      appearanceRef.current,
+      hairControllerRef.current,
+      activeCustomization
+    );
+  }, [
+    loadedRoot,
+    activeCustomization.skinToneId,
+    activeCustomization.hairStyle,
+    activeCustomization.hairColor,
+    activeCustomization.outfitColorId,
+    activeCustomization.bodyBuild,
+    activeCustomization.gender,
+  ]);
 
   // Toggle dumbbells cleanly for seated/lateral-raise exercises vs non-dumbbell poses
   const showDumbbells = useMemo(() => {
@@ -545,20 +755,35 @@ export function MixamoAvatar({
           return;
         }
 
-        // Cleanup previous loaded model
+        // Cleanup previous loaded model & procedural hair
+        if (hairControllerRef.current) {
+          hairControllerRef.current.dispose();
+          hairControllerRef.current = null;
+        }
         if (modelRootRef.current) {
           disposeObject3D(modelRootRef.current);
           modelRootRef.current = null;
         }
         rigRef.current = null;
+        appearanceRef.current = null;
         glowMatsRef.current = [];
         dumbbellsRef.current = [];
 
         const root = gltf.scene;
         root.name = `Mixamo_${character}`;
-        tuneMixamoMaterials(root);
+        const appearanceTargets = tuneMixamoMaterials(root);
 
         const rig = buildRigData(root);
+
+        // Attach procedural hair system to Head bone so hair tracks head motion seamlessly
+        const initialCfg = activeCustomizationRef.current;
+        const hairCtrl = rig.bones.Head
+          ? createProceduralHairController(rig.bones.Head, {
+              character,
+              style: initialCfg.hairStyle,
+              colorId: initialCfg.hairColor,
+            })
+          : null;
 
         // Attach dumbbells directly to hand bones
         const leftDb = createMixamoDumbbell();
@@ -597,6 +822,10 @@ export function MixamoAvatar({
 
         modelRootRef.current = root;
         rigRef.current = rig;
+        appearanceRef.current = appearanceTargets;
+        hairControllerRef.current = hairCtrl;
+
+        applyAppearanceToRig(root, appearanceTargets, hairCtrl, initialCfg);
 
         // Immediately apply the initial pose before the first rendered frame so there is no standing T-pose flash
         applyMixamoPose({
@@ -637,11 +866,16 @@ export function MixamoAvatar({
   // Final disposal when component unmounts
   useEffect(() => {
     return () => {
+      if (hairControllerRef.current) {
+        hairControllerRef.current.dispose();
+        hairControllerRef.current = null;
+      }
       if (modelRootRef.current) {
         disposeObject3D(modelRootRef.current);
         modelRootRef.current = null;
       }
       rigRef.current = null;
+      appearanceRef.current = null;
       glowMatsRef.current = [];
       dumbbellsRef.current = [];
     };

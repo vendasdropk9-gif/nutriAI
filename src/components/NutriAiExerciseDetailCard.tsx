@@ -28,6 +28,7 @@ import type { MuscleHighlightMode } from './AvatarAnatomico';
 import { MuscleHighlightsLegend } from './MuscleHighlightsLegend';
 import { InteractiveAvatarStudioModal } from './InteractiveAvatarStudioModal';
 import { avatarGlobalStore, useAvatarGlobalState } from '../lib/avatarGlobalState';
+import { persistAvatarCustomizationToProfile } from './AvatarCustomizationPanel';
 
 // Lazy load the 3D Anatomical Avatar
 const AvatarAnatomico = lazy(() => import('./AvatarAnatomico'));
@@ -37,6 +38,10 @@ export interface NutriAiExerciseDetailCardProps {
   exercise?: DetailedExercise | string;
   /** User profile for gender/avatar preferences */
   profile?: UserProfile | null;
+  /** Profile updater for persisting avatar customization */
+  onUpdateProfile?: (
+    profile: UserProfile | null | ((prev: UserProfile | null) => UserProfile | null)
+  ) => void;
   /** Optional callback when user taps "Iniciar Treino" */
   onStartTraining?: (exerciseData: {
     exercise: DetailedExercise;
@@ -56,6 +61,7 @@ export interface NutriAiExerciseDetailCardProps {
 export function NutriAiExerciseDetailCard({
   exercise = 'seated-lateral-raises',
   profile,
+  onUpdateProfile,
   onStartTraining,
   onClose,
   className = '',
@@ -471,7 +477,8 @@ export function NutriAiExerciseDetailCard({
                 onClick={() => {
                   playSfx('tap');
                   vibrate(10);
-                  avatarGlobalStore.setGender('male');
+                  const next = avatarGlobalStore.setGender('male');
+                  persistAvatarCustomizationToProfile(next, profile, onUpdateProfile);
                 }}
                 className={`px-2 py-0.5 rounded-full text-[10px] font-bold transition-all cursor-pointer ${
                   selectedGender === 'male'
@@ -487,7 +494,8 @@ export function NutriAiExerciseDetailCard({
                 onClick={() => {
                   playSfx('tap');
                   vibrate(10);
-                  avatarGlobalStore.setGender('female');
+                  const next = avatarGlobalStore.setGender('female');
+                  persistAvatarCustomizationToProfile(next, profile, onUpdateProfile);
                 }}
                 className={`px-2 py-0.5 rounded-full text-[10px] font-bold transition-all cursor-pointer ${
                   selectedGender === 'female'
@@ -978,6 +986,7 @@ export function NutriAiExerciseDetailCard({
         isOpen={isStudioModalOpen}
         onClose={() => setIsStudioModalOpen(false)}
         profile={profile}
+        onUpdateProfile={onUpdateProfile}
         initialExerciseId={currentExercise.id}
       />
     </div>

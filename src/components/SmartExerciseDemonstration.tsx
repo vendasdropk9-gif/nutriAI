@@ -20,6 +20,7 @@ import {
   getExercisesByCategory,
   getExerciseById
 } from '../data/exerciseDatabase';
+import { AvatarCustomizationPanel } from './AvatarCustomizationPanel';
 
 // Lazy load the unified NutriAi Exercise Detail Card (adopting the reference design)
 const NutriAiExerciseDetailCard = lazy(() => import('./NutriAiExerciseDetailCard'));
@@ -29,7 +30,9 @@ interface SmartExerciseDemonstrationProps {
   initialExerciseId?: string;
   autoStartVoice?: boolean;
   onStartActiveTraining?: (exercise: DetailedExercise) => void;
-  onUpdateProfile?: (profile: UserProfile) => void;
+  onUpdateProfile?: (
+    profile: UserProfile | null | ((prev: UserProfile | null) => UserProfile | null)
+  ) => void;
 }
 
 export function SmartExerciseDemonstration({
@@ -204,30 +207,40 @@ export function SmartExerciseDemonstration({
       </div>
 
       {/* ======================================================== */}
-      {/* CARD ÚNICO DO EXERCÍCIO (DESIGN COM BRILHO AZUL CIBERNÉTICO) */}
+      {/* CARD ÚNICO DO EXERCÍCIO + PAINEL PERSONALIZAR AVATAR      */}
       {/* ======================================================== */}
-      <div className="w-full flex flex-col items-center justify-center space-y-6 animate-in fade-in zoom-in-95 duration-500">
-        <Suspense
-          fallback={
-            <div className="w-full max-w-[460px] h-[650px] rounded-[38px] bg-[#070d1e] border border-sky-500/30 flex flex-col items-center justify-center space-y-3">
-              <div className="w-10 h-10 rounded-full border-2 border-sky-400/30 border-t-sky-400 animate-spin" />
-              <p className="text-xs text-sky-300 font-mono">Carregando Card NutriAi...</p>
-            </div>
-          }
-        >
-          <NutriAiExerciseDetailCard
-            exercise={currentExercise}
-            profile={profile}
-            onStartTraining={(data) => {
-              if (onStartActiveTraining) {
-                onStartActiveTraining(data.exercise);
-              }
-            }}
-          />
-        </Suspense>
+      <div className="w-full grid grid-cols-1 lg:grid-cols-[minmax(0,460px)_minmax(0,1fr)] items-start justify-center gap-6 animate-in fade-in zoom-in-95 duration-500">
+        <div className="w-full flex flex-col items-center space-y-6">
+          <Suspense
+            fallback={
+              <div className="w-full max-w-[460px] h-[650px] rounded-[38px] bg-[#070d1e] border border-sky-500/30 flex flex-col items-center justify-center space-y-3">
+                <div className="w-10 h-10 rounded-full border-2 border-sky-400/30 border-t-sky-400 animate-spin" />
+                <p className="text-xs text-sky-300 font-mono">Carregando Card NutriAi...</p>
+              </div>
+            }
+          >
+            <NutriAiExerciseDetailCard
+              exercise={currentExercise}
+              profile={profile}
+              onUpdateProfile={onUpdateProfile}
+              onStartTraining={(data) => {
+                if (onStartActiveTraining) {
+                  onStartActiveTraining(data.exercise);
+                }
+              }}
+            />
+          </Suspense>
+        </div>
 
-        {/* Biomechanical Details Accordion below the Unified Card */}
-        <div className="w-full max-w-[460px] space-y-3">
+        {/* Right Column (Desktop) / Below Card (Mobile): Personalizar Avatar + Guia Biomecânico */}
+        <div className="w-full max-w-[460px] lg:max-w-none mx-auto space-y-4">
+          <AvatarCustomizationPanel
+            profile={profile}
+            onUpdateProfile={onUpdateProfile}
+          />
+
+          {/* Biomechanical Details Accordion */}
+          <div className="w-full space-y-3">
           <button
             type="button"
             onClick={() => {
@@ -336,6 +349,7 @@ export function SmartExerciseDemonstration({
               </motion.div>
             )}
           </AnimatePresence>
+          </div>
         </div>
       </div>
     </div>

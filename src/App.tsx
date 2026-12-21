@@ -27,6 +27,7 @@ import {
   sanitizeMaluAvatarConfig,
   sanitizeUserAvatarUrl,
 } from './lib/maluAvatar';
+import { avatarGlobalStore } from './lib/avatarGlobalState';
 
 function safeLazy<T extends React.ComponentType<any>>(
   importFn: () => Promise<{ default: T } | { [key: string]: T }>,
@@ -270,18 +271,32 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
   }, [profile?.themePreference]);
 
 
+  const hadAuthenticatedUserRef = useRef(false);
+
   // Clear mismatched profile immediately when authenticated UID changes
   useEffect(() => {
     if (!user) {
+      if (hadAuthenticatedUserRef.current) {
+        hadAuthenticatedUserRef.current = false;
+        avatarGlobalStore.clearForLogout();
+      }
       if (profile !== null) {
         setProfile(null);
       }
       return;
     }
+    hadAuthenticatedUserRef.current = true;
     if (profile && profile.id && user.uid && profile.id !== user.uid) {
       setProfile(null);
     }
   }, [user?.uid]);
+
+  // Hydrate avatar customization from authenticated profile
+  useEffect(() => {
+    if (user?.uid && profile && profile.id === user.uid) {
+      avatarGlobalStore.syncWithUserProfile(profile);
+    }
+  }, [user?.uid, profile]);
 
   // Load profile, goals, mealPlan & Weekly Report history from IndexedDB on startup/user change for robust offline access
   useEffect(() => {

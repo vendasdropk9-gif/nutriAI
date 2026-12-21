@@ -5,7 +5,7 @@ try {
   console.warn('[SW] Could not import /sw-push-scheduler.js:', e);
 }
 
-const CACHE_NAME = 'nutriai-cache-v3';
+const CACHE_NAME = 'nutriai-cache-v4-avatar-20261221';
 const ASSETS_TO_CACHE = [
   '/',
   '/index.html',
@@ -19,7 +19,7 @@ const ASSETS_TO_CACHE = [
 
 // Install event - caching static shell assets
 self.addEventListener('install', (event) => {
-  event.waitUntil(
+  self.skipWaiting(); event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
       console.log('[Service Worker] Caching app shell...');
       return cache.addAll(ASSETS_TO_CACHE).catch((err) => {
@@ -31,7 +31,7 @@ self.addEventListener('install', (event) => {
 
 // Activate event - cleaning up old caches
 self.addEventListener('activate', (event) => {
-  event.waitUntil(
+  self.skipWaiting(); event.waitUntil(
     caches.keys().then((cacheNames) => {
       return Promise.all(
         cacheNames.map((cache) => {
@@ -46,7 +46,7 @@ self.addEventListener('activate', (event) => {
 });
 
 // Fetch event - only handle GET requests, bypass API and external services
-self.addEventListener('fetch', (event) => {
+self.addEventListener('fetch', (event) => { if (event.request.mode === 'navigate') { event.respondWith(fetch(event.request).then((response) => { const copy = response.clone(); caches.open(CACHE_NAME).then((cache) => cache.put('/index.html', copy)); return response; }).catch(() => caches.match('/index.html'))); return; }
   // Only handle GET requests
   if (event.request.method !== 'GET') {
     return;

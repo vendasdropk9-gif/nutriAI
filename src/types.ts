@@ -167,6 +167,21 @@ export interface UserProfile {
   avatarId?: string;
   avatarName?: string;
   avatarAccentColor?: string;
+  avatarCustomization?: {
+    gender: 'male' | 'female';
+    skinToneId:
+      | 'claro_rosado'
+      | 'claro_dourado'
+      | 'moreno_claro'
+      | 'moreno_bronze'
+      | 'negro_medio'
+      | 'negro_retinto';
+    hairStyle: 'shoulder' | 'bun' | 'short';
+    hairStyleCustomized?: boolean;
+    hairColor: 'black' | 'brown' | 'blonde' | 'red';
+    outfitColorId: 'emerald' | 'onyx' | 'cobalt' | 'ruby' | 'slate' | 'amber';
+    bodyBuild: 'lean' | 'athletic' | 'strong';
+  };
   avatarDracoOptimized?: boolean;
   avatarLowMemoryMode?: boolean;
   visualizerPreferences?: VisualizerPreferences;

@@ -260,6 +260,8 @@ export function useProfileSync(
               activityLevel: data.activityLevel || '',
               skinTone: data.skinTone || '',
               hairColor: data.hairColor || '',
+              avatarAccentColor: data.avatarAccentColor || undefined,
+              avatarCustomization: data.avatarCustomization || sameUserLocalProfile?.avatarCustomization || undefined,
               bodyType: data.bodyType || undefined,
               metabolism: data.metabolism || undefined,
               routine: data.routine || '',
@@ -433,7 +435,11 @@ export function useProfileSync(
               level: sameUserLocalProfile?.level || 1,
               badges: sameUserLocalProfile?.badges || [],
               favorites: [],
-              savedRecipes: []
+              savedRecipes: [],
+              ...(sameUserLocalProfile?.avatarCustomization ? { avatarCustomization: sameUserLocalProfile.avatarCustomization } : {}),
+              ...(sameUserLocalProfile?.skinTone ? { skinTone: sameUserLocalProfile.skinTone } : {}),
+              ...(sameUserLocalProfile?.hairColor ? { hairColor: sameUserLocalProfile.hairColor } : {}),
+              ...(sameUserLocalProfile?.avatarAccentColor ? { avatarAccentColor: sameUserLocalProfile.avatarAccentColor } : {}),
             };
 
             await setDoc(userDocRef, initialData);
@@ -582,6 +588,8 @@ export function useProfileSync(
         activityLevel: newProfile.activityLevel || '',
         skinTone: newProfile.skinTone || '',
         hairColor: newProfile.hairColor || '',
+        avatarAccentColor: newProfile.avatarAccentColor || null,
+        avatarCustomization: newProfile.avatarCustomization || null,
         bodyType: newProfile.bodyType || null,
         metabolism: newProfile.metabolism || null,
         routine: newProfile.routine || '',
