@@ -476,7 +476,7 @@ export function Pricing({ profile, effectiveEntitlement, onRefreshEntitlement }:
                 • Cancele quando quiser pelo <strong className="text-white">link de gerenciar assinatura</strong> e pelo caminho <strong className="text-white">Perfil &gt; Assinatura</strong>.
               </p>
               <p>• Acesso mantido até o fim do ciclo já pago.</p>
-              <p>• Garantia de reembolso em até 7 dias da primeira cobrança.</p>
+              <p>• Garantia de reembolso em até 7 dias da primeira cobrança.</p><p className="flex flex-wrap gap-x-4 gap-y-1 pt-1"><a href="/termos" target="_blank" rel="noreferrer" className="underline text-[#16C784] font-bold">Termos de Uso</a><a href="/privacidade" target="_blank" rel="noreferrer" className="underline text-[#16C784] font-bold">Privacidade</a><a href="/reembolso" target="_blank" rel="noreferrer" className="underline text-[#16C784] font-bold">Reembolso e Cancelamento</a><a href="/suporte" target="_blank" rel="noreferrer" className="underline text-[#16C784] font-bold">Suporte</a></p>
             </div>
           </div>
         </div>
@@ -488,8 +488,8 @@ export function Pricing({ profile, effectiveEntitlement, onRefreshEntitlement }:
     <div
       ref={topRef}
       data-testid="pricing-screen"
-      className="max-w-6xl mx-auto px-4 pt-6 pb-36 space-y-8 animate-in fade-in duration-500"
-    >
+      className="max-w-6xl mx-auto px-4 pt-6 pb-36 space-y-8 animate-in fade-in duration-500"><nav className="flex flex-wrap gap-x-4 gap-y-1 text-xs font-bold"><a href="/termos" target="_blank" rel="noreferrer" className="underline text-emerald-700 dark:text-emerald-400">Termos de Uso</a><a href="/privacidade" target="_blank" rel="noreferrer" className="underline text-emerald-700 dark:text-emerald-400">Privacidade</a><a href="/reembolso" target="_blank" rel="noreferrer" className="underline text-emerald-700 dark:text-emerald-400">Reembolso e Cancelamento</a><a href="/suporte" target="_blank" rel="noreferrer" className="underline text-emerald-700 dark:text-emerald-400">Suporte</a></nav><div className="hidden"
+    
       {/* Verified active subscription status from Firestore entitlement */}
       {isRealActiveSubscriber && (
         <div
