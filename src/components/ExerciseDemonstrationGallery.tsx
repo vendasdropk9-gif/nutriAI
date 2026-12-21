@@ -69,7 +69,7 @@ const GALLERY_EXERCISES: GalleryExercise[] = [
     id: 'prancha-isometrica',
     name: 'Prancha Isométrica',
     category: 'core',
-    categoryLabel: 'Core & Abdômen',
+    categoryLabel: 'Abdômen',
     imageMale: avatarMalePlank,
     imageFemale: avatarFemalePlank,
     description: 'Isometria máxima para fortalecimento profundo do abdômen transverso, oblíquos e estabilização lombar.',
@@ -205,7 +205,7 @@ export const ExerciseDemonstrationGallery: React.FC<ExerciseDemonstrationGallery
           { id: 'all', label: 'Todos os Exercícios' },
           { id: 'lower', label: 'Membros Inferiores' },
           { id: 'upper', label: 'Membros Superiores' },
-          { id: 'core', label: 'Core & Abdômen' },
+          { id: 'core', label: 'Abdômen' },
           { id: 'cardio', label: 'Cardio' }
         ].map(cat => (
           <button

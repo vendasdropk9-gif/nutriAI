@@ -6805,10 +6805,10 @@ function MuscleFocusCarousel({
   onSelectTarget: (index: number) => void;
   highlightColor?: string;
 }) {
-  const mainMuscle = primaryMuscles[0] || 'Chest';
+  const mainMuscle = primaryMuscles[0] || 'Peito';
   const displayTitle = (mainMuscle.toLowerCase().includes('peit') || mainMuscle.toLowerCase().includes('chest'))
     ? (activeTargetIndex === 0 ? 'PEITORAL MÉDIO' : activeTargetIndex === 1 ? 'PEITORAL COMPLETO' : 'PEITORAL SUPERIOR')
-    : mainMuscle.toUpperCase();
+    : (mainMuscle === 'Core' ? 'Abdômen' : mainMuscle).toUpperCase();
 
   const neonColors = ['#ec4899', '#f97316', '#eab308'];
   const activeColor = highlightColor || neonColors[activeTargetIndex % 3];
