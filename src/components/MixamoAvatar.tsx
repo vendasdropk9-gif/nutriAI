@@ -454,9 +454,7 @@ function attachFabricTintShader(mat: THREE.MeshStandardMaterial, cacheKey: strin
   };
   mat.customProgramCacheKey = () => cacheKey;
   mat.onBeforeCompile = (shader) => {
-    shader.uniforms.uOutfitColor = uniforms.uOutfitColor; shader.uniforms.uOutfitMode = uniforms.uOutfitMode; shader.uniforms.uOutfitKind = uniforms.uOutfitKind; shader.vertexShader = 'varying vec3 vBindPos;
-' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>
- vBindPos = position;');
+    shader.uniforms.uOutfitColor = uniforms.uOutfitColor; shader.uniforms.uOutfitMode = uniforms.uOutfitMode; shader.uniforms.uOutfitKind = uniforms.uOutfitKind; shader.vertexShader = 'varying vec3 vBindPos; ' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex> vBindPos = position;');
     shader.fragmentShader =
       `uniform vec3 uOutfitColor; uniform float uOutfitMode; uniform float uOutfitKind; varying vec3 vBindPos;\n` +
       shader.fragmentShader.replace(
