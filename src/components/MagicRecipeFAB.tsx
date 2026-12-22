@@ -18,7 +18,8 @@ export function MagicRecipeFAB({ profile }: MagicRecipeFABProps) {
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [recipe, setRecipe] = useState<{ title: string, description: string, ingredients: string[], instructions: string[], calories: number } | null>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const [chatMessage, setChatMessage] = useState<string | null>(null);
+const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (isOpen && inputRef.current) {
@@ -29,7 +30,7 @@ export function MagicRecipeFAB({ profile }: MagicRecipeFABProps) {
   }, [isOpen]);
 
   const handleGenerate = async () => {
-    if (!input.trim() || isLoading) return;
+    if (!input.trim() || isLoading) return; const q = input.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); const foodWords = /(receita|recipe|frango|chicken|carne|beef|peixe|fish|ovo|egg|omelete|omelet|arroz|rice|feijao|massa|pasta|macarrao|salada|salad|sopa|soup|bolo|cake|mousse|chocolate|banana|aveia|oat|whey|proteina|protein|almoco|lunch|jantar|dinner|cafe da manha|breakfast|lanche|snack|sobremesa|dessert|suco|juice|smoothie|iogurte|yogurt|queijo|cheese|batata|potato|legume|vegetable|fruta|fruit|amendoim|peanut|atum|tuna|salmao|salmon|quinoa|tofu|panqueca|pancake|sanduiche|sandwich|pizza|hamburguer|burger|ganho de massa|muscle|emagrecer|weight loss|low carb|vegan|vegetarian|fitness|comer|eat|fome|hungry|prato|dish|refeicao|meal|ingrediente|ingredient|cozinhar|cook)/; if (!foodWords.test(q)) { setRecipe(null); if (/(quanto custa|preco|valor|plano|assinatura|price|cost|plan|subscription)/.test(q)) setChatMessage(isEn ? 'Plans: Essential R$ 19.90/month, Pro R$ 34.90/month and Elite R$ 54.90/month, first month R$ 5.90. Annual: R$ 199, R$ 349 and R$ 549. Want a recipe too? Tell me an ingredient or goal.' : 'Os planos são: Essencial R$ 19,90/mês, Pro R$ 34,90/mês e Elite R$ 54,90/mês, com o primeiro mês por R$ 5,90. No anual: R$ 199, R$ 349 e R$ 549. Quer uma receita também? Me diga um ingrediente ou objetivo.'); else if (/(cancel|unsubscribe)/.test(q)) setChatMessage(isEn ? 'To cancel, open Profile, then Subscription, and confirm. You keep access until the end of the paid cycle.' : 'Para cancelar, abra Perfil, depois Assinatura, e confirme. Você mantém o acesso até o fim do ciclo já pago.'); else if (/(avatar|evolui|evolve)/.test(q)) setChatMessage(isEn ? 'Your avatar evolves in Workout and Evolution as you train, log meals and keep your streak.' : 'Seu avatar evolui nas abas Treino e Evolução conforme você treina, registra refeições e mantém a sequência.'); else if (/(prato|plate|foto|photo)/.test(q)) setChatMessage(isEn ? 'Open the Plate Analyzer tab, take or upload a photo of your plate, and I will estimate calories and macros.' : 'Abra a aba Analisador de prato, tire ou envie a foto do seu prato e eu estimo calorias e macros.'); else setChatMessage(isEn ? 'Hi! I am Chef Malu. What would you like: a recipe with an ingredient you have, a meal for muscle gain, weight loss, or something quick?' : 'Oi! Eu sou a Chef Malu. O que você deseja: uma receita com algum ingrediente que você tem, algo para ganho de massa, emagrecimento ou uma opção rápida?'); setInput(''); return; } setChatMessage(null);
     
     setIsLoading(true);
     setRecipe(null);
@@ -90,7 +91,7 @@ export function MagicRecipeFAB({ profile }: MagicRecipeFABProps) {
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 50, scale: 0.95 }}
               transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-              className="fixed bottom-0 md:bottom-auto md:top-1/2 left-0 right-0 md:left-1/2 md:-translate-x-1/2 md:-translate-y-1/2 z-50 w-full md:w-full md:max-w-md bg-white dark:bg-slate-900 rounded-t-[32px] md:rounded-[32px] p-6 md:p-8 shadow-2xl border-t md:border border-slate-100 dark:border-slate-800 flex flex-col items-center gap-6 max-h-[85vh]"
+              className="fixed bottom-0 md:bottom-auto md:top-1/2 left-0 right-0 md:left-1/2 md:-translate-x-1/2 md:-translate-y-1/2 z-50 w-full md:w-full md:max-w-md bg-slate-950 text-slate-100 rounded-t-[32px] md:rounded-[32px] p-6 md:p-8 shadow-2xl border-t md:border border-slate-100 dark:border-slate-800 flex flex-col items-center gap-6 max-h-[85vh]"
             >
               <div className="w-12 h-1.5 bg-slate-200 dark:bg-slate-800 rounded-full mb-2 md:hidden" />
               

@@ -122,6 +122,7 @@ export const generateSingleTip = async (lang: string = "pt-BR"): Promise<string>
   return response.text || (activeLang === 'pt-BR' ? "Mantenha uma dieta equilibrada." : "Keep a balanced diet.");
 };
 
+export const transcribeAudio = async (base64Audio: string, mimeType: string = 'audio/wav', lang: string = 'pt-BR'): Promise<{ text: string }> => { const ai = getGenAI(); if (!ai) throw new Error('Gemini API key não configurada no servidor.'); const clean = String(base64Audio || '').replace(/^data:[^;]+;base64,/, ''); if (!clean) throw new Error('Áudio vazio para transcrição.'); const isEn = String(lang).toLowerCase().startsWith('en'); const result: any = await callWithModelFallback(ai, { contents: [{ role: 'user', parts: [{ inlineData: { mimeType: mimeType || 'audio/wav', data: clean } }, { text: isEn ? 'Transcribe exactly what the person says in this audio, in English. Reply with only the transcription, no quotes or explanation. If there is no speech, reply with an empty string.' : 'Transcreva exatamente o que a pessoa fala neste áudio, em português brasileiro. Responda só com a transcrição, sem aspas nem explicação. Se não houver fala, responda vazio.' }] }], config: { temperature: 0, maxOutputTokens: 300 } }); return { text: String(result?.text || '').trim() }; };
 export const GEMINI_FALLBACK_MODELS = [
   "gemini-3.8-flash",
   "gemini-3.1-flash-lite",
