@@ -34,16 +34,21 @@ export function filterRecipesByCategory(recipes: Recipe[], category: RecipeCateg
   });
 }
 
+import { useTranslation } from '../contexts/LanguageContext';
+
 export function CategoryFilter({ selectedCategory, onSelectCategory, recipes }: CategoryFilterProps) {
+  const { language } = useTranslation();
+  const isEn = (language || '').toLowerCase().startsWith('en');
+
   const categories: Array<{ id: RecipeCategoryTag; label: string }> = [
-    { id: 'all', label: 'Todas' },
-    { id: 'breakfast', label: 'Café da Manhã' },
-    { id: 'lunch', label: 'Almoço' },
-    { id: 'dinner', label: 'Jantar' },
-    { id: 'snack', label: 'Lanches' },
+    { id: 'all', label: isEn ? 'All' : 'Todas' },
+    { id: 'breakfast', label: isEn ? 'Breakfast' : 'Café da Manhã' },
+    { id: 'lunch', label: isEn ? 'Lunch' : 'Almoço' },
+    { id: 'dinner', label: isEn ? 'Dinner' : 'Jantar' },
+    { id: 'snack', label: isEn ? 'Snacks' : 'Lanches' },
     { id: 'low_carb', label: 'Low Carb' },
-    { id: 'high_protein', label: 'Alto Proteína' },
-    { id: 'quick', label: 'Rápidas' }
+    { id: 'high_protein', label: isEn ? 'High Protein' : 'Alto Proteína' },
+    { id: 'quick', label: isEn ? 'Quick Prep' : 'Rápidas' }
   ];
 
   return (

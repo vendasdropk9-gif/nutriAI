@@ -98,6 +98,7 @@ export const LanguageContext = createContext<LanguageContextType>({
 });
 
 export const useLanguage = () => useContext(LanguageContext);
+export { getActiveLocale } from '../lib/formatters';
 
 /**
  * Universal useTranslation hook providing instant reactivity to LanguageContext changes
@@ -287,11 +288,17 @@ const LanguageProviderInner: React.FC<LanguageProviderProps> = ({ children, init
       }
     }
 
-    // 6. Direct STATIC_APP_PHRASES lookup
+    // 6. Direct STATIC_APP_PHRASES lookup (check keyOrPhrase and defaultValue)
     if (!translated) {
       const staticEntry = STATIC_APP_PHRASES[cleanLower] || STATIC_APP_PHRASES[keyOrPhrase];
       if (staticEntry) {
         translated = isEn ? (staticEntry['en'] || staticEntry['en-US']) : (staticEntry['pt'] || staticEntry['pt-BR']);
+      } else if (defaultValue && defaultValue !== keyOrPhrase) {
+        const cleanDefLower = defaultValue.toLowerCase().trim();
+        const staticDefEntry = STATIC_APP_PHRASES[cleanDefLower] || STATIC_APP_PHRASES[defaultValue];
+        if (staticDefEntry) {
+          translated = isEn ? (staticDefEntry['en'] || staticDefEntry['en-US']) : (staticDefEntry['pt'] || staticDefEntry['pt-BR']);
+        }
       }
     }
 
@@ -373,3 +380,5 @@ const LanguageProviderInner: React.FC<LanguageProviderProps> = ({ children, init
     </LanguageContext.Provider>
   );
 };
+
+export default LanguageProvider;

@@ -14,6 +14,7 @@ import {
   syncSchedulesToServiceWorker,
   triggerWaterIntakePushNotification,
 } from '../lib/pushScheduler';
+import { getActiveLocale } from '../lib/formatters';
 
 export const useSolarCircadianNotification = (
   profile: UserProfile | null,
@@ -161,9 +162,12 @@ export const useSolarCircadianNotification = (
     };
 
     const triggerSunriseGreeting = (todayIso: string) => {
+      const isEn = getActiveLocale().startsWith('en');
       addNotificationRef.current({
-        title: 'Bom Dia Solar! ☀️',
-        message: 'Seu ciclo circadiano está começando. Ajustando a iluminação para um despertar produtivo.',
+        title: isEn ? 'Solar Good Morning! ☀️' : 'Bom Dia Solar! ☀️',
+        message: isEn
+          ? 'Your circadian cycle is starting. Adjusting screen brightness for a productive awakening.'
+          : 'Seu ciclo circadiano está começando. Ajustando a iluminação para um despertar produtivo.',
         type: 'info',
       });
 

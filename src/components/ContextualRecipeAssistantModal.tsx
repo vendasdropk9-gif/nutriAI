@@ -12,6 +12,7 @@ import { playSfx, vibrate } from '../lib/sensory';
 import { db, auth } from '../lib/firebase';
 import { collection, getDocs, query } from '../lib/firebase';
 import { safeGet } from '../lib/storage';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface ContextualRecipeAssistantModalProps {
   recipe: Recipe;
@@ -26,6 +27,9 @@ export function ContextualRecipeAssistantModal({
   isOpen,
   onClose
 }: ContextualRecipeAssistantModalProps) {
+  const { language } = useLanguage();
+  const isEn = language.startsWith('en');
+  const langCode = isEn ? 'en-US' : 'pt-BR';
   const [activeTab, setActiveTab] = useState<'techniques' | 'pantry_substitutions' | 'ask_chef'>('techniques');
   const [loading, setLoading] = useState<boolean>(false);
   const [advice, setAdvice] = useState<ContextualRecipeAdvice | null>(null);
@@ -64,7 +68,9 @@ export function ContextualRecipeAssistantModal({
       }
 
       if (items.length === 0) {
-        items = ["Iogurte Grego Natural", "Azeite de Oliva Extra Virgem", "Ovos Caipiras", "Cenoura", "Queijo Ricota", "Leite Vegetal", "Abacate", "Grão-de-bico"];
+        items = isEn
+          ? ["Plain Greek Yogurt", "Extra Virgin Olive Oil", "Pasture-Raised Eggs", "Carrot", "Ricotta Cheese", "Plant-Based Milk", "Avocado", "Chickpeas"]
+          : ["Iogurte Grego Natural", "Azeite de Oliva Extra Virgem", "Ovos Caipiras", "Cenoura", "Queijo Ricota", "Leite Vegetal", "Abacate", "Grão-de-bico"];
       }
 
       if (active) {
@@ -77,12 +83,13 @@ export function ContextualRecipeAssistantModal({
     return () => {
       active = false;
     };
-  }, [isOpen, recipe.id, recipe.name]);
+  }, [isOpen, recipe.id, recipe.name, isEn]);
 
   const fetchAdvice = async (itemsList: string[], question: string = '') => {
     setLoading(true);
     try {
-      const res = await generateContextualRecipeAdvice(recipe, itemsList, question, profile);
+      const profileWithLang = { ...(profile || {}), language } as UserProfile;
+      const res = await generateContextualRecipeAdvice(recipe, itemsList, question, profileWithLang);
       if (res) {
         setAdvice(res);
       }
@@ -111,6 +118,7 @@ export function ContextualRecipeAssistantModal({
     setIsPlayingAudio(true);
     speak(text, {
       voice: 'Aoede',
+      lang: langCode,
       onEnded: () => setIsPlayingAudio(false),
       onError: () => setIsPlayingAudio(false)
     });
@@ -132,7 +140,7 @@ export function ContextualRecipeAssistantModal({
             <button
               onClick={onClose}
               className="absolute top-5 right-5 p-2 rounded-full bg-white/10 hover:bg-white/20 text-slate-300 hover:text-white transition-all cursor-pointer"
-              title="Fechar Assistente Culinário"
+              title={isEn ? 'Close Culinary Assistant' : 'Fechar Assistente Culinário'}
             >
               <X className="w-5 h-5" />
             </button>
@@ -144,7 +152,7 @@ export function ContextualRecipeAssistantModal({
               <div>
                 <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-[10px] font-extrabold uppercase tracking-wider">
                   <Sparkles className="w-3 h-3 text-amber-300 animate-pulse" />
-                  Gemini API • Assistente Culinário Contextual
+                  {isEn ? 'Gemini API • Contextual Culinary Assistant' : 'Gemini API • Assistente Culinário Contextual'}
                 </div>
                 <h3 className="font-serif text-xl sm:text-2xl font-black text-white mt-1">
                   Chef Malu: {recipe.name}
@@ -153,14 +161,16 @@ export function ContextualRecipeAssistantModal({
             </div>
 
             <p className="text-xs sm:text-sm text-slate-300 font-medium max-w-xl leading-relaxed mt-2">
-              Análise inteligente das técnicas gastronômicas da receita e substitutos diretos usando os ingredientes da sua despensa.
+              {isEn
+                ? 'Smart analysis of the recipe’s culinary techniques and direct ingredient swaps using what you already have in your pantry.'
+                : 'Análise inteligente das técnicas gastronômicas da receita e substitutos diretos usando os ingredientes da sua despensa.'}
             </p>
 
             {/* Pantry Capsule Preview */}
             <div className="mt-4 pt-3 border-t border-emerald-500/20 flex flex-wrap items-center justify-between gap-2 text-xs">
               <div className="flex items-center gap-2 text-emerald-300/90 font-semibold">
                 <Package className="w-4 h-4 text-emerald-400" />
-                <span>Despensa Atual: {pantryItems.length} itens identificados</span>
+                <span>{isEn ? `Current Pantry: ${pantryItems.length} items detected` : `Despensa Atual: ${pantryItems.length} itens identificados`}</span>
               </div>
               <div className="flex items-center gap-1 text-[11px] text-slate-400 font-medium overflow-x-auto max-w-full">
                 {pantryItems.slice(0, 4).map((p, i) => (
@@ -169,7 +179,7 @@ export function ContextualRecipeAssistantModal({
                   </span>
                 ))}
                 {pantryItems.length > 4 && (
-                  <span className="text-emerald-400 font-bold">+{pantryItems.length - 4} mais</span>
+                  <span className="text-emerald-400 font-bold">+{pantryItems.length - 4} {isEn ? 'more' : 'mais'}</span>
                 )}
               </div>
             </div>
@@ -189,7 +199,7 @@ export function ContextualRecipeAssistantModal({
               }`}
             >
               <BookOpen className="w-4 h-4" />
-              <span>Técnicas Culinárias</span>
+              <span>{isEn ? 'Culinary Techniques' : 'Técnicas Culinárias'}</span>
             </button>
 
             <button
@@ -204,7 +214,7 @@ export function ContextualRecipeAssistantModal({
               }`}
             >
               <ArrowRightLeft className="w-4 h-4" />
-              <span>Trocas por Despensa</span>
+              <span>{isEn ? 'Pantry Swaps' : 'Trocas por Despensa'}</span>
             </button>
 
             <button
@@ -219,7 +229,7 @@ export function ContextualRecipeAssistantModal({
               }`}
             >
               <MessageSquare className="w-4 h-4" />
-              <span>Perguntar à Chef</span>
+              <span>{isEn ? 'Ask the Chef' : 'Perguntar à Chef'}</span>
             </button>
           </div>
 
@@ -229,7 +239,9 @@ export function ContextualRecipeAssistantModal({
               <div className="flex flex-col items-center justify-center py-12 space-y-4 text-center">
                 <Loader2 className="w-10 h-10 animate-spin text-emerald-500" />
                 <p className="font-medium text-slate-600 dark:text-slate-300 text-sm">
-                  Chef Malu está analisando as técnicas e conferindo os itens da sua despensa...
+                  {isEn
+                    ? 'Chef Malu is analyzing culinary techniques and checking your pantry items...'
+                    : 'Chef Malu está analisando as técnicas e conferindo os itens da sua despensa...'}
                 </p>
               </div>
             ) : advice ? (
@@ -239,7 +251,7 @@ export function ContextualRecipeAssistantModal({
                   <div className="space-y-1">
                     <h4 className="font-bold text-sm text-emerald-800 dark:text-emerald-300 flex items-center gap-2">
                       <Lightbulb className="w-4 h-4 text-amber-500" />
-                      Parecer da Chef Malu
+                      {isEn ? "Chef Malu's Summary" : 'Parecer da Chef Malu'}
                     </h4>
                     <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
                       {advice.summaryAdvice}
@@ -254,7 +266,7 @@ export function ContextualRecipeAssistantModal({
                         ? 'bg-rose-600 text-white border-rose-500 animate-pulse'
                         : 'bg-white dark:bg-slate-800 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700'
                     }`}
-                    title="Ouvir parecer com a voz da Malu"
+                    title={isEn ? "Listen to Chef Malu's advice" : 'Ouvir parecer com a voz da Malu'}
                   >
                     <Volume2 className="w-4 h-4" />
                   </button>
@@ -265,7 +277,7 @@ export function ContextualRecipeAssistantModal({
                   <div className="space-y-4">
                     <h4 className="font-serif font-bold text-lg text-slate-900 dark:text-white flex items-center gap-2">
                       <BookOpen className="w-5 h-5 text-emerald-500" />
-                      Técnicas Gastronômicas Aplicadas
+                      {isEn ? 'Applied Culinary Techniques' : 'Técnicas Gastronômicas Aplicadas'}
                     </h4>
 
                     <div className="grid gap-4">
@@ -289,7 +301,7 @@ export function ContextualRecipeAssistantModal({
                           </p>
                           <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-800 dark:text-amber-300 font-medium flex items-start gap-2">
                             <Zap className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
-                            <span><strong>Dica Pró:</strong> {tech.proTip}</span>
+                            <span><strong>{isEn ? 'Pro Tip:' : 'Dica Pró:'}</strong> {tech.proTip}</span>
                           </div>
                         </div>
                       ))}
@@ -303,10 +315,10 @@ export function ContextualRecipeAssistantModal({
                     <div className="flex items-center justify-between">
                       <h4 className="font-serif font-bold text-lg text-slate-900 dark:text-white flex items-center gap-2">
                         <ArrowRightLeft className="w-5 h-5 text-emerald-500" />
-                        Substituições com Itens da sua Despensa
+                        {isEn ? 'Substitutions with Your Pantry Items' : 'Substituições com Itens da sua Despensa'}
                       </h4>
                       <span className="text-xs text-slate-500 dark:text-slate-400">
-                        {pantryItems.length} itens analisados
+                        {pantryItems.length} {isEn ? 'items analyzed' : 'itens analisados'}
                       </span>
                     </div>
 
@@ -318,21 +330,21 @@ export function ContextualRecipeAssistantModal({
                               <span className="line-through text-slate-500">{sub.originalIngredient}</span>
                               <span className="text-emerald-500 font-black">➔</span>
                               <span className="text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-lg border border-emerald-500/20">
-                                {sub.pantryMatchItem} (Na Despensa)
+                                {sub.pantryMatchItem} ({isEn ? 'In Pantry' : 'Na Despensa'})
                               </span>
                             </div>
                             <span className="text-xs font-black px-2.5 py-0.5 rounded-full bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-                              Proporção: {sub.substitutionRatio}
+                              {isEn ? 'Ratio' : 'Proporção'}: {sub.substitutionRatio}
                             </span>
                           </div>
 
                           <div className="grid sm:grid-cols-2 gap-3 text-xs">
                             <div className="p-3 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
-                              <span className="font-bold text-slate-800 dark:text-slate-200 block mb-1">Impacto Culinário:</span>
+                              <span className="font-bold text-slate-800 dark:text-slate-200 block mb-1">{isEn ? 'Culinary Impact:' : 'Impacto Culinário:'}</span>
                               <p className="text-slate-600 dark:text-slate-300">{sub.culinaryImpact}</p>
                             </div>
                             <div className="p-3 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
-                              <span className="font-bold text-emerald-700 dark:text-emerald-400 block mb-1">Nota Nutricional:</span>
+                              <span className="font-bold text-emerald-700 dark:text-emerald-400 block mb-1">{isEn ? 'Nutrition Note:' : 'Nota Nutricional:'}</span>
                               <p className="text-slate-600 dark:text-slate-300">{sub.nutritionalNote}</p>
                             </div>
                           </div>
@@ -347,7 +359,7 @@ export function ContextualRecipeAssistantModal({
                   <div className="space-y-4">
                     <h4 className="font-serif font-bold text-lg text-slate-900 dark:text-white flex items-center gap-2">
                       <MessageSquare className="w-5 h-5 text-emerald-500" />
-                      Tire qualquer dúvida culinária sobre esta receita
+                      {isEn ? 'Ask any cooking question about this recipe' : 'Tire qualquer dúvida culinária sobre esta receita'}
                     </h4>
 
                     <form onSubmit={handleAskCustomQuestion} className="flex gap-2">
@@ -355,7 +367,7 @@ export function ContextualRecipeAssistantModal({
                         type="text"
                         value={customQuestion}
                         onChange={(e) => setCustomQuestion(e.target.value)}
-                        placeholder="Ex: Como deixar a crosta mais crocante ou trocar o tempero?"
+                        placeholder={isEn ? 'E.g.: How can I make the crust crispier or swap seasonings?' : 'Ex: Como deixar a crosta mais crocante ou trocar o tempero?'}
                         className="flex-1 px-4 py-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
                       />
                       <button
@@ -364,14 +376,14 @@ export function ContextualRecipeAssistantModal({
                         className="bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold px-5 py-3 rounded-xl transition-all flex items-center gap-2 text-sm disabled:opacity-50 cursor-pointer"
                       >
                         <Send className="w-4 h-4" />
-                        <span>Perguntar</span>
+                        <span>{isEn ? 'Ask' : 'Perguntar'}</span>
                       </button>
                     </form>
 
                     {/* Suggested Follow-Ups */}
                     <div className="pt-2">
                       <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block mb-2">
-                        Perguntas sugeridas:
+                        {isEn ? 'Suggested questions:' : 'Perguntas sugeridas:'}
                       </span>
                       <div className="flex flex-wrap gap-2">
                         {advice.suggestedFollowUps?.map((q, i) => (
@@ -400,14 +412,14 @@ export function ContextualRecipeAssistantModal({
           <div className="p-4 sm:p-6 bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-4">
             <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
               <ShieldCheck className="w-4 h-4 text-emerald-500" />
-              <span>Respostas geradas com inteligência contextual da Gemini API</span>
+              <span>{isEn ? 'Responses generated with Gemini API contextual intelligence' : 'Respostas geradas com inteligência contextual da Gemini API'}</span>
             </div>
 
             <button
               onClick={onClose}
               className="bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-bold px-6 py-2.5 rounded-full text-xs sm:text-sm transition-all cursor-pointer"
             >
-              Fechar
+              {isEn ? 'Close' : 'Fechar'}
             </button>
           </div>
         </motion.div>

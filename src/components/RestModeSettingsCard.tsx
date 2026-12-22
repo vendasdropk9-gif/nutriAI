@@ -18,13 +18,13 @@ interface RestModeSettingsCardProps {
 }
 
 const DAY_LABELS = [
-  { id: 0, short: 'D', name: 'Domingo' },
-  { id: 1, short: 'S', name: 'Segunda' },
-  { id: 2, short: 'T', name: 'Terça' },
-  { id: 3, short: 'Q', name: 'Quarta' },
-  { id: 4, short: 'Q', name: 'Quinta' },
-  { id: 5, short: 'S', name: 'Sexta' },
-  { id: 6, short: 'S', name: 'Sábado' },
+  { id: 0, short: 'D', shortEn: 'S', name: 'Domingo', nameEn: 'Sunday' },
+  { id: 1, short: 'S', shortEn: 'M', name: 'Segunda', nameEn: 'Monday' },
+  { id: 2, short: 'T', shortEn: 'T', name: 'Terça', nameEn: 'Tuesday' },
+  { id: 3, short: 'Q', shortEn: 'W', name: 'Quarta', nameEn: 'Wednesday' },
+  { id: 4, short: 'Q', shortEn: 'T', name: 'Quinta', nameEn: 'Thursday' },
+  { id: 5, short: 'S', shortEn: 'F', name: 'Sexta', nameEn: 'Friday' },
+  { id: 6, short: 'S', shortEn: 'S', name: 'Sábado', nameEn: 'Saturday' },
 ];
 
 const QUICK_SCHEDULES = [
@@ -38,7 +38,8 @@ export const RestModeSettingsCard: React.FC<RestModeSettingsCardProps> = ({
   onUpdateConfig,
   compact = false,
 }) => {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
+  const isEn = String(language || 'pt-BR').toLowerCase().startsWith('en');
   const [config, setConfig] = useState<RestModeConfig>(() => resolveRestModeConfig(profile));
   const [isPreviewActive, setIsPreviewActive] = useState<boolean>(() => {
     if (typeof document === 'undefined') return false;
@@ -304,12 +305,14 @@ export const RestModeSettingsCard: React.FC<RestModeSettingsCardProps> = ({
           <div className="flex items-center gap-1.5">
             {DAY_LABELS.map((day) => {
               const active = activeDaysSet.has(day.id);
+              const dayName = isEn ? day.nameEn : day.name;
+              const dayShort = isEn ? day.shortEn : day.short;
               return (
                 <button
                   key={day.id}
                   type="button"
-                  title={day.name}
-                  aria-label={day.name}
+                  title={dayName}
+                  aria-label={dayName}
                   aria-pressed={active}
                   onClick={() => handleToggleDay(day.id)}
                   className={`w-8 h-8 rounded-lg text-xs font-extrabold transition-all cursor-pointer border ${
@@ -318,7 +321,7 @@ export const RestModeSettingsCard: React.FC<RestModeSettingsCardProps> = ({
                       : 'bg-slate-100 dark:bg-slate-900 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700'
                   }`}
                 >
-                  {day.short}
+                  {dayShort}
                 </button>
               );
             })}

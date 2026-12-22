@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Play, Pause, RotateCcw, Plus, Minus, X, Bell, Volume2, VolumeX, Timer as TimerIcon } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface RecipeStepTimerProps {
   stepText: string;
@@ -12,20 +13,20 @@ interface RecipeStepTimerProps {
 export function parseStepDuration(text: string): number | null {
   if (!text) return null;
   
-  // Look for patterns like "10 minutos", "5 min", "15min"
-  const minMatch = text.match(/(\d+)\s*(?:minutos|minutos|min|mins|m)\b/i);
+  // Look for patterns like "10 minutos", "10 minutes", "5 min", "15min"
+  const minMatch = text.match(/(\d+)\s*(?:minutos|minuto|minutes|minute|mins|min|m)\b/i);
   if (minMatch) {
     return parseInt(minMatch[1], 10) * 60;
   }
   
-  // Look for patterns like "30 segundos", "20 seg", "45s"
-  const secMatch = text.match(/(\d+)\s*(?:segundos|segundo|seg|s)\b/i);
+  // Look for patterns like "30 segundos", "30 seconds", "20 seg", "45s"
+  const secMatch = text.match(/(\d+)\s*(?:segundos|segundo|seconds|second|secs|sec|seg|s)\b/i);
   if (secMatch) {
     return parseInt(secMatch[1], 10);
   }
 
-  // Look for patterns like "1 hora", "2 horas", "1.5 h"
-  const hourMatch = text.match(/(\d+)\s*(?:horas|hora|h)\b/i);
+  // Look for patterns like "1 hora", "2 horas", "1 hour", "2 hours", "1.5 h"
+  const hourMatch = text.match(/(\d+)\s*(?:horas|hora|hours|hour|hrs|hr|h)\b/i);
   if (hourMatch) {
     return parseInt(hourMatch[1], 10) * 3600;
   }
@@ -34,6 +35,8 @@ export function parseStepDuration(text: string): number | null {
 }
 
 export function RecipeStepTimer({ stepText, stepIndex, recipeName }: RecipeStepTimerProps) {
+  const { language } = useLanguage();
+  const isEn = language.startsWith('en');
   const parsedSeconds = parseStepDuration(stepText);
   const defaultSeconds = parsedSeconds || 300; // default to 5 minutes if not found
 
@@ -92,8 +95,10 @@ export function RecipeStepTimer({ stepText, stepIndex, recipeName }: RecipeStepT
     // 1. Dispatch app-wide notification
     window.dispatchEvent(new CustomEvent('app:notification', {
       detail: {
-        title: `Tempo Esgotado! ⏱️`,
-        message: `O timer do passo ${stepIndex + 1} de "${recipeName}" foi concluído!`,
+        title: isEn ? `Time's Up! ⏱️` : `Tempo Esgotado! ⏱️`,
+        message: isEn
+          ? `The timer for step ${stepIndex + 1} of "${recipeName}" has finished!`
+          : `O timer do passo ${stepIndex + 1} de "${recipeName}" foi concluído!`,
         type: 'success'
       }
     }));
@@ -184,7 +189,13 @@ export function RecipeStepTimer({ stepText, stepIndex, recipeName }: RecipeStepT
         >
           <TimerIcon className={`w-3.5 h-3.5 ${isRunning ? 'animate-spin duration-1000' : ''}`} />
           <span>
-            {isRunning ? `Executando: ${formatTime(timeLeft)}` : parsedSeconds ? `Timer: ${formatTime(duration)}` : '+ Adicionar Timer'}
+            {isRunning
+              ? `${isEn ? 'Running' : 'Executando'}: ${formatTime(timeLeft)}`
+              : parsedSeconds
+              ? `${isEn ? 'Timer' : 'Timer'}: ${formatTime(duration)}`
+              : isEn
+              ? '+ Add Timer'
+              : '+ Adicionar Timer'}
           </span>
           {isRunning && (
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping" />
@@ -202,14 +213,14 @@ export function RecipeStepTimer({ stepText, stepIndex, recipeName }: RecipeStepT
             <div className="flex items-center gap-2">
               <TimerIcon className="w-4 h-4 text-emerald-500" />
               <span className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
-                Timer do Passo {stepIndex + 1}
+                {isEn ? `Step ${stepIndex + 1} Timer` : `Timer do Passo ${stepIndex + 1}`}
               </span>
             </div>
             <div className="flex items-center gap-1">
               <button
                 data-malu-voice-id="Aoede"
                 onClick={() => setIsMuted(!isMuted)}
-                title={isMuted ? "Ativar som" : "Desativar som"}
+                title={isMuted ? (isEn ? 'Unmute sound' : 'Ativar som') : (isEn ? 'Mute sound' : 'Desativar som')}
                 className="p-1 hover:bg-slate-200 dark:hover:bg-slate-800 rounded-lg text-slate-400 hover:text-slate-600 transition-colors"
               >
                 {isMuted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
@@ -257,7 +268,7 @@ export function RecipeStepTimer({ stepText, stepIndex, recipeName }: RecipeStepT
                   {formatTime(timeLeft)}
                 </div>
                 {isCompleted && (
-                  <span className="text-[10px] text-emerald-500 font-bold uppercase tracking-widest mt-1 block">Pronto!</span>
+                  <span className="text-[10px] text-emerald-500 font-bold uppercase tracking-widest mt-1 block">{isEn ? 'Done!' : 'Pronto!'}</span>
                 )}
               </div>
             </div>
@@ -268,7 +279,7 @@ export function RecipeStepTimer({ stepText, stepIndex, recipeName }: RecipeStepT
                 onClick={() => adjustTime(-60)}
                 disabled={timeLeft <= 0}
                 className="p-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 rounded-full transition-colors active:scale-95 disabled:opacity-50"
-                title="Subtrair 1 minuto"
+                title={isEn ? 'Subtract 1 minute' : 'Subtrair 1 minuto'}
                 id={`btn-minus-${stepIndex}`}
               >
                 <Minus className="w-3.5 h-3.5" />
@@ -277,7 +288,7 @@ export function RecipeStepTimer({ stepText, stepIndex, recipeName }: RecipeStepT
               <button
                 onClick={() => adjustTime(60)}
                 className="p-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 rounded-full transition-colors active:scale-95"
-                title="Adicionar 1 minuto"
+                title={isEn ? 'Add 1 minute' : 'Adicionar 1 minuto'}
                 id={`btn-plus-${stepIndex}`}
               >
                 <Plus className="w-3.5 h-3.5" />
@@ -296,12 +307,12 @@ export function RecipeStepTimer({ stepText, stepIndex, recipeName }: RecipeStepT
                 {isRunning ? (
                   <>
                     <Pause className="w-3.5 h-3.5 fill-current" />
-                    Pausar
+                    {isEn ? 'Pause' : 'Pausar'}
                   </>
                 ) : (
                   <>
                     <Play className="w-3.5 h-3.5 fill-current" />
-                    Iniciar
+                    {isEn ? 'Start' : 'Iniciar'}
                   </>
                 )}
               </button>
@@ -309,7 +320,7 @@ export function RecipeStepTimer({ stepText, stepIndex, recipeName }: RecipeStepT
               <button
                 onClick={resetTimer}
                 className="p-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-400 rounded-full transition-colors active:scale-95"
-                title="Reiniciar timer"
+                title={isEn ? 'Reset timer' : 'Reiniciar timer'}
                 id={`btn-reset-${stepIndex}`}
               >
                 <RotateCcw className="w-3.5 h-3.5" />

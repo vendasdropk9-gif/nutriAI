@@ -41,21 +41,21 @@ export const DEFAULT_WORKOUT_CATEGORY_REMINDERS: WorkoutCategoryRemindersConfig 
 };
 
 const ALL_DAYS = [
-  { key: 'sunday', label: 'Dom', fullName: 'Domingo' },
-  { key: 'monday', label: 'Seg', fullName: 'Segunda-feira' },
-  { key: 'tuesday', label: 'Ter', fullName: 'Terça-feira' },
-  { key: 'wednesday', label: 'Qua', fullName: 'Quarta-feira' },
-  { key: 'thursday', label: 'Qui', fullName: 'Quinta-feira' },
-  { key: 'friday', label: 'Sex', fullName: 'Sexta-feira' },
-  { key: 'saturday', label: 'Sáb', fullName: 'Sábado' },
+  { key: 'sunday', label: 'Dom', fullName: 'Domingo', labelEn: 'Sun', fullNameEn: 'Sunday' },
+  { key: 'monday', label: 'Seg', fullName: 'Segunda-feira', labelEn: 'Mon', fullNameEn: 'Monday' },
+  { key: 'tuesday', label: 'Ter', fullName: 'Terça-feira', labelEn: 'Tue', fullNameEn: 'Tuesday' },
+  { key: 'wednesday', label: 'Qua', fullName: 'Quarta-feira', labelEn: 'Wed', fullNameEn: 'Wednesday' },
+  { key: 'thursday', label: 'Qui', fullName: 'Quinta-feira', labelEn: 'Thu', fullNameEn: 'Thursday' },
+  { key: 'friday', label: 'Sex', fullName: 'Sexta-feira', labelEn: 'Fri', fullNameEn: 'Friday' },
+  { key: 'saturday', label: 'Sáb', fullName: 'Sábado', labelEn: 'Sat', fullNameEn: 'Saturday' },
 ];
 
 const LEAD_TIME_OPTIONS = [
-  { value: 15, label: '15 minutos antes' },
-  { value: 30, label: '30 minutos antes' },
-  { value: 45, label: '45 minutos antes' },
-  { value: 60, label: '1 hora antes' },
-  { value: 120, label: '2 horas antes' },
+  { value: 15, label: '15 minutos antes', labelEn: '15 mins before' },
+  { value: 30, label: '30 minutos antes', labelEn: '30 mins before' },
+  { value: 45, label: '45 minutos antes', labelEn: '45 mins before' },
+  { value: 60, label: '1 hora antes', labelEn: '1 hour before' },
+  { value: 120, label: '2 horas antes', labelEn: '2 hours before' },
 ];
 
 export function WorkoutCategoryNotificationSettings({
@@ -64,6 +64,8 @@ export function WorkoutCategoryNotificationSettings({
   addNotification
 }: WorkoutCategoryNotificationSettingsProps) {
   const { language, t } = useLanguage();
+  const isEn = Boolean(language?.toLowerCase().startsWith('en'));
+  const langCode = isEn ? 'en-US' : 'pt-BR';
 
   const [config, setConfig] = useState<WorkoutCategoryRemindersConfig>(() => {
     if (profile?.workoutCategoryReminders) {
@@ -112,19 +114,23 @@ export function WorkoutCategoryNotificationSettings({
 
     if (addNotification) {
       addNotification({
-        title: next ? '🔔 Lembretes por Categoria Ativados' : '🔕 Lembretes por Categoria Desativados',
-        message: next 
-          ? 'Notificações ativadas para Cardio, Força e Flexibilidade nos dias e tempos de antecedência escolhidos.'
-          : 'Lembretes desativados temporariamente.',
+        title: next
+          ? (isEn ? '🔔 Category Reminders Enabled' : '🔔 Lembretes por Categoria Ativados')
+          : (isEn ? '🔕 Category Reminders Disabled' : '🔕 Lembretes por Categoria Desativados'),
+        message: next
+          ? (isEn
+              ? 'Notifications enabled for Cardio, Strength, and Flexibility on your selected days and lead times.'
+              : 'Notificações ativadas para Cardio, Força e Flexibilidade nos dias e tempos de antecedência escolhidos.')
+          : (isEn ? 'Reminders temporarily disabled.' : 'Lembretes desativados temporariamente.'),
         type: next ? 'success' : 'info'
       });
     }
 
     speak(
-      language?.startsWith('pt')
-        ? next ? "Lembretes por categoria de treino ativados no seu plano." : "Lembretes por categoria desativados."
-        : next ? "Workout category reminders activated." : "Category reminders disabled.",
-      { voice: 'Aoede', lang: language }
+      isEn
+        ? next ? 'Workout category reminders activated.' : 'Category reminders disabled.'
+        : next ? 'Lembretes por categoria de treino ativados no seu plano.' : 'Lembretes por categoria desativados.',
+      { voice: 'Aoede', lang: langCode }
     );
   };
 
@@ -224,22 +230,30 @@ export function WorkoutCategoryNotificationSettings({
     setTestingCategory(catKey);
 
     const catSetting = config.categories[catKey];
-    const catName = catKey === 'cardio' ? 'Cardio 🏃‍♂️' : catKey === 'forca' ? 'Força 🏋️‍♂️' : 'Flexibilidade 🧘‍♀️';
-    const leadStr = catSetting.leadTimeMinutes >= 60 ? `${catSetting.leadTimeMinutes / 60} hora(s)` : `${catSetting.leadTimeMinutes} minutos`;
+    const catName = catKey === 'cardio'
+      ? 'Cardio 🏃‍♂️'
+      : catKey === 'forca'
+      ? (isEn ? 'Strength 🏋️‍♂️' : 'Força 🏋️‍♂️')
+      : (isEn ? 'Flexibility 🧘‍♀️' : 'Flexibilidade 🧘‍♀️');
+    const leadStr = catSetting.leadTimeMinutes >= 60
+      ? (isEn ? `${catSetting.leadTimeMinutes / 60} hour(s)` : `${catSetting.leadTimeMinutes / 60} hora(s)`)
+      : (isEn ? `${catSetting.leadTimeMinutes} minutes` : `${catSetting.leadTimeMinutes} minutos`);
 
     if (addNotification) {
       addNotification({
-        title: `🏋️ Teste Lembrete: ${catName}`,
-        message: `Seu treino está programado para às ${catSetting.time || '18:00'} (Alerta emitido ${leadStr} antes). Mantenha o foco!`,
+        title: isEn ? `🏋️ Reminder Test: ${catName}` : `🏋️ Teste Lembrete: ${catName}`,
+        message: isEn
+          ? `Your workout is scheduled for ${catSetting.time || '18:00'} (Alert sent ${leadStr} earlier). Stay focused!`
+          : `Seu treino está programado para às ${catSetting.time || '18:00'} (Alerta emitido ${leadStr} antes). Mantenha o foco!`,
         type: 'success'
       });
     }
 
-    const speechMessage = language?.startsWith('pt')
-      ? `Teste de lembrete do Personal Trainer para treino de ${catKey === 'cardio' ? 'Cardio' : catKey === 'forca' ? 'Força' : 'Flexibilidade'}. Programado para às ${catSetting.time || '18:00'} com ${leadStr} de antecedência.`
-      : `Workout reminder test for ${catKey}. Scheduled for ${catSetting.time || '18:00'} with ${leadStr} advance warning.`;
+    const speechMessage = isEn
+      ? `Workout reminder test for ${catKey === 'forca' ? 'strength' : catKey === 'flexibilidade' ? 'flexibility' : 'cardio'}. Scheduled for ${catSetting.time || '18:00'} with ${leadStr} advance notice.`
+      : `Teste de lembrete do Personal Trainer para treino de ${catKey === 'cardio' ? 'Cardio' : catKey === 'forca' ? 'Força' : 'Flexibilidade'}. Programado para às ${catSetting.time || '18:00'} com ${leadStr} de antecedência.`;
 
-    speak(speechMessage, { voice: 'Aoede', lang: language });
+    speak(speechMessage, { voice: 'Aoede', lang: langCode });
 
     setTimeout(() => setTestingCategory(null), 3000);
   };
@@ -249,7 +263,9 @@ export function WorkoutCategoryNotificationSettings({
       key: 'cardio' as WorkoutCategoryType,
       title: 'Cardio & Endurance',
       emoji: '🏃‍♂️',
-      desc: 'Corrida, Esteira, HIIT, Ciclismo, Pular Corda & Cardio funcional',
+      desc: isEn
+        ? 'Running, Treadmill, HIIT, Cycling, Jump Rope & Functional Cardio'
+        : 'Corrida, Esteira, HIIT, Ciclismo, Pular Corda & Cardio funcional',
       bgColor: 'bg-amber-500/10 dark:bg-amber-950/20',
       borderColor: 'border-amber-500/30',
       activeBadge: 'bg-amber-500/20 text-amber-600 dark:text-amber-300 border-amber-500/30',
@@ -258,9 +274,11 @@ export function WorkoutCategoryNotificationSettings({
     },
     {
       key: 'forca' as WorkoutCategoryType,
-      title: 'Força & Hipertrofia',
+      title: isEn ? 'Strength & Hypertrophy' : 'Força & Hipertrofia',
       emoji: '🏋️‍♂️',
-      desc: 'Musculação, Calistenia, Treino de Carga & Resistência Muscular',
+      desc: isEn
+        ? 'Weightlifting, Calisthenics, Resistance & Muscular Endurance'
+        : 'Musculação, Calistenia, Treino de Carga & Resistência Muscular',
       bgColor: 'bg-purple-500/10 dark:bg-purple-950/20',
       borderColor: 'border-purple-500/30',
       activeBadge: 'bg-purple-500/20 text-purple-600 dark:text-purple-300 border-purple-500/30',
@@ -269,9 +287,11 @@ export function WorkoutCategoryNotificationSettings({
     },
     {
       key: 'flexibilidade' as WorkoutCategoryType,
-      title: 'Flexibilidade & Mobilidade',
+      title: isEn ? 'Flexibility & Mobility' : 'Flexibilidade & Mobilidade',
       emoji: '🧘‍♀️',
-      desc: 'Yoga, Mobilidade Articular, Alongamentos, Pilates & Restauração',
+      desc: isEn
+        ? 'Yoga, Joint Mobility, Stretching, Pilates & Recovery'
+        : 'Yoga, Mobilidade Articular, Alongamentos, Pilates & Restauração',
       bgColor: 'bg-emerald-500/10 dark:bg-emerald-950/20',
       borderColor: 'border-emerald-500/30',
       activeBadge: 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-300 border-emerald-500/30',
@@ -299,13 +319,15 @@ export function WorkoutCategoryNotificationSettings({
           <div>
             <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-purple-500/15 text-purple-600 dark:text-purple-300 text-[10px] font-extrabold uppercase tracking-wider mb-1 border border-purple-500/30">
               <Dumbbell className="w-3 h-3" />
-              <span>{t('personal_trainer_reminders', 'Personal Trainer • Alertas de Treino')}</span>
+              <span>{t('personal_trainer_reminders', isEn ? 'Personal Trainer • Workout Alerts' : 'Personal Trainer • Alertas de Treino')}</span>
             </div>
             <h3 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-              Lembretes por Categoria de Treino
+              {isEn ? 'Reminders by Workout Category' : 'Lembretes por Categoria de Treino'}
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 max-w-xl">
-              Selecione quais tipos de treinos (Cardio, Força, Flexibilidade) do seu plano devem disparar lembretes, ajustando o tempo de antecedência e os dias da semana.
+              {isEn
+                ? 'Choose which workout types (Cardio, Strength, Flexibility) in your plan should trigger reminders, adjusting lead time and weekdays.'
+                : 'Selecione quais tipos de treinos (Cardio, Força, Flexibilidade) do seu plano devem disparar lembretes, ajustando o tempo de antecedência e os dias da semana.'}
             </p>
           </div>
         </div>
@@ -321,7 +343,11 @@ export function WorkoutCategoryNotificationSettings({
           }`}
         >
           {config.enabled ? <Bell className="w-4 h-4" /> : <BellOff className="w-4 h-4" />}
-          <span>{config.enabled ? 'Notificações Ativas' : 'Ativar Lembretes de Treino'}</span>
+          <span>
+            {config.enabled
+              ? (isEn ? 'Notifications Active' : 'Notificações Ativas')
+              : (isEn ? 'Enable Workout Reminders' : 'Ativar Lembretes de Treino')}
+          </span>
         </button>
       </div>
 
@@ -352,7 +378,7 @@ export function WorkoutCategoryNotificationSettings({
                       <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border uppercase tracking-wider ${
                         setting.enabled ? catMeta.activeBadge : 'bg-slate-200 dark:bg-slate-800 text-slate-400 border-slate-300 dark:border-slate-700'
                       }`}>
-                        {setting.enabled ? 'Habilitado' : 'Desativado'}
+                        {setting.enabled ? (isEn ? 'Enabled' : 'Habilitado') : (isEn ? 'Disabled' : 'Desativado')}
                       </span>
                     </div>
                     <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
@@ -369,7 +395,7 @@ export function WorkoutCategoryNotificationSettings({
                     onClick={() => handleTestCategoryNotification(catMeta.key)}
                     disabled={!setting.enabled || testingCategory === catMeta.key}
                     className="p-2.5 rounded-xl bg-white/80 dark:bg-slate-800/80 hover:bg-white dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 shadow-sm transition-all cursor-pointer disabled:opacity-40"
-                    title={`Testar som e notificação da categoria ${catMeta.title}`}
+                    title={isEn ? `Test sound and notification for ${catMeta.title}` : `Testar som e notificação da categoria ${catMeta.title}`}
                   >
                     <Volume2 className={`w-4 h-4 ${testingCategory === catMeta.key ? 'text-emerald-400 animate-bounce' : 'text-slate-500 dark:text-slate-400'}`} />
                   </button>
@@ -384,7 +410,9 @@ export function WorkoutCategoryNotificationSettings({
                         : 'bg-emerald-500 hover:bg-emerald-600 text-white'
                     }`}
                   >
-                    {setting.enabled ? 'Desativar Categoria' : 'Ativar Categoria'}
+                    {setting.enabled
+                      ? (isEn ? 'Disable Category' : 'Desativar Categoria')
+                      : (isEn ? 'Enable Category' : 'Ativar Categoria')}
                   </button>
                 </div>
               </div>
@@ -397,7 +425,7 @@ export function WorkoutCategoryNotificationSettings({
                   <div className="space-y-2">
                     <label className="text-xs font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
                       <Clock className="w-3.5 h-3.5 text-purple-400" />
-                      Tempo de Antecedência do Lembrete:
+                      {isEn ? 'Reminder Lead Time:' : 'Tempo de Antecedência do Lembrete:'}
                     </label>
 
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
@@ -414,7 +442,7 @@ export function WorkoutCategoryNotificationSettings({
                                 : 'bg-white/80 dark:bg-slate-800/80 border-slate-200/80 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
                             }`}
                           >
-                            {opt.label}
+                            {isEn ? opt.labelEn : opt.label}
                           </button>
                         );
                       })}
@@ -426,12 +454,12 @@ export function WorkoutCategoryNotificationSettings({
                     <div className="flex items-center justify-between">
                       <label className="text-xs font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
                         <Calendar className="w-3.5 h-3.5 text-purple-400" />
-                        Dias Ativos & Horário Base:
+                        {isEn ? 'Active Days & Base Time:' : 'Dias Ativos & Horário Base:'}
                       </label>
 
                       {/* Time Input */}
                       <div className="flex items-center gap-1.5 bg-white/90 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-700 px-2 py-1 rounded-xl shadow-sm">
-                        <span className="text-[10px] text-slate-400 font-bold">Horário:</span>
+                        <span className="text-[10px] text-slate-400 font-bold">{isEn ? 'Time:' : 'Horário:'}</span>
                         <input
                           type="time"
                           value={setting.time || '18:00'}
@@ -450,14 +478,14 @@ export function WorkoutCategoryNotificationSettings({
                             key={day.key}
                             type="button"
                             onClick={() => handleToggleDay(catMeta.key, day.key)}
-                            title={day.fullName}
+                            title={isEn ? day.fullNameEn : day.fullName}
                             className={`w-9 h-9 rounded-xl font-mono font-bold text-xs border transition-all cursor-pointer flex items-center justify-center ${
                               isDaySelected
                                 ? 'bg-purple-600 text-white border-purple-500 shadow-md shadow-purple-500/20 scale-105'
                                 : 'bg-white/80 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700'
                             }`}
                           >
-                            {day.label}
+                            {isEn ? day.labelEn : day.label}
                           </button>
                         );
                       })}
@@ -465,13 +493,13 @@ export function WorkoutCategoryNotificationSettings({
 
                     {/* Quick Presets Bar */}
                     <div className="flex items-center gap-2 pt-1 text-[11px]">
-                      <span className="text-slate-400 font-medium">Preencher:</span>
+                      <span className="text-slate-400 font-medium">{isEn ? 'Fill:' : 'Preencher:'}</span>
                       <button
                         type="button"
                         onClick={() => handleApplyPresetDays(catMeta.key, 'weekdays')}
                         className="text-purple-600 dark:text-purple-400 font-bold hover:underline cursor-pointer"
                       >
-                        Dias Úteis (Seg-Sex)
+                        {isEn ? 'Weekdays (Mon-Fri)' : 'Dias Úteis (Seg-Sex)'}
                       </button>
                       <span>•</span>
                       <button
@@ -479,7 +507,7 @@ export function WorkoutCategoryNotificationSettings({
                         onClick={() => handleApplyPresetDays(catMeta.key, 'weekends')}
                         className="text-purple-600 dark:text-purple-400 font-bold hover:underline cursor-pointer"
                       >
-                        Fim de Semana
+                        {isEn ? 'Weekends' : 'Fim de Semana'}
                       </button>
                       <span>•</span>
                       <button
@@ -487,7 +515,7 @@ export function WorkoutCategoryNotificationSettings({
                         onClick={() => handleApplyPresetDays(catMeta.key, 'all')}
                         className="text-purple-600 dark:text-purple-400 font-bold hover:underline cursor-pointer"
                       >
-                        Todos
+                        {isEn ? 'All' : 'Todos'}
                       </button>
                     </div>
                   </div>
@@ -505,11 +533,19 @@ export function WorkoutCategoryNotificationSettings({
         <div className="flex items-center gap-2">
           <ShieldCheck className="w-4 h-4 text-emerald-500 shrink-0" />
           <span>
-            Os horários e avisos por categoria estão sincronizados com o seu plano semanal do <strong>Personal Trainer</strong>.
+            {isEn ? (
+              <>
+                Category times and alerts are synced with your weekly <strong>Personal Trainer</strong> plan.
+              </>
+            ) : (
+              <>
+                Os horários e avisos por categoria estão sincronizados com o seu plano semanal do <strong>Personal Trainer</strong>.
+              </>
+            )}
           </span>
         </div>
         <span className="text-[11px] font-bold text-purple-600 dark:text-purple-300 bg-purple-500/10 px-2.5 py-1 rounded-full border border-purple-500/20 shrink-0">
-          Sincronização Ativa ⚡
+          {isEn ? 'Sync Active ⚡' : 'Sincronização Ativa ⚡'}
         </span>
       </div>
 

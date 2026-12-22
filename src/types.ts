@@ -574,7 +574,7 @@ export interface Exercise {
   description: string;
   muscleGroups: string[];
   primaryMuscles: string[]; // For highlighting
-  difficulty: 'Iniciante' | 'Intermediário' | 'Avançado';
+  difficulty: 'Iniciante' | 'Intermediário' | 'Avançado' | 'Beginner' | 'Intermediate' | 'Advanced' | string;
   reps?: number;
   duration?: number; // seconds
   instructions: string[];
@@ -604,7 +604,7 @@ export interface WeeklyWorkoutDay {
   workoutTitle: string;
   workoutFocus: string;
   targetMuscles: string[];
-  intensity: 'Iniciante' | 'Intermediário' | 'Avançado';
+  intensity: 'Iniciante' | 'Intermediário' | 'Avançado' | 'Beginner' | 'Intermediate' | 'Advanced' | string;
   nutritionContext: string;
   exercises: {
     id: string;

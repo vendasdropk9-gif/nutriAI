@@ -1,6 +1,7 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import { Mic, Volume2, Sliders, ShieldCheck, ShieldAlert, Sparkles, Pause, Radio, BookOpen } from 'lucide-react';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface HandsFreeListeningStatusBarProps {
   isListening: boolean;
@@ -29,6 +30,8 @@ export const HandsFreeListeningStatusBar: React.FC<HandsFreeListeningStatusBarPr
   isCommandsGuideOpen = false,
   className = ''
 }) => {
+  const { language } = useLanguage();
+  const isEn = language.startsWith('en');
   const isAudioAboveThreshold = currentAudioLevel >= voiceSensitivity;
 
   return (
@@ -99,12 +102,12 @@ export const HandsFreeListeningStatusBar: React.FC<HandsFreeListeningStatusBarPr
                 />
                 <span>
                   {isPaused
-                    ? '⏸️ Leitura Pausada'
+                    ? (isEn ? '⏸️ Reading Paused' : '⏸️ Leitura Pausada')
                     : isSpeaking
-                    ? '🔊 Malu Falando'
+                    ? (isEn ? '🔊 Malu Speaking' : '🔊 Malu Falando')
                     : isListening
-                    ? 'Ouvindo Ativamente'
-                    : 'Microfone em Espera'}
+                    ? (isEn ? 'Actively Listening' : 'Ouvindo Ativamente')
+                    : (isEn ? 'Mic on Standby' : 'Microfone em Espera')}
                 </span>
               </span>
 
@@ -115,18 +118,26 @@ export const HandsFreeListeningStatusBar: React.FC<HandsFreeListeningStatusBarPr
                   data-malu-voice-id="Aoede"
                   onClick={onOpenCommandsGuide}
                   className="text-[10px] font-mono text-emerald-300 hover:text-white bg-emerald-950/70 hover:bg-emerald-900/90 px-2 py-0.5 rounded-md border border-emerald-500/30 inline-flex items-center gap-1 cursor-pointer transition-all active:scale-95 shadow-sm"
-                  title="Ver lista de frases e comandos reconhecidos"
+                  title={isEn ? 'View recognized voice commands and phrases' : 'Ver lista de frases e comandos reconhecidos'}
                 >
                   <Sparkles className="w-2.5 h-2.5 text-emerald-400" />
-                  <span>Monitorando: <strong className="text-white">"PAUSA"</strong>, "Continuar", "Próximo"</span>
+                  {isEn ? (
+                    <span>Monitoring: <strong className="text-white">"PAUSE"</strong>, "Continue", "Next"</span>
+                  ) : (
+                    <span>Monitorando: <strong className="text-white">"PAUSA"</strong>, "Continuar", "Próximo"</span>
+                  )}
                   <span className="text-[9px] font-sans font-bold text-amber-300 bg-amber-500/20 px-1.5 py-0.2 rounded border border-amber-500/30 ml-1">
-                    Ver Guia 📖
+                    {isEn ? 'View Guide 📖' : 'Ver Guia 📖'}
                   </span>
                 </button>
               ) : (
                 <span className="text-[10px] font-mono text-emerald-300/80 bg-emerald-950/60 px-2 py-0.5 rounded-md border border-emerald-500/20 hidden sm:inline-flex items-center gap-1">
                   <Sparkles className="w-2.5 h-2.5 text-emerald-400" />
-                  Monitorando: <strong className="text-white">"PAUSA"</strong>, "Continuar", "Próximo"
+                  {isEn ? (
+                    <>Monitoring: <strong className="text-white">"PAUSE"</strong>, "Continue", "Next"</>
+                  ) : (
+                    <>Monitorando: <strong className="text-white">"PAUSA"</strong>, "Continuar", "Próximo"</>
+                  )}
                 </span>
               )}
             </div>
@@ -134,15 +145,27 @@ export const HandsFreeListeningStatusBar: React.FC<HandsFreeListeningStatusBarPr
             <p className="text-[11px] text-slate-300 mt-0.5 font-medium flex items-center gap-1">
               {isPaused ? (
                 <span className="text-amber-200">
-                  Diga <strong className="text-white">"Continuar"</strong> ou clique em Ouvir Passo para retomar a leitura.
+                  {isEn ? (
+                    <>Say <strong className="text-white">"Continue"</strong> or click Listen to Step to resume reading.</>
+                  ) : (
+                    <>Diga <strong className="text-white">"Continuar"</strong> ou clique em Ouvir Passo para retomar a leitura.</>
+                  )}
                 </span>
               ) : isSpeaking ? (
                 <span>
-                  Fale <strong className="text-amber-300">"PAUSA"</strong> ou acene para parar imediatamente.
+                  {isEn ? (
+                    <>Say <strong className="text-amber-300">"PAUSE"</strong> or wave to stop immediately.</>
+                  ) : (
+                    <>Fale <strong className="text-amber-300">"PAUSA"</strong> ou acene para parar imediatamente.</>
+                  )}
                 </span>
               ) : (
                 <span>
-                  Fale alto para sobrepor ruído da cozinha • Comandos: <em>"pausa"</em>, <em>"próximo"</em>, <em>"repetir ingrediente"</em>.
+                  {isEn ? (
+                    <>Speak clearly over kitchen noise • Commands: <em>"pause"</em>, <em>"next"</em>, <em>"repeat ingredients"</em>.</>
+                  ) : (
+                    <>Fale alto para sobrepor ruído da cozinha • Comandos: <em>"pausa"</em>, <em>"próximo"</em>, <em>"repetir ingrediente"</em>.</>
+                  )}
                 </span>
               )}
             </p>
@@ -160,7 +183,7 @@ export const HandsFreeListeningStatusBar: React.FC<HandsFreeListeningStatusBarPr
                 ) : (
                   <ShieldAlert className="w-3 h-3 text-slate-400" />
                 )}
-                <span>{isAudioAboveThreshold ? 'Voz Válida' : 'Filtro Ruído'}</span>
+                <span>{isAudioAboveThreshold ? (isEn ? 'Valid Voice' : 'Voz Válida') : (isEn ? 'Noise Filter' : 'Filtro Ruído')}</span>
               </span>
               <span className={`${isAudioAboveThreshold ? 'text-emerald-300' : 'text-slate-400'}`}>
                 {currentAudioLevel}%
@@ -183,13 +206,13 @@ export const HandsFreeListeningStatusBar: React.FC<HandsFreeListeningStatusBarPr
               <div
                 className="absolute top-0 bottom-0 w-0.5 bg-amber-400 shadow-[0_0_4px_rgba(245,158,11,1)] z-10"
                 style={{ left: `${voiceSensitivity}%` }}
-                title={`Limiar de sensibilidade configurado: ${voiceSensitivity}%`}
+                title={isEn ? `Configured sensitivity threshold: ${voiceSensitivity}%` : `Limiar de sensibilidade configurado: ${voiceSensitivity}%`}
               />
             </div>
 
             <div className="flex justify-between items-center text-[8px] font-mono text-slate-500">
               <span>0%</span>
-              <span className="text-amber-400/90 font-bold">Limiar: {voiceSensitivity}%</span>
+              <span className="text-amber-400/90 font-bold">{isEn ? `Threshold: ${voiceSensitivity}%` : `Limiar: ${voiceSensitivity}%`}</span>
               <span>100%</span>
             </div>
           </div>
@@ -205,10 +228,10 @@ export const HandsFreeListeningStatusBar: React.FC<HandsFreeListeningStatusBarPr
                   ? 'bg-emerald-500 text-slate-950 border-emerald-400 font-black shadow-emerald-500/20'
                   : 'bg-slate-800/90 hover:bg-slate-700/90 border-white/10 text-emerald-300 hover:text-white'
               }`}
-              title="Abrir painel com todos os comandos de voz reconhecidos"
+              title={isEn ? 'Open panel with all recognized voice commands' : 'Abrir painel com todos os comandos de voz reconhecidos'}
             >
               <BookOpen className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Comandos</span>
+              <span className="hidden sm:inline">{isEn ? 'Commands' : 'Comandos'}</span>
             </button>
           )}
 
@@ -223,10 +246,10 @@ export const HandsFreeListeningStatusBar: React.FC<HandsFreeListeningStatusBarPr
                   ? 'bg-amber-500 text-slate-950 border-amber-400 font-black shadow-amber-500/20'
                   : 'bg-slate-800/90 hover:bg-slate-700/90 border-white/10 text-slate-200 hover:text-white'
               }`}
-              title="Ajustar sensibilidade de detecção de voz e ruído da cozinha"
+              title={isEn ? 'Adjust voice detection sensitivity and kitchen noise filter' : 'Ajustar sensibilidade de detecção de voz e ruído da cozinha'}
             >
               <Sliders className="w-3.5 h-3.5" />
-              <span className="hidden xs:inline">Sensibilidade:</span>
+              <span className="hidden xs:inline">{isEn ? 'Sensitivity:' : 'Sensibilidade:'}</span>
               <span className="font-mono">{voiceSensitivity}%</span>
             </button>
           )}

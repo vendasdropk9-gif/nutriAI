@@ -46,7 +46,8 @@ export const GlucoseSmartSnacksCard: React.FC<GlucoseSmartSnacksCardProps> = ({
   onNavigate,
   onSelectRecipe
 }) => {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const isEn = String(language || 'pt-BR').toLowerCase().startsWith('en');
   const [latestGlucose, setLatestGlucose] = useState<{ value: number; context: string; date: string } | null>(null);
   const [currentTimeCategory, setCurrentTimeCategory] = useState<'morning' | 'afternoon' | 'evening' | 'night'>('afternoon');
   const [selectedSnack, setSelectedSnack] = useState<SmartSnackRecommendation | null>(null);
@@ -66,7 +67,7 @@ export const GlucoseSmartSnacksCard: React.FC<GlucoseSmartSnacksCardProps> = ({
               setLatestGlucose({
                 value: val,
                 context: latest.context || 'fasting',
-                date: latest.date || 'Hoje'
+                date: latest.date || (isEn ? 'Today' : 'Hoje')
               });
               return;
             }
@@ -91,6 +92,55 @@ export const GlucoseSmartSnacksCard: React.FC<GlucoseSmartSnacksCardProps> = ({
   const getSmartSnacks = (): SmartSnackRecommendation[] => {
     // If glucose is high (> 120 mg/dL)
     if (glucoseVal !== null && glucoseVal > 120) {
+      if (isEn) {
+        return [
+          {
+            id: 'snack-high-1',
+            name: 'Avocado with Chia Seeds & Olive Oil',
+            category: 'Low Glycemic Index',
+            prepTime: '5 min',
+            calories: 185,
+            protein: 3,
+            carbs: 6,
+            fat: 16,
+            glycemicAdvice: 'Healthy fats and fiber that slow glucose absorption.',
+            reason: 'Ideal to stabilize recent glycemic spikes.',
+            ingredients: ['1/2 ripe avocado', '1 tbsp chia seeds', 'Drizzle of extra virgin olive oil', 'Pinch of sea salt & oregano'],
+            instructions: ['Lightly mash the avocado in a shallow bowl.', 'Sprinkle chia seeds on top.', 'Drizzle with olive oil and finish with sea salt and oregano.'],
+            imageUrl: 'https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&w=600&q=80'
+          },
+          {
+            id: 'snack-high-2',
+            name: 'Egg White Omelet with Spinach & Turmeric',
+            category: 'High Protein & Anti-inflammatory',
+            prepTime: '8 min',
+            calories: 140,
+            protein: 18,
+            carbs: 3,
+            fat: 4,
+            glycemicAdvice: 'Pure protein with virtually zero glycemic impact.',
+            reason: 'Helps keep you full without raising blood sugar.',
+            ingredients: ['3 egg whites', '1 cup chopped fresh spinach', 'Pinch of turmeric & black pepper', '1 tsp olive oil'],
+            instructions: ['Lightly whisk egg whites with turmeric and spinach.', 'Pour into a lightly oiled pan over medium heat.', 'Fold in half once set and serve warm.'],
+            imageUrl: 'https://images.unsplash.com/photo-1525351484163-7529414344d8?auto=format&fit=crop&w=600&q=80'
+          },
+          {
+            id: 'snack-high-3',
+            name: 'Mixed Nuts & Unsweetened Green Tea',
+            category: 'Antioxidant & Fiber',
+            prepTime: '2 min',
+            calories: 190,
+            protein: 5,
+            carbs: 5,
+            fat: 17,
+            glycemicAdvice: 'Green tea polyphenols support healthy insulin sensitivity.',
+            reason: 'Practical mid-afternoon snack with steady energy.',
+            ingredients: ['30g mixed nuts (walnuts, almonds, Brazil nuts)', '1 cup warm unsweetened green tea'],
+            instructions: ['Brew the green tea with hot water.', 'Serve alongside the natural nut mix.'],
+            imageUrl: 'https://images.unsplash.com/photo-1536256263959-770b48d82b0a?auto=format&fit=crop&w=600&q=80'
+          }
+        ];
+      }
       return [
         {
           id: 'snack-high-1',
@@ -142,6 +192,40 @@ export const GlucoseSmartSnacksCard: React.FC<GlucoseSmartSnacksCardProps> = ({
 
     // If glucose is low (< 70 mg/dL)
     if (glucoseVal !== null && glucoseVal < 70) {
+      if (isEn) {
+        return [
+          {
+            id: 'snack-low-1',
+            name: 'Mashed Banana with Peanut Butter & Cinnamon',
+            category: 'Fast & Sustained Energy',
+            prepTime: '3 min',
+            calories: 220,
+            protein: 6,
+            carbs: 28,
+            fat: 10,
+            glycemicAdvice: 'Fast-absorbing carbs paired with healthy fat for steady recovery.',
+            reason: 'Great for safely bringing low blood glucose back up.',
+            ingredients: ['1 ripe banana', '1 tbsp natural peanut butter', 'Ground cinnamon to taste'],
+            instructions: ['Slice or mash the banana in a bowl.', 'Top with peanut butter.', 'Sprinkle with cinnamon and enjoy.'],
+            imageUrl: 'https://images.unsplash.com/photo-1577046026116-2d6b38c20894?auto=format&fit=crop&w=600&q=80'
+          },
+          {
+            id: 'snack-low-2',
+            name: 'Whole Grain Toast with Fresh Cheese & Honey',
+            category: 'Glycemic Balance',
+            prepTime: '4 min',
+            calories: 210,
+            protein: 10,
+            carbs: 32,
+            fat: 5,
+            glycemicAdvice: 'Quick restoration of blood glucose levels.',
+            reason: 'Helps prevent hypoglycemic dips.',
+            ingredients: ['1 slice sourdough or whole wheat bread', '1 slice fresh white cheese or ricotta', '1 drizzle of pure honey'],
+            instructions: ['Lightly toast the bread.', 'Top with fresh cheese and drizzle with honey.'],
+            imageUrl: 'https://images.unsplash.com/photo-1528735602780-2552fd46c7af?auto=format&fit=crop&w=600&q=80'
+          }
+        ];
+      }
       return [
         {
           id: 'snack-low-1',
@@ -178,6 +262,40 @@ export const GlucoseSmartSnacksCard: React.FC<GlucoseSmartSnacksCardProps> = ({
 
     // Normal glucose (70 - 99 mg/dL) or general balanced snacks
     if (currentTimeCategory === 'morning') {
+      if (isEn) {
+        return [
+          {
+            id: 'snack-normal-m1',
+            name: 'Greek Yogurt with Berries & Zero-Sugar Granola',
+            category: 'Probiotic & High Protein',
+            prepTime: '3 min',
+            calories: 195,
+            protein: 15,
+            carbs: 18,
+            fat: 6,
+            glycemicAdvice: 'Low glycemic index with lasting satiety.',
+            reason: 'Great way to start the morning with steady energy.',
+            ingredients: ['1 cup plain low-fat Greek yogurt', '1/2 cup blueberries or sliced strawberries', '1 tbsp sugar-free granola'],
+            instructions: ['Spoon yogurt into a bowl.', 'Add fresh berries on top.', 'Finish with crunchy granola.'],
+            imageUrl: 'https://images.unsplash.com/photo-1488477181946-6428a0291777?auto=format&fit=crop&w=600&q=80'
+          },
+          {
+            id: 'snack-normal-m2',
+            name: 'Avocado Toast with Poached Egg',
+            category: 'Healthy Fats & Protein',
+            prepTime: '7 min',
+            calories: 240,
+            protein: 12,
+            carbs: 16,
+            fat: 14,
+            glycemicAdvice: 'Smooth, prolonged glycemic curve.',
+            reason: 'Balanced blend of macro and micronutrients.',
+            ingredients: ['1 slice toasted whole grain bread', '1/4 ripe avocado', '1 poached pasture egg', 'Salt & pepper to taste'],
+            instructions: ['Mash avocado onto the toast.', 'Top gently with poached egg.', 'Season with salt and pepper.'],
+            imageUrl: 'https://images.unsplash.com/photo-1525351484163-7529414344d8?auto=format&fit=crop&w=600&q=80'
+          }
+        ];
+      }
       return [
         {
           id: 'snack-normal-m1',
@@ -213,6 +331,41 @@ export const GlucoseSmartSnacksCard: React.FC<GlucoseSmartSnacksCardProps> = ({
     }
 
     // Afternoon / Evening snacks
+    if (isEn) {
+      return [
+        {
+          id: 'snack-normal-a1',
+          name: 'Green Detox Protein Smoothie',
+          category: 'Hydration & Fiber',
+          prepTime: '4 min',
+          calories: 165,
+          protein: 18,
+          carbs: 20,
+          fat: 3,
+          glycemicAdvice: 'Soluble fibers that help blunt post-meal glucose spikes.',
+          reason: 'Refreshing and nutrient-dense afternoon snack.',
+          ingredients: ['1 cup chopped kale', '1/2 green apple', '1 scoop unflavored or vanilla whey protein', '200ml natural coconut water'],
+          instructions: ['Add all ingredients to a blender.', 'Blend on high for 1 minute until smooth.', 'Serve chilled with ice if desired.'],
+          imageUrl: 'https://images.unsplash.com/photo-1610970881699-44a5587cabec?auto=format&fit=crop&w=600&q=80'
+        },
+        {
+          id: 'snack-normal-a2',
+          name: 'Carrot & Cucumber Sticks with Hummus',
+          category: 'Plant-Based & Fiber',
+          prepTime: '5 min',
+          calories: 175,
+          protein: 6,
+          carbs: 18,
+          fat: 9,
+          glycemicAdvice: 'Low-glycemic chickpeas paired with crunchy fiber.',
+          reason: 'Great mindful snack with steady energy release.',
+          ingredients: ['1 medium carrot cut into sticks', '1 cucumber cut into sticks', '3 tbsp classic chickpea hummus'],
+          instructions: ['Wash and slice the vegetables into sticks.', 'Serve alongside creamy hummus.'],
+          imageUrl: 'https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&w=600&q=80'
+        }
+      ];
+    }
+
     return [
       {
         id: 'snack-normal-a1',
@@ -256,7 +409,7 @@ export const GlucoseSmartSnacksCard: React.FC<GlucoseSmartSnacksCardProps> = ({
       title: snack.name,
       description: snack.reason,
       prepTime: snack.prepTime,
-      difficulty: 'Fácil',
+      difficulty: isEn ? 'Easy' : 'Fácil',
       calories: snack.calories,
       protein: snack.protein,
       carbs: snack.carbs,
@@ -271,7 +424,7 @@ export const GlucoseSmartSnacksCard: React.FC<GlucoseSmartSnacksCardProps> = ({
         fiber: 4
       },
       imageUrl: snack.imageUrl,
-      tags: ['Glicemia Saudável', 'Lanche Rápido', snack.category]
+      tags: isEn ? ['Healthy Glucose', 'Quick Snack', snack.category] : ['Glicemia Saudável', 'Lanche Rápido', snack.category]
     };
 
     if (onSelectRecipe) {
@@ -282,10 +435,10 @@ export const GlucoseSmartSnacksCard: React.FC<GlucoseSmartSnacksCardProps> = ({
   };
 
   const getGlucoseStatusColor = (val: number) => {
-    if (val < 70) return { bg: 'bg-amber-500/10 text-amber-500 border-amber-500/30', label: 'Glicemia Baixa (<70)' };
-    if (val <= 99) return { bg: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30', label: 'Glicemia Normal (70-99)' };
-    if (val <= 125) return { bg: 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30', label: 'Levemente Elevada (100-125)' };
-    return { bg: 'bg-rose-500/10 text-rose-500 border-rose-500/30', label: 'Glicemia Elevada (>125)' };
+    if (val < 70) return { bg: 'bg-amber-500/10 text-amber-500 border-amber-500/30', label: isEn ? 'Low Glucose (<70)' : 'Glicemia Baixa (<70)' };
+    if (val <= 99) return { bg: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30', label: isEn ? 'Normal Glucose (70-99)' : 'Glicemia Normal (70-99)' };
+    if (val <= 125) return { bg: 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30', label: isEn ? 'Slightly Elevated (100-125)' : 'Levemente Elevada (100-125)' };
+    return { bg: 'bg-rose-500/10 text-rose-500 border-rose-500/30', label: isEn ? 'Elevated Glucose (>125)' : 'Glicemia Elevada (>125)' };
   };
 
   const statusStyle = getGlucoseStatusColor(glucoseVal ?? 90);
@@ -319,11 +472,11 @@ export const GlucoseSmartSnacksCard: React.FC<GlucoseSmartSnacksCardProps> = ({
               onNavigate('glucose');
             }}
             className={`flex items-center gap-2.5 px-4 py-2.5 rounded-2xl border cursor-pointer hover:opacity-90 transition-all ${statusStyle.bg}`}
-            title="Ver histórico completo em Glicemia"
+            title={isEn ? 'View full glucose history' : 'Ver histórico completo em Glicemia'}
           >
             <Activity className="w-4 h-4 shrink-0 animate-pulse" />
             <div>
-              <div className="text-[10px] font-bold uppercase tracking-wider opacity-80">Última Glicemia</div>
+              <div className="text-[10px] font-bold uppercase tracking-wider opacity-80">{isEn ? 'Latest Glucose' : 'Última Glicemia'}</div>
               <div className="text-sm font-black font-mono">
                 {latestGlucose.value} <span className="text-[10px] font-normal">mg/dL</span>
               </div>
@@ -337,12 +490,12 @@ export const GlucoseSmartSnacksCard: React.FC<GlucoseSmartSnacksCardProps> = ({
               onNavigate('glucose');
             }}
             className="flex items-center gap-2.5 px-4 py-2.5 rounded-2xl border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300 cursor-pointer hover:opacity-90 transition-all"
-            title="Registrar medição em Glicemia"
+            title={isEn ? 'Log measurement in Glucose' : 'Registrar medição em Glicemia'}
           >
             <Activity className="w-4 h-4 shrink-0" />
             <div>
-              <div className="text-[10px] font-bold uppercase tracking-wider opacity-80">Última Glicemia</div>
-              <div className="text-xs font-bold">Sem medições ainda</div>
+              <div className="text-[10px] font-bold uppercase tracking-wider opacity-80">{isEn ? 'Latest Glucose' : 'Última Glicemia'}</div>
+              <div className="text-xs font-bold">{isEn ? 'No readings yet' : 'Sem medições ainda'}</div>
             </div>
             <ChevronRight className="w-4 h-4 ml-1 opacity-70" />
           </div>
@@ -402,14 +555,14 @@ export const GlucoseSmartSnacksCard: React.FC<GlucoseSmartSnacksCardProps> = ({
                   <span className="text-xs font-black font-mono text-slate-800 dark:text-slate-100">{snack.carbs}g</span>
                 </div>
                 <div className="bg-white dark:bg-slate-800 p-1.5 rounded-xl border border-slate-100 dark:border-slate-750">
-                  <span className="text-[9px] text-sky-400 block uppercase font-bold">Gord</span>
+                  <span className="text-[9px] text-sky-400 block uppercase font-bold">{isEn ? 'Fat' : 'Gord'}</span>
                   <span className="text-xs font-black font-mono text-slate-800 dark:text-slate-100">{snack.fat}g</span>
                 </div>
               </div>
 
               <div className="flex items-center justify-between pt-1">
                 <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
-                  Ver receita completa
+                  {isEn ? 'View full recipe' : 'Ver receita completa'}
                 </span>
                 <div className="w-7 h-7 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center group-hover:bg-emerald-500 group-hover:text-white transition-all">
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -424,7 +577,11 @@ export const GlucoseSmartSnacksCard: React.FC<GlucoseSmartSnacksCardProps> = ({
       <div className="mt-5 p-3.5 rounded-2xl bg-emerald-50/60 dark:bg-emerald-950/20 border border-emerald-500/20 text-xs text-emerald-800 dark:text-emerald-300 flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
           <Activity className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-          <span>As sugestões são ajustadas automaticamente conforme você registra novas medições na aba <strong>Glicemia</strong>.</span>
+          <span>
+            {isEn
+              ? <>Suggestions automatically adjust as you log readings in the <strong>Glucose</strong> tab.</>
+              : <>As sugestões são ajustadas automaticamente conforme você registra novas medições na aba <strong>Glicemia</strong>.</>}
+          </span>
         </div>
         <button
           type="button"
@@ -434,7 +591,7 @@ export const GlucoseSmartSnacksCard: React.FC<GlucoseSmartSnacksCardProps> = ({
           }}
           className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shrink-0 transition-all cursor-pointer shadow-xs"
         >
-          Abrir Glicemia
+          {isEn ? 'Open Glucose' : 'Abrir Glicemia'}
         </button>
       </div>
 
@@ -470,7 +627,7 @@ export const GlucoseSmartSnacksCard: React.FC<GlucoseSmartSnacksCardProps> = ({
                     {selectedSnack.name}
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                    ⏱️ Preparo: {selectedSnack.prepTime} • 🔥 {selectedSnack.calories} kcal
+                    ⏱️ {isEn ? 'Prep:' : 'Preparo:'} {selectedSnack.prepTime} • 🔥 {selectedSnack.calories} kcal
                   </p>
                 </div>
               </div>
@@ -479,7 +636,7 @@ export const GlucoseSmartSnacksCard: React.FC<GlucoseSmartSnacksCardProps> = ({
               <div className="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-500/30 text-xs text-emerald-900 dark:text-emerald-200 space-y-1">
                 <strong className="flex items-center gap-1.5 font-bold">
                   <Activity className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                  Benefício Glicêmico:
+                  {isEn ? 'Glycemic Benefit:' : 'Benefício Glicêmico:'}
                 </strong>
                 <p className="text-emerald-700 dark:text-emerald-300 leading-relaxed">
                   {selectedSnack.glycemicAdvice} ({selectedSnack.reason})
@@ -489,7 +646,7 @@ export const GlucoseSmartSnacksCard: React.FC<GlucoseSmartSnacksCardProps> = ({
               {/* Ingredients */}
               <div>
                 <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-2">
-                  Ingredientes ({selectedSnack.ingredients.length})
+                  {isEn ? 'Ingredients' : 'Ingredientes'} ({selectedSnack.ingredients.length})
                 </h4>
                 <ul className="space-y-1.5">
                   {selectedSnack.ingredients.map((ing, i) => (
@@ -504,7 +661,7 @@ export const GlucoseSmartSnacksCard: React.FC<GlucoseSmartSnacksCardProps> = ({
               {/* Instructions */}
               <div>
                 <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-2">
-                  Modo de Preparo
+                  {isEn ? 'Preparation' : 'Modo de Preparo'}
                 </h4>
                 <ol className="space-y-2.5">
                   {selectedSnack.instructions.map((step, i) => (
@@ -530,7 +687,7 @@ export const GlucoseSmartSnacksCard: React.FC<GlucoseSmartSnacksCardProps> = ({
                         title: selectedSnack.name,
                         description: selectedSnack.reason,
                         prepTime: selectedSnack.prepTime,
-                        difficulty: 'Fácil',
+                        difficulty: isEn ? 'Easy' : 'Fácil',
                         calories: selectedSnack.calories,
                         protein: selectedSnack.protein,
                         carbs: selectedSnack.carbs,
@@ -546,14 +703,14 @@ export const GlucoseSmartSnacksCard: React.FC<GlucoseSmartSnacksCardProps> = ({
                   className="flex-1 py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-2xl text-xs sm:text-sm transition-all cursor-pointer shadow-md shadow-emerald-600/30 flex items-center justify-center gap-2"
                 >
                   <Utensils className="w-4 h-4" />
-                  <span>Abrir na Tela de Receita</span>
+                  <span>{isEn ? 'Open in Recipe View' : 'Abrir na Tela de Receita'}</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setSelectedSnack(null)}
                   className="px-5 py-3 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold rounded-2xl text-xs sm:text-sm hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer"
                 >
-                  Fechar
+                  {isEn ? 'Close' : 'Fechar'}
                 </button>
               </div>
             </motion.div>

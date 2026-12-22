@@ -18,6 +18,7 @@ import { doc, setDoc } from 'firebase/firestore';
 import { WeeklyWaterIntakeBarChart } from './WeeklyWaterIntakeBarChart';
 import { resolveUnifiedDailyGoals, applyUnifiedGoalsToProfile } from '../lib/nutritionGoals';
 import { useLanguage } from '../contexts/LanguageContext';
+import { localizeGoal } from '../lib/i18nHelpers';
 
 interface NutritionalDashboardProps {
   profile?: UserProfile | null;
@@ -138,8 +139,22 @@ export function NutritionalDashboard({ profile, onUpdateProfile }: NutritionalDa
   // Automated priority engine for critical macronutrient and health goals
   const criticalNutrient = useMemo(() => {
     const goalText = (profile?.goals || '').toLowerCase();
-    const isHypertrophy = goalText.includes('hipertrofia') || goalText.includes('massa') || goalText.includes('força') || goalText.includes('musculo');
-    const isWeightLoss = goalText.includes('perda') || goalText.includes('emagrecer') || goalText.includes('peso') || goalText.includes('seca');
+    const isHypertrophy =
+      goalText.includes('hipertrofia') ||
+      goalText.includes('massa') ||
+      goalText.includes('força') ||
+      goalText.includes('musculo') ||
+      goalText.includes('hypertrophy') ||
+      goalText.includes('muscle') ||
+      goalText.includes('strength');
+    const isWeightLoss =
+      goalText.includes('perda') ||
+      goalText.includes('emagrecer') ||
+      goalText.includes('peso') ||
+      goalText.includes('seca') ||
+      goalText.includes('weight loss') ||
+      goalText.includes('fat loss') ||
+      goalText.includes('lose weight');
 
     const proteinCompliance = weeklySummary.proteinCompliance;
     const carbsCompliance = weeklySummary.carbsCompliance;
@@ -181,12 +196,14 @@ export function NutritionalDashboard({ profile, onUpdateProfile }: NutritionalDa
       }
     }
 
+    const localizedUserGoal = localizeGoal(profile?.goals, isEn) || (isEn ? 'hypertrophy' : 'hipertrofia');
+
     if (priorityType === 'protein') {
       const isDeficit = proteinGap > 0;
       const isCritical = proteinCompliance < 90;
       return {
         type: 'protein' as const,
-        label: 'Proteínas',
+        label: isEn ? 'Protein' : 'Proteínas',
         emoji: '🥩',
         consumed: weeklySummary.avgProtein,
         target: targets.protein,
@@ -196,22 +213,37 @@ export function NutritionalDashboard({ profile, onUpdateProfile }: NutritionalDa
         isDeficit,
         isCritical,
         statusLabel: isCritical 
-          ? 'DÉFICIT CRÍTICO DETECTADO' 
-          : (proteinCompliance < 98 ? 'ATENÇÃO AO APORTE' : 'META EM DIA'),
+          ? (isEn ? 'CRITICAL DEFICIT DETECTED' : 'DÉFICIT CRÍTICO DETECTADO')
+          : (proteinCompliance < 98
+              ? (isEn ? 'INTAKE NEEDS ATTENTION' : 'ATENÇÃO AO APORTE')
+              : (isEn ? 'ON TARGET' : 'META EM DIA')),
         headline: isCritical
-          ? `Atenção: Aporte de Proteína ${proteinGap}g Abaixo da Meta`
+          ? (isEn
+              ? `Alert: Protein Intake ${proteinGap}g Below Target`
+              : `Atenção: Aporte de Proteína ${proteinGap}g Abaixo da Meta`)
           : (isHypertrophy 
-              ? 'Foco Principal da Sua Meta: Hipertrofia & Síntese Proteica'
-              : 'Manutenção Proteica & Preservação Muscular'),
+              ? (isEn ? 'Primary Goal Focus: Hypertrophy & Protein Synthesis' : 'Foco Principal da Sua Meta: Hipertrofia & Síntese Proteica')
+              : (isEn ? 'Protein Maintenance & Muscle Preservation' : 'Manutenção Proteica & Preservação Muscular')),
         explanation: isHypertrophy
-          ? `Para seu objetivo de ${profile?.goals || 'hipertrofia'}, cada grama de proteína é indispensável para evitar o catabolismo e potencializar a reconstrução das fibras após os treinos.`
-          : 'A ingestão adequada de proteínas garante saciedade prolongada, preserva a massa magra e estabiliza o metabolismo ao longo do dia.',
-        suggestedFoods: [
-          { name: 'Ovos Cozidos / Mexidos', portion: '2 unidades', gain: '+13g Proteína' },
-          { name: 'Peito de Frango Grelhado', portion: '120g', gain: '+36g Proteína' },
-          { name: 'Whey Protein Isolado', portion: '1 scoop (30g)', gain: '+25g Proteína' },
-          { name: 'Iogurte Grego Natural', portion: '1 pote (150g)', gain: '+15g Proteína' }
-        ],
+          ? (isEn
+              ? `For your ${localizedUserGoal} goal, every gram of protein is essential to prevent catabolism and maximize muscle fiber recovery after training.`
+              : `Para seu objetivo de ${profile?.goals || 'hipertrofia'}, cada grama de proteína é indispensável para evitar o catabolismo e potencializar a reconstrução das fibras após os treinos.`)
+          : (isEn
+              ? 'Adequate protein intake promotes lasting satiety, preserves lean muscle mass, and keeps your metabolism steady throughout the day.'
+              : 'A ingestão adequada de proteínas garante saciedade prolongada, preserva a massa magra e estabiliza o metabolismo ao longo do dia.'),
+        suggestedFoods: isEn
+          ? [
+              { name: 'Boiled / Scrambled Eggs', portion: '2 large eggs', gain: '+13g Protein' },
+              { name: 'Grilled Chicken Breast', portion: '120g', gain: '+36g Protein' },
+              { name: 'Whey Protein Isolate', portion: '1 scoop (30g)', gain: '+25g Protein' },
+              { name: 'Plain Greek Yogurt', portion: '1 cup (150g)', gain: '+15g Protein' }
+            ]
+          : [
+              { name: 'Ovos Cozidos / Mexidos', portion: '2 unidades', gain: '+13g Proteína' },
+              { name: 'Peito de Frango Grelhado', portion: '120g', gain: '+36g Proteína' },
+              { name: 'Whey Protein Isolado', portion: '1 scoop (30g)', gain: '+25g Proteína' },
+              { name: 'Iogurte Grego Natural', portion: '1 pote (150g)', gain: '+15g Proteína' }
+            ],
         color: '#10b981',
         ringGradient: 'from-emerald-500 via-teal-400 to-emerald-300',
         cardBg: 'from-emerald-950/70 via-slate-900 to-teal-950/60',
@@ -223,7 +255,7 @@ export function NutritionalDashboard({ profile, onUpdateProfile }: NutritionalDa
       const isCritical = carbsCompliance < 80 || carbsCompliance > 120;
       return {
         type: 'carbs' as const,
-        label: 'Carboidratos',
+        label: isEn ? 'Carbohydrates' : 'Carboidratos',
         emoji: '🍞',
         consumed: weeklySummary.avgCarbs,
         target: targets.carbs,
@@ -233,20 +265,35 @@ export function NutritionalDashboard({ profile, onUpdateProfile }: NutritionalDa
         isDeficit: carbsGap > 0,
         isCritical,
         statusLabel: isExceeded 
-          ? 'EXCEDENTE ENERGÉTICO DETECTADO' 
-          : (carbsCompliance < 85 ? 'DÉFICIT DE ENERGIA' : 'META EM DIA'),
+          ? (isEn ? 'ENERGY SURPLUS DETECTED' : 'EXCEDENTE ENERGÉTICO DETECTADO')
+          : (carbsCompliance < 85
+              ? (isEn ? 'ENERGY DEFICIT' : 'DÉFICIT DE ENERGIA')
+              : (isEn ? 'ON TARGET' : 'META EM DIA')),
         headline: isExceeded
-          ? `Alerta: Consumo de Carboidratos ${Math.abs(carbsGap)}g Acima do Planejado`
-          : 'Foco no Fornecimento e Estabilidade Energética',
+          ? (isEn
+              ? `Alert: Carbohydrate Intake ${Math.abs(carbsGap)}g Above Target`
+              : `Alerta: Consumo de Carboidratos ${Math.abs(carbsGap)}g Acima do Planejado`)
+          : (isEn ? 'Focus on Energy Supply & Stability' : 'Foco no Fornecimento e Estabilidade Energética'),
         explanation: isWeightLoss
-          ? 'O controle da carga glicêmica diária é a chave para a oxidação de gorduras e redução da retenção de líquidos.'
-          : 'Os carboidratos complexos reabastecem o glicogênio muscular para que você mantenha o rendimento máximo nos treinos.',
-        suggestedFoods: [
-          { name: 'Aveia em Flocos Finos', portion: '40g', gain: '+24g Carboidrato Lento' },
-          { name: 'Batata Doce Cozida', portion: '100g', gain: '+20g Carboidrato Baixo IG' },
-          { name: 'Arroz Integral Cateto', portion: '100g', gain: '+25g Fibras & Energia' },
-          { name: 'Frutas Vermelhas / Morango', portion: '150g', gain: '+12g Baixo Impacto' }
-        ],
+          ? (isEn
+              ? 'Managing your daily glycemic load is key to supporting fat oxidation and reducing water retention.'
+              : 'O controle da carga glicêmica diária é a chave para a oxidação de gorduras e redução da retenção de líquidos.')
+          : (isEn
+              ? 'Complex carbohydrates replenish muscle glycogen so you can sustain peak performance during workouts.'
+              : 'Os carboidratos complexos reabastecem o glicogênio muscular para que você mantenha o rendimento máximo nos treinos.'),
+        suggestedFoods: isEn
+          ? [
+              { name: 'Rolled Oats', portion: '40g', gain: '+24g Slow Carbs' },
+              { name: 'Steamed Sweet Potato', portion: '100g', gain: '+20g Low-GI Carbs' },
+              { name: 'Whole-Grain Brown Rice', portion: '100g', gain: '+25g Fiber & Energy' },
+              { name: 'Berries / Strawberries', portion: '150g', gain: '+12g Low Impact' }
+            ]
+          : [
+              { name: 'Aveia em Flocos Finos', portion: '40g', gain: '+24g Carboidrato Lento' },
+              { name: 'Batata Doce Cozida', portion: '100g', gain: '+20g Carboidrato Baixo IG' },
+              { name: 'Arroz Integral Cateto', portion: '100g', gain: '+25g Fibras & Energia' },
+              { name: 'Frutas Vermelhas / Morango', portion: '150g', gain: '+12g Baixo Impacto' }
+            ],
         color: '#f59e0b',
         ringGradient: 'from-amber-500 via-yellow-400 to-orange-400',
         cardBg: 'from-amber-950/70 via-slate-900 to-orange-950/60',
@@ -258,7 +305,7 @@ export function NutritionalDashboard({ profile, onUpdateProfile }: NutritionalDa
       const isCritical = fatCompliance < 80;
       return {
         type: 'fat' as const,
-        label: 'Gorduras Boas',
+        label: isEn ? 'Healthy Fats' : 'Gorduras Boas',
         emoji: '🥑',
         consumed: weeklySummary.avgFat,
         target: targets.fat,
@@ -268,18 +315,29 @@ export function NutritionalDashboard({ profile, onUpdateProfile }: NutritionalDa
         isDeficit,
         isCritical,
         statusLabel: isCritical 
-          ? 'DÉFICIT DE LIPÍDIOS DETECTADO' 
-          : 'EQUILÍBRIO HORMONAL EM FOCO',
+          ? (isEn ? 'LIPID DEFICIT DETECTED' : 'DÉFICIT DE LIPÍDIOS DETECTADO')
+          : (isEn ? 'HORMONAL BALANCE IN FOCUS' : 'EQUILÍBRIO HORMONAL EM FOCO'),
         headline: isCritical
-          ? `Atenção: Aporte de Gorduras Boas ${fatGap}g Abaixo da Meta`
-          : 'Foco em Lipídios Essenciais & Saúde Celular',
-        explanation: 'As gorduras boas (mono e poli-insaturadas) são matérias-primas diretas para síntese hormonal (testosterona e estrogênio) e absorção de vitaminas lipossolúveis.',
-        suggestedFoods: [
-          { name: 'Azeite de Oliva Extra Virgem', portion: '1 colher de sopa (13ml)', gain: '+12g Gordura Boa' },
-          { name: 'Abacate Hass Maduro', portion: '80g (meio pequeno)', gain: '+12g Gordura Mono' },
-          { name: 'Castanha-do-Pará / Nozes', portion: '4 unidades (20g)', gain: '+13g Ômega & Selênio' },
-          { name: 'Sementes de Chia / Linhaça', portion: '15g', gain: '+5g Ômega-3 Vegetal' }
-        ],
+          ? (isEn
+              ? `Alert: Healthy Fat Intake ${fatGap}g Below Target`
+              : `Atenção: Aporte de Gorduras Boas ${fatGap}g Abaixo da Meta`)
+          : (isEn ? 'Focus on Essential Lipids & Cellular Health' : 'Foco em Lipídios Essenciais & Saúde Celular'),
+        explanation: isEn
+          ? 'Healthy fats (monounsaturated and polyunsaturated) are essential building blocks for hormone synthesis and absorption of fat-soluble vitamins.'
+          : 'As gorduras boas (mono e poli-insaturadas) são matérias-primas diretas para síntese hormonal (testosterona e estrogênio) e absorção de vitaminas lipossolúveis.',
+        suggestedFoods: isEn
+          ? [
+              { name: 'Extra Virgin Olive Oil', portion: '1 tbsp (13ml)', gain: '+12g Healthy Fat' },
+              { name: 'Ripe Hass Avocado', portion: '80g (half small)', gain: '+12g Monounsaturated' },
+              { name: 'Brazil Nuts / Walnuts', portion: '4 nuts (20g)', gain: '+13g Omega & Selenium' },
+              { name: 'Chia / Flax Seeds', portion: '15g', gain: '+5g Plant Omega-3' }
+            ]
+          : [
+              { name: 'Azeite de Oliva Extra Virgem', portion: '1 colher de sopa (13ml)', gain: '+12g Gordura Boa' },
+              { name: 'Abacate Hass Maduro', portion: '80g (meio pequeno)', gain: '+12g Gordura Mono' },
+              { name: 'Castanha-do-Pará / Nozes', portion: '4 unidades (20g)', gain: '+13g Ômega & Selênio' },
+              { name: 'Sementes de Chia / Linhaça', portion: '15g', gain: '+5g Ômega-3 Vegetal' }
+            ],
         color: '#ec4899',
         ringGradient: 'from-rose-500 via-pink-400 to-purple-400',
         cardBg: 'from-rose-950/70 via-slate-900 to-pink-950/60',
@@ -287,16 +345,16 @@ export function NutritionalDashboard({ profile, onUpdateProfile }: NutritionalDa
         ringColor: '#ec4899'
       };
     }
-  }, [weeklySummary, targets, profile?.goals, manualPriorityFocus]);
+  }, [weeklySummary, targets, profile?.goals, manualPriorityFocus, isEn]);
 
   // Donut chart data comparing consumed vs targets
   const donutChartData = useMemo(() => {
     return [
-      { name: 'Proteínas', value: weeklySummary.avgProtein, target: targets.protein, color: '#10b981' },
-      { name: 'Carboidratos', value: weeklySummary.avgCarbs, target: targets.carbs, color: '#f59e0b' },
-      { name: 'Gorduras', value: weeklySummary.avgFat, target: targets.fat, color: '#ec4899' }
+      { name: isEn ? 'Protein' : 'Proteínas', value: weeklySummary.avgProtein, target: targets.protein, color: '#10b981' },
+      { name: isEn ? 'Carbohydrates' : 'Carboidratos', value: weeklySummary.avgCarbs, target: targets.carbs, color: '#f59e0b' },
+      { name: isEn ? 'Fats' : 'Gorduras', value: weeklySummary.avgFat, target: targets.fat, color: '#ec4899' }
     ];
-  }, [weeklySummary, targets]);
+  }, [weeklySummary, targets, isEn]);
 
   // Current intake calculations: evaluates today's intake logs vs targets
   const currentIntakeStats = useMemo(() => {
@@ -356,7 +414,7 @@ export function NutritionalDashboard({ profile, onUpdateProfile }: NutritionalDa
   // Dynamic AI Tips derived from user real intake metrics and targets
   const dynamicAiTips = useMemo(() => {
     const tips = [];
-    const goalName = profile?.healthFocus?.focusLabel || profile?.goals || 'Hipertrofia Muscular';
+    const goalName = localizeGoal(profile?.healthFocus?.focusLabel || profile?.goals, isEn) || (isEn ? 'Muscle Hypertrophy' : 'Hipertrofia Muscular');
     const deprioritizedCats = profile?.healthFocus?.deprioritizedCategories || profile?.mutedAdCategories || [];
     const avoidSupplements = deprioritizedCats.includes('supplements');
 
@@ -364,28 +422,40 @@ export function NutritionalDashboard({ profile, onUpdateProfile }: NutritionalDa
     if (currentIntakeStats.proteinRemaining > 15) {
       tips.push({
         id: 'tip-prot-deficit',
-        category: 'Proteínas & Síntese Muscular',
+        category: isEn ? 'Protein & Muscle Synthesis' : 'Proteínas & Síntese Muscular',
         icon: Zap,
         color: 'from-emerald-500 to-teal-600',
         textColor: 'text-emerald-400',
-        title: 'Déficit Proteico Identificado no Intake Atual',
+        title: isEn ? 'Protein Deficit Identified in Current Intake' : 'Déficit Proteico Identificado no Intake Atual',
         metricBadge: `${currentIntakeStats.currentProtein}g / ${targets.protein}g (${currentIntakeStats.proteinCompliance}%)`,
-        content: `Você consumiu ${currentIntakeStats.currentProtein}g de proteína até agora. Faltam ${currentIntakeStats.proteinRemaining}g para bater sua meta diária de ${targets.protein}g para ${goalName}.`,
-        recommendedAction: avoidSupplements
-          ? 'Adicione 3 ovos mexidos, 120g de frango grelhado ou 170g de iogurte grego natural ao próximo lanche.'
-          : 'Adicione 3 ovos mexidos, 120g de frango grelhado ou 1 scoop de whey protein ao próximo lanche.'
+        content: isEn
+          ? `You have consumed ${currentIntakeStats.currentProtein}g of protein so far. You still need ${currentIntakeStats.proteinRemaining}g to reach your daily target of ${targets.protein}g for ${goalName}.`
+          : `Você consumiu ${currentIntakeStats.currentProtein}g de proteína até agora. Faltam ${currentIntakeStats.proteinRemaining}g para bater sua meta diária de ${targets.protein}g para ${goalName}.`,
+        recommendedAction: isEn
+          ? (avoidSupplements
+              ? 'Add 3 scrambled eggs, 120g grilled chicken breast, or 170g plain Greek yogurt to your next snack.'
+              : 'Add 3 scrambled eggs, 120g grilled chicken breast, or 1 scoop of whey protein to your next snack.')
+          : (avoidSupplements
+              ? 'Adicione 3 ovos mexidos, 120g de frango grelhado ou 170g de iogurte grego natural ao próximo lanche.'
+              : 'Adicione 3 ovos mexidos, 120g de frango grelhado ou 1 scoop de whey protein ao próximo lanche.')
       });
     } else {
       tips.push({
         id: 'tip-prot-optimized',
-        category: 'Proteínas Otimizadas',
+        category: isEn ? 'Optimized Protein' : 'Proteínas Otimizadas',
         icon: ShieldCheck,
         color: 'from-emerald-600 to-emerald-400',
         textColor: 'text-emerald-400',
-        title: 'Meta Proteica em Nível Excelente!',
-        metricBadge: `${currentIntakeStats.currentProtein}g de ${targets.protein}g atingidos`,
-        content: `Com ${currentIntakeStats.currentProtein}g de proteína (${currentIntakeStats.proteinCompliance}% da meta), seus músculos contam com suporte completo de aminoácidos para recuperação e manutenção muscular.`,
-        recommendedAction: 'Mantenha a boa distribuição proteica ao longo do restante do dia.'
+        title: isEn ? 'Protein Goal at an Excellent Level!' : 'Meta Proteica em Nível Excelente!',
+        metricBadge: isEn
+          ? `${currentIntakeStats.currentProtein}g of ${targets.protein}g reached`
+          : `${currentIntakeStats.currentProtein}g de ${targets.protein}g atingidos`,
+        content: isEn
+          ? `With ${currentIntakeStats.currentProtein}g of protein (${currentIntakeStats.proteinCompliance}% of target), your muscles have full amino acid support for recovery and lean mass preservation.`
+          : `Com ${currentIntakeStats.currentProtein}g de proteína (${currentIntakeStats.proteinCompliance}% da meta), seus músculos contam com suporte completo de aminoácidos para recuperação e manutenção muscular.`,
+        recommendedAction: isEn
+          ? 'Keep up balanced protein distribution throughout the rest of the day.'
+          : 'Mantenha a boa distribuição proteica ao longo do restante do dia.'
       });
     }
 
@@ -393,38 +463,52 @@ export function NutritionalDashboard({ profile, onUpdateProfile }: NutritionalDa
     if (currentIntakeStats.carbsCompliance > 110) {
       tips.push({
         id: 'tip-carb-high',
-        category: 'Controle Glicêmico & Fibras',
+        category: isEn ? 'Glycemic Control & Fiber' : 'Controle Glicêmico & Fibras',
         icon: Apple,
         color: 'from-amber-500 to-orange-600',
         textColor: 'text-amber-400',
-        title: 'Consumo de Carboidratos Próximo ao Limite Diário',
+        title: isEn ? 'Carbohydrate Intake Near Daily Limit' : 'Consumo de Carboidratos Próximo ao Limite Diário',
         metricBadge: `${currentIntakeStats.currentCarbs}g / ${targets.carbs}g (${currentIntakeStats.carbsCompliance}%)`,
-        content: `Seu consumo de carboidratos atingiu ${currentIntakeStats.currentCarbs}g. Para manter a energia estável sem letargia pós-refeição, equilibre o restante do dia com vegetais fibrosos e folhas verdes.`,
-        recommendedAction: 'Substitua farináceos por brócolis, abobrinha ou salada rica em fibras no jantar.'
+        content: isEn
+          ? `Your carbohydrate intake reached ${currentIntakeStats.currentCarbs}g. To keep energy steady without post-meal fatigue, balance the rest of the day with fibrous veggies and leafy greens.`
+          : `Seu consumo de carboidratos atingiu ${currentIntakeStats.currentCarbs}g. Para manter a energia estável sem letargia pós-refeição, equilibre o restante do dia com vegetais fibrosos e folhas verdes.`,
+        recommendedAction: isEn
+          ? 'Swap refined starches for broccoli, zucchini, or a high-fiber salad at dinner.'
+          : 'Substitua farináceos por brócolis, abobrinha ou salada rica em fibras no jantar.'
       });
     } else if (currentIntakeStats.carbsRemaining > 35) {
       tips.push({
         id: 'tip-carb-glycogen',
-        category: 'Energia & Estoque de Glicogênio',
+        category: isEn ? 'Energy & Glycogen Stores' : 'Energia & Estoque de Glicogênio',
         icon: TrendingUp,
         color: 'from-amber-500 to-yellow-500',
         textColor: 'text-amber-400',
-        title: 'Espaço Estratégico para Carboidratos',
-        metricBadge: `Restam ${currentIntakeStats.carbsRemaining}g (${currentIntakeStats.currentCarbs}g consumidos)`,
-        content: `Ainda restam ${currentIntakeStats.carbsRemaining}g de carboidratos para atingir sua meta. Se for treinar hoje, aproveite essa janela energética com carboidratos de absorção equilibrada.`,
-        recommendedAction: 'Sugestão pré-treino: mingau de aveia com frutas ou batata-doce assada.'
+        title: isEn ? 'Strategic Room for Carbohydrates' : 'Espaço Estratégico para Carboidratos',
+        metricBadge: isEn
+          ? `${currentIntakeStats.carbsRemaining}g left (${currentIntakeStats.currentCarbs}g consumed)`
+          : `Restam ${currentIntakeStats.carbsRemaining}g (${currentIntakeStats.currentCarbs}g consumidos)`,
+        content: isEn
+          ? `You still have ${currentIntakeStats.carbsRemaining}g of carbohydrates remaining to hit your target. If you train today, use this energy window with balanced-absorption carbs.`
+          : `Ainda restam ${currentIntakeStats.carbsRemaining}g de carboidratos para atingir sua meta. Se for treinar hoje, aproveite essa janela energética com carboidratos de absorção equilibrada.`,
+        recommendedAction: isEn
+          ? 'Pre-workout suggestion: oatmeal with fruit or roasted sweet potato.'
+          : 'Sugestão pré-treino: mingau de aveia com frutas ou batata-doce assada.'
       });
     } else {
       tips.push({
         id: 'tip-carb-balanced',
-        category: 'Energia Estável',
+        category: isEn ? 'Steady Energy' : 'Energia Estável',
         icon: TrendingUp,
         color: 'from-amber-500 to-yellow-500',
         textColor: 'text-amber-400',
-        title: 'Carboidratos na Faixa Ideal',
+        title: isEn ? 'Carbohydrates in the Ideal Range' : 'Carboidratos na Faixa Ideal',
         metricBadge: `${currentIntakeStats.currentCarbs}g / ${targets.carbs}g`,
-        content: `Sua proporção de carboidratos está fornecendo fluxo constante de glicose para cérebro e músculos sem picos insulínicos bruscos.`,
-        recommendedAction: 'Mantenha essa consistência em grãos integrais e tubérculos.'
+        content: isEn
+          ? 'Your carbohydrate ratio is providing a steady flow of glucose for brain and muscles without sharp insulin spikes.'
+          : 'Sua proporção de carboidratos está fornecendo fluxo constante de glicose para cérebro e músculos sem picos insulínicos bruscos.',
+        recommendedAction: isEn
+          ? 'Maintain this consistency with whole grains and root vegetables.'
+          : 'Mantenha essa consistência em grãos integrais e tubérculos.'
       });
     }
 
@@ -432,38 +516,54 @@ export function NutritionalDashboard({ profile, onUpdateProfile }: NutritionalDa
     if (currentIntakeStats.fatCompliance < 80) {
       tips.push({
         id: 'tip-fat-low',
-        category: 'Gorduras Boas & Hormônios',
+        category: isEn ? 'Healthy Fats & Hormones' : 'Gorduras Boas & Hormônios',
         icon: Droplet,
         color: 'from-rose-500 to-pink-600',
         textColor: 'text-rose-400',
-        title: 'Incorpore Lipídios Essenciais (Ômega-3 & 9)',
-        metricBadge: `${currentIntakeStats.currentFat}g / ${targets.fat}g (Faltam ${currentIntakeStats.fatRemaining}g)`,
-        content: `Suas gorduras saudáveis estão em ${currentIntakeStats.currentFat}g (meta: ${targets.fat}g). As gorduras boas são cruciais para equilíbrio hormonal e absorção de vitaminas lipossolúveis (A, D, E, K).`,
-        recommendedAction: 'Adicione 1 colher de sopa de azeite extravirgem ou 4 castanhas-do-pará às refeições.'
+        title: isEn ? 'Include Essential Lipids (Omega-3 & 9)' : 'Incorpore Lipídios Essenciais (Ômega-3 & 9)',
+        metricBadge: isEn
+          ? `${currentIntakeStats.currentFat}g / ${targets.fat}g (${currentIntakeStats.fatRemaining}g left)`
+          : `${currentIntakeStats.currentFat}g / ${targets.fat}g (Faltam ${currentIntakeStats.fatRemaining}g)`,
+        content: isEn
+          ? `Your healthy fats are at ${currentIntakeStats.currentFat}g (target: ${targets.fat}g). Healthy fats are crucial for hormonal balance and absorbing fat-soluble vitamins (A, D, E, K).`
+          : `Suas gorduras saudáveis estão em ${currentIntakeStats.currentFat}g (meta: ${targets.fat}g). As gorduras boas são cruciais para equilíbrio hormonal e absorção de vitaminas lipossolúveis (A, D, E, K).`,
+        recommendedAction: isEn
+          ? 'Add 1 tbsp extra virgin olive oil or 4 Brazil nuts to your meals.'
+          : 'Adicione 1 colher de sopa de azeite extravirgem ou 4 castanhas-do-pará às refeições.'
       });
     } else if (currentIntakeStats.fatCompliance > 115) {
       tips.push({
         id: 'tip-fat-high',
-        category: 'Equilíbrio Lipídico',
+        category: isEn ? 'Lipid Balance' : 'Equilíbrio Lipídico',
         icon: Droplet,
         color: 'from-rose-500 to-red-500',
         textColor: 'text-rose-400',
-        title: 'Modere Gorduras nas Próximas Refeições',
+        title: isEn ? 'Moderate Fats in Upcoming Meals' : 'Modere Gorduras nas Próximas Refeições',
         metricBadge: `${currentIntakeStats.currentFat}g / ${targets.fat}g (${currentIntakeStats.fatCompliance}%)`,
-        content: `O consumo de gorduras atingiu ${currentIntakeStats.currentFat}g. Para manter o balanço calórico sob controle, prefira carnes magras e preparos grelhados ou cozidos a vapor.`,
-        recommendedAction: 'Evite frituras, molhos cremosos e queijos amarelos no restante do dia.'
+        content: isEn
+          ? `Fat intake reached ${currentIntakeStats.currentFat}g. To keep your calorie balance on track, favor lean cuts and grilled or steamed preparations.`
+          : `O consumo de gorduras atingiu ${currentIntakeStats.currentFat}g. Para manter o balanço calórico sob controle, prefira carnes magras e preparos grelhados ou cozidos a vapor.`,
+        recommendedAction: isEn
+          ? 'Avoid fried foods, heavy creamy sauces, and aged cheeses for the rest of the day.'
+          : 'Evite frituras, molhos cremosos e queijos amarelos no restante do dia.'
       });
     } else {
       tips.push({
         id: 'tip-fat-balanced',
-        category: 'Saúde Celular & Lipídios',
+        category: isEn ? 'Cellular Health & Lipids' : 'Saúde Celular & Lipídios',
         icon: Droplet,
         color: 'from-rose-500 to-pink-500',
         textColor: 'text-rose-400',
-        title: 'Aporte de Gorduras Saudáveis Adequado',
-        metricBadge: `${currentIntakeStats.currentFat}g de ${targets.fat}g consumidos`,
-        content: `Excelente aporte lipídico (${currentIntakeStats.currentFat}g). Garante saciedade prolongada e síntese adequada de hormônios anabólicos e neurotransmissores.`,
-        recommendedAction: 'Mantenha fontes de gordura mono e poli-insaturadas.'
+        title: isEn ? 'Healthy Fat Intake on Track' : 'Aporte de Gorduras Saudáveis Adequado',
+        metricBadge: isEn
+          ? `${currentIntakeStats.currentFat}g of ${targets.fat}g consumed`
+          : `${currentIntakeStats.currentFat}g de ${targets.fat}g consumidos`,
+        content: isEn
+          ? `Great lipid intake (${currentIntakeStats.currentFat}g). It supports lasting satiety and proper synthesis of hormones and neurotransmitters.`
+          : `Excelente aporte lipídico (${currentIntakeStats.currentFat}g). Garante saciedade prolongada e síntese adequada de hormônios anabólicos e neurotransmissores.`,
+        recommendedAction: isEn
+          ? 'Stick with monounsaturated and polyunsaturated fat sources.'
+          : 'Mantenha fontes de gordura mono e poli-insaturadas.'
       });
     }
 
@@ -471,26 +571,36 @@ export function NutritionalDashboard({ profile, onUpdateProfile }: NutritionalDa
     if (currentIntakeStats.caloriesRemaining > 200) {
       tips.push({
         id: 'tip-calories-budget',
-        category: 'Balanço Energético Diário',
+        category: isEn ? 'Daily Energy Balance' : 'Balanço Energético Diário',
         icon: Flame,
         color: 'from-violet-500 to-purple-600',
         textColor: 'text-violet-400',
-        title: `Saldo Calórico Disponível: ${currentIntakeStats.caloriesRemaining} kcal`,
+        title: isEn
+          ? `Available Calorie Budget: ${currentIntakeStats.caloriesRemaining} kcal`
+          : `Saldo Calórico Disponível: ${currentIntakeStats.caloriesRemaining} kcal`,
         metricBadge: `${currentIntakeStats.currentCalories} / ${targets.calories} kcal`,
-        content: `Você registrou ${currentIntakeStats.currentCalories} kcal hoje. Ainda restam ${currentIntakeStats.caloriesRemaining} kcal disponíveis para distribuir de forma saudável até a ceia.`,
-        recommendedAction: 'Planeje sua próxima refeição com base no saldo de macronutrientes restantes.'
+        content: isEn
+          ? `You have logged ${currentIntakeStats.currentCalories} kcal today. You still have ${currentIntakeStats.caloriesRemaining} kcal available to distribute healthily before bedtime.`
+          : `Você registrou ${currentIntakeStats.currentCalories} kcal hoje. Ainda restam ${currentIntakeStats.caloriesRemaining} kcal disponíveis para distribuir de forma saudável até a ceia.`,
+        recommendedAction: isEn
+          ? 'Plan your next meal based on your remaining macronutrient targets.'
+          : 'Planeje sua próxima refeição com base no saldo de macronutrientes restantes.'
       });
     } else {
       tips.push({
         id: 'tip-calories-target',
-        category: 'Balanço Calórico & Meta',
+        category: isEn ? 'Calorie Balance & Goal' : 'Balanço Calórico & Meta',
         icon: Flame,
         color: 'from-violet-600 to-indigo-600',
         textColor: 'text-violet-400',
-        title: 'Meta Calórica Atingida com Sucesso',
+        title: isEn ? 'Calorie Goal Successfully Reached' : 'Meta Calórica Atingida com Sucesso',
         metricBadge: `${currentIntakeStats.currentCalories} kcal (${currentIntakeStats.caloriesCompliance}%)`,
-        content: `Seu consumo calórico de ${currentIntakeStats.currentCalories} kcal está perfeitamente ajustado com sua meta diária de ${targets.calories} kcal para ${goalName}.`,
-        recommendedAction: 'Concentre o restante do dia em hidratação pura e chás digestivos sem açúcar.'
+        content: isEn
+          ? `Your calorie intake of ${currentIntakeStats.currentCalories} kcal is well aligned with your daily target of ${targets.calories} kcal for ${goalName}.`
+          : `Seu consumo calórico de ${currentIntakeStats.currentCalories} kcal está perfeitamente ajustado com sua meta diária de ${targets.calories} kcal para ${goalName}.`,
+        recommendedAction: isEn
+          ? 'Focus on pure water hydration and unsweetened digestive teas for the rest of the day.'
+          : 'Concentre o restante do dia em hidratação pura e chás digestivos sem açúcar.'
       });
     }
 
@@ -498,45 +608,59 @@ export function NutritionalDashboard({ profile, onUpdateProfile }: NutritionalDa
     const waterRecommended = Math.round((profile?.weight || 70) * 35);
     tips.push({
       id: 'tip-hydration',
-      category: 'Hidratação & Metabolismo',
+      category: isEn ? 'Hydration & Metabolism' : 'Hidratação & Metabolismo',
       icon: Droplet,
       color: 'from-sky-500 to-blue-600',
       textColor: 'text-sky-400',
-      title: 'Otimize a Hidratação Celular',
-      metricBadge: `Meta Hídrica: ~${waterRecommended}ml/dia`,
-      content: `Para metabolizar os ${currentIntakeStats.currentProtein}g de proteína e as calorias consumidas, seu corpo necessita de aproximadamente ${waterRecommended}ml de água. Uma hidratação adequada potencializa a digestão e o transporte de nutrientes.`,
-      recommendedAction: 'Mantenha uma garrafa de água por perto e fracione copos a cada 60-90 minutos.'
+      title: isEn ? 'Optimize Cellular Hydration' : 'Otimize a Hidratação Celular',
+      metricBadge: isEn ? `Water Goal: ~${waterRecommended}ml/day` : `Meta Hídrica: ~${waterRecommended}ml/dia`,
+      content: isEn
+        ? `To metabolize the ${currentIntakeStats.currentProtein}g of protein and calories consumed, your body needs about ${waterRecommended}ml of water. Proper hydration improves digestion and nutrient transport.`
+        : `Para metabolizar os ${currentIntakeStats.currentProtein}g de proteína e as calorias consumidas, seu corpo necessita de aproximadamente ${waterRecommended}ml de água. Uma hidratação adequada potencializa a digestão e o transporte de nutrientes.`,
+      recommendedAction: isEn
+        ? 'Keep a water bottle nearby and sip glasses every 60–90 minutes.'
+        : 'Mantenha uma garrafa de água por perto e fracione copos a cada 60-90 minutos.'
     });
 
     // 6. Food Logging & Habits Tip
     if (currentIntakeStats.hasTodayLogs) {
       tips.push({
         id: 'tip-logging-active',
-        category: 'Consistência Nutricional',
+        category: isEn ? 'Nutritional Consistency' : 'Consistência Nutricional',
         icon: Activity,
         color: 'from-teal-500 to-emerald-600',
         textColor: 'text-teal-400',
-        title: `${currentIntakeStats.todayLogsCount} Refeição(ões) Contabilizadas Hoje`,
-        metricBadge: 'Diário Atualizado 🟢',
-        content: `Parabéns pela disciplina em registrar suas refeições! O registro contínuo eleva em 80% a taxa de sucesso nas metas nutricionais a médio e longo prazo.`,
-        recommendedAction: 'Continue registrando seus lanches para que a Malu ajuste as próximas refeições.'
+        title: isEn
+          ? `${currentIntakeStats.todayLogsCount} Meal(s) Logged Today`
+          : `${currentIntakeStats.todayLogsCount} Refeição(ões) Contabilizadas Hoje`,
+        metricBadge: isEn ? 'Diary Updated 🟢' : 'Diário Atualizado 🟢',
+        content: isEn
+          ? 'Great job staying consistent with logging your meals! Continuous tracking boosts medium- and long-term nutritional goal success by 80%.'
+          : 'Parabéns pela disciplina em registrar suas refeições! O registro contínuo eleva em 80% a taxa de sucesso nas metas nutricionais a médio e longo prazo.',
+        recommendedAction: isEn
+          ? 'Keep logging your snacks so Malu can fine-tune your upcoming meals.'
+          : 'Continue registrando seus lanches para que a Malu ajuste as próximas refeições.'
       });
     } else {
       tips.push({
         id: 'tip-logging-reminder',
-        category: 'Diário Alimentar Ativo',
+        category: isEn ? 'Active Food Diary' : 'Diário Alimentar Ativo',
         icon: Activity,
         color: 'from-emerald-500 to-teal-500',
         textColor: 'text-emerald-400',
-        title: 'Registre suas Refeições de Hoje',
-        metricBadge: 'Aguardando Registros 📝',
-        content: `Ainda não identificamos refeições registradas para hoje. Registrar o café da manhã ou almoço leva menos de 15 segundos e afina as previsões de macros em tempo real!`,
-        recommendedAction: 'Toque em Registrar Refeição ou utilize a câmera inteligente para análise automática.'
+        title: isEn ? 'Log Your Meals Today' : 'Registre suas Refeições de Hoje',
+        metricBadge: isEn ? 'Awaiting Logs 📝' : 'Aguardando Registros 📝',
+        content: isEn
+          ? 'No meals have been logged for today yet. Logging breakfast or lunch takes less than 15 seconds and refines your macro forecasts in real time!'
+          : 'Ainda não identificamos refeições registradas para hoje. Registrar o café da manhã ou almoço leva menos de 15 segundos e afina as previsões de macros em tempo real!',
+        recommendedAction: isEn
+          ? 'Tap Log Meal or use the smart camera for automatic plate analysis.'
+          : 'Toque em Registrar Refeição ou utilize a câmera inteligente para análise automática.'
       });
     }
 
     return tips;
-  }, [currentIntakeStats, targets, profile?.goals, profile?.weight]);
+  }, [currentIntakeStats, targets, profile?.goals, profile?.weight, profile?.healthFocus, profile?.mutedAdCategories, isEn]);
 
   const handleNextTip = () => {
     playSfx('pop');
@@ -629,10 +753,12 @@ export function NutritionalDashboard({ profile, onUpdateProfile }: NutritionalDa
 
     window.dispatchEvent(new CustomEvent('app:notification', {
       detail: {
-        title: 'Metas & Alertas Salvos! 🔔',
+        title: isEn ? 'Goals & Alerts Saved! 🔔' : 'Metas & Alertas Salvos! 🔔',
         message: smartNotificationsEnabled 
-          ? 'Notificações inteligentes ativadas: você receberá alertas push ao atingir ou exceder seus limites.' 
-          : 'Metas atualizadas com sucesso.',
+          ? (isEn
+              ? 'Smart notifications enabled: you will receive push alerts when reaching or exceeding your macro limits.'
+              : 'Notificações inteligentes ativadas: você receberá alertas push ao atingir ou exceder seus limites.')
+          : (isEn ? 'Goals updated successfully.' : 'Metas atualizadas com sucesso.'),
         type: 'success'
       }
     }));
@@ -667,13 +793,15 @@ export function NutritionalDashboard({ profile, onUpdateProfile }: NutritionalDa
             </span>
             <div>
               <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-white flex items-center gap-2">
-                Dashboard Nutricional & Metas
+                {isEn ? 'Nutritional Dashboard & Goals' : 'Dashboard Nutricional & Metas'}
                 <span className="text-xs px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-mono">
-                  Layout Inteligente
+                  {isEn ? 'Smart Layout' : 'Layout Inteligente'}
                 </span>
               </h2>
               <p className="text-xs sm:text-sm text-slate-300 mt-1 max-w-2xl">
-                O layout prioriza automaticamente o macronutriente mais crítico em relação à sua meta de saúde ({profile?.goals || 'Hipertrofia'}).
+                {isEn
+                  ? `This layout automatically prioritizes your most critical macronutrient based on your health goal (${localizeGoal(profile?.goals, true) || 'Hypertrophy'}).`
+                  : `O layout prioriza automaticamente o macronutriente mais crítico em relação à sua meta de saúde (${profile?.goals || 'Hipertrofia'}).`}
               </p>
             </div>
           </div>
@@ -682,19 +810,19 @@ export function NutritionalDashboard({ profile, onUpdateProfile }: NutritionalDa
             <button
               onClick={handleOpenGoalsModal}
               className="px-4 py-2.5 rounded-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black text-xs flex items-center gap-2 shadow-lg shadow-emerald-600/30 transition-all active:scale-95 cursor-pointer"
-              title="Configurar Metas e Alertas de Macros"
+              title={isEn ? 'Configure Macro Goals and Alerts' : 'Configurar Metas e Alertas de Macros'}
             >
               <Settings className="w-4 h-4 animate-spin-slow" />
-              <span>Configurar Metas & Alertas ⚙️</span>
+              <span>{isEn ? 'Goals & Alerts ⚙️' : 'Configurar Metas & Alertas ⚙️'}</span>
             </button>
             <button
               onClick={handleRefreshData}
               disabled={isRefreshingAnimation}
               className="px-4 py-2.5 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 font-black text-xs flex items-center gap-2 border border-slate-700 transition-all active:scale-95 cursor-pointer disabled:opacity-50"
-              title="Atualizar dados e gráficos"
+              title={isEn ? 'Refresh data and charts' : 'Atualizar dados e gráficos'}
             >
               <RefreshCw className={`w-4 h-4 ${isRefreshingAnimation ? 'animate-spin' : ''}`} />
-              <span>Atualizar</span>
+              <span>{isEn ? 'Refresh' : 'Atualizar'}</span>
             </button>
           </div>
         </div>
@@ -702,12 +830,14 @@ export function NutritionalDashboard({ profile, onUpdateProfile }: NutritionalDa
         {/* Filter Chips & Layout Priority Controls */}
         <div className="mt-6 pt-4 border-t border-slate-800 flex items-center justify-between gap-4 flex-wrap">
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-xs font-bold text-slate-400 uppercase tracking-wider mr-2">Filtrar Macronutriente:</span>
+            <span className="text-xs font-bold text-slate-400 uppercase tracking-wider mr-2">
+              {isEn ? 'Filter Macronutrient:' : 'Filtrar Macronutriente:'}
+            </span>
             {[
-              { key: 'all', label: 'Todos os Macros' },
-              { key: 'protein', label: 'Proteínas 🥩' },
-              { key: 'carbs', label: 'Carboidratos 🍞' },
-              { key: 'fat', label: 'Gorduras 🥑' }
+              { key: 'all', label: isEn ? 'All Macros' : 'Todos os Macros' },
+              { key: 'protein', label: isEn ? 'Protein 🥩' : 'Proteínas 🥩' },
+              { key: 'carbs', label: isEn ? 'Carbs 🍞' : 'Carboidratos 🍞' },
+              { key: 'fat', label: isEn ? 'Fats 🥑' : 'Gorduras 🥑' }
             ].map(m => (
               <button
                 key={m.key}
@@ -739,10 +869,10 @@ export function NutritionalDashboard({ profile, onUpdateProfile }: NutritionalDa
                   ? 'bg-emerald-600 text-white shadow-md'
                   : 'text-slate-400 hover:text-white'
               }`}
-              title="Visualizar gráfico de barras"
+              title={isEn ? 'View bar chart' : 'Visualizar gráfico de barras'}
             >
               <BarChart3 className="w-3.5 h-3.5" />
-              <span>Barras</span>
+              <span>{isEn ? 'Bars' : 'Barras'}</span>
             </button>
             <button
               onClick={() => {
@@ -754,10 +884,10 @@ export function NutritionalDashboard({ profile, onUpdateProfile }: NutritionalDa
                   ? 'bg-emerald-600 text-white shadow-md'
                   : 'text-slate-400 hover:text-white'
               }`}
-              title="Visualizar gráfico de rosca (Donut)"
+              title={isEn ? 'View donut chart' : 'Visualizar gráfico de rosca (Donut)'}
             >
               <PieIcon className="w-3.5 h-3.5" />
-              <span>Rosca (Donut)</span>
+              <span>{isEn ? 'Donut' : 'Rosca (Donut)'}</span>
             </button>
           </div>
         </div>
@@ -788,7 +918,8 @@ export function NutritionalDashboard({ profile, onUpdateProfile }: NutritionalDa
                   <span>{criticalNutrient.statusLabel}</span>
                 </span>
                 <span className="text-xs text-slate-400">
-                  Meta Primária: <strong className="text-white">{profile?.goals || 'Hipertrofia Muscular'}</strong>
+                  {isEn ? 'Primary Goal:' : 'Meta Primária:'}{' '}
+                  <strong className="text-white">{localizeGoal(profile?.goals, isEn) || (isEn ? 'Muscle Hypertrophy' : 'Hipertrofia Muscular')}</strong>
                 </span>
               </div>
 
@@ -805,7 +936,7 @@ export function NutritionalDashboard({ profile, onUpdateProfile }: NutritionalDa
               {/* Quick food adjustment recommendations pill bar */}
               <div className="pt-2">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block mb-2">
-                  Sugestões Rápidas para Equilibrar Hoje:
+                  {isEn ? 'Quick Suggestions to Balance Today:' : 'Sugestões Rápidas para Equilibrar Hoje:'}
                 </span>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   {criticalNutrient.suggestedFoods.map((item, idx) => (
@@ -830,7 +961,7 @@ export function NutritionalDashboard({ profile, onUpdateProfile }: NutritionalDa
             <div className="flex flex-col items-center justify-center p-6 rounded-3xl bg-slate-900/90 border border-slate-800 shadow-xl shrink-0 w-full sm:w-auto min-w-[280px]">
               <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-3 flex items-center gap-1.5">
                 <Activity className="w-3.5 h-3.5 text-emerald-400" />
-                Indicador Visual de Destaque
+                {isEn ? 'Featured Visual Indicator' : 'Indicador Visual de Destaque'}
               </span>
 
               {/* Large Circular Gauge SVG */}
@@ -876,13 +1007,13 @@ export function NutritionalDashboard({ profile, onUpdateProfile }: NutritionalDa
               {/* Metrics Under Ring */}
               <div className="mt-4 pt-3 border-t border-slate-800 w-full flex items-center justify-between text-xs px-2">
                 <div className="text-left">
-                  <span className="text-[10px] text-slate-400 block">Consumo Médio</span>
+                  <span className="text-[10px] text-slate-400 block">{isEn ? 'Average Intake' : 'Consumo Médio'}</span>
                   <span className="font-black text-white text-sm">
                     <AnimatedCounter value={criticalNutrient.consumed} suffix={criticalNutrient.unit} />
                   </span>
                 </div>
                 <div className="text-right">
-                  <span className="text-[10px] text-slate-400 block">Meta Diária</span>
+                  <span className="text-[10px] text-slate-400 block">{isEn ? 'Daily Target' : 'Meta Diária'}</span>
                   <span className="font-black text-emerald-400 text-sm">
                     {criticalNutrient.target}{criticalNutrient.unit}
                   </span>
@@ -896,8 +1027,8 @@ export function NutritionalDashboard({ profile, onUpdateProfile }: NutritionalDa
                   : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
               }`}>
                 {criticalNutrient.isDeficit 
-                  ? `Déficit diário: -${criticalNutrient.gap}${criticalNutrient.unit}` 
-                  : `Meta atingida: +${criticalNutrient.gap}${criticalNutrient.unit}`}
+                  ? (isEn ? `Daily deficit: -${criticalNutrient.gap}${criticalNutrient.unit}` : `Déficit diário: -${criticalNutrient.gap}${criticalNutrient.unit}`)
+                  : (isEn ? `Target met: +${criticalNutrient.gap}${criticalNutrient.unit}` : `Meta atingida: +${criticalNutrient.gap}${criticalNutrient.unit}`)}
               </div>
 
               {/* Action Button: Filter Macro in Charts */}
@@ -909,7 +1040,7 @@ export function NutritionalDashboard({ profile, onUpdateProfile }: NutritionalDa
                 }}
                 className="mt-3.5 w-full py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer border border-slate-700"
               >
-                <span>Ver no Gráfico Semanal</span>
+                <span>{isEn ? 'View on Weekly Chart' : 'Ver no Gráfico Semanal'}</span>
                 <ArrowRight className="w-3.5 h-3.5 text-emerald-400" />
               </button>
             </div>
@@ -933,15 +1064,15 @@ export function NutritionalDashboard({ profile, onUpdateProfile }: NutritionalDa
         >
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <span className="text-xs font-bold text-emerald-400 uppercase tracking-wider">Proteínas</span>
+              <span className="text-xs font-bold text-emerald-400 uppercase tracking-wider">{isEn ? 'Protein' : 'Proteínas'}</span>
               {criticalNutrient.type === 'protein' && (
                 <span className="text-[9px] font-black px-2 py-0.5 rounded-full bg-emerald-500 text-slate-950 animate-pulse">
-                  FOCO PRINCIPAL 🔥
+                  {isEn ? 'TOP FOCUS 🔥' : 'FOCO PRINCIPAL 🔥'}
                 </span>
               )}
             </div>
             <span className="text-xs px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 font-mono">
-              Meta: <AnimatedCounter key={`tprot-${animationKey}`} value={targets.protein} suffix="g" />
+              {isEn ? 'Goal:' : 'Meta:'} <AnimatedCounter key={`tprot-${animationKey}`} value={targets.protein} suffix="g" />
             </span>
           </div>
           <div className="mt-4 flex items-baseline justify-between">
@@ -949,7 +1080,7 @@ export function NutritionalDashboard({ profile, onUpdateProfile }: NutritionalDa
               <span className="text-3xl font-black text-white">
                 <AnimatedCounter key={`prot-${animationKey}`} value={weeklySummary.avgProtein} suffix="g" />
               </span>
-              <span className="block text-xs text-emerald-300/80 font-medium mt-1">Média diária consumida</span>
+              <span className="block text-xs text-emerald-300/80 font-medium mt-1">{isEn ? 'Daily average consumed' : 'Média diária consumida'}</span>
             </div>
             <div className={`text-right font-black text-lg ${weeklySummary.proteinCompliance >= 95 ? 'text-emerald-400' : 'text-amber-400'}`}>
               <AnimatedCounter key={`pcmp-${animationKey}`} value={weeklySummary.proteinCompliance} suffix="%" />
@@ -979,15 +1110,15 @@ export function NutritionalDashboard({ profile, onUpdateProfile }: NutritionalDa
         >
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <span className="text-xs font-bold text-amber-400 uppercase tracking-wider">Carboidratos</span>
+              <span className="text-xs font-bold text-amber-400 uppercase tracking-wider">{isEn ? 'Carbs' : 'Carboidratos'}</span>
               {criticalNutrient.type === 'carbs' && (
                 <span className="text-[9px] font-black px-2 py-0.5 rounded-full bg-amber-500 text-slate-950 animate-pulse">
-                  FOCO PRINCIPAL 🍞
+                  {isEn ? 'TOP FOCUS 🍞' : 'FOCO PRINCIPAL 🍞'}
                 </span>
               )}
             </div>
             <span className="text-xs px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 font-mono">
-              Meta: <AnimatedCounter key={`tcarb-${animationKey}`} value={targets.carbs} suffix="g" />
+              {isEn ? 'Goal:' : 'Meta:'} <AnimatedCounter key={`tcarb-${animationKey}`} value={targets.carbs} suffix="g" />
             </span>
           </div>
           <div className="mt-4 flex items-baseline justify-between">
@@ -995,7 +1126,7 @@ export function NutritionalDashboard({ profile, onUpdateProfile }: NutritionalDa
               <span className="text-3xl font-black text-white">
                 <AnimatedCounter key={`carb-${animationKey}`} value={weeklySummary.avgCarbs} suffix="g" />
               </span>
-              <span className="block text-xs text-amber-300/80 font-medium mt-1">Média diária consumida</span>
+              <span className="block text-xs text-amber-300/80 font-medium mt-1">{isEn ? 'Daily average consumed' : 'Média diária consumida'}</span>
             </div>
             <div className={`text-right font-black text-lg ${weeklySummary.carbsCompliance >= 90 && weeklySummary.carbsCompliance <= 110 ? 'text-emerald-400' : 'text-amber-400'}`}>
               <AnimatedCounter key={`ccmp-${animationKey}`} value={weeklySummary.carbsCompliance} suffix="%" />
@@ -1025,15 +1156,15 @@ export function NutritionalDashboard({ profile, onUpdateProfile }: NutritionalDa
         >
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <span className="text-xs font-bold text-rose-400 uppercase tracking-wider">Gorduras</span>
+              <span className="text-xs font-bold text-rose-400 uppercase tracking-wider">{isEn ? 'Fats' : 'Gorduras'}</span>
               {criticalNutrient.type === 'fat' && (
                 <span className="text-[9px] font-black px-2 py-0.5 rounded-full bg-rose-500 text-slate-950 animate-pulse">
-                  FOCO PRINCIPAL 🥑
+                  {isEn ? 'TOP FOCUS 🥑' : 'FOCO PRINCIPAL 🥑'}
                 </span>
               )}
             </div>
             <span className="text-xs px-2.5 py-1 rounded-full bg-rose-500/20 text-rose-300 font-mono">
-              Meta: <AnimatedCounter key={`tfat-${animationKey}`} value={targets.fat} suffix="g" />
+              {isEn ? 'Goal:' : 'Meta:'} <AnimatedCounter key={`tfat-${animationKey}`} value={targets.fat} suffix="g" />
             </span>
           </div>
           <div className="mt-4 flex items-baseline justify-between">
@@ -1041,7 +1172,7 @@ export function NutritionalDashboard({ profile, onUpdateProfile }: NutritionalDa
               <span className="text-3xl font-black text-white">
                 <AnimatedCounter key={`fatval-${animationKey}`} value={weeklySummary.avgFat} suffix="g" />
               </span>
-              <span className="block text-xs text-rose-300/80 font-medium mt-1">Média diária consumida</span>
+              <span className="block text-xs text-rose-300/80 font-medium mt-1">{isEn ? 'Daily average consumed' : 'Média diária consumida'}</span>
             </div>
             <div className={`text-right font-black text-lg ${weeklySummary.fatCompliance >= 90 && weeklySummary.fatCompliance <= 110 ? 'text-emerald-400' : 'text-amber-400'}`}>
               <AnimatedCounter key={`fcmp-${animationKey}`} value={weeklySummary.fatCompliance} suffix="%" />
@@ -1070,12 +1201,14 @@ export function NutritionalDashboard({ profile, onUpdateProfile }: NutritionalDa
           <div>
             <h3 className="text-lg font-bold text-white flex items-center gap-2">
               <TrendingUp className="w-5 h-5 text-emerald-400" />
-              {chartViewMode === 'bar' ? 'Ingestão Semanal vs. Metas do Perfil (Barras)' : 'Proporção Média de Macronutrientes (Rosca / Donut)'}
+              {chartViewMode === 'bar'
+                ? (isEn ? 'Weekly Intake vs. Profile Goals (Bars)' : 'Ingestão Semanal vs. Metas do Perfil (Barras)')
+                : (isEn ? 'Average Macronutrient Ratio (Donut)' : 'Proporção Média de Macronutrientes (Rosca / Donut)')}
             </h3>
             <p className="text-xs text-slate-400 mt-1">
               {chartViewMode === 'bar' 
-                ? 'Comparativo dia a dia dos macronutrientes consumidos em relação às metas' 
-                : 'Comparativo proporcional da ingestão média diária com as metas do perfil'}
+                ? (isEn ? 'Day-by-day comparison of consumed macronutrients against your goals' : 'Comparativo dia a dia dos macronutrientes consumidos em relação às metas')
+                : (isEn ? 'Proportional comparison of daily average intake against profile goals' : 'Comparativo proporcional da ingestão média diária com as metas do perfil')}
             </p>
           </div>
 
@@ -1084,22 +1217,22 @@ export function NutritionalDashboard({ profile, onUpdateProfile }: NutritionalDa
               <>
                 {(selectedMetric === 'all' || selectedMetric === 'protein') && (
                   <span className="flex items-center gap-1.5 text-emerald-400">
-                    <span className="w-3 h-3 rounded-md bg-emerald-500"></span> Proteína
+                    <span className="w-3 h-3 rounded-md bg-emerald-500"></span> {isEn ? 'Protein' : 'Proteína'}
                   </span>
                 )}
                 {(selectedMetric === 'all' || selectedMetric === 'carbs') && (
                   <span className="flex items-center gap-1.5 text-amber-400">
-                    <span className="w-3 h-3 rounded-md bg-amber-500"></span> Carbos
+                    <span className="w-3 h-3 rounded-md bg-amber-500"></span> {isEn ? 'Carbs' : 'Carbos'}
                   </span>
                 )}
                 {(selectedMetric === 'all' || selectedMetric === 'fat') && (
                   <span className="flex items-center gap-1.5 text-rose-400">
-                    <span className="w-3 h-3 rounded-md bg-rose-500"></span> Gorduras
+                    <span className="w-3 h-3 rounded-md bg-rose-500"></span> {isEn ? 'Fats' : 'Gorduras'}
                   </span>
                 )}
               </>
             ) : (
-              <span className="text-xs text-slate-400">Meta vs. Consumido (g)</span>
+              <span className="text-xs text-slate-400">{isEn ? 'Goal vs. Consumed (g)' : 'Meta vs. Consumido (g)'}</span>
             )}
           </div>
         </div>
@@ -1121,22 +1254,34 @@ export function NutritionalDashboard({ profile, onUpdateProfile }: NutritionalDa
                     boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.7)'
                   }}
                   formatter={(val: number, name: string) => {
-                    const labelMap: Record<string, string> = {
-                      protein: `Proteína Consumida (${targets.protein}g meta)`,
-                      carbs: `Carboidratos Consumidos (${targets.carbs}g meta)`,
-                      fat: `Gorduras Consumidas (${targets.fat}g meta)`
-                    };
+                    const labelMap: Record<string, string> = isEn
+                      ? {
+                          protein: `Protein Consumed (${targets.protein}g goal)`,
+                          carbs: `Carbs Consumed (${targets.carbs}g goal)`,
+                          fat: `Fats Consumed (${targets.fat}g goal)`
+                        }
+                      : {
+                          protein: `Proteína Consumida (${targets.protein}g meta)`,
+                          carbs: `Carboidratos Consumidos (${targets.carbs}g meta)`,
+                          fat: `Gorduras Consumidas (${targets.fat}g meta)`
+                        };
                     return [`${val}g`, labelMap[name] || name];
                   }}
                 />
                 <Legend 
                   wrapperStyle={{ paddingTop: '15px', fontSize: '12px' }}
                   formatter={(value) => {
-                    const map: Record<string, string> = {
-                      protein: 'Proteína (g)',
-                      carbs: 'Carboidratos (g)',
-                      fat: 'Gorduras (g)'
-                    };
+                    const map: Record<string, string> = isEn
+                      ? {
+                          protein: 'Protein (g)',
+                          carbs: 'Carbs (g)',
+                          fat: 'Fats (g)'
+                        }
+                      : {
+                          protein: 'Proteína (g)',
+                          carbs: 'Carboidratos (g)',
+                          fat: 'Gorduras (g)'
+                        };
                     return <span className="text-slate-200 font-semibold">{map[value] || value}</span>;
                   }}
                 />
@@ -1179,7 +1324,10 @@ export function NutritionalDashboard({ profile, onUpdateProfile }: NutritionalDa
                         color: '#f8fafc',
                         fontSize: '12px'
                       }}
-                      formatter={(val: number, name: string, item: any) => [`${val}g (Meta: ${item.payload.target}g)`, name]}
+                      formatter={(val: number, name: string, item: any) => [
+                        isEn ? `${val}g (Goal: ${item.payload.target}g)` : `${val}g (Meta: ${item.payload.target}g)`,
+                        name
+                      ]}
                     />
                   </PieChart>
                 </ResponsiveContainer>
@@ -1187,12 +1335,12 @@ export function NutritionalDashboard({ profile, onUpdateProfile }: NutritionalDa
                   <span className="text-2xl font-black text-white block">
                     <AnimatedCounter value={weeklySummary.avgCalories} />
                   </span>
-                  <span className="text-[11px] uppercase font-bold text-slate-400">kcal/dia</span>
+                  <span className="text-[11px] uppercase font-bold text-slate-400">{isEn ? 'kcal/day' : 'kcal/dia'}</span>
                 </div>
               </div>
 
               <div className="w-full md:w-1/2 space-y-3 px-4">
-                <h4 className="font-bold text-white text-sm">Resumo da Rosca Nutricional</h4>
+                <h4 className="font-bold text-white text-sm">{isEn ? 'Macro Donut Summary' : 'Resumo da Rosca Nutricional'}</h4>
                 {donutChartData.map(item => {
                   const compliance = item.target > 0 ? Math.round((item.value / item.target) * 100) : 0;
                   return (
@@ -1201,13 +1349,13 @@ export function NutritionalDashboard({ profile, onUpdateProfile }: NutritionalDa
                         <span className="w-4 h-4 rounded-lg shadow-sm" style={{ backgroundColor: item.color }} />
                         <div>
                           <span className="font-bold text-white text-xs block">{item.name}</span>
-                          <span className="text-[10px] text-slate-400">Meta: {item.target}g</span>
+                          <span className="text-[10px] text-slate-400">{isEn ? 'Goal:' : 'Meta:'} {item.target}g</span>
                         </div>
                       </div>
                       <div className="text-right">
                         <span className="font-black text-white text-sm">{item.value}g</span>
                         <span className={`block text-[10px] font-bold ${compliance >= 95 ? 'text-emerald-400' : 'text-amber-400'}`}>
-                          {compliance}% atingido
+                          {isEn ? `${compliance}% reached` : `${compliance}% atingido`}
                         </span>
                       </div>
                     </div>
@@ -1242,18 +1390,22 @@ export function NutritionalDashboard({ profile, onUpdateProfile }: NutritionalDa
             <div>
               <div className="flex items-center gap-2 flex-wrap">
                 <h3 className="text-lg font-bold text-white tracking-tight">
-                  Carrossel de Dicas Nutricionais da IA
+                  {isEn ? 'AI Nutrition Tips Carousel' : 'Carrossel de Dicas Nutricionais da IA'}
                 </h3>
                 <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-mono font-bold">
-                  {activeTipIndex + 1} de {dynamicAiTips.length}
+                  {activeTipIndex + 1} {isEn ? 'of' : 'de'} {dynamicAiTips.length}
                 </span>
                 <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700 flex items-center gap-1.5 font-medium">
                   <Activity className="w-3 h-3 text-emerald-400" />
-                  {currentIntakeStats.hasTodayLogs ? `${currentIntakeStats.todayLogsCount} refeições registradas hoje` : 'Consumo Recente Calibrado'}
+                  {currentIntakeStats.hasTodayLogs
+                    ? (isEn ? `${currentIntakeStats.todayLogsCount} meals logged today` : `${currentIntakeStats.todayLogsCount} refeições registradas hoje`)
+                    : (isEn ? 'Recent Intake Calibrated' : 'Consumo Recente Calibrado')}
                 </span>
               </div>
               <p className="text-xs text-slate-400 mt-1 leading-relaxed">
-                Recomendações em tempo real geradas a partir do seu histórico de consumo de macronutrientes e calorias.
+                {isEn
+                  ? 'Real-time recommendations generated from your macronutrient and calorie intake history.'
+                  : 'Recomendações em tempo real geradas a partir do seu histórico de consumo de macronutrientes e calorias.'}
               </p>
             </div>
           </div>
@@ -1263,16 +1415,16 @@ export function NutritionalDashboard({ profile, onUpdateProfile }: NutritionalDa
             <button
               onClick={handlePrevTip}
               className="w-10 h-10 rounded-full bg-slate-800/90 hover:bg-slate-700 text-slate-300 hover:text-white flex items-center justify-center transition-all border border-slate-700/80 cursor-pointer shadow-md hover:scale-105 active:scale-95"
-              title="Dica anterior"
-              aria-label="Dica anterior"
+              title={isEn ? 'Previous tip' : 'Dica anterior'}
+              aria-label={isEn ? 'Previous tip' : 'Dica anterior'}
             >
               <ChevronLeft className="w-5 h-5" />
             </button>
             <button
               onClick={handleNextTip}
               className="w-10 h-10 rounded-full bg-slate-800/90 hover:bg-slate-700 text-slate-300 hover:text-white flex items-center justify-center transition-all border border-slate-700/80 cursor-pointer shadow-md hover:scale-105 active:scale-95"
-              title="Próxima dica"
-              aria-label="Próxima dica"
+              title={isEn ? 'Next tip' : 'Próxima dica'}
+              aria-label={isEn ? 'Next tip' : 'Próxima dica'}
             >
               <ChevronRight className="w-5 h-5" />
             </button>
@@ -1336,8 +1488,8 @@ export function NutritionalDashboard({ profile, onUpdateProfile }: NutritionalDa
                   ? 'w-9 bg-emerald-500 shadow-md shadow-emerald-500/50' 
                   : 'w-2.5 bg-slate-700 hover:bg-slate-600'
               }`}
-              title={`Ir para dica ${idx + 1}: ${tip.category}`}
-              aria-label={`Ir para dica ${idx + 1}`}
+              title={isEn ? `Go to tip ${idx + 1}: ${tip.category}` : `Ir para dica ${idx + 1}: ${tip.category}`}
+              aria-label={isEn ? `Go to tip ${idx + 1}` : `Ir para dica ${idx + 1}`}
             />
           ))}
         </div>
@@ -1377,8 +1529,8 @@ export function NutritionalDashboard({ profile, onUpdateProfile }: NutritionalDa
                     <Settings className="w-5 h-5" />
                   </div>
                   <div>
-                    <h3 className="text-lg font-bold text-white">Configurar Metas & Alertas</h3>
-                    <p className="text-xs text-slate-400">Defina limites de macros e notificações inteligentes</p>
+                    <h3 className="text-lg font-bold text-white">{isEn ? 'Configure Goals & Alerts' : 'Configurar Metas & Alertas'}</h3>
+                    <p className="text-xs text-slate-400">{isEn ? 'Set macro limits and smart notifications' : 'Defina limites de macros e notificações inteligentes'}</p>
                   </div>
                 </div>
                 <button
@@ -1392,7 +1544,7 @@ export function NutritionalDashboard({ profile, onUpdateProfile }: NutritionalDa
               <form onSubmit={handleSaveGoals} className="space-y-4">
                 <div className="space-y-1.5">
                   <label className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center justify-between">
-                    <span>Proteínas (g)</span>
+                    <span>{isEn ? 'Protein (g)' : 'Proteínas (g)'}</span>
                     <span className="text-emerald-400 font-mono">{editProtein}g</span>
                   </label>
                   <input
@@ -1408,7 +1560,7 @@ export function NutritionalDashboard({ profile, onUpdateProfile }: NutritionalDa
 
                 <div className="space-y-1.5">
                   <label className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center justify-between">
-                    <span>Carboidratos (g)</span>
+                    <span>{isEn ? 'Carbohydrates (g)' : 'Carboidratos (g)'}</span>
                     <span className="text-amber-400 font-mono">{editCarbs}g</span>
                   </label>
                   <input
@@ -1424,7 +1576,7 @@ export function NutritionalDashboard({ profile, onUpdateProfile }: NutritionalDa
 
                 <div className="space-y-1.5">
                   <label className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center justify-between">
-                    <span>Gorduras (g)</span>
+                    <span>{isEn ? 'Fats (g)' : 'Gorduras (g)'}</span>
                     <span className="text-rose-400 font-mono">{editFat}g</span>
                   </label>
                   <input
@@ -1440,7 +1592,7 @@ export function NutritionalDashboard({ profile, onUpdateProfile }: NutritionalDa
 
                 <div className="space-y-1.5">
                   <label className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center justify-between">
-                    <span>Calorias Totais (kcal)</span>
+                    <span>{isEn ? 'Total Calories (kcal)' : 'Calorias Totais (kcal)'}</span>
                     <span className="text-violet-400 font-mono">{editCalories} kcal</span>
                   </label>
                   <input
@@ -1461,9 +1613,11 @@ export function NutritionalDashboard({ profile, onUpdateProfile }: NutritionalDa
                       <BellRing className="w-5 h-5 animate-bounce" />
                     </div>
                     <div>
-                      <h4 className="font-bold text-white text-xs">Notificações Inteligentes 🔔</h4>
+                      <h4 className="font-bold text-white text-xs">{isEn ? 'Smart Notifications 🔔' : 'Notificações Inteligentes 🔔'}</h4>
                       <p className="text-[11px] text-slate-400">
-                        Alertas push quando estiver prestes a atingir ou exceder os limites diários de macronutrientes.
+                        {isEn
+                          ? 'Push alerts when you are about to hit or exceed daily macronutrient targets.'
+                          : 'Alertas push quando estiver prestes a atingir ou exceder os limites diários de macronutrientes.'}
                       </p>
                     </div>
                   </div>
@@ -1487,7 +1641,7 @@ export function NutritionalDashboard({ profile, onUpdateProfile }: NutritionalDa
                     onClick={() => setIsGoalsModalOpen(false)}
                     className="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs transition-colors cursor-pointer"
                   >
-                    Cancelar
+                    {isEn ? 'Cancel' : 'Cancelar'}
                   </button>
                   <button
                     type="submit"
@@ -1495,7 +1649,7 @@ export function NutritionalDashboard({ profile, onUpdateProfile }: NutritionalDa
                     className="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-lg shadow-emerald-600/30 transition-all cursor-pointer flex items-center gap-2 disabled:opacity-50"
                   >
                     {isSavingGoals ? <RefreshCw className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
-                    <span>Salvar Metas & Alertas</span>
+                    <span>{isEn ? 'Save Goals & Alerts' : 'Salvar Metas & Alertas'}</span>
                   </button>
                 </div>
               </form>

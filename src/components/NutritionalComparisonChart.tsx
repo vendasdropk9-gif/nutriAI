@@ -12,8 +12,9 @@ import {
   Cell
 } from 'recharts';
 import { FoodNutritionComparison } from '../types';
-import { Trophy, TrendingDown, TrendingUp, Sparkles, Scale, Check, ArrowRight } from 'lucide-react';
+import { Trophy, TrendingDown, Sparkles, Scale, Check } from 'lucide-react';
 import { VoicePlayButton } from './VoicePlayButton';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface NutritionalComparisonChartProps {
   comparison: FoodNutritionComparison;
@@ -21,6 +22,8 @@ interface NutritionalComparisonChartProps {
 }
 
 export function NutritionalComparisonChart({ comparison, className = '' }: NutritionalComparisonChartProps) {
+  const { language } = useLanguage();
+  const isEn = (language || '').toLowerCase().startsWith('en');
   const [activeMetricView, setActiveMetricView] = useState<'macros' | 'calories' | 'all'>('macros');
 
   const { foodA, foodB, winner, verdict, keyDifferences, assistantMessage } = comparison;
@@ -28,28 +31,28 @@ export function NutritionalComparisonChart({ comparison, className = '' }: Nutri
   // Macro chart data (grams)
   const macroChartData = [
     {
-      nutrient: 'Proteínas',
+      nutrient: isEn ? 'Protein' : 'Proteínas',
       unit: 'g',
       foodA: Number((foodA.protein || 0).toFixed(1)),
       foodB: Number((foodB.protein || 0).toFixed(1)),
       higherIsBetter: true,
     },
     {
-      nutrient: 'Fibras',
+      nutrient: isEn ? 'Fiber' : 'Fibras',
       unit: 'g',
       foodA: Number((foodA.fiber || 0).toFixed(1)),
       foodB: Number((foodB.fiber || 0).toFixed(1)),
       higherIsBetter: true,
     },
     {
-      nutrient: 'Carboidratos',
+      nutrient: isEn ? 'Carbs' : 'Carboidratos',
       unit: 'g',
       foodA: Number((foodA.carbs || 0).toFixed(1)),
       foodB: Number((foodB.carbs || 0).toFixed(1)),
       higherIsBetter: false,
     },
     {
-      nutrient: 'Gorduras',
+      nutrient: isEn ? 'Fat' : 'Gorduras',
       unit: 'g',
       foodA: Number((foodA.fat || 0).toFixed(1)),
       foodB: Number((foodB.fat || 0).toFixed(1)),
@@ -58,7 +61,7 @@ export function NutritionalComparisonChart({ comparison, className = '' }: Nutri
     ...(foodA.sugar !== undefined || foodB.sugar !== undefined
       ? [
           {
-            nutrient: 'Açúcares',
+            nutrient: isEn ? 'Sugars' : 'Açúcares',
             unit: 'g',
             foodA: Number((foodA.sugar || 0).toFixed(1)),
             foodB: Number((foodB.sugar || 0).toFixed(1)),
@@ -99,7 +102,7 @@ export function NutritionalComparisonChart({ comparison, className = '' }: Nutri
         <div className="p-5 rounded-3xl bg-rose-50/70 dark:bg-rose-950/20 border border-rose-200/70 dark:border-rose-800/30 flex flex-col justify-between relative overflow-hidden">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-black uppercase tracking-wider text-rose-600 dark:text-rose-400">
-              Opção Tradicional
+              {isEn ? 'Traditional Option' : 'Opção Tradicional'}
             </span>
             <span className="text-xs text-slate-500 dark:text-slate-400 bg-white/70 dark:bg-slate-800/70 px-2.5 py-1 rounded-full font-medium">
               {foodA.portion}
@@ -118,19 +121,19 @@ export function NutritionalComparisonChart({ comparison, className = '' }: Nutri
           </div>
           <div className="mt-4 pt-3 border-t border-rose-200/50 dark:border-rose-800/30 grid grid-cols-4 gap-1 text-center text-xs">
             <div>
-              <p className="text-[10px] text-slate-400 font-medium">Prot</p>
+              <p className="text-[10px] text-slate-400 font-medium">{isEn ? 'Prot' : 'Prot'}</p>
               <p className="font-bold text-slate-700 dark:text-slate-300">{foodA.protein}g</p>
             </div>
             <div>
-              <p className="text-[10px] text-slate-400 font-medium">Carb</p>
+              <p className="text-[10px] text-slate-400 font-medium">{isEn ? 'Carbs' : 'Carb'}</p>
               <p className="font-bold text-slate-700 dark:text-slate-300">{foodA.carbs}g</p>
             </div>
             <div>
-              <p className="text-[10px] text-slate-400 font-medium">Gord</p>
+              <p className="text-[10px] text-slate-400 font-medium">{isEn ? 'Fat' : 'Gord'}</p>
               <p className="font-bold text-slate-700 dark:text-slate-300">{foodA.fat}g</p>
             </div>
             <div>
-              <p className="text-[10px] text-slate-400 font-medium">Fibra</p>
+              <p className="text-[10px] text-slate-400 font-medium">{isEn ? 'Fiber' : 'Fibra'}</p>
               <p className="font-bold text-slate-700 dark:text-slate-300">{foodA.fiber}g</p>
             </div>
           </div>
@@ -141,13 +144,13 @@ export function NutritionalComparisonChart({ comparison, className = '' }: Nutri
           {winner === 'B' && (
             <div className="absolute top-0 right-0 bg-emerald-500 text-white text-[10px] font-black uppercase tracking-wider px-3 py-1 rounded-bl-xl flex items-center gap-1 shadow-sm">
               <Trophy className="w-3 h-3" />
-              Opção Vencedora
+              {isEn ? 'Winning Option' : 'Opção Vencedora'}
             </div>
           )}
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
               <Check className="w-4 h-4" />
-              Alternativa Saudável
+              {isEn ? 'Healthy Alternative' : 'Alternativa Saudável'}
             </span>
             <span className="text-xs text-slate-500 dark:text-slate-400 bg-white/70 dark:bg-slate-800/70 px-2.5 py-1 rounded-full font-medium">
               {foodB.portion}
@@ -171,22 +174,22 @@ export function NutritionalComparisonChart({ comparison, className = '' }: Nutri
           </div>
           <div className="mt-4 pt-3 border-t border-emerald-200/50 dark:border-emerald-800/30 grid grid-cols-4 gap-1 text-center text-xs">
             <div>
-              <p className="text-[10px] text-slate-400 font-medium">Prot</p>
+              <p className="text-[10px] text-slate-400 font-medium">{isEn ? 'Prot' : 'Prot'}</p>
               <p className="font-bold text-emerald-700 dark:text-emerald-300">
                 {foodB.protein}g
                 {proteinDiff > 0 && <span className="text-[9px] text-emerald-500 ml-0.5">+{proteinDiff}</span>}
               </p>
             </div>
             <div>
-              <p className="text-[10px] text-slate-400 font-medium">Carb</p>
+              <p className="text-[10px] text-slate-400 font-medium">{isEn ? 'Carbs' : 'Carb'}</p>
               <p className="font-bold text-slate-700 dark:text-slate-300">{foodB.carbs}g</p>
             </div>
             <div>
-              <p className="text-[10px] text-slate-400 font-medium">Gord</p>
+              <p className="text-[10px] text-slate-400 font-medium">{isEn ? 'Fat' : 'Gord'}</p>
               <p className="font-bold text-slate-700 dark:text-slate-300">{foodB.fat}g</p>
             </div>
             <div>
-              <p className="text-[10px] text-slate-400 font-medium">Fibra</p>
+              <p className="text-[10px] text-slate-400 font-medium">{isEn ? 'Fiber' : 'Fibra'}</p>
               <p className="font-bold text-emerald-700 dark:text-emerald-300">
                 {foodB.fiber}g
                 {fiberDiff > 0 && <span className="text-[9px] text-emerald-500 ml-0.5">+{fiberDiff}</span>}
@@ -203,11 +206,11 @@ export function NutritionalComparisonChart({ comparison, className = '' }: Nutri
             <div className="flex items-center gap-2">
               <Scale className="w-5 h-5 text-emerald-500" />
               <h4 className="text-lg font-bold text-slate-800 dark:text-slate-100 font-serif">
-                Comparação Nutricional em Gráfico de Barras
+                {isEn ? 'Nutritional Bar Chart Comparison' : 'Comparação Nutricional em Gráfico de Barras'}
               </h4>
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-              Visualização comparativa de macronutrientes e densidade calórica
+              {isEn ? 'Comparative view of macronutrients and calorie density' : 'Visualização comparativa de macronutrientes e densidade calórica'}
             </p>
           </div>
 
@@ -221,7 +224,7 @@ export function NutritionalComparisonChart({ comparison, className = '' }: Nutri
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
-              Macronutrientes (g)
+              {isEn ? 'Macronutrients (g)' : 'Macronutrientes (g)'}
             </button>
             <button
               onClick={() => setActiveMetricView('calories')}
@@ -231,7 +234,7 @@ export function NutritionalComparisonChart({ comparison, className = '' }: Nutri
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
-              Calorias (kcal)
+              {isEn ? 'Calories (kcal)' : 'Calorias (kcal)'}
             </button>
           </div>
         </div>
@@ -290,7 +293,7 @@ export function NutritionalComparisonChart({ comparison, className = '' }: Nutri
                               <span className="font-bold">{valB}g</span>
                             </div>
                             <div className="pt-1 border-t border-slate-100 dark:border-slate-800 text-[11px] font-medium text-slate-500 flex justify-between">
-                              <span>Diferença:</span>
+                              <span>{isEn ? 'Difference:' : 'Diferença:'}</span>
                               <span className={diff > 0 ? 'text-emerald-600 font-bold' : diff < 0 ? 'text-amber-600 font-bold' : 'text-slate-500'}>
                                 {diff > 0 ? `+${diff}g` : `${diff}g`}
                               </span>
@@ -339,11 +342,11 @@ export function NutritionalComparisonChart({ comparison, className = '' }: Nutri
             <div className="flex flex-wrap items-center justify-center gap-6 pt-2 text-xs text-slate-500 dark:text-slate-400">
               <div className="flex items-center gap-2">
                 <span className="w-3 h-3 rounded-full bg-rose-500 inline-block" />
-                <span>{foodA.name} (Original)</span>
+                <span>{foodA.name} ({isEn ? 'Original' : 'Original'})</span>
               </div>
               <div className="flex items-center gap-2">
                 <span className="w-3 h-3 rounded-full bg-emerald-500 inline-block" />
-                <span>{foodB.name} (Alternativa)</span>
+                <span>{foodB.name} ({isEn ? 'Alternative' : 'Alternativa'})</span>
               </div>
             </div>
           </motion.div>
@@ -390,7 +393,7 @@ export function NutritionalComparisonChart({ comparison, className = '' }: Nutri
                         return (
                           <div className="bg-white/95 dark:bg-slate-900/95 border border-slate-200 dark:border-slate-700 p-3 rounded-2xl shadow-xl text-xs backdrop-blur-md">
                             <p className="font-bold text-slate-800 dark:text-slate-200">{data.name}</p>
-                            <p className="text-slate-500 text-[11px] mb-1">Porção: {data.portion}</p>
+                            <p className="text-slate-500 text-[11px] mb-1">{isEn ? 'Serving:' : 'Porção:'} {data.portion}</p>
                             <p className="text-base font-black text-slate-900 dark:text-white">
                               {data.calories} <span className="text-xs font-normal">kcal</span>
                             </p>
@@ -421,10 +424,14 @@ export function NutritionalComparisonChart({ comparison, className = '' }: Nutri
               <div className="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-800/40 flex items-center justify-between text-xs sm:text-sm">
                 <div className="flex items-center gap-2 text-emerald-800 dark:text-emerald-300 font-semibold">
                   <Sparkles className="w-4 h-4 text-emerald-500 shrink-0" />
-                  <span>Economia de {calDiff} calorias ({calPercent}% a menos)</span>
+                  <span>
+                    {isEn
+                      ? `Saves ${calDiff} calories (${calPercent}% less)`
+                      : `Economia de ${calDiff} calorias (${calPercent}% a menos)`}
+                  </span>
                 </div>
                 <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-bold uppercase tracking-wider">
-                  Impacto Positivo
+                  {isEn ? 'Positive Impact' : 'Impacto Positivo'}
                 </span>
               </div>
             )}
@@ -434,7 +441,7 @@ export function NutritionalComparisonChart({ comparison, className = '' }: Nutri
         {/* Tabela Resumo com Diferenciais Chave */}
         <div className="pt-2">
           <h5 className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-3">
-            Diferenciais Nutricionais Identificados:
+            {isEn ? 'Identified Nutritional Highlights:' : 'Diferenciais Nutricionais Identificados:'}
           </h5>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             {keyDifferences.map((diff, index) => (
@@ -455,14 +462,14 @@ export function NutritionalComparisonChart({ comparison, className = '' }: Nutri
             <div className="flex items-center gap-2">
               <Trophy className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
               <h5 className="text-xs font-bold text-emerald-700 dark:text-emerald-400 uppercase tracking-widest">
-                Veredito Nutricional da Malu:
+                {isEn ? "Malu's Nutritional Verdict:" : 'Veredito Nutricional da Malu:'}
               </h5>
             </div>
             {assistantMessage && (
               <VoicePlayButton
                 text={assistantMessage}
                 size="sm"
-                title="Ouvir análise da nutricionista Malu"
+                title={isEn ? "Listen to nutritionist Malu's analysis" : "Ouvir análise da nutricionista Malu"}
               />
             )}
           </div>

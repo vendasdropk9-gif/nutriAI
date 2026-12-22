@@ -12,6 +12,7 @@ import { playSfx, vibrate } from '../lib/sensory';
 import { useTranslation } from '../contexts/LanguageContext';
 import { ConfettiCelebration } from './ConfettiCelebration';
 import { SleepMonitor } from './SleepMonitor';
+import { localizeSleepQualityLabel } from '../lib/sleepMonitorUtils';
 import {
   canAppendWaterClick,
   createHydrationLogEntry,
@@ -30,23 +31,25 @@ interface HabitTrackerProps {
 }
 
 const WATER_SOURCES = [
-  { id: 'Filtrada', label: 'Filtrada', icon: '💧', desc: 'Livre de cloro, metais pesados e partículas.', pH: 'pH ~7.0 (Neutro)', purity: 'Altíssima (Filtro de Barro/Carvão)', benefit: 'Purificação diária sem aditivos químicos.' },
-  { id: 'Mineral', label: 'Mineral', icon: '⛰️', desc: 'Rica em eletrólitos naturais e sais minerais.', pH: 'pH ~7.4 (Levemente Alcalina)', purity: 'Alta (Fontes subterrâneas)', benefit: 'Ótima para reposição de cálcio e magnésio.' },
-  { id: 'Alcalina', label: 'Alcalina', icon: '⚡', desc: 'Ionizada para combater radicais livres.', pH: 'pH 8.5 - 9.5 (Alcalino)', purity: 'Altíssima (Filtros Especiais/Ozonizada)', benefit: 'Ajuda a diminuir a acidez metabólica.' },
-  { id: 'Torneira', label: 'Torneira', icon: '🚰', desc: 'Tratada da rede pública. Contém cloro.', pH: 'pH ~6.8', purity: 'Baixa/Média (Direto da Rede)', benefit: 'Prática, mas recomenda-se filtrar antes.' },
-  { id: 'Coco', label: 'Água de Coco', icon: '🥥', desc: 'Repleta de potássio e sódio essenciais.', pH: 'pH ~6.2 (Natural)', purity: 'Natural (Fruta Orgânica)', benefit: 'Isotônico natural perfeito para reidratação.' },
-  { id: 'Outra', label: 'Outra', icon: '🍵', desc: 'Chás claros, infusões ou águas saborizadas.', pH: 'Variável', purity: 'Caseira', benefit: 'Complemento saudável à hidratação pura.' }
+  { id: 'Filtrada', label: 'Filtrada', labelEn: 'Filtered', icon: '💧', desc: 'Livre de cloro, metais pesados e partículas.', descEn: 'Free from chlorine, heavy metals, and particulates.', pH: 'pH ~7.0 (Neutro)', pHEn: 'pH ~7.0 (Neutral)', purity: 'Altíssima (Filtro de Barro/Carvão)', benefit: 'Purificação diária sem aditivos químicos.', benefitEn: 'Daily purification with zero chemical additives.' },
+  { id: 'Mineral', label: 'Mineral', labelEn: 'Mineral', icon: '⛰️', desc: 'Rica em eletrólitos naturais e sais minerais.', descEn: 'Rich in natural electrolytes and essential minerals.', pH: 'pH ~7.4 (Levemente Alcalina)', pHEn: 'pH ~7.4 (Mildly Alkaline)', purity: 'Alta (Fontes subterrâneas)', benefit: 'Ótima para reposição de cálcio e magnésio.', benefitEn: 'Great for replenishing calcium and magnesium.' },
+  { id: 'Alcalina', label: 'Alcalina', labelEn: 'Alkaline', icon: '⚡', desc: 'Ionizada para combater radicais livres.', descEn: 'Ionized to help combat free radicals.', pH: 'pH 8.5 - 9.5 (Alcalino)', pHEn: 'pH 8.5 - 9.5 (Alkaline)', purity: 'Altíssima (Filtros Especiais/Ozonizada)', benefit: 'Ajuda a diminuir a acidez metabólica.', benefitEn: 'Helps reduce metabolic acidity.' },
+  { id: 'Torneira', label: 'Torneira', labelEn: 'Tap Water', icon: '🚰', desc: 'Tratada da rede pública. Contém cloro.', descEn: 'Treated municipal supply. Contains chlorine.', pH: 'pH ~6.8', pHEn: 'pH ~6.8', purity: 'Baixa/Média (Direto da Rede)', benefit: 'Prática, mas recomenda-se filtrar antes.', benefitEn: 'Convenient, though filtering first is recommended.' },
+  { id: 'Coco', label: 'Água de Coco', labelEn: 'Coconut Water', icon: '🥥', desc: 'Repleta de potássio e sódio essenciais.', descEn: 'Packed with essential potassium and sodium.', pH: 'pH ~6.2 (Natural)', pHEn: 'pH ~6.2 (Natural)', purity: 'Natural (Fruta Orgânica)', benefit: 'Isotônico natural perfeito para reidratação.', benefitEn: 'Natural isotonic drink ideal for rehydration.' },
+  { id: 'Outra', label: 'Outra', labelEn: 'Other', icon: '🍵', desc: 'Chás claros, infusões ou águas saborizadas.', descEn: 'Herbal teas, infusions, or infused water.', pH: 'Variável', pHEn: 'Varies', purity: 'Caseira', benefit: 'Complemento saudável à hidratação pura.', benefitEn: 'Healthy complement to pure hydration.' }
 ] as const;
 
 export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotification }: HabitTrackerProps) {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
+  const isEn = Boolean(language?.toLowerCase().startsWith('en'));
+  const localeStr = isEn ? 'en-US' : 'pt-BR';
   const [activeTab, setActiveTab] = useState<'hydration' | 'sleep' | 'fasting' | 'ingestion'>('hydration');
   const [showConfetti, setShowConfetti] = useState(false);
   const [isSpeedDialOpen, setIsSpeedDialOpen] = useState(false);
 
   // Quick activity speed dial handlers
   const handleQuickWalkLog = () => {
-    triggerStreakUpdateAndBonus('Caminhada');
+    triggerStreakUpdateAndBonus(isEn ? 'Walking' : 'Caminhada');
     const newLog = {
       id: crypto.randomUUID(),
       date: new Date().toISOString(),
@@ -59,11 +62,11 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
 
     playSfx('success');
     vibrate([40, 40, 80]);
-    if (onAwardPoints) onAwardPoints(25, 'Caminhada rápida de 20 min registrada!');
+    if (onAwardPoints) onAwardPoints(25, isEn ? 'Quick 20-min walk logged!' : 'Caminhada rápida de 20 min registrada!');
     if (addNotification) {
       addNotification({
-        title: 'Caminhada Registrada! 🚶',
-        message: 'Você completou 20 minutos de caminhada rápida (+25 XP).',
+        title: isEn ? 'Walk Logged! 🚶' : 'Caminhada Registrada! 🚶',
+        message: isEn ? 'You completed a 20-minute brisk walk (+25 XP).' : 'Você completou 20 minutos de caminhada rápida (+25 XP).',
         type: 'achievement'
       });
     }
@@ -88,13 +91,21 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
   };
   
   const ingestionRemindersEnabled = profile?.ingestionRemindersEnabled ?? true;
-  const defaultIngestionList = profile?.ingestionRemindersList || [
-    { id: '1', title: 'Café da Manhã Energético', time: '08:00', nutrient: 'Proteína de Alto Valor Biológico & Carboidratos Complexos', enabled: true },
-    { id: '2', title: 'Hidratação & Eletrólitos', time: '10:30', nutrient: 'Água Mineral / Sódio e Potássio', enabled: true },
-    { id: '3', title: 'Almoço Nutricional', time: '13:00', nutrient: 'Fibras, Ferro, Vitaminas A e C, Proteína Magra', enabled: true },
-    { id: '4', title: 'Lanche Pré-Treino / Foco', time: '16:30', nutrient: 'Antioxidantes & Carboidrato de Baixo IG', enabled: true },
-    { id: '5', title: 'Jantar de Recuperação', time: '20:00', nutrient: 'Triptofano, Magnésio & Proteína de Absorção Lenta', enabled: true }
-  ];
+  const defaultIngestionList = profile?.ingestionRemindersList || (isEn
+    ? [
+        { id: '1', title: 'Energizing Breakfast', time: '08:00', nutrient: 'High-Bioavailability Protein & Complex Carbs', enabled: true },
+        { id: '2', title: 'Hydration & Electrolytes', time: '10:30', nutrient: 'Mineral Water / Sodium & Potassium', enabled: true },
+        { id: '3', title: 'Nutritional Lunch', time: '13:00', nutrient: 'Fiber, Iron, Vitamins A & C, Lean Protein', enabled: true },
+        { id: '4', title: 'Pre-Workout / Focus Snack', time: '16:30', nutrient: 'Antioxidants & Low-GI Carbs', enabled: true },
+        { id: '5', title: 'Recovery Dinner', time: '20:00', nutrient: 'Tryptophan, Magnesium & Slow-Digesting Protein', enabled: true }
+      ]
+    : [
+        { id: '1', title: 'Café da Manhã Energético', time: '08:00', nutrient: 'Proteína de Alto Valor Biológico & Carboidratos Complexos', enabled: true },
+        { id: '2', title: 'Hidratação & Eletrólitos', time: '10:30', nutrient: 'Água Mineral / Sódio e Potássio', enabled: true },
+        { id: '3', title: 'Almoço Nutricional', time: '13:00', nutrient: 'Fibras, Ferro, Vitaminas A e C, Proteína Magra', enabled: true },
+        { id: '4', title: 'Lanche Pré-Treino / Foco', time: '16:30', nutrient: 'Antioxidantes & Carboidrato de Baixo IG', enabled: true },
+        { id: '5', title: 'Jantar de Recuperação', time: '20:00', nutrient: 'Triptofano, Magnésio & Proteína de Absorção Lenta', enabled: true }
+      ]);
   const [ingestionList, setIngestionList] = useState(defaultIngestionList);
   const [newReminderTitle, setNewReminderTitle] = useState('');
   const [newReminderTime, setNewReminderTime] = useState('12:00');
@@ -106,8 +117,10 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
     vibrate(40);
     if (enabled && addNotification) {
       addNotification({
-        title: "Lembretes de Ingestão Ativados! 🥗",
-        message: "Notificações push ativadas para lembrar você dos horários do plano alimentar.",
+        title: isEn ? 'Intake Reminders Enabled! 🥗' : 'Lembretes de Ingestão Ativados! 🥗',
+        message: isEn
+          ? 'Push notifications enabled to remind you of your meal plan schedule.'
+          : 'Notificações push ativadas para lembrar você dos horários do plano alimentar.',
         type: 'achievement'
       });
     }
@@ -140,8 +153,10 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
     setShowConfetti(true);
     if (addNotification) {
       addNotification({
-        title: "Lembrete Adicionado! ⏰",
-        message: `Novo lembrete de ingestão programado para as ${newReminderTime}.`,
+        title: isEn ? 'Reminder Added! ⏰' : 'Lembrete Adicionado! ⏰',
+        message: isEn
+          ? `New intake reminder scheduled for ${newReminderTime}.`
+          : `Novo lembrete de ingestão programado para as ${newReminderTime}.`,
         type: 'achievement'
       });
     }
@@ -155,16 +170,20 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
         vibrate(50);
         if (addNotification) {
           addNotification({
-            title: "Notificações Push Concedidas! 🔔",
-            message: "Seu navegador está pronto para enviar notificações push de ingestão e plano alimentar.",
+            title: isEn ? 'Push Notifications Granted! 🔔' : 'Notificações Push Concedidas! 🔔',
+            message: isEn
+              ? 'Your browser is ready to send intake and meal plan push notifications.'
+              : 'Seu navegador está pronto para enviar notificações push de ingestão e plano alimentar.',
             type: 'achievement'
           });
         }
       } else {
         if (addNotification) {
           addNotification({
-            title: "Permissão Negada",
-            message: "Você pode habilitar notificações nas configurações do seu navegador.",
+            title: isEn ? 'Permission Denied' : 'Permissão Negada',
+            message: isEn
+              ? 'You can enable notifications in your browser settings.'
+              : 'Você pode habilitar notificações nas configurações do seu navegador.',
             type: 'warning' as any
           });
         }
@@ -176,15 +195,22 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
     playSfx('notification');
     vibrate([100, 50, 100]);
     if ('Notification' in window && Notification.permission === 'granted') {
-      new Notification(`Nutri AI • Lembrete: ${item.title} (${item.time})`, {
-        body: `Hora de ingerir: ${item.nutrient}. Siga seu plano alimentar atual!`,
-        icon: '/favicon.ico'
-      });
+      new Notification(
+        isEn
+          ? `Nutri AI • Reminder: ${item.title} (${item.time})`
+          : `Nutri AI • Lembrete: ${item.title} (${item.time})`,
+        {
+          body: isEn
+            ? `Time for: ${item.nutrient}. Follow your current meal plan!`
+            : `Hora de ingerir: ${item.nutrient}. Siga seu plano alimentar atual!`,
+          icon: '/favicon.ico'
+        }
+      );
     }
     if (addNotification) {
       addNotification({
-        title: `Lembrete Push: ${item.title} (${item.time})`,
-        message: `Foco: ${item.nutrient} (Plano Alimentar Atual)`,
+        title: isEn ? `Push Reminder: ${item.title} (${item.time})` : `Lembrete Push: ${item.title} (${item.time})`,
+        message: isEn ? `Focus: ${item.nutrient} (Current Meal Plan)` : `Foco: ${item.nutrient} (Plano Alimentar Atual)`,
         type: 'info'
       });
     }
@@ -234,7 +260,7 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
   // Geo Hydration Reminders & Climate state
   const geoHydrationEnabled = profile?.geoHydrationEnabled ?? false;
   const [geoLoading, setGeoLoading] = useState(false);
-  const geoLocationName = profile?.geoHydrationLocation || 'Localização não obtida';
+  const geoLocationName = profile?.geoHydrationLocation || (isEn ? 'Location unavailable' : 'Localização não obtida');
   const geoTemp = typeof profile?.geoHydrationTemp === 'number' ? profile.geoHydrationTemp : null;
   const geoHumidity = typeof profile?.geoHydrationHumidity === 'number' ? profile.geoHydrationHumidity : null;
 
@@ -247,8 +273,8 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
       setGeoLoading(false);
       if (addNotification) {
         addNotification({
-          title: "Geolocalização Indisponível",
-          message: "Seu navegador não suporta geolocalização.",
+          title: isEn ? 'Geolocation Unavailable' : 'Geolocalização Indisponível',
+          message: isEn ? 'Your browser does not support geolocation.' : 'Seu navegador não suporta geolocalização.',
           type: 'warning' as any
         });
       }
@@ -263,13 +289,13 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
           const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m`);
           const data = await res.json();
           if (typeof data?.current?.temperature_2m !== 'number') {
-            throw new Error('Dados meteorológicos indisponíveis.');
+            throw new Error(isEn ? 'Weather data unavailable.' : 'Dados meteorológicos indisponíveis.');
           }
           const temp = Math.round(data.current.temperature_2m);
           const humidity = typeof data?.current?.relative_humidity_2m === 'number'
             ? Math.round(data.current.relative_humidity_2m)
             : undefined;
-          const locName = `Região (${lat.toFixed(1)}°, ${lon.toFixed(1)}°)`;
+          const locName = `${isEn ? 'Region' : 'Região'} (${lat.toFixed(1)}°, ${lon.toFixed(1)}°)`;
 
           onUpdateProfile({
             geoHydrationEnabled: true,
@@ -282,8 +308,10 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
           vibrate(60);
           if (addNotification) {
             addNotification({
-              title: "Clima Local Detectado! ☀️",
-              message: `Temperatura: ${temp}°C${typeof humidity === 'number' ? `, Umidade: ${humidity}%` : ''}.`,
+              title: isEn ? 'Local Weather Detected! ☀️' : 'Clima Local Detectado! ☀️',
+              message: isEn
+                ? `Temperature: ${temp}°C${typeof humidity === 'number' ? `, Humidity: ${humidity}%` : ''}.`
+                : `Temperatura: ${temp}°C${typeof humidity === 'number' ? `, Umidade: ${humidity}%` : ''}.`,
               type: 'achievement'
             });
           }
@@ -291,8 +319,10 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
           console.warn(err);
           if (addNotification) {
             addNotification({
-              title: "Clima Local Indisponível",
-              message: "Não foi possível consultar a temperatura da região no momento.",
+              title: isEn ? 'Local Weather Unavailable' : 'Clima Local Indisponível',
+              message: isEn
+                ? 'Could not retrieve the local temperature right now.'
+                : 'Não foi possível consultar a temperatura da região no momento.',
               type: 'info'
             });
           }
@@ -305,8 +335,10 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
         console.warn(error);
         if (addNotification) {
           addNotification({
-            title: "Localização não permitida",
-            message: "Ative a permissão de localização no navegador para usar o ajuste climático.",
+            title: isEn ? 'Location Permission Denied' : 'Localização não permitida',
+            message: isEn
+              ? 'Enable location permission in your browser to use climate-adjusted hydration.'
+              : 'Ative a permissão de localização no navegador para usar o ajuste climático.',
             type: 'info'
           });
         }
@@ -375,8 +407,10 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
         
         // Push notification
         addNotification({
-          title: "Lembrete de Hidratação 💧",
-          message: `Já faz mais de ${reminderInterval} minutos desde seu último copo de água. Beba água para reabastecer sua energia!`,
+          title: isEn ? 'Hydration Reminder 💧' : 'Lembrete de Hidratação 💧',
+          message: isEn
+            ? `It has been over ${reminderInterval} minutes since your last glass of water. Drink water to recharge your energy!`
+            : `Já faz mais de ${reminderInterval} minutos desde seu último copo de água. Beba água para reabastecer sua energia!`,
           type: 'info'
         });
         
@@ -385,7 +419,7 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
         vibrate([200, 100, 200]);
       }
     }
-  }, [isOverdue, reminderEnabled, reminderInterval, reminderStartHour, reminderEndHour, lastNotifiedTime, addNotification]);
+  }, [isOverdue, reminderEnabled, reminderInterval, reminderStartHour, reminderEndHour, lastNotifiedTime, addNotification, isEn]);
 
   // Helper to calculate active streak and dates set
   const calculateStreak = () => {
@@ -466,15 +500,24 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
       });
 
       if (onAwardPoints) {
-        onAwardPoints(totalBonus, `🔥 Streak de ${newStreak} dia(s) mantido! (${actionType})`);
+        onAwardPoints(
+          totalBonus,
+          isEn
+            ? `🔥 ${newStreak}-day streak maintained! (${actionType})`
+            : `🔥 Streak de ${newStreak} dia(s) mantido! (${actionType})`
+        );
       }
 
       if (addNotification) {
         addNotification({
-          title: `🔥 Sequência de ${newStreak} Dias!`,
+          title: isEn ? `🔥 ${newStreak}-Day Streak!` : `🔥 Sequência de ${newStreak} Dias!`,
           message: milestoneBonus > 0 
-            ? `PARABÉNS! Você atingiu o marco de ${newStreak} dias consecutivos e ganhou +${totalBonus} XP!` 
-            : `Você manteve seu streak ativo hoje e acumulou +${totalBonus} XP bônus!`,
+            ? (isEn
+                ? `CONGRATS! You reached ${newStreak} consecutive days and earned +${totalBonus} XP!`
+                : `PARABÉNS! Você atingiu o marco de ${newStreak} dias consecutivos e ganhou +${totalBonus} XP!`)
+            : (isEn
+                ? `You kept your streak alive today and earned +${totalBonus} bonus XP!`
+                : `Você manteve seu streak ativo hoje e acumulou +${totalBonus} XP bônus!`),
           type: 'streak'
         });
       }
@@ -490,17 +533,21 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
     if (!canAppendWaterClick()) return;
     const newLog = createHydrationLogEntry(amount, source);
     onUpdateProfile({ hydrationLogs: [...hydrationLogs, newLog] });
-    triggerStreakUpdateAndBonus('Hidratação');
+    triggerStreakUpdateAndBonus(isEn ? 'Hydration' : 'Hidratação');
     
     // Awards and feedback
     playSfx('crystal');
     vibrate(60);
     
-    let bonusMessage = `Hidratação: +${amount}ml de água ${source.toLowerCase()} registrados!`;
+    const srcMeta = WATER_SOURCES.find(s => s.id === source);
+    const srcDisplay = isEn ? (srcMeta?.labelEn || source) : source;
+    let bonusMessage = isEn
+      ? `Hydration: +${amount}ml of ${String(srcDisplay).toLowerCase()} logged!`
+      : `Hidratação: +${amount}ml de água ${source.toLowerCase()} registrados!`;
     if (source === 'Alcalina') {
-      bonusMessage += " Excelente escolha antioxidante.";
+      bonusMessage += isEn ? ' Excellent antioxidant choice.' : ' Excelente escolha antioxidante.';
     } else if (source === 'Torneira') {
-      bonusMessage += " Dica: considere filtrar para remover o cloro.";
+      bonusMessage += isEn ? ' Tip: consider filtering to remove chlorine.' : ' Dica: considere filtrar para remover o cloro.';
     }
     
     if (onAwardPoints) onAwardPoints(10, bonusMessage);
@@ -541,8 +588,10 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
     vibrate(45);
     if (enabled && addNotification) {
       addNotification({
-        title: "Lembretes Ativados! 🔔",
-        message: `Você receberá alertas a cada ${reminderInterval} minutos entre ${reminderStartHour}h e ${reminderEndHour}h.`,
+        title: isEn ? 'Reminders Enabled! 🔔' : 'Lembretes Ativados! 🔔',
+        message: isEn
+          ? `You will receive alerts every ${reminderInterval} minutes between ${reminderStartHour}:00 and ${reminderEndHour}:00.`
+          : `Você receberá alertas a cada ${reminderInterval} minutos entre ${reminderStartHour}h e ${reminderEndHour}h.`,
         type: 'info'
       });
     }
@@ -562,8 +611,10 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
     vibrate([100, 100, 100]);
     if (addNotification) {
       addNotification({
-        title: "Teste de Lembrete 💧",
-        message: "Excelente! Seus lembretes de hidratação estão funcionando com sucesso.",
+        title: isEn ? 'Reminder Test 💧' : 'Teste de Lembrete 💧',
+        message: isEn
+          ? 'Awesome! Your hydration reminders are working properly.'
+          : 'Excelente! Seus lembretes de hidratação estão funcionando com sucesso.',
         type: 'info'
       });
     }
@@ -575,12 +626,16 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
     setWaterAnswer(null);
     vibrate(50);
     try {
-      const advice = await getWaterQualityAdvice(waterQuery);
+      const advice = await getWaterQualityAdvice(waterQuery, isEn ? 'en-US' : 'pt-BR');
       setWaterAnswer(advice);
       playSfx('success');
     } catch (e) {
       console.warn(e);
-      setWaterAnswer("Não foi possível carregar as informações no momento. Tente novamente.");
+      setWaterAnswer(
+        isEn
+          ? 'Could not load water quality info right now. Please try again.'
+          : 'Não foi possível carregar as informações no momento. Tente novamente.'
+      );
     } finally {
       setIsAnalyzingWater(false);
     }
@@ -595,8 +650,8 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
     };
     const newLogs = [...sleepLogs.filter(l => !l.date.startsWith(today)), newLog];
     onUpdateProfile({ sleepLogs: newLogs });
-    triggerStreakUpdateAndBonus('Registro de Sono');
-    if (onAwardPoints) onAwardPoints(15, `Sono registrado: ${sleepHours}h`);
+    triggerStreakUpdateAndBonus(isEn ? 'Sleep Log' : 'Registro de Sono');
+    if (onAwardPoints) onAwardPoints(15, isEn ? `Sleep logged: ${sleepHours}h` : `Sono registrado: ${sleepHours}h`);
     getInsight(newLogs, fastingLogs); // get insights after
   };
 
@@ -608,8 +663,8 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
     };
     const newLogs = [...fastingLogs.filter(l => !l.date.startsWith(today)), newLog];
     onUpdateProfile({ fastingLogs: newLogs });
-    triggerStreakUpdateAndBonus('Jejum Intermitente');
-    if (onAwardPoints) onAwardPoints(20, `Jejum registrado: ${fastingHours}h`);
+    triggerStreakUpdateAndBonus(isEn ? 'Intermittent Fasting' : 'Jejum Intermitente');
+    if (onAwardPoints) onAwardPoints(20, isEn ? `Fasting logged: ${fastingHours}h` : `Jejum registrado: ${fastingHours}h`);
     getInsight(sleepLogs, newLogs);
   };
 
@@ -657,10 +712,12 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
     <div className="max-w-5xl mx-auto space-y-12 animate-in fade-in slide-in-from-bottom-4 duration-700 pb-20">
       <div className="text-center space-y-4">
         <h2 className="font-serif text-4xl md:text-5xl font-medium tracking-tight text-emerald-700 dark:text-emerald-400">
-          Rastreamento de Hábitos
+          {isEn ? 'Habit Tracking' : 'Rastreamento de Hábitos'}
         </h2>
         <p className="text-slate-600 dark:text-slate-400 max-w-2xl mx-auto">
-          Monitore sua ingestão de água, qualidade do sono e horários de jejum para otimizar sua nutrição.
+          {isEn
+            ? 'Monitor your water intake, sleep quality, and fasting schedules to optimize your nutrition.'
+            : 'Monitore sua ingestão de água, qualidade do sono e horários de jejum para otimizar sua nutrição.'}
         </p>
       </div>
       {/* Visual Streak Counter & Gamification Banner */}
@@ -699,7 +756,7 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
                 className="absolute top-3 right-6 z-20 bg-gradient-to-r from-amber-500 to-orange-500 text-white font-black text-xs px-3 py-1.5 rounded-full shadow-lg flex items-center gap-1.5 border border-amber-200/50"
               >
                 <Flame className="w-4 h-4 fill-amber-200 text-amber-100 animate-bounce" />
-                <span>+ XP & Constância Mantida! 🔥</span>
+                <span>{isEn ? '+ XP & Streak Kept! 🔥' : '+ XP & Constância Mantida! 🔥'}</span>
               </motion.div>
             </>
           )}
@@ -716,7 +773,7 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
                 setTimeout(() => setIsSparkling(false), 2000);
               }}
               className="relative shrink-0 cursor-pointer group"
-              title="Toque para celebrar sua disciplina!"
+              title={isEn ? 'Tap to celebrate your discipline!' : 'Toque para celebrar sua disciplina!'}
             >
               <motion.div 
                 animate={isSparkling ? { scale: [1, 1.2, 0.95, 1.1, 1], rotate: [0, -6, 6, -3, 0] } : {}}
@@ -739,19 +796,31 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
             <div className="space-y-1">
               <div className="flex items-center gap-2 justify-center md:justify-start">
                 <span className="text-xs font-black uppercase tracking-widest text-orange-600 dark:text-orange-400">
-                  Sequência de Disciplina
+                  {isEn ? 'Discipline Streak' : 'Sequência de Disciplina'}
                 </span>
                 {isLoggedToday && (
                   <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[10px] font-bold border border-emerald-500/20">
-                    ✓ Registrado Hoje
+                    {isEn ? '✓ Logged Today' : '✓ Registrado Hoje'}
                   </span>
                 )}
               </div>
               <h3 className="text-3xl sm:text-4xl font-serif font-black text-slate-900 dark:text-white flex items-center gap-2 justify-center md:justify-start">
-                <span>{currentStreak} {currentStreak === 1 ? 'Dia' : 'Dias'} Consecutivos</span>
+                <span>
+                  {currentStreak}{' '}
+                  {isEn
+                    ? (currentStreak === 1 ? 'Day Streak' : 'Consecutive Days')
+                    : `${currentStreak === 1 ? 'Dia' : 'Dias'} Consecutivos`}
+                </span>
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Recorde pessoal: <strong className="text-orange-600 dark:text-orange-400 font-bold">{highestStreak} dias</strong> • Bônus diário ativo: <strong className="text-emerald-600 dark:text-emerald-400 font-bold">+{Math.min((currentStreak || 1) * 10, 100)} XP/dia</strong>
+                {isEn ? 'Personal record:' : 'Recorde pessoal:'}{' '}
+                <strong className="text-orange-600 dark:text-orange-400 font-bold">
+                  {highestStreak} {isEn ? 'days' : 'dias'}
+                </strong>{' '}
+                • {isEn ? 'Active daily bonus:' : 'Bônus diário ativo:'}{' '}
+                <strong className="text-emerald-600 dark:text-emerald-400 font-bold">
+                  +{Math.min((currentStreak || 1) * 10, 100)} {isEn ? 'XP/day' : 'XP/dia'}
+                </strong>
               </p>
             </div>
           </div>
@@ -759,12 +828,16 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
           {/* Weekly 7-Day Calendar Dots (Seg - Dom) */}
           <div className="w-full md:w-auto bg-white/60 dark:bg-slate-900/60 backdrop-blur-md p-4 rounded-2xl border border-orange-500/20 space-y-2">
             <div className="flex items-center justify-between text-[11px] font-bold text-slate-500 dark:text-slate-400">
-              <span>Constância da Semana</span>
-              <span className="text-orange-600 dark:text-orange-400">{isLoggedToday ? 'Meta de Hoje Cumprida 🎉' : 'Aguardando Log de Hoje ⏳'}</span>
+              <span>{isEn ? 'Weekly Consistency' : 'Constância da Semana'}</span>
+              <span className="text-orange-600 dark:text-orange-400">
+                {isLoggedToday
+                  ? (isEn ? "Today's Goal Met 🎉" : 'Meta de Hoje Cumprida 🎉')
+                  : (isEn ? "Awaiting Today's Log ⏳" : 'Aguardando Log de Hoje ⏳')}
+              </span>
             </div>
             
             <div className="flex items-center justify-between gap-2">
-              {['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'].map((dayLabel, idx) => {
+              {(isEn ? ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] : ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom']).map((dayLabel, idx) => {
                 const now = new Date();
                 const currentDayOfWeek = (now.getDay() + 6) % 7; // Monday = 0
                 const dayDiff = idx - currentDayOfWeek;
@@ -799,10 +872,21 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
           <div className="flex items-center justify-between text-xs font-bold">
             <span className="text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
               <Trophy className="w-4 h-4 text-amber-500" />
-              <span>Próximo Marco: {currentStreak >= 30 ? '👑 Lenda (30+ Dias)' : currentStreak >= 14 ? '🔥 Super Streak (30 Dias)' : currentStreak >= 7 ? '⭐ Elite (14 Dias)' : '🌟 Meta Inicial (7 Dias)'}</span>
+              <span>
+                {isEn ? 'Next Milestone:' : 'Próximo Marco:'}{' '}
+                {currentStreak >= 30
+                  ? (isEn ? '👑 Legend (30+ Days)' : '👑 Lenda (30+ Dias)')
+                  : currentStreak >= 14
+                  ? (isEn ? '🔥 Super Streak (30 Days)' : '🔥 Super Streak (30 Dias)')
+                  : currentStreak >= 7
+                  ? (isEn ? '⭐ Elite (14 Days)' : '⭐ Elite (14 Dias)')
+                  : (isEn ? '🌟 Starter Goal (7 Days)' : '🌟 Meta Inicial (7 Dias)')}
+              </span>
             </span>
             <span className="text-orange-600 dark:text-orange-400 font-extrabold">
-              {currentStreak >= 30 ? '30/30 Dias (Máximo)' : `${currentStreak} / ${currentStreak >= 14 ? 30 : currentStreak >= 7 ? 14 : 7} Dias`}
+              {currentStreak >= 30
+                ? (isEn ? '30/30 Days (Max)' : '30/30 Dias (Máximo)')
+                : `${currentStreak} / ${currentStreak >= 14 ? 30 : currentStreak >= 7 ? 14 : 7} ${isEn ? 'Days' : 'Dias'}`}
             </span>
           </div>
           <div className="w-full h-3 bg-slate-200/80 dark:bg-slate-800 rounded-full overflow-hidden p-0.5">
@@ -833,13 +917,17 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
         </button>
         
         <div className="flex-1 space-y-2 text-center md:text-left z-10">
-           <h3 className="text-sm font-black uppercase tracking-widest text-emerald-200">Insight Diário</h3>
+           <h3 className="text-sm font-black uppercase tracking-widest text-emerald-200">{isEn ? 'Daily Insight' : 'Insight Diário'}</h3>
            {isProcessing ? (
-              <p className="text-xl font-medium animate-pulse text-white/80">Analisando seus hábitos...</p>
+              <p className="text-xl font-medium animate-pulse text-white/80">{isEn ? 'Analyzing your habits...' : 'Analisando seus hábitos...'}</p>
            ) : insight ? (
               <p className="text-lg font-medium leading-relaxed italic">"{insight}"</p>
            ) : (
-              <p className="text-lg font-medium text-emerald-100">Toque no ícone para gerar uma análise personalizada da sua rotina atual de hidratação, sono e jejum.</p>
+              <p className="text-lg font-medium text-emerald-100">
+                {isEn
+                  ? 'Tap the icon to generate a personalized analysis of your current hydration, sleep, and fasting routine.'
+                  : 'Toque no ícone para gerar uma análise personalizada da sua rotina atual de hidratação, sono e jejum.'}
+              </p>
            )}
         </div>
       </div>
@@ -847,10 +935,10 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
       {/* Tabs */}
       <div className="flex flex-wrap w-[94%] max-w-lg p-1 bg-slate-200/50 dark:bg-slate-800/50 backdrop-blur-md rounded-2xl mx-auto shadow-inner gap-1">
         {[
-          { id: 'hydration', label: 'Água e Qualidade', icon: <Droplet className="w-4 h-4" /> },
-          { id: 'ingestion', label: 'Lembretes de Ingestão', icon: <Bell className="w-4 h-4" /> },
-          { id: 'sleep', label: 'Sono', icon: <Moon className="w-4 h-4" /> },
-          { id: 'fasting', label: 'Jejum', icon: <Clock className="w-4 h-4" /> }
+          { id: 'hydration', label: isEn ? 'Water & Quality' : 'Água e Qualidade', icon: <Droplet className="w-4 h-4" /> },
+          { id: 'ingestion', label: isEn ? 'Intake Reminders' : 'Lembretes de Ingestão', icon: <Bell className="w-4 h-4" /> },
+          { id: 'sleep', label: isEn ? 'Sleep' : 'Sono', icon: <Moon className="w-4 h-4" /> },
+          { id: 'fasting', label: isEn ? 'Fasting' : 'Jejum', icon: <Clock className="w-4 h-4" /> }
         ].map(tab => (
           <button
             key={tab.id}
@@ -880,10 +968,12 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
                 <Bell className="w-8 h-8 animate-bounce" />
               </div>
               <div className="flex-1 space-y-2 text-center md:text-left z-10">
-                <h3 className="text-sm font-black uppercase tracking-widest text-purple-200">Notificações Push Inteligentes</h3>
-                <h2 className="text-2xl font-serif font-bold">Lembretes de Ingestão & Plano Alimentar</h2>
+                <h3 className="text-sm font-black uppercase tracking-widest text-purple-200">{isEn ? 'Smart Push Notifications' : 'Notificações Push Inteligentes'}</h3>
+                <h2 className="text-2xl font-serif font-bold">{isEn ? 'Intake & Meal Plan Reminders' : 'Lembretes de Ingestão & Plano Alimentar'}</h2>
                 <p className="text-purple-100 text-sm leading-relaxed">
-                  Receba alertas automáticos em horários estratégicos para consumir água, macronutrientes (proteínas, carboidratos, fibras) e suplementos baseados no seu plano alimentar atual.
+                  {isEn
+                    ? 'Receive automatic alerts at strategic times to consume water, macronutrients (protein, carbs, fiber), and supplements based on your current meal plan.'
+                    : 'Receba alertas automáticos em horários estratégicos para consumir água, macronutrientes (proteínas, carboidratos, fibras) e suplementos baseados no seu plano alimentar atual.'}
                 </p>
               </div>
               <div className="flex flex-col gap-2 shrink-0 z-10">
@@ -891,7 +981,7 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
                   onClick={requestPushPermission}
                   className="px-5 py-3 bg-white text-purple-700 hover:bg-purple-50 rounded-xl text-xs font-black shadow-lg transition-all"
                 >
-                  Permitir Push no Navegador
+                  {isEn ? 'Allow Browser Push' : 'Permitir Push no Navegador'}
                 </button>
               </div>
             </div>
@@ -905,8 +995,8 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
                       <Zap className="w-5 h-5" />
                     </div>
                     <div>
-                      <h4 className="font-serif text-xl font-medium text-slate-800 dark:text-slate-100">Ativar Lembretes de Ingestão</h4>
-                      <p className="text-xs text-slate-400">Sincronizado com o plano alimentar atual.</p>
+                      <h4 className="font-serif text-xl font-medium text-slate-800 dark:text-slate-100">{isEn ? 'Enable Intake Reminders' : 'Ativar Lembretes de Ingestão'}</h4>
+                      <p className="text-xs text-slate-400">{isEn ? 'Synced with your current meal plan.' : 'Sincronizado com o plano alimentar atual.'}</p>
                     </div>
                   </div>
                   <button 
@@ -918,18 +1008,22 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
                 </div>
 
                 <div className="p-4 bg-purple-50/50 dark:bg-purple-950/20 rounded-2xl border border-purple-100 dark:border-purple-900/30 text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
-                  <p>💡 <strong>Como funciona:</strong> Nosso motor inteligente analisa seu cardápio e gera notificações personalizadas para cada refeição e janela de micronutrientes.</p>
+                  {isEn ? (
+                    <p>💡 <strong>How it works:</strong> Our smart engine analyzes your menu and creates tailored notifications for each meal and micronutrient window.</p>
+                  ) : (
+                    <p>💡 <strong>Como funciona:</strong> Nosso motor inteligente analisa seu cardápio e gera notificações personalizadas para cada refeição e janela de micronutrientes.</p>
+                  )}
                 </div>
               </div>
 
               {/* Add Custom Reminder Form */}
               <div className="p-6 bg-slate-50 dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 space-y-4">
-                <h5 className="text-xs font-black text-slate-400 uppercase tracking-widest">Adicionar Novo Lembrete</h5>
+                <h5 className="text-xs font-black text-slate-400 uppercase tracking-widest">{isEn ? 'Add New Reminder' : 'Adicionar Novo Lembrete'}</h5>
                 <div className="space-y-3">
                   <div className="grid grid-cols-3 gap-2">
                     <input 
                       type="text"
-                      placeholder="Título (Ex: Pós-Treino)"
+                      placeholder={isEn ? 'Title (e.g., Post-Workout)' : 'Título (Ex: Pós-Treino)'}
                       value={newReminderTitle}
                       onChange={(e) => setNewReminderTitle(e.target.value)}
                       className="col-span-2 px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-purple-500"
@@ -943,7 +1037,7 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
                   </div>
                   <input 
                     type="text"
-                    placeholder="Nutriente / Alimento (Ex: Whey Protein + Glutamina)"
+                    placeholder={isEn ? 'Nutrient / Food (e.g., Whey Protein + Berries)' : 'Nutriente / Alimento (Ex: Whey Protein + Glutamina)'}
                     value={newReminderNutrient}
                     onChange={(e) => setNewReminderNutrient(e.target.value)}
                     className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-purple-500"
@@ -953,7 +1047,7 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
                     disabled={!newReminderTitle.trim() || !newReminderNutrient.trim()}
                     className="w-full py-2.5 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold shadow-md transition-all disabled:opacity-50 flex items-center justify-center gap-1.5"
                   >
-                    <Plus className="w-4 h-4" /> Programar Lembrete de Ingestão
+                    <Plus className="w-4 h-4" /> {isEn ? 'Schedule Intake Reminder' : 'Programar Lembrete de Ingestão'}
                   </button>
                 </div>
               </div>
@@ -963,11 +1057,11 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
             <div className="clay-card p-8 shadow-xl bg-white dark:bg-slate-800 space-y-6 border border-slate-100 dark:border-slate-700">
               <div className="flex items-center justify-between">
                 <div>
-                  <h4 className="font-serif text-xl font-medium text-slate-800 dark:text-slate-100">Horários e Ingestões Programadas</h4>
-                  <p className="text-xs text-slate-500">Baseado no seu plano alimentar atual e metas nutricionais.</p>
+                  <h4 className="font-serif text-xl font-medium text-slate-800 dark:text-slate-100">{isEn ? 'Scheduled Times & Intakes' : 'Horários e Ingestões Programadas'}</h4>
+                  <p className="text-xs text-slate-500">{isEn ? 'Based on your current meal plan and nutritional targets.' : 'Baseado no seu plano alimentar atual e metas nutricionais.'}</p>
                 </div>
                 <span className="px-3 py-1 rounded-full bg-purple-100 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 text-xs font-bold">
-                  {ingestionList.filter(i => i.enabled).length} Ativos
+                  {ingestionList.filter(i => i.enabled).length} {isEn ? 'Active' : 'Ativos'}
                 </span>
               </div>
 
@@ -989,7 +1083,7 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
                         <div className="flex items-center gap-2">
                           <h5 className="text-sm font-bold text-slate-800 dark:text-slate-200 truncate">{item.title}</h5>
                         </div>
-                        <p className="text-xs text-slate-500 dark:text-slate-400 truncate">🎯 Foco: <strong className="text-purple-600 dark:text-purple-400">{item.nutrient}</strong></p>
+                        <p className="text-xs text-slate-500 dark:text-slate-400 truncate">🎯 {isEn ? 'Focus:' : 'Foco:'} <strong className="text-purple-600 dark:text-purple-400">{item.nutrient}</strong></p>
                       </div>
                     </div>
 
@@ -997,9 +1091,9 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
                       <button
                         onClick={() => testPushReminder(item)}
                         className="px-3 py-1.5 bg-purple-50 dark:bg-purple-950/30 hover:bg-purple-100 text-purple-600 dark:text-purple-300 rounded-xl text-xs font-bold transition-all"
-                        title="Testar notificação push deste item"
+                        title={isEn ? 'Test push notification for this item' : 'Testar notificação push deste item'}
                       >
-                        Testar Alerta
+                        {isEn ? 'Test Alert' : 'Testar Alerta'}
                       </button>
                       <button
                         onClick={() => handleToggleSingleIngestion(item.id)}
@@ -1030,7 +1124,7 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
                 <div className="relative z-10 flex flex-col items-center w-full">
                   <div className="w-48 h-48 rounded-full flex items-center justify-center relative bg-white/40 dark:bg-slate-800/40 shadow-inner">
                     <div className="text-center relative z-10">
-                       <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">Consumido</p>
+                       <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">{isEn ? 'Consumed' : 'Consumido'}</p>
                        <p className="text-4xl font-serif font-bold text-cyan-600 dark:text-cyan-400 mt-1">
                           {currentTotalWater}ml
                        </p>
@@ -1050,7 +1144,7 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
                          </div>
                        ) : (
                          <div className="flex items-center gap-1 mt-1 justify-center group cursor-pointer" onClick={() => { setIsEditingGoal(true); setTempWaterGoal(String(goalWater)); playSfx('tap'); }}>
-                           <p className="text-xs text-slate-400">Meta: {goalWater}ml</p>
+                           <p className="text-xs text-slate-400">{isEn ? 'Goal:' : 'Meta:'} {goalWater}ml</p>
                            <Pencil className="w-3 h-3 text-slate-400 group-hover:text-cyan-500 transition-colors" />
                          </div>
                        )}
@@ -1076,8 +1170,8 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
                   <div className="w-full mt-6 bg-slate-100 dark:bg-slate-700/50 rounded-2xl p-4 text-center border border-slate-100 dark:border-slate-700">
                     <p className="text-sm font-semibold text-slate-600 dark:text-slate-300">
                       {waterPercentage >= 100 
-                        ? "🎉 Excelente! Você atingiu sua meta diária de hidratação!" 
-                        : `Você completou ${waterPercentage.toFixed(0)}% da sua meta recomendada de água hoje.`}
+                        ? (isEn ? '🎉 Awesome! You hit your daily hydration goal!' : '🎉 Excelente! Você atingiu sua meta diária de hidratação!')
+                        : (isEn ? `You completed ${waterPercentage.toFixed(0)}% of your recommended water goal today.` : `Você completou ${waterPercentage.toFixed(0)}% da sua meta recomendada de água hoje.`)}
                     </p>
                   </div>
                 </div>
@@ -1087,14 +1181,14 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
               <div className="clay-card p-8 shadow-xl flex flex-col justify-between space-y-6 bg-white dark:bg-slate-800">
                 <div className="space-y-4">
                   <div className="space-y-1">
-                    <h3 className="font-serif text-2xl text-slate-800 dark:text-slate-100 font-medium">Registrar Ingestão</h3>
-                    <p className="text-sm text-slate-500">Escolha a origem da água e o volume consumido.</p>
+                    <h3 className="font-serif text-2xl text-slate-800 dark:text-slate-100 font-medium">{isEn ? 'Log Water Intake' : 'Registrar Ingestão'}</h3>
+                    <p className="text-sm text-slate-500">{isEn ? 'Choose the water source and volume consumed.' : 'Escolha a origem da água e o volume consumido.'}</p>
                   </div>
 
                   {/* Water Source Picker */}
                   <div className="space-y-2">
                     <label className="text-xs font-bold text-slate-400 uppercase tracking-widest flex items-center gap-1">
-                      <Filter className="w-3 h-3 text-cyan-500" /> {t('water_source_label', 'Origem da Água')}
+                      <Filter className="w-3 h-3 text-cyan-500" /> {t('water_source_label', isEn ? 'Water Source' : 'Origem da Água')}
                     </label>
                     <div className="grid grid-cols-3 gap-2">
                       {WATER_SOURCES.map(src => (
@@ -1108,8 +1202,8 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
                           }`}
                         >
                           <span className="text-xl mb-1">{src.icon}</span>
-                          <span className="text-xs font-bold leading-tight">{t(src.label)}</span>
-                          <span className="text-[9px] text-slate-400 mt-0.5">{src.pH}</span>
+                          <span className="text-xs font-bold leading-tight">{isEn ? src.labelEn : src.label}</span>
+                          <span className="text-[9px] text-slate-400 mt-0.5">{isEn ? src.pHEn : src.pH}</span>
                         </button>
                       ))}
                     </div>
@@ -1118,14 +1212,14 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
                   {/* Water Quantity Picker */}
                   <div className="space-y-2 pt-2">
                     <label className="text-xs font-bold text-slate-400 uppercase tracking-widest">
-                      {t('volume_consumed', 'Volume Consumido')}
+                      {t('volume_consumed', isEn ? 'Volume Consumed' : 'Volume Consumido')}
                     </label>
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                       {[
-                        { amount: 150, label: "Xícara/Dose", sub: "150ml" },
-                        { amount: 250, label: "Copo", sub: "250ml" },
-                        { amount: 350, label: "Copo Grande", sub: "350ml" },
-                        { amount: 500, label: "Garrafa", sub: "500ml" },
+                        { amount: 150, label: isEn ? 'Cup / Sip' : 'Xícara/Dose', sub: '150ml' },
+                        { amount: 250, label: isEn ? 'Glass' : 'Copo', sub: '250ml' },
+                        { amount: 350, label: isEn ? 'Large Glass' : 'Copo Grande', sub: '350ml' },
+                        { amount: 500, label: isEn ? 'Bottle' : 'Garrafa', sub: '500ml' },
                       ].map(preset => (
                         <button
                           key={preset.amount}
@@ -1146,7 +1240,7 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
                         type="number"
                         value={customWaterAmount}
                         onChange={(e) => setCustomWaterAmount(e.target.value)}
-                        placeholder="Quantidade personalizada"
+                        placeholder={isEn ? 'Custom amount' : 'Quantidade personalizada'}
                         className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500 font-bold"
                       />
                       <span className="absolute right-4 top-2.5 text-sm font-bold text-slate-400">ml</span>
@@ -1161,16 +1255,16 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
                       }}
                       className="px-5 py-2.5 bg-cyan-600 hover:bg-cyan-700 text-white rounded-xl text-sm font-bold shadow-md flex items-center gap-1 transition-all"
                     >
-                      <Plus className="w-4 h-4" /> Registrar
+                      <Plus className="w-4 h-4" /> {isEn ? 'Log' : 'Registrar'}
                     </button>
                     {todayHydration.length > 0 && (
                       <button
                         type="button"
                         onClick={handleUndoLastWater}
                         className="px-3.5 py-2.5 bg-slate-100 dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-700 flex items-center gap-1.5 transition-all"
-                        title="Desfazer último registro de água de hoje"
+                        title={isEn ? "Undo today's last water log" : 'Desfazer último registro de água de hoje'}
                       >
-                        <Undo2 className="w-3.5 h-3.5" /> Desfazer último
+                        <Undo2 className="w-3.5 h-3.5" /> {isEn ? 'Undo last' : 'Desfazer último'}
                       </button>
                     )}
                   </div>
@@ -1186,8 +1280,8 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
                         {srcInfo.icon}
                       </div>
                       <div className="space-y-0.5">
-                        <p className="text-xs font-black text-slate-700 dark:text-slate-200">{srcInfo.label} • {srcInfo.pH}</p>
-                        <p className="text-[11px] text-slate-400 leading-normal">{srcInfo.desc} <strong className="text-cyan-600 dark:text-cyan-400">{srcInfo.benefit}</strong></p>
+                        <p className="text-xs font-black text-slate-700 dark:text-slate-200">{isEn ? srcInfo.labelEn : srcInfo.label} • {isEn ? srcInfo.pHEn : srcInfo.pH}</p>
+                        <p className="text-[11px] text-slate-400 leading-normal">{isEn ? srcInfo.descEn : srcInfo.desc} <strong className="text-cyan-600 dark:text-cyan-400">{isEn ? srcInfo.benefitEn : srcInfo.benefit}</strong></p>
                       </div>
                     </div>
                   );
@@ -1205,8 +1299,8 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
                     <Waves className="w-6 h-6 animate-pulse" />
                   </div>
                   <div>
-                    <h4 className="font-serif text-xl font-bold">Lembretes de Hidratação por Geolocalização & Clima</h4>
-                    <p className="text-xs text-cyan-200">Alertas e metas automáticas baseadas na temperatura e umidade da sua região.</p>
+                    <h4 className="font-serif text-xl font-bold">{isEn ? 'Geolocation & Climate Hydration Alerts' : 'Lembretes de Hidratação por Geolocalização & Clima'}</h4>
+                    <p className="text-xs text-cyan-200">{isEn ? 'Automatic alerts and targets based on local temperature and humidity.' : 'Alertas e metas automáticas baseadas na temperatura e umidade da sua região.'}</p>
                   </div>
                 </div>
 
@@ -1217,7 +1311,7 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
                     className="px-4 py-2.5 bg-cyan-500 hover:bg-cyan-600 text-white rounded-xl text-xs font-black shadow-lg transition-all flex items-center gap-1.5 disabled:opacity-50"
                   >
                     <RefreshCw className={`w-3.5 h-3.5 ${geoLoading ? 'animate-spin' : ''}`} />
-                    {geoLoading ? 'Detectando Clima...' : 'Atualizar GPS & Clima'}
+                    {geoLoading ? (isEn ? 'Detecting Weather...' : 'Detectando Clima...') : (isEn ? 'Update GPS & Weather' : 'Atualizar GPS & Clima')}
                   </button>
 
                   <button 
@@ -1233,7 +1327,7 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
                 <div className="p-4 bg-white/10 backdrop-blur-md rounded-2xl border border-white/10 flex items-center gap-3">
                   <span className="text-2xl">📍</span>
                   <div className="min-w-0">
-                    <p className="text-[10px] uppercase font-black text-cyan-300">Localização</p>
+                    <p className="text-[10px] uppercase font-black text-cyan-300">{isEn ? 'Location' : 'Localização'}</p>
                     <p className="text-xs font-bold truncate text-white">{geoLocationName}</p>
                   </div>
                 </div>
@@ -1241,10 +1335,10 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
                 <div className="p-4 bg-white/10 backdrop-blur-md rounded-2xl border border-white/10 flex items-center gap-3">
                   <span className="text-2xl">🌡️</span>
                   <div>
-                    <p className="text-[10px] uppercase font-black text-cyan-300">Temperatura Local</p>
+                    <p className="text-[10px] uppercase font-black text-cyan-300">{isEn ? 'Local Temperature' : 'Temperatura Local'}</p>
                     <p className="text-base font-black text-white">
                       {geoTemp !== null
-                        ? `${geoTemp}°C ${geoTemp > 28 ? '🔥 (Quente)' : geoTemp < 18 ? '❄️ (Fresco)' : '☀️ (Agradável)'}`
+                        ? `${geoTemp}°C ${geoTemp > 28 ? (isEn ? '🔥 (Hot)' : '🔥 (Quente)') : geoTemp < 18 ? (isEn ? '❄️ (Cool)' : '❄️ (Fresco)') : (isEn ? '☀️ (Mild)' : '☀️ (Agradável)')}`
                         : '—'}
                     </p>
                   </div>
@@ -1253,10 +1347,10 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
                 <div className="p-4 bg-white/10 backdrop-blur-md rounded-2xl border border-white/10 flex items-center gap-3">
                   <span className="text-2xl">💧</span>
                   <div>
-                    <p className="text-[10px] uppercase font-black text-cyan-300">Umidade Relativa</p>
+                    <p className="text-[10px] uppercase font-black text-cyan-300">{isEn ? 'Relative Humidity' : 'Umidade Relativa'}</p>
                     <p className="text-base font-black text-white">
                       {geoHumidity !== null
-                        ? `${geoHumidity}% ${geoHumidity < 40 ? '⚠️ (Seco)' : '✅ (Normal)'}`
+                        ? `${geoHumidity}% ${geoHumidity < 40 ? (isEn ? '⚠️ (Dry)' : '⚠️ (Seco)') : (isEn ? '✅ (Normal)' : '✅ (Normal)')}`
                         : '—'}
                     </p>
                   </div>
@@ -1266,7 +1360,11 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
               {geoHydrationEnabled && geoTemp !== null && (
                 <div className="p-4 bg-cyan-500/20 rounded-2xl border border-cyan-400/30 text-xs text-cyan-100 flex flex-col sm:flex-row items-center justify-between gap-4 z-10 relative">
                   <div>
-                    <p>💡 <strong>Revisão Climática:</strong> Com base na temperatura de {geoTemp}°C{geoHumidity !== null ? ` e umidade de ${geoHumidity}%` : ''}, sua meta recomendada de água é de <strong className="text-white font-black">{climateAdjustedGoal}ml</strong> (+{climateExtraWater}ml devido ao clima).</p>
+                    {isEn ? (
+                      <p>💡 <strong>Climate Review:</strong> Based on {geoTemp}°C{geoHumidity !== null ? ` and ${geoHumidity}% humidity` : ''}, your recommended daily water goal is <strong className="text-white font-black">{climateAdjustedGoal}ml</strong> (+{climateExtraWater}ml due to weather).</p>
+                    ) : (
+                      <p>💡 <strong>Revisão Climática:</strong> Com base na temperatura de {geoTemp}°C{geoHumidity !== null ? ` e umidade de ${geoHumidity}%` : ''}, sua meta recomendada de água é de <strong className="text-white font-black">{climateAdjustedGoal}ml</strong> (+{climateExtraWater}ml devido ao clima).</p>
+                    )}
                   </div>
                   <button
                     onClick={() => {
@@ -1275,15 +1373,17 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
                       vibrate(50);
                       if (addNotification) {
                         addNotification({
-                          title: "Meta Atualizada pelo Clima! 💧",
-                          message: `Sua meta diária foi ajustada para ${climateAdjustedGoal}ml devido às condições locais.`,
+                          title: isEn ? 'Goal Updated by Climate! 💧' : 'Meta Atualizada pelo Clima! 💧',
+                          message: isEn
+                            ? `Your daily goal was adjusted to ${climateAdjustedGoal}ml based on local conditions.`
+                            : `Sua meta diária foi ajustada para ${climateAdjustedGoal}ml devido às condições locais.`,
                           type: 'achievement'
                         });
                       }
                     }}
                     className="px-4 py-2 bg-white text-cyan-900 hover:bg-cyan-50 rounded-xl text-xs font-black shadow transition-all shrink-0"
                   >
-                    Aplicar Meta Climática ({climateAdjustedGoal}ml)
+                    {isEn ? `Apply Climate Goal (${climateAdjustedGoal}ml)` : `Aplicar Meta Climática (${climateAdjustedGoal}ml)`}
                   </button>
                 </div>
               )}
@@ -1298,8 +1398,8 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
                       <Bell className="w-5 h-5 animate-swing" />
                     </div>
                     <div>
-                      <h4 className="font-serif text-xl font-medium text-slate-800 dark:text-slate-100">Lembrete de Hidratação</h4>
-                      <p className="text-xs text-slate-400">Alarmes periódicos automáticos.</p>
+                      <h4 className="font-serif text-xl font-medium text-slate-800 dark:text-slate-100">{isEn ? 'Hydration Reminder' : 'Lembrete de Hidratação'}</h4>
+                      <p className="text-xs text-slate-400">{isEn ? 'Automatic periodic alerts.' : 'Alarmes periódicos automáticos.'}</p>
                     </div>
                   </div>
                   
@@ -1315,8 +1415,8 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
                 <div className="space-y-4 pt-2">
                   <div className="space-y-1">
                     <div className="flex justify-between text-xs font-bold text-slate-400 uppercase">
-                      <span>Frequência</span>
-                      <span className="text-rose-500 font-bold">A cada {reminderInterval} minutos</span>
+                      <span>{isEn ? 'Frequency' : 'Frequência'}</span>
+                      <span className="text-rose-500 font-bold">{isEn ? `Every ${reminderInterval} minutes` : `A cada ${reminderInterval} minutos`}</span>
                     </div>
                     <input 
                       type="range" 
@@ -1332,7 +1432,7 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
 
                   <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-1">
-                      <label className="text-[10px] font-bold text-slate-400 uppercase">Horário Inicial</label>
+                      <label className="text-[10px] font-bold text-slate-400 uppercase">{isEn ? 'Start Time' : 'Horário Inicial'}</label>
                       <select
                         value={reminderStartHour}
                         disabled={!reminderEnabled}
@@ -1345,7 +1445,7 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
                       </select>
                     </div>
                     <div className="space-y-1">
-                      <label className="text-[10px] font-bold text-slate-400 uppercase">Horário Final</label>
+                      <label className="text-[10px] font-bold text-slate-400 uppercase">{isEn ? 'End Time' : 'Horário Final'}</label>
                       <select
                         value={reminderEndHour}
                         disabled={!reminderEnabled}
@@ -1367,31 +1467,37 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
                   <>
                     <Waves className={`w-12 h-12 text-cyan-500 ${isOverdue ? 'animate-bounce' : 'animate-pulse'}`} />
                     <div className="space-y-1">
-                      <h5 className="text-sm font-bold uppercase tracking-widest text-slate-400">Próxima Notificação</h5>
+                      <h5 className="text-sm font-bold uppercase tracking-widest text-slate-400">{isEn ? 'Next Notification' : 'Próxima Notificação'}</h5>
                       {isOverdue ? (
-                        <p className="text-xl font-black text-rose-500 animate-pulse">⚠️ ALERTA: Você está atrasado para se hidratar!</p>
+                        <p className="text-xl font-black text-rose-500 animate-pulse">{isEn ? '⚠️ ALERT: Time to hydrate now!' : '⚠️ ALERTA: Você está atrasado para se hidratar!'}</p>
                       ) : (
                         <p className="text-2xl font-black text-slate-800 dark:text-slate-100">
-                          em <strong className="text-cyan-600 dark:text-cyan-400">{nextReminderMinutes} minutos</strong>
+                          {isEn ? 'in' : 'em'} <strong className="text-cyan-600 dark:text-cyan-400">{nextReminderMinutes} {isEn ? 'minutes' : 'minutos'}</strong>
                         </p>
                       )}
                       <p className="text-[11px] text-slate-400">
-                        Calculado automaticamente desde seu último copo às {latestLogOfToday ? new Date(latestLogOfToday.date).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) : '--:--'}.
+                        {isEn
+                          ? `Automatically calculated since your last glass at ${latestLogOfToday ? new Date(latestLogOfToday.date).toLocaleTimeString(localeStr, { hour: '2-digit', minute: '2-digit' }) : '--:--'}.`
+                          : `Calculado automaticamente desde seu último copo às ${latestLogOfToday ? new Date(latestLogOfToday.date).toLocaleTimeString(localeStr, { hour: '2-digit', minute: '2-digit' }) : '--:--'}.`}
                       </p>
                     </div>
                     <button 
                       onClick={handleTestNotification}
                       className="px-4 py-2 bg-white dark:bg-slate-800 text-xs font-bold text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 rounded-xl shadow-sm hover:bg-slate-50 dark:hover:bg-slate-750 transition-all active:scale-95"
                     >
-                      Testar Envio de Alerta
+                      {isEn ? 'Test Alert Delivery' : 'Testar Envio de Alerta'}
                     </button>
                   </>
                 ) : (
                   <>
                     <Bell className="w-12 h-12 text-slate-300 dark:text-slate-600" />
                     <div className="space-y-1">
-                      <h5 className="text-sm font-bold uppercase tracking-widest text-slate-400">Lembrete Desativado</h5>
-                      <p className="text-xs text-slate-500 max-w-xs mx-auto">Ative a chave de lembrete ao lado para receber alertas inteligentes baseados na sua ingestão real!</p>
+                      <h5 className="text-sm font-bold uppercase tracking-widest text-slate-400">{isEn ? 'Reminders Disabled' : 'Lembrete Desativado'}</h5>
+                      <p className="text-xs text-slate-500 max-w-xs mx-auto">
+                        {isEn
+                          ? 'Toggle the reminder switch beside this card to receive smart alerts based on your real intake!'
+                          : 'Ative a chave de lembrete ao lado para receber alertas inteligentes baseados na sua ingestão real!'}
+                      </p>
                     </div>
                   </>
                 )}
@@ -1403,15 +1509,15 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
               {/* Stats Breakdown */}
               <div className="clay-card p-8 shadow-xl bg-white dark:bg-slate-800 space-y-6 border border-slate-100 dark:border-slate-700">
                 <div className="space-y-1">
-                  <h4 className="font-serif text-xl font-medium text-slate-800 dark:text-slate-100">Divisão de Qualidade da Origem</h4>
-                  <p className="text-xs text-slate-500">Acompanhamento pessoal dos tipos de água que você consumiu hoje.</p>
+                  <h4 className="font-serif text-xl font-medium text-slate-800 dark:text-slate-100">{isEn ? 'Water Source Breakdown' : 'Divisão de Qualidade da Origem'}</h4>
+                  <p className="text-xs text-slate-500">{isEn ? 'Personal tracking of the water types you consumed today.' : 'Acompanhamento pessoal dos tipos de água que você consumiu hoje.'}</p>
                 </div>
 
                 {currentTotalWater === 0 ? (
                   <div className="p-8 text-center text-slate-400 bg-slate-50 dark:bg-slate-900 rounded-2xl border border-dashed border-slate-200 dark:border-slate-800">
                     <Waves className="w-10 h-10 mx-auto text-slate-300 dark:text-slate-700 mb-2" />
-                    <p className="text-sm">Nenhum registro de hidratação feito hoje.</p>
-                    <p className="text-xs mt-1">Seus volumes de água por origem aparecerão aqui.</p>
+                    <p className="text-sm">{isEn ? 'No hydration logged today.' : 'Nenhum registro de hidratação feito hoje.'}</p>
+                    <p className="text-xs mt-1">{isEn ? 'Your water volumes by source will appear here.' : 'Seus volumes de água por origem aparecerão aqui.'}</p>
                   </div>
                 ) : (
                   <div className="space-y-4">
@@ -1420,8 +1526,8 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
                         <div className="flex justify-between items-center text-xs">
                           <div className="flex items-center gap-1.5 font-bold text-slate-700 dark:text-slate-200">
                             <span>{stat.icon}</span>
-                            <span>{stat.label}</span>
-                            <span className="text-[10px] text-slate-400 font-normal">({stat.pH})</span>
+                            <span>{isEn ? stat.labelEn : stat.label}</span>
+                            <span className="text-[10px] text-slate-400 font-normal">({isEn ? stat.pHEn : stat.pH})</span>
                           </div>
                           <span className="font-semibold text-slate-500">{stat.ml}ml ({stat.pct}%)</span>
                         </div>
@@ -1444,16 +1550,16 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
                 <div className="space-y-4">
                   <div className="space-y-1">
                     <h4 className="font-serif text-xl font-medium text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
-                      <Sparkles className="w-5 h-5 text-cyan-600 dark:text-cyan-400" /> Consultor de Qualidade da Água
+                      <Sparkles className="w-5 h-5 text-cyan-600 dark:text-cyan-400" /> {isEn ? 'Water Quality Consultant' : 'Consultor de Qualidade da Água'}
                     </h4>
-                    <p className="text-xs text-slate-500">Tire dúvidas sobre filtros de barro, alcalinização, poços, água dura e purificação.</p>
+                    <p className="text-xs text-slate-500">{isEn ? 'Ask about ceramic/carbon filters, alkalization, well water, hard water, and purification.' : 'Tire dúvidas sobre filtros de barro, alcalinização, poços, água dura e purificação.'}</p>
                   </div>
 
                   <div className="space-y-2">
                     <textarea
                       value={waterQuery}
                       onChange={(e) => setWaterQuery(e.target.value)}
-                      placeholder="Ex: O filtro de barro tradicional de cerâmica realmente limpa bem a água? Como aumentar o pH da água mineral em casa?"
+                      placeholder={isEn ? 'e.g., Does an activated carbon pitcher filter remove chlorine effectively? How can I improve mineral balance at home?' : 'Ex: O filtro de barro tradicional de cerâmica realmente limpa bem a água? Como aumentar o pH da água mineral em casa?'}
                       rows={3}
                       className="w-full p-3 text-xs bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-cyan-500 text-slate-700 dark:text-slate-200 leading-relaxed"
                     />
@@ -1464,11 +1570,11 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
                     >
                       {isAnalyzingWater ? (
                         <>
-                          <RefreshCw className="w-3.5 h-3.5 animate-spin" /> Analisando parâmetros de água...
+                          <RefreshCw className="w-3.5 h-3.5 animate-spin" /> {isEn ? 'Analyzing water parameters...' : 'Analisando parâmetros de água...'}
                         </>
                       ) : (
                         <>
-                          <Sparkles className="w-3.5 h-3.5" /> Analisar Parâmetros de Qualidade com IA
+                          <Sparkles className="w-3.5 h-3.5" /> {isEn ? 'Analyze Quality Parameters with AI' : 'Analisar Parâmetros de Qualidade com IA'}
                         </>
                       )}
                     </button>
@@ -1483,7 +1589,7 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
                       exit={{ opacity: 0, y: -10 }}
                       className="mt-4 p-4 bg-cyan-50/50 dark:bg-cyan-950/20 rounded-2xl border border-cyan-100/60 dark:border-cyan-900/30 text-xs text-slate-700 dark:text-slate-300 leading-relaxed max-h-[180px] overflow-y-auto"
                     >
-                      <h5 className="font-bold text-cyan-800 dark:text-cyan-400 mb-1 flex items-center gap-1">🔬 Parecer do Especialista:</h5>
+                      <h5 className="font-bold text-cyan-800 dark:text-cyan-400 mb-1 flex items-center gap-1">🔬 {isEn ? 'Specialist Assessment:' : 'Parecer do Especialista:'}</h5>
                       <p className="whitespace-pre-line">{waterAnswer}</p>
                     </motion.div>
                   )}
@@ -1493,46 +1599,52 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
 
             {/* Water logs history list */}
             <div className="clay-card p-8 shadow-xl bg-white dark:bg-slate-800 space-y-4 border border-slate-100 dark:border-slate-700">
-              <h4 className="font-serif text-xl font-medium text-slate-800 dark:text-slate-100">Registros de Hidratação de Hoje</h4>
+              <h4 className="font-serif text-xl font-medium text-slate-800 dark:text-slate-100">{isEn ? "Today's Hydration Logs" : 'Registros de Hidratação de Hoje'}</h4>
               
               {todayHydration.length === 0 ? (
-                <p className="text-sm text-slate-400 text-center py-6">Nenhum copo de água registrado hoje ainda.</p>
+                <p className="text-sm text-slate-400 text-center py-6">{isEn ? 'No water logged today yet.' : 'Nenhum copo de água registrado hoje ainda.'}</p>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse">
                     <thead>
                       <tr className="border-b border-slate-100 dark:border-slate-800 text-[10px] text-slate-400 uppercase tracking-wider font-bold">
-                        <th className="py-2.5">Horário</th>
-                        <th className="py-2.5">Volume</th>
-                        <th className="py-2.5">Origem da Água</th>
-                        <th className="py-2.5 text-right">Ação</th>
+                        <th className="py-2.5">{isEn ? 'Time' : 'Horário'}</th>
+                        <th className="py-2.5">{isEn ? 'Volume' : 'Volume'}</th>
+                        <th className="py-2.5">{isEn ? 'Water Source' : 'Origem da Água'}</th>
+                        <th className="py-2.5 text-right">{isEn ? 'Action' : 'Ação'}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-50 dark:divide-slate-800 text-xs text-slate-600 dark:text-slate-300">
-                      {[...todayHydration].reverse().map(log => (
-                        <tr key={log.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/50 transition-colors">
-                          <td className="py-3 font-semibold">
-                            {new Date(log.date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                          </td>
-                          <td className="py-3 font-black text-slate-800 dark:text-slate-200">
-                            {log.amount} ml
-                          </td>
-                          <td className="py-3">
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-900 text-[11px] font-bold text-slate-700 dark:text-slate-300">
-                              {WATER_SOURCES.find(s => s.id === log.source)?.icon || '💧'} {log.source || 'Filtrada'}
-                            </span>
-                          </td>
-                          <td className="py-3 text-right">
-                            <button
-                              onClick={() => handleDeleteWaterLog(log.id)}
-                              className="text-slate-400 hover:text-rose-500 p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-all"
-                              title="Remover registro"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
+                      {[...todayHydration].reverse().map(log => {
+                        const matchedSrc = WATER_SOURCES.find(s => s.id === log.source);
+                        const sourceLabel = isEn
+                          ? (matchedSrc?.labelEn || log.source || 'Filtered')
+                          : (matchedSrc?.label || log.source || 'Filtrada');
+                        return (
+                          <tr key={log.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/50 transition-colors">
+                            <td className="py-3 font-semibold">
+                              {new Date(log.date).toLocaleTimeString(localeStr, { hour: '2-digit', minute: '2-digit' })}
+                            </td>
+                            <td className="py-3 font-black text-slate-800 dark:text-slate-200">
+                              {log.amount} ml
+                            </td>
+                            <td className="py-3">
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-900 text-[11px] font-bold text-slate-700 dark:text-slate-300">
+                                {matchedSrc?.icon || '💧'} {sourceLabel}
+                              </span>
+                            </td>
+                            <td className="py-3 text-right">
+                              <button
+                                onClick={() => handleDeleteWaterLog(log.id)}
+                                className="text-slate-400 hover:text-rose-500 p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-all"
+                                title={isEn ? 'Remove log' : 'Remover registro'}
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
@@ -1547,21 +1659,21 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
             <div className="clay-card p-8 shadow-xl flex flex-col items-center justify-center text-center space-y-6 bg-gradient-to-br from-indigo-900 to-slate-900 text-white border-0">
                <Moon className="w-16 h-16 text-indigo-400 opacity-80" />
                <div className="space-y-2">
-                 <h3 className="font-serif text-2xl font-medium text-indigo-100">Como você dormiu?</h3>
-                 <p className="text-indigo-300">O sono profundo regula hormônios como leptina e grelina, que controlam a fome.</p>
+                 <h3 className="font-serif text-2xl font-medium text-indigo-100">{isEn ? 'How did you sleep?' : 'Como você dormiu?'}</h3>
+                 <p className="text-indigo-300">{isEn ? 'Deep sleep regulates hormones like leptin and ghrelin, which control appetite.' : 'O sono profundo regula hormônios como leptina e grelina, que controlam a fome.'}</p>
                </div>
                {todaySleep && (
                  <div className="bg-white/10 px-6 py-4 rounded-2xl mt-4 border border-white/10">
-                   <p className="text-sm font-bold text-indigo-200 uppercase tracking-widest mb-1">Registro de Hoje</p>
+                   <p className="text-sm font-bold text-indigo-200 uppercase tracking-widest mb-1">{isEn ? "Today's Log" : 'Registro de Hoje'}</p>
                    <p className="text-3xl font-black">{todaySleep.durationHours} hrs</p>
-                   <p className="text-indigo-300 mt-1">Qualidade: {todaySleep.quality}</p>
+                   <p className="text-indigo-300 mt-1">{isEn ? 'Quality:' : 'Qualidade:'} {localizeSleepQualityLabel(todaySleep.quality, isEn)}</p>
                  </div>
                )}
             </div>
 
             <div className="clay-card p-8 shadow-xl flex flex-col justify-center space-y-8 bg-white dark:bg-slate-800">
                <div className="space-y-4">
-                 <label className="block text-sm font-bold text-slate-400 uppercase tracking-widest">Horas de sono</label>
+                 <label className="block text-sm font-bold text-slate-400 uppercase tracking-widest">{isEn ? 'Hours of sleep' : 'Horas de sono'}</label>
                  <div className="flex items-center gap-4">
                    <input 
                      type="range" min="3" max="14" step="0.5" 
@@ -1574,7 +1686,7 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
                </div>
 
                <div className="space-y-4">
-                 <label className="block text-sm font-bold text-slate-400 uppercase tracking-widest">Qualidade</label>
+                 <label className="block text-sm font-bold text-slate-400 uppercase tracking-widest">{isEn ? 'Quality' : 'Qualidade'}</label>
                  <div className="grid grid-cols-2 lg:grid-cols-5 gap-2">
                    {(['Péssimo', 'Ruim', 'Regular', 'Bom', 'Excelente'] as const).map(q => (
                      <button
@@ -1582,7 +1694,7 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
                        onClick={() => { setSleepQuality(q); playSfx('tap'); }}
                        className={`py-2 px-1 text-xs font-bold rounded-xl border ${sleepQuality === q ? 'bg-indigo-500 text-white border-indigo-500 shadow-md' : 'bg-transparent text-slate-500 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'}`}
                      >
-                       {q}
+                       {localizeSleepQualityLabel(q, isEn)}
                      </button>
                    ))}
                  </div>
@@ -1593,7 +1705,7 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
                  className="w-full py-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-2xl font-bold flex items-center justify-center gap-2 transition-all shadow-lg active:scale-95"
                >
                  <Moon className="w-5 h-5" />
-                 Salvar Registro de Sono
+                 {isEn ? 'Save Sleep Log' : 'Salvar Registro de Sono'}
                </button>
             </div>
 
@@ -1618,12 +1730,12 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
             <div className="clay-card p-8 shadow-xl flex flex-col items-center justify-center text-center space-y-6 bg-gradient-to-br from-amber-500 to-orange-600 text-white border-0">
                <Clock className="w-16 h-16 text-amber-200 opacity-80" />
                <div className="space-y-2">
-                 <h3 className="font-serif text-2xl font-medium text-amber-50">Jejum Intermitente</h3>
-                 <p className="text-amber-200">Aumente a sensibilidade à insulina e promova autofagia com períodos de repouso digestivo.</p>
+                 <h3 className="font-serif text-2xl font-medium text-amber-50">{isEn ? 'Intermittent Fasting' : 'Jejum Intermitente'}</h3>
+                 <p className="text-amber-200">{isEn ? 'Improve insulin sensitivity and support cellular autophagy with structured digestive rest windows.' : 'Aumente a sensibilidade à insulina e promova autofagia com períodos de repouso digestivo.'}</p>
                </div>
                {todayFasting && (
                  <div className="bg-white/10 px-6 py-4 rounded-2xl mt-4 border border-white/10">
-                   <p className="text-sm font-bold text-amber-200 uppercase tracking-widest mb-1">Registro de Hoje</p>
+                   <p className="text-sm font-bold text-amber-200 uppercase tracking-widest mb-1">{isEn ? "Today's Log" : 'Registro de Hoje'}</p>
                    <p className="text-3xl font-black">{todayFasting.durationHours} hrs</p>
                  </div>
                )}
@@ -1631,7 +1743,7 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
 
             <div className="clay-card p-8 shadow-xl flex flex-col justify-center space-y-8 bg-white dark:bg-slate-800">
                <div className="space-y-4">
-                 <label className="block text-sm font-bold text-slate-400 uppercase tracking-widest">Protocolo Realizado</label>
+                 <label className="block text-sm font-bold text-slate-400 uppercase tracking-widest">{isEn ? 'Protocol Completed' : 'Protocolo Realizado'}</label>
                  <div className="flex items-center gap-4">
                    <input 
                      type="range" min="12" max="24" step="1" 
@@ -1646,7 +1758,9 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
                <div className="flex items-start gap-4 p-4 bg-amber-50 dark:bg-amber-900/20 rounded-2xl border border-amber-100 dark:border-amber-800/30">
                  <Info className="w-6 h-6 text-amber-500 shrink-0 mt-0.5" />
                  <p className="text-sm text-amber-700 dark:text-amber-400">
-                   Registros consistentes de jejum permitem que nossa IA recomende os melhores alimentos para quebra (desjejum) e otimize seus horários baseados no sono.
+                   {isEn
+                     ? 'Consistent fasting logs allow our AI to recommend the best foods to break your fast and optimize meal timing around your sleep.'
+                     : 'Registros consistentes de jejum permitem que nossa IA recomende os melhores alimentos para quebra (desjejum) e otimize seus horários baseados no sono.'}
                  </p>
                </div>
 
@@ -1655,7 +1769,7 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
                  className="w-full py-4 bg-amber-500 hover:bg-amber-600 text-white rounded-2xl font-bold flex items-center justify-center gap-2 transition-all shadow-lg active:scale-95"
                >
                  <Clock className="w-5 h-5" />
-                 Salvar Registro de Jejum
+                 {isEn ? 'Save Fasting Log' : 'Salvar Registro de Jejum'}
                </button>
             </div>
           </motion.div>
@@ -1684,7 +1798,7 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
                 className="flex items-center gap-2.5 group cursor-pointer"
               >
                 <span className="bg-slate-900/90 text-white dark:bg-slate-100 dark:text-slate-900 text-xs font-bold py-1.5 px-3 rounded-xl shadow-lg border border-slate-700/50 dark:border-slate-200/50 backdrop-blur-md transition-all group-hover:scale-105">
-                  💧 Beber Água (+250ml)
+                  {isEn ? '💧 Drink Water (+250ml)' : '💧 Beber Água (+250ml)'}
                 </span>
                 <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-cyan-500 to-blue-600 text-white flex items-center justify-center shadow-lg border border-cyan-300/40 group-hover:scale-110 transition-all">
                   <Droplet className="w-5 h-5 fill-cyan-100" />
@@ -1700,7 +1814,7 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
                 className="flex items-center gap-2.5 group cursor-pointer"
               >
                 <span className="bg-slate-900/90 text-white dark:bg-slate-100 dark:text-slate-900 text-xs font-bold py-1.5 px-3 rounded-xl shadow-lg border border-slate-700/50 dark:border-slate-200/50 backdrop-blur-md transition-all group-hover:scale-105">
-                  🚶 Registra Caminhada (+20m)
+                  {isEn ? '🚶 Log Walk (+20m)' : '🚶 Registra Caminhada (+20m)'}
                 </span>
                 <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-emerald-500 to-teal-600 text-white flex items-center justify-center shadow-lg border border-emerald-300/40 group-hover:scale-110 transition-all">
                   <Activity className="w-5 h-5" />
@@ -1716,7 +1830,7 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
                 className="flex items-center gap-2.5 group cursor-pointer"
               >
                 <span className="bg-slate-900/90 text-white dark:bg-slate-100 dark:text-slate-900 text-xs font-bold py-1.5 px-3 rounded-xl shadow-lg border border-slate-700/50 dark:border-slate-200/50 backdrop-blur-md transition-all group-hover:scale-105">
-                  ⏱️ Jejum ({fastingHours}h)
+                  {isEn ? `⏱️ Fasting (${fastingHours}h)` : `⏱️ Jejum (${fastingHours}h)`}
                 </span>
                 <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-amber-500 to-orange-600 text-white flex items-center justify-center shadow-lg border border-amber-300/40 group-hover:scale-110 transition-all">
                   <Clock className="w-5 h-5" />
@@ -1732,7 +1846,7 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
                 className="flex items-center gap-2.5 group cursor-pointer"
               >
                 <span className="bg-slate-900/90 text-white dark:bg-slate-100 dark:text-slate-900 text-xs font-bold py-1.5 px-3 rounded-xl shadow-lg border border-slate-700/50 dark:border-slate-200/50 backdrop-blur-md transition-all group-hover:scale-105">
-                  🌙 Registrar Sono ({sleepHours}h)
+                  {isEn ? `🌙 Log Sleep (${sleepHours}h)` : `🌙 Registrar Sono (${sleepHours}h)`}
                 </span>
                 <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-indigo-600 to-purple-600 text-white flex items-center justify-center shadow-lg border border-indigo-300/40 group-hover:scale-110 transition-all">
                   <Moon className="w-5 h-5" />
@@ -1753,7 +1867,11 @@ export function HabitTracker({ profile, onUpdateProfile, onAwardPoints, addNotif
           className={`w-14 h-14 rounded-2xl bg-gradient-to-tr from-emerald-600 via-teal-600 to-cyan-500 text-white shadow-2xl flex items-center justify-center border-2 border-emerald-300/40 transition-all cursor-pointer hover:scale-110 active:scale-95 ${
             isSpeedDialOpen ? 'rotate-45 ring-4 ring-emerald-400/40' : 'ring-2 ring-emerald-500/20'
           }`}
-          title={isSpeedDialOpen ? 'Fechar menu de registro' : 'Menu de Registro Rápido'}
+          title={
+            isSpeedDialOpen
+              ? (isEn ? 'Close quick log menu' : 'Fechar menu de registro')
+              : (isEn ? 'Quick Log Menu' : 'Menu de Registro Rápido')
+          }
         >
           <Plus className="w-7 h-7 text-white stroke-[2.5]" />
         </button>

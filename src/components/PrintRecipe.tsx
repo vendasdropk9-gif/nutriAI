@@ -8,6 +8,7 @@ import {
 } from '../lib/recipePrinter';
 import { PrintPreviewModal } from './PrintPreviewModal';
 import { playSfx, vibrate } from '../lib/sensory';
+import { useLanguage } from '../contexts/LanguageContext';
 
 export interface PrintRecipeProps {
   recipe: Recipe | PrintableRecipeInput;
@@ -37,8 +38,13 @@ export const PrintRecipe: React.FC<PrintRecipeProps> = ({
   onPrint,
   children,
   id,
-  title = 'Imprimir receita para cozinha em folha limpa A4 ou salvar como PDF'
+  title
 }) => {
+  const { language } = useLanguage();
+  const isEn = language.startsWith('en');
+  const resolvedTitle = title || (isEn
+    ? 'Print clean A4 kitchen recipe sheet or save as PDF'
+    : 'Imprimir receita para cozinha em folha limpa A4 ou salvar como PDF');
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [isPrinting, setIsPrinting] = useState(false);
 
@@ -77,7 +83,7 @@ export const PrintRecipe: React.FC<PrintRecipeProps> = ({
 
   // Base recipe ID for accessibility and query selectors
   const elementId = id || `print-recipe-btn-${recipe.id || 'current'}`;
-  const displayLabel = label || (isPrinting ? 'Preparando...' : 'Imprimir Receita');
+  const displayLabel = label || (isPrinting ? (isEn ? 'Preparing...' : 'Preparando...') : (isEn ? 'Print Recipe' : 'Imprimir Receita'));
 
   // Render the appropriate trigger variant
   const renderTrigger = () => {
@@ -97,7 +103,7 @@ export const PrintRecipe: React.FC<PrintRecipeProps> = ({
             id={elementId}
             onClick={handleTrigger}
             disabled={isPrinting}
-            title={title}
+            title={resolvedTitle}
             className={`p-2 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 transition-all cursor-pointer active:scale-95 disabled:opacity-50 ${className}`}
           >
             <Printer className="w-4 h-4" />
@@ -111,7 +117,7 @@ export const PrintRecipe: React.FC<PrintRecipeProps> = ({
             id={elementId}
             onClick={handleTrigger}
             disabled={isPrinting}
-            title={title}
+            title={resolvedTitle}
             className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 hover:bg-emerald-100 transition-all cursor-pointer active:scale-95 ${className}`}
           >
             <Printer className="w-3.5 h-3.5" />
@@ -126,7 +132,7 @@ export const PrintRecipe: React.FC<PrintRecipeProps> = ({
             id={elementId}
             onClick={handleTrigger}
             disabled={isPrinting}
-            title={title}
+            title={resolvedTitle}
             className={`flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-750 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition-all cursor-pointer active:scale-95 shadow-xs ${className}`}
           >
             <Printer className="w-4 h-4 text-emerald-500" />
@@ -142,7 +148,7 @@ export const PrintRecipe: React.FC<PrintRecipeProps> = ({
             onClick={handleTrigger}
             disabled={isPrinting}
             className={className}
-            title={title}
+            title={resolvedTitle}
           >
             <Printer className="w-4 h-4" />
             <span>{displayLabel}</span>
@@ -157,7 +163,7 @@ export const PrintRecipe: React.FC<PrintRecipeProps> = ({
             id={elementId}
             onClick={handleTrigger}
             disabled={isPrinting}
-            title={title}
+            title={resolvedTitle}
             className={`flex items-center gap-2 bg-emerald-500/10 hover:bg-emerald-500/15 border border-emerald-500/30 hover:border-emerald-500/50 text-emerald-700 dark:text-emerald-300 text-xs font-bold px-4 py-2 rounded-xl transition-all duration-300 cursor-pointer shadow-sm shadow-emerald-500/10 active:scale-95 disabled:opacity-50 ${className}`}
           >
             {isPrinting ? (

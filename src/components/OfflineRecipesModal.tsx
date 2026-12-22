@@ -14,6 +14,7 @@ import {
 import { RecipeCard } from './RecipeCard';
 import { playSfx, vibrate } from '../lib/sensory';
 import { prefetchRecipeImages } from '../lib/recipeImagePrefetcher';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface OfflineRecipesModalProps {
   isOpen: boolean;
@@ -26,6 +27,8 @@ export const OfflineRecipesModal: React.FC<OfflineRecipesModalProps> = ({
   onClose,
   initialRecipeId
 }) => {
+  const { language } = useLanguage();
+  const isEn = language.startsWith('en');
   const [recipes, setRecipes] = useState<SavedOfflineRecipe[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedRecipe, setSelectedRecipe] = useState<SavedOfflineRecipe | null>(null);
@@ -115,14 +118,16 @@ export const OfflineRecipesModal: React.FC<OfflineRecipesModalProps> = ({
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white">
-                  Receitas Salvas para Offline
+                  {isEn ? 'Saved Offline Recipes' : 'Receitas Salvas para Offline'}
                 </h3>
                 <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
-                  {recipes.length} {recipes.length === 1 ? 'receita' : 'receitas'}
+                  {recipes.length} {isEn ? (recipes.length === 1 ? 'recipe' : 'recipes') : (recipes.length === 1 ? 'receita' : 'receitas')}
                 </span>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                Passo a passo completo e ingredientes acessíveis mesmo sem conexão à internet
+                {isEn
+                  ? 'Complete step-by-step instructions and ingredients available even without an internet connection'
+                  : 'Passo a passo completo e ingredientes acessíveis mesmo sem conexão à internet'}
               </p>
             </div>
           </div>
@@ -133,7 +138,7 @@ export const OfflineRecipesModal: React.FC<OfflineRecipesModalProps> = ({
               onClose();
             }}
             className="w-9 h-9 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-            title="Fechar janela"
+            title={isEn ? 'Close window' : 'Fechar janela'}
           >
             <X className="w-5 h-5" />
           </button>
@@ -148,12 +153,12 @@ export const OfflineRecipesModal: React.FC<OfflineRecipesModalProps> = ({
                   onClick={() => setSelectedRecipe(null)}
                   className="flex items-center gap-2 text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
                 >
-                  ← Voltar para a lista de receitas salvas
+                  {isEn ? '← Back to saved recipes list' : '← Voltar para a lista de receitas salvas'}
                 </button>
                 <div className="flex items-center gap-2">
                   <span className="text-xs text-slate-400 flex items-center gap-1">
                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
-                    Armazenada Localmente
+                    {isEn ? 'Stored Locally' : 'Armazenada Localmente'}
                   </span>
                 </div>
               </div>
@@ -171,7 +176,7 @@ export const OfflineRecipesModal: React.FC<OfflineRecipesModalProps> = ({
                     type="text"
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
-                    placeholder="Buscar entre receitas salvas offline por nome ou ingrediente..."
+                    placeholder={isEn ? 'Search offline saved recipes by name or ingredient...' : 'Buscar entre receitas salvas offline por nome ou ingrediente...'}
                     className="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all"
                   />
                   {searchTerm && (
@@ -179,7 +184,7 @@ export const OfflineRecipesModal: React.FC<OfflineRecipesModalProps> = ({
                       onClick={() => setSearchTerm('')}
                       className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
                     >
-                      Limpar
+                      {isEn ? 'Clear' : 'Limpar'}
                     </button>
                   )}
                 </div>
@@ -225,7 +230,7 @@ export const OfflineRecipesModal: React.FC<OfflineRecipesModalProps> = ({
                           </span>
                           <span className="inline-flex items-center gap-1 bg-slate-100 dark:bg-slate-700/60 px-2.5 py-1 rounded-lg">
                             <Utensils className="w-3.5 h-3.5 text-sky-500" />
-                            {item.ingredients?.length || 0} ingredientes
+                            {item.ingredients?.length || 0} {isEn ? 'ingredients' : 'ingredientes'}
                           </span>
                         </div>
                       </div>
@@ -235,7 +240,7 @@ export const OfflineRecipesModal: React.FC<OfflineRecipesModalProps> = ({
                           <button
                             onClick={(e) => handleCopyText(item, e)}
                             className="p-2 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
-                            title="Copiar texto da receita"
+                            title={isEn ? 'Copy recipe text' : 'Copiar texto da receita'}
                           >
                             {copiedId === item.id ? (
                               <CheckCircle2 className="w-4 h-4 text-emerald-500" />
@@ -246,14 +251,14 @@ export const OfflineRecipesModal: React.FC<OfflineRecipesModalProps> = ({
                           <button
                             onClick={(e) => handleRemove(item, e)}
                             className="p-2 rounded-xl text-rose-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors"
-                            title="Remover do armazenamento offline"
+                            title={isEn ? 'Remove from offline storage' : 'Remover do armazenamento offline'}
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
                         </div>
 
                         <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-600 dark:text-emerald-400 group-hover:translate-x-0.5 transition-transform">
-                          <span>Ver Passo a Passo</span>
+                          <span>{isEn ? 'View Step by Step' : 'Ver Passo a Passo'}</span>
                           <ArrowRight className="w-3.5 h-3.5" />
                         </span>
                       </div>
@@ -263,7 +268,7 @@ export const OfflineRecipesModal: React.FC<OfflineRecipesModalProps> = ({
               ) : recipes.length > 0 ? (
                 <div className="text-center py-12">
                   <p className="text-sm text-slate-500 dark:text-slate-400">
-                    Nenhuma receita encontrada para a busca "{searchTerm}".
+                    {isEn ? `No recipes found matching "${searchTerm}".` : `Nenhuma receita encontrada para a busca "${searchTerm}".`}
                   </p>
                 </div>
               ) : (
@@ -272,15 +277,21 @@ export const OfflineRecipesModal: React.FC<OfflineRecipesModalProps> = ({
                     <WifiOff className="w-8 h-8" />
                   </div>
                   <h4 className="font-serif text-lg font-bold text-slate-900 dark:text-white">
-                    Nenhuma Receita Salva para Offline Ainda
+                    {isEn ? 'No Offline Recipes Saved Yet' : 'Nenhuma Receita Salva para Offline Ainda'}
                   </h4>
                   <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
-                    Você pode salvar qualquer receita no NutriAI para ter acesso ao modo de preparo completo, cronômetros e ingredientes mesmo quando estiver sem internet ou no modo avião.
+                    {isEn
+                      ? 'You can save any recipe in NutriAI to access full preparation steps, timers, and ingredients even without internet or in airplane mode.'
+                      : 'Você pode salvar qualquer receita no NutriAI para ter acesso ao modo de preparo completo, cronômetros e ingredientes mesmo quando estiver sem internet ou no modo avião.'}
                   </p>
                   <div className="p-3.5 bg-emerald-500/5 rounded-2xl border border-emerald-500/20 text-xs text-emerald-700 dark:text-emerald-300 font-medium text-left flex items-start gap-2.5">
                     <Sparkles className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
                     <span>
-                      <strong>Como salvar:</strong> Ao abrir qualquer receita gerada ou planejada, toque no botão <strong>"Salvar para Offline"</strong> no topo da receita.
+                      {isEn ? (
+                        <><strong>How to save:</strong> When opening any generated or planned recipe, tap the <strong>"Save Offline"</strong> button at the top of the recipe.</>
+                      ) : (
+                        <><strong>Como salvar:</strong> Ao abrir qualquer receita gerada ou planejada, toque no botão <strong>"Salvar para Offline"</strong> no topo da receita.</>
+                      )}
                     </span>
                   </div>
                 </div>
@@ -293,7 +304,7 @@ export const OfflineRecipesModal: React.FC<OfflineRecipesModalProps> = ({
         <div className="p-4 bg-slate-50 dark:bg-slate-900/90 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 shrink-0">
           <span className="flex items-center gap-1.5">
             <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
-            Armazenamento seguro local (PWA Offline)
+            {isEn ? 'Secure local storage (PWA Offline)' : 'Armazenamento seguro local (PWA Offline)'}
           </span>
           <button
             onClick={() => {
@@ -302,7 +313,7 @@ export const OfflineRecipesModal: React.FC<OfflineRecipesModalProps> = ({
             }}
             className="font-bold text-slate-700 dark:text-slate-200 hover:text-emerald-600 dark:hover:text-emerald-400"
           >
-            Fechar
+            {isEn ? 'Close' : 'Fechar'}
           </button>
         </div>
 

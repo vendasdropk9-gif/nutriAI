@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Mic, Volume2, Headphones, Sparkles, CheckCircle2, Pause, Hand, Play, Sliders } from 'lucide-react';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface HandsFreeWaveIndicatorProps {
   isSpeaking: boolean;
@@ -37,6 +38,8 @@ export const HandsFreeWaveIndicator: React.FC<HandsFreeWaveIndicatorProps> = ({
   onSimulateGesture,
   className = ''
 }) => {
+  const { language } = useLanguage();
+  const isEn = language.startsWith('en');
   // Current mode state determination
   const mode = isPaused
     ? 'paused'
@@ -141,19 +144,19 @@ export const HandsFreeWaveIndicator: React.FC<HandsFreeWaveIndicatorProps> = ({
                 >
                   {mode === 'paused'
                     ? pauseReason === 'gesture'
-                      ? '✋ Pausado por Gesto'
+                      ? (isEn ? '✋ Paused by Gesture' : '✋ Pausado por Gesto')
                       : pauseReason === 'keyword'
-                      ? '⏸️ Pausado por Palavra-Chave ("PAUSA")'
-                      : '⏸️ Leitura Pausada'
+                      ? (isEn ? '⏸️ Paused by Keyword ("PAUSE")' : '⏸️ Pausado por Palavra-Chave ("PAUSA")')
+                      : (isEn ? '⏸️ Reading Paused' : '⏸️ Leitura Pausada')
                     : mode === 'speaking'
-                    ? 'Lendo Instruções em Voz Alta'
+                    ? (isEn ? 'Reading Instructions Aloud' : 'Lendo Instruções em Voz Alta')
                     : mode === 'listening'
-                    ? 'Ouvindo Comandos de Voz'
-                    : 'Aguardando Ação'}
+                    ? (isEn ? 'Listening for Voice Commands' : 'Ouvindo Comandos de Voz')
+                    : (isEn ? 'Standing By' : 'Aguardando Ação')}
                 </span>
 
                 <span className="text-[10px] font-mono text-slate-400">
-                  Passo {currentStepIndex + 1}/{totalSteps}
+                  {isEn ? `Step ${currentStepIndex + 1}/${totalSteps}` : `Passo ${currentStepIndex + 1}/${totalSteps}`}
                 </span>
               </div>
 
@@ -162,21 +165,41 @@ export const HandsFreeWaveIndicator: React.FC<HandsFreeWaveIndicatorProps> = ({
                   <>
                     <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping inline-block" />
                     <span className="text-amber-200">
-                      Leitura pausada. Diga <strong>"Continuar"</strong> ou clique em <strong>Ouvir Passo</strong> para retomar.
+                      {isEn ? (
+                        <>Reading paused. Say <strong>"Continue"</strong> or click <strong>Listen to Step</strong> to resume.</>
+                      ) : (
+                        <>Leitura pausada. Diga <strong>"Continuar"</strong> ou clique em <strong>Ouvir Passo</strong> para retomar.</>
+                      )}
                     </span>
                   </>
                 ) : mode === 'speaking' ? (
                   <>
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping inline-block" />
-                    <span>Malu está narrando o passo. Fale <strong>"PAUSA"</strong> ou acene ✋ para interromper</span>
+                    <span>
+                      {isEn ? (
+                        <>Malu is narrating the step. Say <strong>"PAUSE"</strong> or wave ✋ to stop</>
+                      ) : (
+                        <>Malu está narrando o passo. Fale <strong>"PAUSA"</strong> ou acene ✋ para interromper</>
+                      )}
+                    </span>
                   </>
                 ) : mode === 'listening' ? (
                   <>
                     <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping inline-block" />
-                    <span>Diga <strong>"Próximo"</strong>, <strong>"Pausa"</strong>, <strong>"Repetir"</strong> ou <strong>"Voltar"</strong></span>
+                    <span>
+                      {isEn ? (
+                        <>Say <strong>"Next"</strong>, <strong>"Pause"</strong>, <strong>"Repeat"</strong> or <strong>"Back"</strong></>
+                      ) : (
+                        <>Diga <strong>"Próximo"</strong>, <strong>"Pausa"</strong>, <strong>"Repetir"</strong> ou <strong>"Voltar"</strong></>
+                      )}
+                    </span>
                   </>
                 ) : (
-                  <span>Clique em "Ouvir Passo" ou ative o microfone para continuar</span>
+                  <span>
+                    {isEn
+                      ? 'Click "Listen to Step" or enable the mic to continue'
+                      : 'Clique em "Ouvir Passo" ou ative o microfone para continuar'}
+                  </span>
                 )}
               </p>
             </div>
@@ -190,11 +213,11 @@ export const HandsFreeWaveIndicator: React.FC<HandsFreeWaveIndicatorProps> = ({
                 data-malu-voice-id="Aoede"
                 onClick={onOpenVoiceSettings}
                 className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/50 hover:bg-black/70 border border-white/10 text-[10px] font-mono text-slate-300 transition-all cursor-pointer shadow-sm active:scale-95"
-                title="Configurar sensibilidade de detecção de voz"
+                title={isEn ? 'Configure voice detection sensitivity' : 'Configurar sensibilidade de detecção de voz'}
               >
                 <span className={`w-2 h-2 rounded-full ${isListening && !isPaused ? 'bg-emerald-400 animate-ping' : 'bg-slate-500'}`} />
                 <Sliders className="w-3 h-3 text-amber-400" />
-                <span className="hidden sm:inline">Limiar:</span>
+                <span className="hidden sm:inline">{isEn ? 'Threshold:' : 'Limiar:'}</span>
                 <span className="text-amber-300 font-bold">{voiceSensitivity}%</span>
               </button>
             )}
@@ -208,7 +231,7 @@ export const HandsFreeWaveIndicator: React.FC<HandsFreeWaveIndicatorProps> = ({
                   className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500 text-slate-950 text-xs font-black shadow-lg shadow-emerald-500/30 border border-emerald-300"
                 >
                   <CheckCircle2 className="w-3.5 h-3.5" />
-                  <span>Comando: "{recognizedCommand.toUpperCase()}"</span>
+                  <span>{isEn ? `Command: "${recognizedCommand.toUpperCase()}"` : `Comando: "${recognizedCommand.toUpperCase()}"`}</span>
                 </motion.div>
               )}
             </AnimatePresence>
@@ -300,7 +323,13 @@ export const HandsFreeWaveIndicator: React.FC<HandsFreeWaveIndicatorProps> = ({
               }`}
             />
             <span className="font-mono text-[10px] uppercase font-bold tracking-wider text-slate-400 hidden sm:inline">
-              {mode === 'paused' ? 'Pausado' : mode === 'speaking' ? 'Fala Ativa' : mode === 'listening' ? 'Voz Ativa' : 'Standby'}
+              {mode === 'paused'
+                ? (isEn ? 'Paused' : 'Pausado')
+                : mode === 'speaking'
+                ? (isEn ? 'Speaking' : 'Fala Ativa')
+                : mode === 'listening'
+                ? (isEn ? 'Voice Active' : 'Voz Ativa')
+                : 'Standby'}
             </span>
           </div>
         </div>
@@ -308,16 +337,20 @@ export const HandsFreeWaveIndicator: React.FC<HandsFreeWaveIndicatorProps> = ({
         {/* Live Heard Transcript / Mic Guidance */}
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs pt-1">
           <div className="flex items-center gap-2 text-slate-300">
-            <span className="text-[11px] font-mono text-slate-400">Captura de voz:</span>
+            <span className="text-[11px] font-mono text-slate-400">{isEn ? 'Voice capture:' : 'Captura de voz:'}</span>
             <span className="italic font-medium text-slate-200">
-              "{voiceTranscript || (mode === 'speaking' ? 'Lendo o passo atual...' : mode === 'paused' ? 'Leitura pausada. Diga "Continuar" para retomar' : 'Aguardando você falar...')}"
+              "{voiceTranscript || (mode === 'speaking'
+                ? (isEn ? 'Reading the current step...' : 'Lendo o passo atual...')
+                : mode === 'paused'
+                ? (isEn ? 'Reading paused. Say "Continue" to resume' : 'Leitura pausada. Diga "Continuar" para retomar')
+                : (isEn ? 'Waiting for you to speak...' : 'Aguardando você falar...'))}"
             </span>
           </div>
 
           {/* Quick Voice Command Simulation Buttons (ideal for hands-busy or testing keyword & gesture pause) */}
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 hidden md:inline">
-              Testar:
+              {isEn ? 'Test:' : 'Testar:'}
             </span>
 
             {/* Keyword Pause Button ("PAUSA") */}
@@ -325,12 +358,12 @@ export const HandsFreeWaveIndicator: React.FC<HandsFreeWaveIndicatorProps> = ({
               <button
                 type="button"
                 data-malu-voice-id="Aoede"
-                onClick={() => onSimulateCommand('pausa')}
+                onClick={() => onSimulateCommand(isEn ? 'pause' : 'pausa')}
                 className="px-2.5 py-0.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 text-[11px] font-black transition-all active:scale-95 cursor-pointer flex items-center gap-1 shadow-sm"
-                title="Simular palavra-chave de pausa imediata: 'PAUSA'"
+                title={isEn ? "Simulate instant pause keyword: 'PAUSE'" : "Simular palavra-chave de pausa imediata: 'PAUSA'"}
               >
                 <Pause className="w-3 h-3 fill-current" />
-                <span>"PAUSA"</span>
+                <span>{isEn ? '"PAUSE"' : '"PAUSA"'}</span>
               </button>
             )}
 
@@ -340,10 +373,10 @@ export const HandsFreeWaveIndicator: React.FC<HandsFreeWaveIndicatorProps> = ({
                 type="button"
                 onClick={onSimulateGesture}
                 className="px-2.5 py-0.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-200 border border-cyan-500/40 text-[11px] font-black transition-all active:scale-95 cursor-pointer flex items-center gap-1 shadow-sm"
-                title="Simular pausa por gesto de mão / aceno"
+                title={isEn ? 'Simulate hand wave pause gesture' : 'Simular pausa por gesto de mão / aceno'}
               >
                 <Hand className="w-3 h-3" />
-                <span>Aceno ✋</span>
+                <span>{isEn ? 'Wave ✋' : 'Aceno ✋'}</span>
               </button>
             )}
 
@@ -352,48 +385,48 @@ export const HandsFreeWaveIndicator: React.FC<HandsFreeWaveIndicatorProps> = ({
                 <button
                   type="button"
                   data-malu-voice-id="Aoede"
-                  onClick={() => onSimulateCommand('continuar')}
+                  onClick={() => onSimulateCommand(isEn ? 'continue' : 'continuar')}
                   className="px-2 py-0.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/30 text-[11px] font-bold transition-all active:scale-95 cursor-pointer flex items-center gap-1"
-                  title="Simular comando de voz: Continuar / Retomar"
+                  title={isEn ? 'Simulate voice command: Continue / Resume' : 'Simular comando de voz: Continuar / Retomar'}
                 >
                   <Play className="w-2.5 h-2.5 fill-current" />
-                  <span>"Continuar"</span>
+                  <span>{isEn ? '"Continue"' : '"Continuar"'}</span>
                 </button>
                 <button
                   type="button"
                   data-malu-voice-id="Aoede"
-                  onClick={() => onSimulateCommand('próximo')}
+                  onClick={() => onSimulateCommand(isEn ? 'next' : 'próximo')}
                   className="px-2 py-0.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-bold text-slate-200 transition-all active:scale-95 cursor-pointer"
-                  title="Simular comando de voz: Próximo"
+                  title={isEn ? 'Simulate voice command: Next' : 'Simular comando de voz: Próximo'}
                 >
-                  "Próximo"
+                  {isEn ? '"Next"' : '"Próximo"'}
                 </button>
                 <button
                   type="button"
                   data-malu-voice-id="Aoede"
-                  onClick={() => onSimulateCommand('repetir')}
+                  onClick={() => onSimulateCommand(isEn ? 'repeat' : 'repetir')}
                   className="px-2 py-0.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-bold text-slate-200 transition-all active:scale-95 cursor-pointer"
-                  title="Simular comando de voz: Repetir"
+                  title={isEn ? 'Simulate voice command: Repeat' : 'Simular comando de voz: Repetir'}
                 >
-                  "Repetir"
+                  {isEn ? '"Repeat"' : '"Repetir"'}
                 </button>
                 <button
                   type="button"
                   data-malu-voice-id="Aoede"
-                  onClick={() => onSimulateCommand('voltar')}
+                  onClick={() => onSimulateCommand(isEn ? 'back' : 'voltar')}
                   className="px-2 py-0.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-bold text-slate-200 transition-all active:scale-95 cursor-pointer"
-                  title="Simular comando de voz: Voltar"
+                  title={isEn ? 'Simulate voice command: Back' : 'Simular comando de voz: Voltar'}
                 >
-                  "Voltar"
+                  {isEn ? '"Back"' : '"Voltar"'}
                 </button>
                 <button
                   type="button"
                   data-malu-voice-id="Aoede"
-                  onClick={() => onSimulateCommand('repetir ingrediente')}
+                  onClick={() => onSimulateCommand(isEn ? 'repeat ingredients' : 'repetir ingrediente')}
                   className="px-2 py-0.5 rounded-lg bg-teal-500/20 hover:bg-teal-500/30 text-teal-300 border border-teal-500/30 text-[11px] font-bold transition-all active:scale-95 cursor-pointer"
-                  title="Simular comando de voz: Repetir Ingredientes"
+                  title={isEn ? 'Simulate voice command: Repeat Ingredients' : 'Simular comando de voz: Repetir Ingredientes'}
                 >
-                  "Ingredientes"
+                  {isEn ? '"Ingredients"' : '"Ingredientes"'}
                 </button>
               </>
             )}

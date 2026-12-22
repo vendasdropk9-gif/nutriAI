@@ -5,6 +5,7 @@
 
 import { Recipe, RecipePreparationTips } from '../types';
 import { generateRecipeQrCodeDataUrl } from './recipeQrCode';
+import { resolveAutoLocale } from './speech';
 
 function escapeHtml(str: string | null | undefined): string {
   if (!str) return '';
@@ -341,7 +342,9 @@ export function generatePrintableRecipeContentHtml(
   recipe: PrintableRecipeInput,
   options?: PrintableRecipeOptions
 ): string {
-  const title = escapeHtml(recipe.name || recipe.title || 'Receita Saudável');
+  const locale = resolveAutoLocale();
+  const isEn = locale.startsWith('en');
+  const title = escapeHtml(recipe.name || recipe.title || (isEn ? 'Healthy Recipe' : 'Receita Saudável'));
   const description = escapeHtml(recipe.description || '');
   const prepTime = escapeHtml(recipe.prepTime || '30 min');
   const difficulty = escapeHtml(recipe.difficulty || '');
@@ -360,7 +363,7 @@ export function generatePrintableRecipeContentHtml(
   const ingredients: string[] = rawIngredients.map((item) => {
     if (typeof item === 'string') return item;
     if (item && typeof item === 'object') {
-      if (item.amount && item.name) return `${item.amount} de ${item.name}`;
+      if (item.amount && item.name) return `${item.amount} ${isEn ? 'of' : 'de'} ${item.name}`;
       if (item.name) return item.name;
     }
     return String(item);
@@ -375,7 +378,7 @@ export function generatePrintableRecipeContentHtml(
   const fat = Math.round((recipe.nutrition?.fat ?? recipe.fat ?? 0) * multiplier);
   const fiber = Math.round((recipe.nutrition?.fiber ?? 0) * multiplier);
 
-  const nowFormatted = new Intl.DateTimeFormat('pt-BR', {
+  const nowFormatted = new Intl.DateTimeFormat(locale, {
     dateStyle: 'long',
     timeStyle: 'short',
   }).format(new Date());
@@ -388,10 +391,10 @@ export function generatePrintableRecipeContentHtml(
     <div class="print-header nutri-print-header">
       <div>
         <div class="brand-title nutri-print-brand">Nutri<span class="brand-accent nutri-print-accent">AI</span></div>
-        <div class="brand-tagline nutri-print-tagline">Nutrição, Saúde & Receitas Inteligentes</div>
+        <div class="brand-tagline nutri-print-tagline">${isEn ? 'Smart Nutrition, Health & Recipes' : 'Nutrição, Saúde & Receitas Inteligentes'}</div>
       </div>
       <div class="print-date nutri-print-date">
-        Impresso em: ${nowFormatted}
+        ${isEn ? 'Printed on:' : 'Impresso em:'} ${nowFormatted}
       </div>
     </div>
 
@@ -402,12 +405,12 @@ export function generatePrintableRecipeContentHtml(
         ${description ? `<p class="recipe-desc nutri-print-desc">${description}</p>` : ''}
         
         <div class="meta-badges nutri-print-badges">
-          <span class="badge badge-primary nutri-print-badge nutri-print-badge-primary">⏱️ Tempo: ${prepTime}</span>
-          ${servings ? `<span class="badge nutri-print-badge">🍽️ Rendimento: ${escapeHtml(String(servings))}${multiplier !== 1 ? ` (${multiplier}x)` : ''}</span>` : ''}
+          <span class="badge badge-primary nutri-print-badge nutri-print-badge-primary">⏱️ ${isEn ? 'Prep' : 'Tempo'}: ${prepTime}</span>
+          ${servings ? `<span class="badge nutri-print-badge">🍽️ ${isEn ? 'Yield' : 'Rendimento'}: ${escapeHtml(String(servings))}${multiplier !== 1 ? ` (${multiplier}x)` : ''}</span>` : ''}
           ${category ? `<span class="badge nutri-print-badge">📂 ${category}</span>` : ''}
-          ${difficulty ? `<span class="badge nutri-print-badge">⭐ Dificuldade: ${difficulty}</span>` : ''}
+          ${difficulty ? `<span class="badge nutri-print-badge">⭐ ${isEn ? 'Difficulty' : 'Dificuldade'}: ${difficulty}</span>` : ''}
           <span class="badge nutri-print-badge">🔥 ${calories} kcal</span>
-          <span class="badge nutri-print-badge">💪 ${protein}g proteína</span>
+          <span class="badge nutri-print-badge">💪 ${protein}g ${isEn ? 'protein' : 'proteína'}</span>
         </div>
       </div>
       ${showPhoto && imageSrc ? `<img src="${imageSrc}" alt="${title}" class="recipe-hero-img nutri-print-hero-img" />` : ''}
@@ -417,23 +420,23 @@ export function generatePrintableRecipeContentHtml(
     ${showNutrition ? `
     <div class="nutrition-strip nutri-print-nutrition">
       <div class="nutri-col nutri-print-nutri-col">
-        <span class="nutri-label nutri-print-nutri-label">Calorias</span>
+        <span class="nutri-label nutri-print-nutri-label">${isEn ? 'Calories' : 'Calorias'}</span>
         <span class="nutri-val nutri-print-nutri-val">${calories} <small style="font-size:7pt;">kcal</small></span>
       </div>
       <div class="nutri-col nutri-print-nutri-col">
-        <span class="nutri-label nutri-print-nutri-label">Proteínas</span>
+        <span class="nutri-label nutri-print-nutri-label">${isEn ? 'Protein' : 'Proteínas'}</span>
         <span class="nutri-val nutri-print-nutri-val">${protein}g</span>
       </div>
       <div class="nutri-col nutri-print-nutri-col">
-        <span class="nutri-label nutri-print-nutri-label">Carboidratos</span>
+        <span class="nutri-label nutri-print-nutri-label">${isEn ? 'Carbs' : 'Carboidratos'}</span>
         <span class="nutri-val nutri-print-nutri-val">${carbs}g</span>
       </div>
       <div class="nutri-col nutri-print-nutri-col">
-        <span class="nutri-label nutri-print-nutri-label">Gorduras</span>
+        <span class="nutri-label nutri-print-nutri-label">${isEn ? 'Fat' : 'Gorduras'}</span>
         <span class="nutri-val nutri-print-nutri-val">${fat}g</span>
       </div>
       <div class="nutri-col nutri-print-nutri-col">
-        <span class="nutri-label nutri-print-nutri-label">Fibras</span>
+        <span class="nutri-label nutri-print-nutri-label">${isEn ? 'Fiber' : 'Fibras'}</span>
         <span class="nutri-val nutri-print-nutri-val">${fiber}g</span>
       </div>
     </div>
@@ -446,8 +449,8 @@ export function generatePrintableRecipeContentHtml(
       ${showIngredients ? `
       <div>
         <div class="section-title nutri-print-section-title">
-          <span>Ingredientes</span>
-          <span class="section-count nutri-print-section-count">(${ingredients.length} itens${multiplier !== 1 ? ` • ${multiplier}x` : ''})</span>
+          <span>${isEn ? 'Ingredients' : 'Ingredientes'}</span>
+          <span class="section-count nutri-print-section-count">(${ingredients.length} ${isEn ? (ingredients.length === 1 ? 'item' : 'items') : (ingredients.length === 1 ? 'item' : 'itens')}${multiplier !== 1 ? ` • ${multiplier}x` : ''})</span>
         </div>
         <ul class="ingredients-list nutri-print-list">
           ${ingredients.map((ing) => `
@@ -464,8 +467,8 @@ export function generatePrintableRecipeContentHtml(
       ${showInstructions ? `
       <div>
         <div class="section-title nutri-print-section-title">
-          <span>Modo de Preparo</span>
-          <span class="section-count nutri-print-section-count">(${instructions.length} passos)</span>
+          <span>${isEn ? 'Preparation' : 'Modo de Preparo'}</span>
+          <span class="section-count nutri-print-section-count">(${instructions.length} ${isEn ? (instructions.length === 1 ? 'step' : 'steps') : (instructions.length === 1 ? 'passo' : 'passos')})</span>
         </div>
         <ol class="instructions-list nutri-print-list">
           ${instructions.map((step, idx) => `
@@ -478,7 +481,7 @@ export function generatePrintableRecipeContentHtml(
 
         ${showChefTip && chefTip ? `
           <div class="chef-tip-box nutri-print-tip-box">
-            <div class="chef-tip-title nutri-print-tip-title">👨‍🍳 Dica do Chef Malu</div>
+            <div class="chef-tip-title nutri-print-tip-title">${isEn ? "👨‍🍳 Chef Malu's Tip" : '👨‍🍳 Dica do Chef Malu'}</div>
             <div class="chef-tip-text nutri-print-tip-text">${chefTip}</div>
           </div>
         ` : ''}
@@ -490,14 +493,14 @@ export function generatePrintableRecipeContentHtml(
     <!-- Footer -->
     <div class="print-footer nutri-print-footer" style="flex-direction: column; align-items: stretch; gap: 8px;">
       <div style="display: flex; align-items: center; justify-content: space-between;">
-        <span>Receita gerada pelo NutriAI • Sua assistente inteligente de nutrição</span>
-        <span>www.nutriai.app • Bom apetite!</span>
+        <span>${isEn ? 'Recipe generated by NutriAI • Your smart nutrition assistant' : 'Receita gerada pelo NutriAI • Sua assistente inteligente de nutrição'}</span>
+        <span>www.nutriai.app • ${isEn ? 'Enjoy your meal!' : 'Bom apetite!'}</span>
       </div>
       <div style="display: flex; align-items: center; gap: 10px; background: #f8fafc; padding: 6px 10px; border-radius: 6px; border: 1px solid #e2e8f0;">
         <img src="${generateRecipeQrCodeDataUrl(typeof window !== 'undefined' ? window.location.href : 'https://nutriai.app', 96)}" alt="QR Code" style="width: 44px; height: 44px;" />
         <div style="font-size: 7.5pt; color: #334155; line-height: 1.3;">
-          <strong>Abra esta receita no App NutriAI</strong><br/>
-          <span style="color: #64748b;">Escaneie o QR code para acessar o modo interativo e ajuste de porções.</span>
+          <strong>${isEn ? 'Open this recipe in the NutriAI App' : 'Abra esta receita no App NutriAI'}</strong><br/>
+          <span style="color: #64748b;">${isEn ? 'Scan the QR code to access interactive cooking mode and portion scaling.' : 'Escaneie o QR code para acessar o modo interativo e ajuste de porções.'}</span>
         </div>
       </div>
     </div>
@@ -512,13 +515,15 @@ export function generatePrintableRecipeHtml(
   recipe: PrintableRecipeInput,
   options?: PrintableRecipeOptions
 ): string {
-  const title = escapeHtml(recipe.name || recipe.title || 'Receita Saudável');
+  const locale = resolveAutoLocale();
+  const isEn = locale.startsWith('en');
+  const title = escapeHtml(recipe.name || recipe.title || (isEn ? 'Healthy Recipe' : 'Receita Saudável'));
   const bodyContent = generatePrintableRecipeContentHtml(recipe, options);
   const css = getRecipePrintCss();
 
   return `
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="${locale}">
 <head>
   <meta charset="UTF-8">
   <title>${title} - NutriAI</title>

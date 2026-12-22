@@ -38,6 +38,7 @@ import { useNutritionGoals } from '../hooks/useNutritionGoals';
 import { resolveUnifiedDailyGoals } from '../lib/nutritionGoals';
 import { DEFAULT_MALU_AVATAR_URL, sanitizeMaluAvatarUrl } from '../lib/maluAvatar';
 import { getTodayWaterMl } from '../lib/hydrationUtils';
+import { localizeWorkoutDay } from '../lib/i18nHelpers';
 import { PantryInsightsCard } from './PantryInsightsCard';
 import { WeeklyWaterIntakeBarChart } from './WeeklyWaterIntakeBarChart';
 import { SleepMonitor } from './SleepMonitor';
@@ -271,9 +272,15 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
 
       if (!shouldTriggerWindDownNotification(cfg, evaluation)) return;
 
+      const isEnLang =
+        (typeof window !== 'undefined' &&
+          (localStorage.getItem('nutriai_language') || '').toLowerCase().startsWith('en')) ||
+        isEn;
       const activitiesText = evaluation.suggestedActivities.slice(0, 3).join(', ');
-      const title = '🌙 Preparação para Dormir';
-      const body = `Hora definida (${cfg.startTime}) atingida! Sugestões relaxantes: ${activitiesText}. O brilho da interface está reduzindo gradualmente até ${cfg.targetBrightnessPercent}%.`;
+      const title = isEnLang ? '🌙 Bedtime Wind-Down' : '🌙 Preparação para Dormir';
+      const body = isEnLang
+        ? `Scheduled time (${cfg.startTime}) reached! Relaxing ideas: ${activitiesText}. Screen brightness is gently dimming to ${cfg.targetBrightnessPercent}%.`
+        : `Hora definida (${cfg.startTime}) atingida! Sugestões relaxantes: ${activitiesText}. O brilho da interface está reduzindo gradualmente até ${cfg.targetBrightnessPercent}%.`;
 
       saveSleepWindDownConfig({
         ...cfg,
@@ -331,10 +338,12 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
     if (activePlanLimits.mealPlanAdjustmentsPerMonth <= 0) {
       window.dispatchEvent(new CustomEvent('app:notification', {
         detail: {
-          title: 'Recurso dos planos pagos',
-          message: 'Os ajustes do plano com IA estão disponíveis a partir do plano Essencial (até 4/mês).',
+          title: isEn ? 'Paid Plan Feature' : 'Recurso dos planos pagos',
+          message: isEn
+            ? 'AI meal plan adjustments are available starting from the Essential plan (up to 4/month).'
+            : 'Os ajustes do plano com IA estão disponíveis a partir do plano Essencial (até 4/mês).',
           type: 'warning',
-          actionLabel: 'Ver planos',
+          actionLabel: isEn ? 'View plans' : 'Ver planos',
           onAction: () => window.dispatchEvent(new CustomEvent('navigate', { detail: 'pricing' })),
         },
       }));
@@ -343,10 +352,12 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
     if (usedAdjustments >= activePlanLimits.mealPlanAdjustmentsPerMonth) {
       window.dispatchEvent(new CustomEvent('app:notification', {
         detail: {
-          title: 'Limite mensal atingido',
-          message: `Você atingiu o limite de ${activePlanLimits.mealPlanAdjustmentsPerMonth} ajustes do plano com IA neste mês (${activePlanLimits.label}).`,
+          title: isEn ? 'Monthly Limit Reached' : 'Limite mensal atingido',
+          message: isEn
+            ? `You reached the limit of ${activePlanLimits.mealPlanAdjustmentsPerMonth} AI plan adjustments this month (${activePlanLimits.label}).`
+            : `Você atingiu o limite de ${activePlanLimits.mealPlanAdjustmentsPerMonth} ajustes do plano com IA neste mês (${activePlanLimits.label}).`,
           type: 'warning',
-          actionLabel: 'Ver planos',
+          actionLabel: isEn ? 'View plans' : 'Ver planos',
           onAction: () => window.dispatchEvent(new CustomEvent('navigate', { detail: 'pricing' })),
         },
       }));
@@ -358,9 +369,11 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
     vibrate(20);
 
     try {
-      const pantryItems = (profile as any)?.pantryItems || (profile as any)?.fridgeItems || [
-        'Ovos', 'Aveia', 'Banana', 'Azeite de oliva', 'Peito de frango', 'Batata doce', 'Arroz integral', 'Espinafre', 'Maçã', 'Queijo branco'
-      ];
+      const pantryItems = (profile as any)?.pantryItems || (profile as any)?.fridgeItems || (
+        isEn
+          ? ['Eggs', 'Oats', 'Banana', 'Olive oil', 'Chicken breast', 'Sweet potato', 'Brown rice', 'Spinach', 'Apple', 'Fresh cheese']
+          : ['Ovos', 'Aveia', 'Banana', 'Azeite de oliva', 'Peito de frango', 'Batata doce', 'Arroz integral', 'Espinafre', 'Maçã', 'Queijo branco']
+      );
 
       const res = await fetch('/api/generate-next-day-plan', {
         method: 'POST',
@@ -458,15 +471,21 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
         const lower = transcript.toLowerCase().trim();
         setLastTranscript(transcript);
 
-        // Natural Language Macro Update
-        if (lower.includes('adicionar') && (lower.includes('grama') || lower.includes('gramas')) && (lower.includes('proteína') || lower.includes('carbo') || lower.includes('gordura'))) {
+        // Natural Language Macro Update (PT & EN)
+        const hasAddVerb = lower.includes('adicionar') || lower.includes('add');
+        const hasGramWord = lower.includes('grama') || lower.includes('gramas') || lower.includes('gram') || lower.includes('grams');
+        const hasMacroWord =
+          lower.includes('proteína') || lower.includes('proteina') || lower.includes('protein') ||
+          lower.includes('carbo') || lower.includes('gordura') || lower.includes('fat');
+
+        if (hasAddVerb && hasGramWord && hasMacroWord) {
           const amountMatch = lower.match(/(\d+)/);
           if (amountMatch) {
             const amount = parseInt(amountMatch[1], 10);
             let macroType = '';
-            if (lower.includes('proteína')) macroType = 'protein';
+            if (lower.includes('proteína') || lower.includes('proteina') || lower.includes('protein')) macroType = 'protein';
             else if (lower.includes('carbo')) macroType = 'carbs';
-            else if (lower.includes('gordura')) macroType = 'fat';
+            else if (lower.includes('gordura') || lower.includes('fat')) macroType = 'fat';
 
             if (macroType && onUpdateProfile) {
               onUpdateProfile(prev => {
@@ -495,7 +514,7 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
                     date: new Date().toISOString(),
                     mealId: 'voice_macro',
                     mealType: 'snack',
-                    recipeName: 'Adição manual por voz',
+                    recipeName: isEn ? 'Voice manual entry' : 'Adição manual por voz',
                     planned: { calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0 },
                     actual: { calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0, [macroType]: amount },
                     adjusted: false
@@ -503,40 +522,46 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
                 }
                 return { ...prev, intakeLogs: updatedLogs };
               });
-              speak(`${amount} gramas de ${macroType === 'protein' ? 'proteína' : macroType === 'carbs' ? 'carboidratos' : 'gordura'} adicionados.`, { voice: 'Aoede', lang: language });
+              const macroLabel = isEn
+                ? (macroType === 'protein' ? 'protein' : macroType === 'carbs' ? 'carbohydrates' : 'fat')
+                : (macroType === 'protein' ? 'proteína' : macroType === 'carbs' ? 'carboidratos' : 'gordura');
+              speak(
+                isEn ? `${amount} grams of ${macroLabel} added.` : `${amount} gramas de ${macroLabel} adicionados.`,
+                { voice: 'Aoede', lang: language }
+              );
             }
           }
-        } else if (lower.includes('receita') || lower.includes('recipe') || lower.includes('prato') || lower.includes('cozinha')) {
+        } else if (lower.includes('receita') || lower.includes('recipe') || lower.includes('prato') || lower.includes('dish') || lower.includes('cozinha')) {
           speak(language?.startsWith('pt') ? "Navegando para Receitas." : "Navigating to Recipes.", { voice: 'Aoede', lang: language });
           onNavigate('quickdishes');
           setIsVoiceActive(false);
           recognition.stop();
-        } else if (lower.includes('início') || lower.includes('home') || lower.includes('geral') || lower.includes('painel')) {
+        } else if (lower.includes('início') || lower.includes('home') || lower.includes('geral') || lower.includes('painel') || lower.includes('dashboard')) {
           speak(language?.startsWith('pt') ? "Voltando ao início." : "Returning home.", { voice: 'Aoede', lang: language });
           onNavigate('assistant360');
           setIsVoiceActive(false);
           recognition.stop();
-        } else if (lower.includes('perfil') || lower.includes('profile') || lower.includes('conta')) {
+        } else if (lower.includes('perfil') || lower.includes('profile') || lower.includes('conta') || lower.includes('account')) {
           speak(language?.startsWith('pt') ? "Abrindo seu perfil." : "Opening your profile.", { voice: 'Aoede', lang: language });
           onNavigate('profile');
           setIsVoiceActive(false);
           recognition.stop();
-        } else if (lower.includes('metas') || lower.includes('plano') || lower.includes('meta')) {
+        } else if (lower.includes('metas') || lower.includes('plano') || lower.includes('meta') || lower.includes('goal') || lower.includes('plan')) {
           speak(language?.startsWith('pt') ? "Abrindo suas metas." : "Opening your plan.", { voice: 'Aoede', lang: language });
           onNavigate('plan');
           setIsVoiceActive(false);
           recognition.stop();
-        } else if (lower.includes('treino') || lower.includes('exercício') || lower.includes('fitness')) {
+        } else if (lower.includes('treino') || lower.includes('exercício') || lower.includes('fitness') || lower.includes('workout') || lower.includes('exercise')) {
           speak(language?.startsWith('pt') ? "Iniciando modo de treino." : "Starting workout studio.", { voice: 'Aoede', lang: language });
           onNavigate('trainer');
           setIsVoiceActive(false);
           recognition.stop();
-        } else if (lower.includes('glicose') || lower.includes('açúcar')) {
+        } else if (lower.includes('glicose') || lower.includes('açúcar') || lower.includes('glucose') || lower.includes('sugar')) {
           speak(language?.startsWith('pt') ? "Abrindo monitor de glicose." : "Opening glucose tracker.", { voice: 'Aoede', lang: language });
           onNavigate('glucose');
           setIsVoiceActive(false);
           recognition.stop();
-        } else if (lower.includes('água') || lower.includes('hidratação')) {
+        } else if (lower.includes('água') || lower.includes('hidratação') || lower.includes('water') || lower.includes('hydration')) {
           speak(language?.startsWith('pt') ? "Abrindo painel de hidratação." : "Opening hydration panel.", { voice: 'Aoede', lang: language });
           onNavigate('habits');
           setIsVoiceActive(false);
@@ -659,7 +684,22 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
   // Mood (honest empty state when no emotional logs today)
   const moodLogs = profile?.emotionalLogs?.filter(m => m.date.startsWith(today)) || [];
   const hasMoodToday = moodLogs.length > 0;
-  const currentMood = hasMoodToday ? moodLogs[moodLogs.length - 1].mood : (isEn ? 'Not logged' : 'Sem registro');
+  const rawMood = hasMoodToday ? moodLogs[moodLogs.length - 1].mood : '';
+  const MOOD_EN_MAP: Record<string, string> = {
+    energizado: 'Energized',
+    motivado: 'Motivated',
+    focado: 'Focused',
+    feliz: 'Happy',
+    alegre: 'Cheerful',
+    calmo: 'Calm',
+    neutro: 'Neutral',
+    cansado: 'Tired',
+    estressado: 'Stressed',
+    ansioso: 'Anxious',
+  };
+  const currentMood = hasMoodToday
+    ? (isEn ? (MOOD_EN_MAP[rawMood.toLowerCase()] || rawMood) : rawMood)
+    : (isEn ? 'Not logged' : 'Sem registro');
 
   // Next workout calculation from Personal Trainer & Notification System
   const todayDayKey = useMemo(() => {
@@ -669,8 +709,9 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
 
   const todayWorkout = useMemo(() => {
     const weeklyPlan = profile?.weeklyWorkoutPlan || DEFAULT_WEEKLY_PLAN;
-    return weeklyPlan?.days?.find(d => d.dayKey === todayDayKey) || weeklyPlan?.days?.[new Date().getDay()];
-  }, [profile?.weeklyWorkoutPlan, todayDayKey]);
+    const rawDay = weeklyPlan?.days?.find(d => d.dayKey === todayDayKey) || weeklyPlan?.days?.[new Date().getDay()];
+    return rawDay ? localizeWorkoutDay(rawDay, isEn) : undefined;
+  }, [profile?.weeklyWorkoutPlan, todayDayKey, isEn]);
 
   const workoutRemindersEnabled = profile?.workoutRemindersEnabled !== false && safeGet('nutri-workout-reminders') !== 'false';
   const scheduledWorkoutTime = profile?.workoutReminderTimes?.[todayDayKey] || (profile as any)?.workoutReminderTime || safeGet('nutri-workout-time') || '18:00';
@@ -693,7 +734,7 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
         status: 'completed', 
         label: t('workout_completed_badge', isEn ? 'Workout Completed Today!' : 'Treino Concluído Hoje!'), 
         urgency: 'done' as const,
-        countdownText: t('workout_done_streak', isEn ? 'Daily goal reached!' : 'Meta diária atingida!'),
+        countdownText: isEn ? 'Daily goal reached!' : 'Meta diária atingida!',
         isUnder30Minutes: false,
         diffMinutes: diff
       };
@@ -701,7 +742,7 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
     if (isUnder30) {
       return { 
         status: 'imminent', 
-        label: t('workout_starts_soon', isEn ? `Starts in ${diff} min (${scheduledWorkoutTime})` : `Inicia em ${diff} min (${scheduledWorkoutTime})`), 
+        label: isEn ? `Starts in ${diff} min (${scheduledWorkoutTime})` : `Inicia em ${diff} min (${scheduledWorkoutTime})`, 
         urgency: 'high' as const,
         countdownText: isEn ? `Starts in ${diff} min` : `Inicia em ${diff} min`,
         isUnder30Minutes: true,
@@ -711,7 +752,7 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
     if (diff > 30 && diff <= 60) {
       return { 
         status: 'upcoming', 
-        label: t('workout_starts_soon', isEn ? `Starts in ${diff} min (${scheduledWorkoutTime})` : `Inicia em ${diff} min (${scheduledWorkoutTime})`), 
+        label: isEn ? `Starts in ${diff} min (${scheduledWorkoutTime})` : `Inicia em ${diff} min (${scheduledWorkoutTime})`, 
         urgency: 'medium' as const,
         countdownText: isEn ? `${diff} min left` : `Faltam ${diff} minutos`,
         isUnder30Minutes: false,
@@ -721,7 +762,7 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
     if (diff <= 0 && diff >= -120) {
       return { 
         status: 'now', 
-        label: t('workout_time_now', isEn ? `Workout Time Now (${scheduledWorkoutTime})` : `Horário de Treino Agora (${scheduledWorkoutTime})`), 
+        label: isEn ? `Workout Time Now (${scheduledWorkoutTime})` : `Horário de Treino Agora (${scheduledWorkoutTime})`, 
         urgency: 'urgent' as const,
         countdownText: isEn ? 'In progress' : 'Em andamento',
         isUnder30Minutes: false,
@@ -730,7 +771,7 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
     }
     return { 
       status: 'scheduled', 
-      label: t('workout_scheduled_for', isEn ? `Today at ${scheduledWorkoutTime}` : `Hoje às ${scheduledWorkoutTime}`), 
+      label: isEn ? `Today at ${scheduledWorkoutTime}` : `Hoje às ${scheduledWorkoutTime}`, 
       urgency: 'normal' as const,
       countdownText: isEn ? `At ${scheduledWorkoutTime}` : `Às ${scheduledWorkoutTime}`,
       isUnder30Minutes: false,
@@ -823,7 +864,7 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
                   }
                   onNavigate('coach');
                 }}
-                title="Conversar com a Malu"
+                title={isEn ? 'Chat with Malu' : 'Conversar com a Malu'}
               >
                 {/* Breathing Glow Outer Ring */}
                 <div className={`absolute inset-0 rounded-full blur-md transition-all duration-1000 pointer-events-none ${
@@ -1476,7 +1517,7 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
             {t('daily_health_summary', 'Resumo da Sua Saúde Hoje')}
           </h3>
           <span className="text-xs font-semibold text-slate-400 dark:text-[#B5BDC9]">
-            {new Date().toLocaleDateString(language || 'pt-BR', { weekday: 'short', day: 'numeric', month: 'short' })}
+            {new Date().toLocaleDateString(isEn ? 'en-US' : 'pt-BR', { weekday: 'short', day: 'numeric', month: 'short' })}
           </span>
         </div>
 

@@ -75,10 +75,13 @@ export function saveRecipeOffline(recipe: Recipe): boolean {
       detail: { recipeId: recipe.id, recipeName: recipe.name, action: 'save', total: filtered.length }
     }));
 
+    const isEn = resolveAutoLocale().startsWith('en');
     window.dispatchEvent(new CustomEvent('app:notification', {
       detail: {
-        title: "Salvo para Offline! 📶",
-        message: `"${recipe.name}" e seu passo a passo completo agora estão disponíveis sem internet.`,
+        title: isEn ? "Saved for Offline! 📶" : "Salvo para Offline! 📶",
+        message: isEn
+          ? `"${recipe.name}" and its complete step-by-step guide are now available offline.`
+          : `"${recipe.name}" e seu passo a passo completo agora estão disponíveis sem internet.`,
         type: "success"
       }
     }));
@@ -108,10 +111,11 @@ export function removeRecipeOffline(recipeId: string, recipeName?: string): bool
       detail: { recipeId, recipeName, action: 'remove', total: filtered.length }
     }));
 
+    const isEn = resolveAutoLocale().startsWith('en');
     window.dispatchEvent(new CustomEvent('app:notification', {
       detail: {
-        title: "Removido do Offline",
-        message: "A receita foi removida do armazenamento offline.",
+        title: isEn ? "Removed from Offline" : "Removido do Offline",
+        message: isEn ? "The recipe was removed from offline storage." : "A receita foi removida do armazenamento offline.",
         type: "info"
       }
     }));

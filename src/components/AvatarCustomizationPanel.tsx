@@ -22,6 +22,7 @@ import {
 } from '../lib/avatarCustomization';
 import { avatarGlobalStore, useAvatarGlobalState } from '../lib/avatarGlobalState';
 import { playSfx, vibrate } from '../lib/sensory';
+import { useLanguage } from '../contexts/LanguageContext';
 
 export interface AvatarCustomizationPanelProps {
   profile?: UserProfile | null;
@@ -57,6 +58,8 @@ export function AvatarCustomizationPanel({
   compact = false,
   className = '',
 }: AvatarCustomizationPanelProps) {
+  const { language } = useLanguage();
+  const isEn = language.startsWith('en');
   const globalState = useAvatarGlobalState();
   const customization = globalState.customization;
 
@@ -120,13 +123,13 @@ export function AvatarCustomizationPanel({
 
   return (
     <section
-      aria-label="Personalizar avatar"
+      aria-label={isEn ? 'Customize avatar' : 'Personalizar avatar'}
       data-testid="avatar-customization-panel"
       className={`w-full rounded-3xl bg-[#070f23] border border-sky-500/35 shadow-[0_14px_40px_rgba(0,0,0,0.55)] text-white ${
         compact ? 'p-3.5 space-y-3.5' : 'p-4 sm:p-5 space-y-4'
       } ${className}`}
     >
-      <button type="button" aria-expanded={panelOpen} onClick={() => setPanelOpen((v) => !v)} className="w-full min-h-11 rounded-2xl border border-emerald-400/40 bg-emerald-500/15 px-4 py-2.5 text-sm font-bold text-white">{panelOpen ? 'Fechar personalização' : 'Personalizar avatar'}</button>{panelOpen && (<>{/* Header */}
+      <button type="button" aria-expanded={panelOpen} onClick={() => setPanelOpen((v) => !v)} className="w-full min-h-11 rounded-2xl border border-emerald-400/40 bg-emerald-500/15 px-4 py-2.5 text-sm font-bold text-white">{panelOpen ? (isEn ? 'Close customization' : 'Fechar personalização') : (isEn ? 'Customize avatar' : 'Personalizar avatar')}</button>{panelOpen && (<>{/* Header */}
       <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-sky-500/20">
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-xl bg-emerald-500/15 border border-emerald-400/35 flex items-center justify-center shrink-0">
@@ -134,10 +137,10 @@ export function AvatarCustomizationPanel({
           </div>
           <div className="text-left">
             <h3 className="text-sm sm:text-base font-bold tracking-tight text-white">
-              Personalizar avatar
+              {isEn ? 'Customize avatar' : 'Personalizar avatar'}
             </h3>
             <p className="text-[11px] text-slate-400 leading-tight">
-              Visualização 3D em tempo real e salva no seu perfil
+              {isEn ? 'Real-time 3D preview saved to your profile' : 'Visualização 3D em tempo real e salva no seu perfil'}
             </p>
           </div>
         </div>
@@ -146,10 +149,10 @@ export function AvatarCustomizationPanel({
           type="button"
           onClick={handleReset}
           className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-[11px] font-semibold text-slate-300 hover:text-white transition-colors cursor-pointer shrink-0"
-          title="Restaurar padrão recomendado"
+          title={isEn ? 'Restore recommended default' : 'Restaurar padrão recomendado'}
         >
           <RotateCcw className="w-3.5 h-3.5 text-sky-400" />
-          <span>Padrão</span>
+          <span>{isEn ? 'Default' : 'Padrão'}</span>
         </button>
       </div>
 
@@ -157,12 +160,12 @@ export function AvatarCustomizationPanel({
       <div className="space-y-1.5 text-left">
         <label className="text-xs font-bold text-slate-200 flex items-center gap-1.5">
           <User className="w-3.5 h-3.5 text-emerald-400" />
-          <span>Modelo</span>
+          <span>{isEn ? 'Model' : 'Modelo'}</span>
         </label>
         <div className="grid grid-cols-2 gap-2">
           {[
-            { id: 'female' as const, label: 'Mulher' },
-            { id: 'male' as const, label: 'Homem' },
+            { id: 'female' as const, label: isEn ? 'Women' : 'Mulher' },
+            { id: 'male' as const, label: isEn ? 'Men' : 'Homem' },
           ].map((opt) => {
             const active = customization.gender === opt.id;
             return (
@@ -190,20 +193,21 @@ export function AvatarCustomizationPanel({
         <div className="flex items-center justify-between gap-2">
           <label className="text-xs font-bold text-slate-200 flex items-center gap-1.5">
             <Palette className="w-3.5 h-3.5 text-amber-400" />
-            <span>Tonalidade de pele</span>
+            <span>{isEn ? 'Skin tone' : 'Tonalidade de pele'}</span>
           </label>
-          <span className="text-[11px] font-semibold text-sky-300">{activeSkin.label}</span>
+          <span className="text-[11px] font-semibold text-sky-300">{isEn ? (activeSkin.labelEn || activeSkin.label) : activeSkin.label}</span>
         </div>
 
         <div className="grid grid-cols-6 gap-2">
           {SKIN_TONE_PRESETS.map((tone) => {
             const active = customization.skinToneId === tone.id;
+            const toneLabel = isEn ? (tone.labelEn || tone.label) : tone.label;
             return (
               <button
                 key={tone.id}
                 type="button"
                 aria-pressed={active}
-                aria-label={`Tom de pele ${tone.label}`}
+                aria-label={isEn ? `Skin tone ${toneLabel}` : `Tom de pele ${toneLabel}`}
                 data-skin-tone={tone.id}
                 onClick={() => handleSkinTone(tone.id)}
                 className={`group flex flex-col items-center gap-1 p-1.5 rounded-xl border transition-all cursor-pointer active:scale-95 ${
@@ -211,7 +215,7 @@ export function AvatarCustomizationPanel({
                     ? 'bg-slate-800/90 border-emerald-400 shadow-md ring-1 ring-emerald-400/40'
                     : 'bg-[#0b1630]/80 border-slate-800 hover:border-slate-600'
                 }`}
-                title={tone.label}
+                title={toneLabel}
               >
                 <span
                   className="w-7 h-7 sm:w-8 sm:h-8 rounded-full border border-white/25 flex items-center justify-center shadow-inner"
@@ -238,9 +242,9 @@ export function AvatarCustomizationPanel({
         <div className="flex items-center justify-between gap-2">
           <label className="text-xs font-bold text-slate-200 flex items-center gap-1.5">
             <Scissors className="w-3.5 h-3.5 text-sky-400" />
-            <span>Estilo de cabelo</span>
+            <span>{isEn ? 'Hairstyle' : 'Estilo de cabelo'}</span>
           </label>
-          <span className="text-[11px] font-semibold text-slate-400">{activeHairColor.label}</span>
+          <span className="text-[11px] font-semibold text-slate-400">{isEn ? (activeHairColor.labelEn || activeHairColor.label) : activeHairColor.label}</span>
         </div>
 
         <div className="grid grid-cols-3 gap-2">
@@ -258,25 +262,26 @@ export function AvatarCustomizationPanel({
                     ? 'bg-sky-500 text-white border-sky-300 shadow-md shadow-sky-500/25'
                     : 'bg-[#0b1630] text-slate-300 border-slate-700/80 hover:border-sky-400/50 hover:text-white'
                 }`}
-                title={style.shortDesc}
+                title={isEn ? (style.shortDescEn || style.shortDesc) : style.shortDesc}
               >
-                {style.label}
+                {isEn ? (style.labelEn || style.label) : style.label}
               </button>
             );
           })}
         </div>
 
         <div className="flex items-center justify-between gap-2 pt-0.5">
-          <span className="text-[11px] font-semibold text-slate-400">Cor do cabelo:</span>
+          <span className="text-[11px] font-semibold text-slate-400">{isEn ? 'Hair color:' : 'Cor do cabelo:'}</span>
           <div className="flex items-center gap-2">
             {HAIR_COLOR_PRESETS.map((hc) => {
               const active = customization.hairColor === hc.id;
+              const hcLabel = isEn ? (hc.labelEn || hc.label) : hc.label;
               return (
                 <button
                   key={hc.id}
                   type="button"
                   aria-pressed={active}
-                  aria-label={`Cor de cabelo ${hc.label}`}
+                  aria-label={isEn ? `Hair color ${hcLabel}` : `Cor de cabelo ${hcLabel}`}
                   data-hair-color={hc.id}
                   onClick={() => handleHairColor(hc.id)}
                   className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-[11px] font-bold transition-all cursor-pointer active:scale-95 ${
@@ -289,7 +294,7 @@ export function AvatarCustomizationPanel({
                     className="w-3.5 h-3.5 rounded-full border border-white/25 shrink-0"
                     style={{ backgroundColor: hc.swatchHex }}
                   />
-                  <span>{hc.label}</span>
+                  <span>{hcLabel}</span>
                 </button>
               );
             })}
@@ -297,25 +302,26 @@ export function AvatarCustomizationPanel({
         </div>
       </div>
 
-      {/* 3b. Roupa de academia */} <div className="space-y-2"><p className="text-xs font-bold text-slate-200">Roupa de academia</p><div className="grid grid-cols-2 gap-2">{AVATAR_OUTFIT_PRESETS.map((o) => (<button key={o.id} type="button" aria-pressed={customization.outfit === o.id} onClick={() => handleOutfit(o.id)} className={`min-h-11 rounded-xl border px-2 py-2 text-xs font-bold ${customization.outfit === o.id ? 'border-emerald-400 bg-emerald-500/20 text-white' : 'border-slate-700 bg-slate-900 text-slate-300'}`}>{customization.gender === 'female' ? o.labelFemale : o.labelMale}</button>))}</div></div> {/* 4. Cor da Roupa */}
+      {/* 3b. Roupa de academia */} <div className="space-y-2"><p className="text-xs font-bold text-slate-200">{isEn ? 'Gym outfit' : 'Roupa de academia'}</p><div className="grid grid-cols-2 gap-2">{AVATAR_OUTFIT_PRESETS.map((o) => (<button key={o.id} type="button" aria-pressed={customization.outfit === o.id} onClick={() => handleOutfit(o.id)} className={`min-h-11 rounded-xl border px-2 py-2 text-xs font-bold ${customization.outfit === o.id ? 'border-emerald-400 bg-emerald-500/20 text-white' : 'border-slate-700 bg-slate-900 text-slate-300'}`}>{customization.gender === 'female' ? (isEn ? (o.labelFemaleEn || o.labelFemale) : o.labelFemale) : (isEn ? (o.labelMaleEn || o.labelMale) : o.labelMale)}</button>))}</div></div> {/* 4. Cor da Roupa */}
       <div className="space-y-2 text-left">
         <div className="flex items-center justify-between gap-2">
           <label className="text-xs font-bold text-slate-200 flex items-center gap-1.5">
             <Shirt className="w-3.5 h-3.5 text-emerald-400" />
-            <span>Cor da roupa</span>
+            <span>{isEn ? 'Outfit color' : 'Cor da roupa'}</span>
           </label>
-          <span className="text-[11px] font-semibold text-emerald-300">{activeOutfit.label}</span>
+          <span className="text-[11px] font-semibold text-emerald-300">{isEn ? (activeOutfit.labelEn || activeOutfit.label) : activeOutfit.label}</span>
         </div>
 
         <div className="grid grid-cols-6 gap-2">
           {OUTFIT_COLOR_PRESETS.map((outfit) => {
             const active = customization.outfitColorId === outfit.id;
+            const outfitLabel = isEn ? (outfit.labelEn || outfit.label) : outfit.label;
             return (
               <button
                 key={outfit.id}
                 type="button"
                 aria-pressed={active}
-                aria-label={`Cor da roupa ${outfit.label}`}
+                aria-label={isEn ? `Outfit color ${outfitLabel}` : `Cor da roupa ${outfitLabel}`}
                 data-outfit-color={outfit.id}
                 onClick={() => handleOutfitColor(outfit.id)}
                 className={`flex items-center justify-center min-h-[42px] p-1.5 rounded-xl border transition-all cursor-pointer active:scale-95 ${
@@ -323,7 +329,7 @@ export function AvatarCustomizationPanel({
                     ? 'bg-slate-800 border-emerald-400 shadow-md ring-1 ring-emerald-400/40'
                     : 'bg-[#0b1630]/80 border-slate-800 hover:border-slate-600'
                 }`}
-                title={outfit.label}
+                title={outfitLabel}
               >
                 <span
                   className="w-6 h-6 sm:w-7 sm:h-7 rounded-full border border-white/25 flex items-center justify-center"
@@ -340,8 +346,8 @@ export function AvatarCustomizationPanel({
       {/* 5. Tipo Corporal */}
       <div className="space-y-1.5 text-left">
         <div className="flex items-center justify-between gap-2">
-          <label className="text-xs font-bold text-slate-200">Tipo corporal</label>
-          <span className="text-[11px] font-semibold text-slate-400">{activeBuild.label}</span>
+          <label className="text-xs font-bold text-slate-200">{isEn ? 'Body type' : 'Tipo corporal'}</label>
+          <span className="text-[11px] font-semibold text-slate-400">{isEn ? (activeBuild.labelEn || activeBuild.label) : activeBuild.label}</span>
         </div>
         <div className="grid grid-cols-3 gap-2">
           {BODY_BUILD_PRESETS.map((build) => {
@@ -359,7 +365,7 @@ export function AvatarCustomizationPanel({
                     : 'bg-[#0b1630] text-slate-300 border-slate-700/80 hover:border-sky-400/50 hover:text-white'
                 }`}
               >
-                {build.label}
+                {isEn ? (build.labelEn || build.label) : build.label}
               </button>
             );
           })}

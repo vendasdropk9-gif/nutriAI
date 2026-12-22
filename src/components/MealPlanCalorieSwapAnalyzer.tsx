@@ -60,7 +60,8 @@ export function MealPlanCalorieSwapAnalyzer({
   onAwardPoints,
   onExploreInDiscover
 }: MealPlanCalorieSwapAnalyzerProps) {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
+  const isEn = (language || '').toLowerCase().startsWith('en');
   // Determine available days
   const availableDays = useMemo(() => {
     const keys = Object.keys(mealPlan || {});
@@ -138,7 +139,7 @@ export function MealPlanCalorieSwapAnalyzer({
     if (isNowApplied) {
       newSet.add(swap.id);
       if (onAwardPoints) {
-        onAwardPoints(35, `Troca saudável aplicada no plano: ${swap.substituteFood}`);
+        onAwardPoints(35, isEn ? `Healthy swap applied to plan: ${swap.substituteFood}` : `Troca saudável aplicada no plano: ${swap.substituteFood}`);
       }
 
       // If user has a real meal plan and onUpdatePlan callback, update the recipe
@@ -147,8 +148,8 @@ export function MealPlanCalorieSwapAnalyzer({
         if (currentMeal) {
           const updatedRecipe: Recipe = {
             ...currentMeal,
-            name: `${currentMeal.name} (c/ ${swap.substituteFood})`,
-            description: `${currentMeal.description || ''} • [Substituição Inteligente: ${swap.originalFood} ➔ ${swap.substituteFood}]. ${swap.reason}`,
+            name: `${currentMeal.name} (${isEn ? 'w/' : 'c/'} ${swap.substituteFood})`,
+            description: `${currentMeal.description || ''} • [${isEn ? 'Smart Swap' : 'Substituição Inteligente'}: ${swap.originalFood} ➔ ${swap.substituteFood}]. ${swap.reason}`,
             nutrition: {
               ...currentMeal.nutrition,
               calories: Math.max(50, (currentMeal.nutrition?.calories || currentMeal.calories || swap.caloriesOriginal) - swap.calorieSavings)
@@ -185,14 +186,16 @@ export function MealPlanCalorieSwapAnalyzer({
           calorieSavings: 140,
           reason: result.reason,
           benefits: result.benefits,
-          culinaryTip: 'Preparo otimizado pela inteligência artificial com foco em saciedade e redução calórica.',
+          culinaryTip: isEn
+            ? 'AI-optimized prep focused on satiety and calorie reduction.'
+            : 'Preparo otimizado pela inteligência artificial com foco em saciedade e redução calórica.',
           assistantMessage: result.assistantMessage,
           applied: false
         };
 
         setCustomAiSwaps((prev) => [newSwap, ...prev]);
         if (onAwardPoints) {
-          onAwardPoints(20, `Nova sugestão de troca inteligente gerada para: ${targetFood}`);
+          onAwardPoints(20, isEn ? `New smart swap suggestion generated for: ${targetFood}` : `Nova sugestão de troca inteligente gerada para: ${targetFood}`);
         }
       }
     } catch (err) {
@@ -257,10 +260,10 @@ export function MealPlanCalorieSwapAnalyzer({
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <span className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
                   <Sliders className="w-3.5 h-3.5 text-emerald-500" />
-                  Definir Limite Calórico Desejado:
+                  {isEn ? 'Set Target Calorie Limit:' : 'Definir Limite Calórico Desejado:'}
                 </span>
                 <span className="text-xs font-mono font-bold text-emerald-600 dark:text-emerald-400">
-                  {calorieLimit} kcal / dia
+                  {calorieLimit} kcal / {isEn ? 'day' : 'dia'}
                 </span>
               </div>
 
@@ -319,7 +322,7 @@ export function MealPlanCalorieSwapAnalyzer({
                     : 'bg-white dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
                 }`}
               >
-                <span>{day.split('-')[0]}</span>
+                <span>{t(day).split('-')[0]}</span>
                 {dayCals > 0 && (
                   <span
                     className={`text-[10px] font-mono px-1.5 py-0.5 rounded-md ${
@@ -342,10 +345,12 @@ export function MealPlanCalorieSwapAnalyzer({
             <Utensils className="w-10 h-10 text-amber-500 mx-auto" />
             <div className="space-y-1">
               <h4 className="font-serif text-lg font-bold text-amber-900 dark:text-amber-200">
-                Nenhum prato registrado em {selectedDay}
+                {isEn ? `No meals logged for ${t(selectedDay)}` : `Nenhum prato registrado em ${selectedDay}`}
               </h4>
               <p className="text-xs text-amber-700 dark:text-amber-300/80 max-w-md mx-auto">
-                Você ainda não adicionou refeições neste dia. Deseja carregar um plano de exemplo com calorias elevadas para experimentar as sugestões automáticas de micro-trocas?
+                {isEn
+                  ? 'You have not added any meals to this day yet. Load a sample higher-calorie plan to test automatic micro-swap suggestions?'
+                  : 'Você ainda não adicionou refeições neste dia. Deseja carregar um plano de exemplo com calorias elevadas para experimentar as sugestões automáticas de micro-trocas?'}
               </p>
             </div>
             <button
@@ -356,7 +361,7 @@ export function MealPlanCalorieSwapAnalyzer({
               className="px-5 py-2.5 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs shadow-md transition-all inline-flex items-center gap-2"
             >
               <Sparkles className="w-4 h-4" />
-              Carregar Plano de Exemplo para Testar
+              {isEn ? 'Load Sample Plan to Test' : 'Carregar Plano de Exemplo para Testar'}
             </button>
           </div>
         ) : (
@@ -401,30 +406,42 @@ export function MealPlanCalorieSwapAnalyzer({
                       }`}
                     >
                       {analysis.isOverLimit
-                        ? 'Limite Atingido'
+                        ? (isEn ? 'Limit Reached' : 'Limite Atingido')
                         : analysis.isNearLimit
-                        ? 'Próximo do Limite'
-                        : 'Dentro da Meta'}
+                        ? (isEn ? 'Near Limit' : 'Próximo do Limite')
+                        : (isEn ? 'Within Target' : 'Dentro da Meta')}
                     </span>
                     <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
-                      • {selectedDay}
+                      • {t(selectedDay)}
                     </span>
                   </div>
 
                   <h4 className="font-serif text-xl font-bold text-slate-800 dark:text-slate-100">
                     {analysis.isOverLimit
-                      ? `${analysis.totalCalories} kcal ingeridas (+${analysis.difference} kcal acima da meta)`
+                      ? (isEn
+                          ? `${analysis.totalCalories} kcal planned (+${analysis.difference} kcal over goal)`
+                          : `${analysis.totalCalories} kcal ingeridas (+${analysis.difference} kcal acima da meta)`)
                       : analysis.isNearLimit
-                      ? `${analysis.totalCalories} kcal (${analysis.percentageOfLimit}% do limite de ${calorieLimit} kcal)`
-                      : `${analysis.totalCalories} kcal de ${calorieLimit} kcal (${analysis.percentageOfLimit}%)`}
+                      ? (isEn
+                          ? `${analysis.totalCalories} kcal (${analysis.percentageOfLimit}% of ${calorieLimit} kcal limit)`
+                          : `${analysis.totalCalories} kcal (${analysis.percentageOfLimit}% do limite de ${calorieLimit} kcal)`)
+                      : (isEn
+                          ? `${analysis.totalCalories} kcal of ${calorieLimit} kcal (${analysis.percentageOfLimit}%)`
+                          : `${analysis.totalCalories} kcal de ${calorieLimit} kcal (${analysis.percentageOfLimit}%)`)}
                   </h4>
 
                   <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed max-w-xl">
                     {analysis.isOverLimit
-                      ? 'Identificamos pratos com alta densidade energética no seu dia. Veja abaixo as pequenas trocas sugeridas para reduzir calorias sem passar fome.'
+                      ? (isEn
+                          ? 'We identified calorie-dense dishes in your day. Check the small swaps below to cut calories without going hungry.'
+                          : 'Identificamos pratos com alta densidade energética no seu dia. Veja abaixo as pequenas trocas sugeridas para reduzir calorias sem passar fome.')
                       : analysis.isNearLimit
-                      ? 'Você está perto do seu teto diário. Pequenas substituições em acompanhamentos ou molhos garantem folga calórica.'
-                      : 'Seu plano está balanceado! Caso deseje acelerar seus resultados ou abrir espaço para um jantar especial, você pode aplicar as trocas abaixo.'}
+                      ? (isEn
+                          ? 'You are close to your daily cap. Simple swaps on sides or sauces create comfortable calorie room.'
+                          : 'Você está perto do seu teto diário. Pequenas substituições em acompanhamentos ou molhos garantem folga calórica.')
+                      : (isEn
+                          ? 'Your plan is well balanced! If you want faster progress or room for a special dinner, apply the swaps below.'
+                          : 'Seu plano está balanceado! Caso deseje acelerar seus resultados ou abrir espaço para um jantar especial, você pode aplicar as trocas abaixo.')}
                   </p>
                 </div>
               </div>
@@ -432,10 +449,10 @@ export function MealPlanCalorieSwapAnalyzer({
               {/* Quick Summary Pill */}
               <div className="text-right shrink-0 bg-white/70 dark:bg-slate-800/80 p-3.5 rounded-2xl border border-slate-200/80 dark:border-slate-700 shadow-sm">
                 <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block">
-                  Sugestões Prontas
+                  {isEn ? 'Ready Suggestions' : 'Sugestões Prontas'}
                 </span>
                 <span className="text-xl font-mono font-black text-emerald-600 dark:text-emerald-400">
-                  {allSuggestions.length} micro-trocas
+                  {allSuggestions.length} {isEn ? 'micro-swaps' : 'micro-trocas'}
                 </span>
               </div>
             </div>
@@ -446,10 +463,10 @@ export function MealPlanCalorieSwapAnalyzer({
                 <div className="flex items-center justify-between text-xs font-bold">
                   <span className="text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5">
                     <ShieldCheck className="w-4 h-4 text-emerald-500" />
-                    Impacto Projetado com as Trocas Selecionadas:
+                    {isEn ? 'Projected Impact with Selected Swaps:' : 'Impacto Projetado com as Trocas Selecionadas:'}
                   </span>
                   <span className="font-mono text-emerald-600 dark:text-emerald-400">
-                    -{totalSavingsApplied} kcal economizadas
+                    -{totalSavingsApplied} {isEn ? 'kcal saved' : 'kcal economizadas'}
                   </span>
                 </div>
 
@@ -463,11 +480,11 @@ export function MealPlanCalorieSwapAnalyzer({
                 </div>
 
                 <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 font-mono">
-                  <span>De {analysis.totalCalories} kcal</span>
+                  <span>{isEn ? `From ${analysis.totalCalories} kcal` : `De ${analysis.totalCalories} kcal`}</span>
                   <span className="font-bold text-slate-800 dark:text-slate-200">
-                    ➔ Novo Total: {projectedCalories} kcal ({projectedIsOver ? `+${projectedDifference} kcal` : '✅ Dentro da meta'})
+                    ➔ {isEn ? 'New Total:' : 'Novo Total:'} {projectedCalories} kcal ({projectedIsOver ? `+${projectedDifference} kcal` : (isEn ? '✅ Within target' : '✅ Dentro da meta')})
                   </span>
-                  <span>Meta: {calorieLimit} kcal</span>
+                  <span>{isEn ? 'Target:' : 'Meta:'} {calorieLimit} kcal</span>
                 </div>
               </div>
             )}
@@ -484,14 +501,14 @@ export function MealPlanCalorieSwapAnalyzer({
               className="p-4 rounded-2xl bg-white/70 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700/70 shadow-sm space-y-2"
             >
               <div className="flex items-center justify-between text-xs">
-                <span className="font-bold text-slate-600 dark:text-slate-300">{mb.label}</span>
+                <span className="font-bold text-slate-600 dark:text-slate-300">{t(mb.label)}</span>
                 <span className="font-mono text-[10px] text-slate-400">{mb.percentageOfDay}%</span>
               </div>
               <p className="text-lg font-black font-mono text-slate-800 dark:text-slate-100 leading-none">
                 {mb.calories} <span className="text-xs font-normal text-slate-400">kcal</span>
               </p>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate" title={mb.recipeName || 'Sem receita'}>
-                {mb.recipeName || 'Não configurado'}
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate" title={mb.recipeName || (isEn ? 'No recipe' : 'Sem receita')}>
+                {mb.recipeName || (isEn ? 'Not set' : 'Não configurado')}
               </p>
 
               <button
@@ -504,7 +521,7 @@ export function MealPlanCalorieSwapAnalyzer({
                 ) : (
                   <Sparkles className="w-3 h-3" />
                 )}
-                <span>Gerar Troca IA</span>
+                <span>{isEn ? 'Generate AI Swap' : 'Gerar Troca IA'}</span>
               </button>
             </div>
           ))}
@@ -517,15 +534,17 @@ export function MealPlanCalorieSwapAnalyzer({
           <div className="space-y-0.5">
             <h3 className="font-serif text-2xl font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
               <Lightbulb className="w-5 h-5 text-amber-500" />
-              Pequenas Trocas Saudáveis Recomendadas
+              {isEn ? 'Recommended Healthy Small Swaps' : 'Pequenas Trocas Saudáveis Recomendadas'}
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Substituições calculadas para reduzir densidade calórica e manter volume, saciedade e sabor.
+              {isEn
+                ? 'Substitutions calculated to cut calorie density while preserving volume, satiety, and flavor.'
+                : 'Substituições calculadas para reduzir densidade calórica e manter volume, saciedade e sabor.'}
             </p>
           </div>
 
           <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-3 py-1 rounded-full border border-emerald-200 dark:border-emerald-800">
-            {allSuggestions.length} opções disponíveis
+            {allSuggestions.length} {isEn ? 'options available' : 'opções disponíveis'}
           </span>
         </div>
 
@@ -533,10 +552,12 @@ export function MealPlanCalorieSwapAnalyzer({
           <div className="clay-card p-12 text-center space-y-3">
             <CheckCircle2 className="w-12 h-12 text-emerald-500 mx-auto" />
             <h4 className="font-serif text-xl font-bold text-slate-800 dark:text-slate-200">
-              Nenhuma troca necessária no momento!
+              {isEn ? 'No swaps needed right now!' : 'Nenhuma troca necessária no momento!'}
             </h4>
             <p className="text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto">
-              Seu plano alimentar para este dia está perfeitamente ajustado com calorias moderadas e sem ingredientes de risco.
+              {isEn
+                ? 'Your meal plan for this day is already balanced with moderate calories and zero high-risk ingredients.'
+                : 'Seu plano alimentar para este dia está perfeitamente ajustado com calorias moderadas e sem ingredientes de risco.'}
             </p>
           </div>
         ) : (
@@ -557,11 +578,11 @@ export function MealPlanCalorieSwapAnalyzer({
                   <div className="flex items-center justify-between gap-3 border-b border-slate-200/60 dark:border-slate-700/60 pb-3.5">
                     <div className="flex items-center gap-2">
                       <span className="text-xs font-black uppercase tracking-wider px-2.5 py-1 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
-                        {swap.mealLabel}
+                        {t(swap.mealLabel)}
                       </span>
                       {isApplied && (
                         <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1 bg-emerald-100 dark:bg-emerald-900/40 px-2.5 py-1 rounded-xl">
-                          <Check className="w-3.5 h-3.5" /> Aplicada no Plano
+                          <Check className="w-3.5 h-3.5" /> {isEn ? 'Applied to Plan' : 'Aplicada no Plano'}
                         </span>
                       )}
                     </div>
@@ -574,7 +595,7 @@ export function MealPlanCalorieSwapAnalyzer({
                         <VoicePlayButton
                           text={swap.assistantMessage}
                           size="sm"
-                          title="Ouvir conselho com a voz da Malu"
+                          title={isEn ? 'Listen to advice with Malu voice' : 'Ouvir conselho com a voz da Malu'}
                         />
                       )}
                     </div>
@@ -586,7 +607,7 @@ export function MealPlanCalorieSwapAnalyzer({
                     <div className="p-4 rounded-2xl bg-rose-50/60 dark:bg-rose-950/20 border border-rose-100 dark:border-rose-900/40 space-y-1.5">
                       <div className="flex items-center justify-between">
                         <span className="text-[10px] font-bold uppercase tracking-wider text-rose-500">
-                          Original no Plano
+                          {isEn ? 'Original in Plan' : 'Original no Plano'}
                         </span>
                         <span className="text-xs font-mono font-bold text-rose-600 dark:text-rose-400">
                           {swap.caloriesOriginal} kcal
@@ -601,7 +622,7 @@ export function MealPlanCalorieSwapAnalyzer({
                     <div className="p-4 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800/40 space-y-1.5">
                       <div className="flex items-center justify-between">
                         <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-                          Pequena Troca Saudável
+                          {isEn ? 'Healthy Micro-Swap' : 'Pequena Troca Saudável'}
                         </span>
                         <span className="text-xs font-mono font-bold text-emerald-700 dark:text-emerald-300">
                           {swap.caloriesSubstitute} kcal
@@ -616,12 +637,12 @@ export function MealPlanCalorieSwapAnalyzer({
                   {/* Justification & Culinary Tip */}
                   <div className="space-y-2 text-xs">
                     <p className="text-slate-600 dark:text-slate-300 leading-relaxed font-sans">
-                      <strong className="text-slate-800 dark:text-slate-100 font-semibold">Por que trocar: </strong>
+                      <strong className="text-slate-800 dark:text-slate-100 font-semibold">{isEn ? 'Why swap: ' : 'Por que trocar: '}</strong>
                       {swap.reason}
                     </p>
                     {swap.culinaryTip && (
                       <p className="text-slate-500 dark:text-slate-400 italic bg-slate-50 dark:bg-slate-900/40 p-3 rounded-xl border border-slate-100 dark:border-slate-800">
-                        💡 <strong>Dica culinária:</strong> {swap.culinaryTip}
+                        💡 <strong>{isEn ? 'Culinary tip:' : 'Dica culinária:'}</strong> {swap.culinaryTip}
                       </p>
                     )}
                   </div>
@@ -652,7 +673,7 @@ export function MealPlanCalorieSwapAnalyzer({
                           className="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition-all flex items-center gap-1.5 border border-slate-200 dark:border-slate-700"
                         >
                           <Scale className="w-3.5 h-3.5 text-emerald-500" />
-                          <span>Comparar no Gráfico (A vs B)</span>
+                          <span>{isEn ? 'Compare in Chart (A vs B)' : 'Comparar no Gráfico (A vs B)'}</span>
                         </button>
                       )}
 
@@ -666,7 +687,7 @@ export function MealPlanCalorieSwapAnalyzer({
                           className="px-3 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 transition-all hidden sm:inline-flex items-center gap-1"
                         >
                           <Lightbulb className="w-3.5 h-3.5" />
-                          <span>Mais Alternativas</span>
+                          <span>{isEn ? 'More Alternatives' : 'Mais Alternativas'}</span>
                         </button>
                       )}
                     </div>
@@ -683,12 +704,12 @@ export function MealPlanCalorieSwapAnalyzer({
                       {isApplied ? (
                         <>
                           <Check className="w-4 h-4 text-emerald-500" />
-                          <span>Troca Ativa (Desfazer)</span>
+                          <span>{isEn ? 'Swap Active (Undo)' : 'Troca Ativa (Desfazer)'}</span>
                         </>
                       ) : (
                         <>
                           <Sparkles className="w-4 h-4" />
-                          <span>Aplicar Troca no Plano</span>
+                          <span>{isEn ? 'Apply Swap to Plan' : 'Aplicar Troca no Plano'}</span>
                         </>
                       )}
                     </button>

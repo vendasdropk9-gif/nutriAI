@@ -1,5 +1,6 @@
 import { jsPDF } from 'jspdf';
 import type { PrintableRecipeInput, PrintableRecipeOptions } from './recipePrinter';
+import { resolveAutoLocale } from './speech';
 
 export interface ExportRecipePdfOptions extends PrintableRecipeOptions {
   /** If false, builds and returns the jsPDF document without calling doc.save() (useful for testing). */
@@ -115,14 +116,15 @@ export function buildRecipePdfFilename(title: string, customFilename?: string): 
     const trimmed = customFilename.trim();
     return trimmed.toLowerCase().endsWith('.pdf') ? trimmed : `${trimmed}.pdf`;
   }
-  const slug = (title || 'receita-nutriai')
+  const isEn = resolveAutoLocale().startsWith('en');
+  const slug = (title || (isEn ? 'recipe-nutriai' : 'receita-nutriai'))
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 60);
-  return `receita-${slug || 'nutriai'}.pdf`;
+  return `${isEn ? 'recipe' : 'receita'}-${slug || 'nutriai'}.pdf`;
 }
 
 /**
@@ -195,7 +197,9 @@ export async function exportRecipeToPdf(
   recipe: PrintableRecipeInput,
   options: ExportRecipePdfOptions = {}
 ): Promise<ExportRecipePdfResult> {
-  const title = sanitizePdfText(recipe.name || recipe.title || 'Receita Saudável');
+  const locale = resolveAutoLocale();
+  const isEn = locale.startsWith('en');
+  const title = sanitizePdfText(recipe.name || recipe.title || (isEn ? 'Healthy Recipe' : 'Receita Saudável'));
   const description = sanitizePdfText(recipe.description || '');
   const prepTime = sanitizePdfText(recipe.prepTime || '30 min');
   const difficulty = sanitizePdfText(recipe.difficulty || '');
@@ -268,10 +272,10 @@ export async function exportRecipeToPdf(
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8);
   doc.setTextColor(100, 116, 139);
-  doc.text('FICHA CULINÁRIA IMPRIMÍVEL', marginX, y + 4.5);
+  doc.text(isEn ? 'PRINTABLE RECIPE CARD' : 'FICHA CULINÁRIA IMPRIMÍVEL', marginX, y + 4.5);
 
-  const dateStr = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'long' }).format(new Date());
-  doc.text(`Exportado em ${dateStr}`, pageWidth - marginX, y + 1, { align: 'right' });
+  const dateStr = new Intl.DateTimeFormat(locale, { dateStyle: 'long' }).format(new Date());
+  doc.text(`${isEn ? 'Exported on' : 'Exportado em'} ${dateStr}`, pageWidth - marginX, y + 1, { align: 'right' });
 
   y += 8;
   doc.setDrawColor(5, 150, 105);
@@ -306,14 +310,14 @@ export async function exportRecipeToPdf(
   }
 
   // Meta badges row (clean text boxes)
-  const metaItems: string[] = [`Tempo: ${prepTime}`];
+  const metaItems: string[] = [`${isEn ? 'Prep' : 'Tempo'}: ${prepTime}`];
   if (servings) {
-    metaItems.push(`Rendimento: ${sanitizePdfText(servings)}${multiplier !== 1 ? ` (${multiplier}x)` : ''}`);
+    metaItems.push(`${isEn ? 'Yield' : 'Rendimento'}: ${sanitizePdfText(servings)}${multiplier !== 1 ? ` (${multiplier}x)` : ''}`);
   } else if (multiplier !== 1) {
-    metaItems.push(`Escala: ${multiplier}x`);
+    metaItems.push(`${isEn ? 'Scale' : 'Escala'}: ${multiplier}x`);
   }
-  if (difficulty) metaItems.push(`Dificuldade: ${difficulty}`);
-  if (category) metaItems.push(`Categoria: ${category}`);
+  if (difficulty) metaItems.push(`${isEn ? 'Difficulty' : 'Dificuldade'}: ${difficulty}`);
+  if (category) metaItems.push(`${isEn ? 'Category' : 'Categoria'}: ${category}`);
 
   y += 2.5;
   doc.setFont('helvetica', 'bold');
@@ -364,11 +368,11 @@ export async function exportRecipeToPdf(
     doc.roundedRect(marginX, y, contentWidth, 16, 2, 2, 'FD');
 
     const macros = [
-      { label: 'CALORIAS', value: `${calories} kcal` },
-      { label: 'PROTEÍNAS', value: `${protein} g` },
-      { label: 'CARBOIDRATOS', value: `${carbs} g` },
-      { label: 'GORDURAS', value: `${fat} g` },
-      { label: 'FIBRAS', value: `${fiber} g` },
+      { label: isEn ? 'CALORIES' : 'CALORIAS', value: `${calories} kcal` },
+      { label: isEn ? 'PROTEIN' : 'PROTEÍNAS', value: `${protein} g` },
+      { label: isEn ? 'CARBS' : 'CARBOIDRATOS', value: `${carbs} g` },
+      { label: isEn ? 'FAT' : 'GORDURAS', value: `${fat} g` },
+      { label: isEn ? 'FIBER' : 'FIBRAS', value: `${fiber} g` },
     ];
     const colW = contentWidth / macros.length;
 
@@ -398,12 +402,12 @@ export async function exportRecipeToPdf(
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(11);
     doc.setTextColor(15, 23, 42);
-    doc.text('INGREDIENTES', marginX, y);
+    doc.text(isEn ? 'INGREDIENTS' : 'INGREDIENTES', marginX, y);
 
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8.5);
     doc.setTextColor(100, 116, 139);
-    const countText = `${ingredients.length} ${ingredients.length === 1 ? 'item' : 'itens'}${multiplier !== 1 ? ` (escala ${multiplier}x)` : ''}`;
+    const countText = `${ingredients.length} ${isEn ? (ingredients.length === 1 ? 'item' : 'items') : (ingredients.length === 1 ? 'item' : 'itens')}${multiplier !== 1 ? ` (${isEn ? 'scale' : 'escala'} ${multiplier}x)` : ''}`;
     doc.text(countText, pageWidth - marginX, y, { align: 'right' });
 
     y += 2;
@@ -441,13 +445,13 @@ export async function exportRecipeToPdf(
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(11);
     doc.setTextColor(15, 23, 42);
-    doc.text('MODO DE PREPARO', marginX, y);
+    doc.text(isEn ? 'PREPARATION' : 'MODO DE PREPARO', marginX, y);
 
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8.5);
     doc.setTextColor(100, 116, 139);
     doc.text(
-      `${instructions.length} ${instructions.length === 1 ? 'passo' : 'passos'}`,
+      `${instructions.length} ${isEn ? (instructions.length === 1 ? 'step' : 'steps') : (instructions.length === 1 ? 'passo' : 'passos')}`,
       pageWidth - marginX,
       y,
       { align: 'right' }
@@ -498,7 +502,7 @@ export async function exportRecipeToPdf(
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(8.5);
     doc.setTextColor(6, 95, 70);
-    doc.text('DICA DA CHEF MALU', marginX + 4, y + 5.5);
+    doc.text(isEn ? "CHEF MALU'S TIP" : 'DICA DA CHEF MALU', marginX + 4, y + 5.5);
 
     doc.setFont('helvetica', 'italic');
     doc.setFontSize(9);
@@ -531,12 +535,12 @@ export async function exportRecipeToPdf(
     doc.setFontSize(7.5);
     doc.setTextColor(148, 163, 184);
     doc.text(
-      'NutriAI - Receita formatada para impressão culinária • Bom apetite!',
+      isEn ? 'NutriAI - Printable kitchen-ready recipe • Enjoy!' : 'NutriAI - Receita formatada para impressão culinária • Bom apetite!',
       marginX,
       pageHeight - 8.5
     );
     doc.text(
-      `Página ${page} de ${totalPages}`,
+      isEn ? `Page ${page} of ${totalPages}` : `Página ${page} de ${totalPages}`,
       pageWidth - marginX,
       pageHeight - 8.5,
       { align: 'right' }

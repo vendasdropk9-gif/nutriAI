@@ -66,11 +66,11 @@ export function DailyEnergyLevelCard({ profile, onUpdateProfile, onNavigate }: D
       let logScoreSum = 0;
       todayEmotionalLogs.forEach(log => {
         const moodLower = (log.mood || '').toLowerCase();
-        if (moodLower.includes('feliz') || moodLower.includes('energizado') || moodLower.includes('excelente') || moodLower.includes('ótimo')) {
+        if (moodLower.includes('feliz') || moodLower.includes('energizado') || moodLower.includes('energized') || moodLower.includes('excelente') || moodLower.includes('excellent') || moodLower.includes('ótimo') || moodLower.includes('great')) {
           logScoreSum += 95;
-        } else if (moodLower.includes('neutro') || moodLower.includes('satisfeito') || moodLower.includes('moderado')) {
+        } else if (moodLower.includes('neutro') || moodLower.includes('neutral') || moodLower.includes('satisfeito') || moodLower.includes('satisfied') || moodLower.includes('moderado') || moodLower.includes('moderate')) {
           logScoreSum += 70;
-        } else if (moodLower.includes('cansado') || moodLower.includes('estressado') || moodLower.includes('ansioso') || moodLower.includes('triste')) {
+        } else if (moodLower.includes('cansado') || moodLower.includes('tired') || moodLower.includes('estressado') || moodLower.includes('stressed') || moodLower.includes('ansioso') || moodLower.includes('anxious') || moodLower.includes('triste') || moodLower.includes('sad')) {
           logScoreSum += 40;
         } else {
           logScoreSum += 65;
@@ -127,6 +127,22 @@ export function DailyEnergyLevelCard({ profile, onUpdateProfile, onNavigate }: D
     { key: 'cansado', label: isEn ? 'Tired 🥱' : 'Cansado 🥱', icon: '🥱', color: 'bg-amber-500/20 text-amber-400 border-amber-500/40' },
     { key: 'estressado', label: isEn ? 'Stressed 🌀' : 'Estressado 🌀', icon: '🌀', color: 'bg-rose-500/20 text-rose-400 border-rose-500/40' },
   ];
+
+  const getDisplayMood = (mood: string) => {
+    if (!isEn) return mood;
+    const map: Record<string, string> = {
+      energizado: 'Energized',
+      excelente: 'Excellent',
+      satisfeito: 'Satisfied',
+      cansado: 'Tired',
+      estressado: 'Stressed',
+      feliz: 'Happy',
+      neutro: 'Neutral',
+      ansioso: 'Anxious',
+      triste: 'Sad',
+    };
+    return map[(mood || '').toLowerCase()] || mood;
+  };
 
   const handleOpenCheckIn = (type: 'pos-treino' | 'pos-refeicao' | 'geral') => {
     setCheckInType(type);
@@ -333,7 +349,7 @@ export function DailyEnergyLevelCard({ profile, onUpdateProfile, onNavigate }: D
                 key={log.id} 
                 className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/80 text-xs text-slate-700 dark:text-slate-300 flex items-center gap-2 shadow-sm"
               >
-                <span className="font-bold capitalize text-emerald-500">{log.mood}</span>
+                <span className="font-bold capitalize text-emerald-500">{getDisplayMood(log.mood)}</span>
                 {log.trigger && (
                   <span className="text-[11px] text-slate-400 truncate max-w-[160px]">
                     ({log.trigger})
@@ -391,13 +407,21 @@ export function DailyEnergyLevelCard({ profile, onUpdateProfile, onNavigate }: D
               <div className="space-y-1">
                 <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 text-xs font-bold uppercase">
                   {checkInType === 'pos-treino' ? <Dumbbell className="w-3.5 h-3.5" /> : checkInType === 'pos-refeicao' ? <Utensils className="w-3.5 h-3.5" /> : <Activity className="w-3.5 h-3.5" />}
-                  <span>{checkInType === 'pos-treino' ? 'Registro Pós-Treino' : checkInType === 'pos-refeicao' ? 'Registro Pós-Refeição' : 'Registro de Vitalidade'}</span>
+                  <span>
+                    {checkInType === 'pos-treino'
+                      ? (isEn ? 'Post-Workout Log' : 'Registro Pós-Treino')
+                      : checkInType === 'pos-refeicao'
+                        ? (isEn ? 'Post-Meal Log' : 'Registro Pós-Refeição')
+                        : (isEn ? 'Vitality Log' : 'Registro de Vitalidade')}
+                  </span>
                 </div>
                 <h3 className="text-2xl font-black tracking-tight text-white">
-                  Como está seu nível de energia?
+                  {isEn ? 'How is your energy level?' : 'Como está seu nível de energia?'}
                 </h3>
                 <p className="text-xs text-slate-300">
-                  Selecione seu estado atual para atualizar seu perfil e disparar micro-expressões no seu Avatar 3D.
+                  {isEn
+                    ? 'Select your current state to update your profile and trigger micro-expressions on your 3D Avatar.'
+                    : 'Selecione seu estado atual para atualizar seu perfil e disparar micro-expressões no seu Avatar 3D.'}
                 </p>
               </div>
 
@@ -427,13 +451,13 @@ export function DailyEnergyLevelCard({ profile, onUpdateProfile, onNavigate }: D
               {/* Additional Note */}
               <div className="space-y-2">
                 <label className="text-xs font-bold text-slate-400 uppercase tracking-wider block">
-                  Observação ou Nota (Opcional):
+                  {isEn ? 'Observation or Note (Optional):' : 'Observação ou Nota (Opcional):'}
                 </label>
                 <input
                   type="text"
                   value={noteText}
                   onChange={(e) => setNoteText(e.target.value)}
-                  placeholder="Ex: Treino de pernas puxado, refeição proteica leve..."
+                  placeholder={isEn ? 'E.g.: Intense leg workout, light protein meal...' : 'Ex: Treino de pernas puxado, refeição proteica leve...'}
                   className="w-full px-4 py-3 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500"
                 />
               </div>
@@ -445,7 +469,7 @@ export function DailyEnergyLevelCard({ profile, onUpdateProfile, onNavigate }: D
                   onClick={() => setIsCheckInOpen(false)}
                   className="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs transition cursor-pointer"
                 >
-                  Cancelar
+                  {isEn ? 'Cancel' : 'Cancelar'}
                 </button>
                 <button
                   type="button"
@@ -453,7 +477,7 @@ export function DailyEnergyLevelCard({ profile, onUpdateProfile, onNavigate }: D
                   className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white font-extrabold text-xs shadow-lg shadow-emerald-500/30 transition cursor-pointer flex items-center gap-2"
                 >
                   <CheckCircle2 className="w-4 h-4" />
-                  <span>Salvar Registro de Energia</span>
+                  <span>{isEn ? 'Save Energy Log' : 'Salvar Registro de Energia'}</span>
                 </button>
               </div>
 

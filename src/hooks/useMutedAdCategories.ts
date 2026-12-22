@@ -5,54 +5,72 @@ import { db, auth, doc, setDoc } from '../lib/firebase';
 export interface AdCategoryDefinition {
   key: string;
   name: string;
+  nameEn?: string;
   emoji: string;
   description: string;
+  descriptionEn?: string;
   healthContext: string;
+  healthContextEn?: string;
 }
 
 export const KNOWN_AD_CATEGORIES: AdCategoryDefinition[] = [
   {
     key: 'fast_food',
     name: 'Fast Food & Ultraprocessados',
+    nameEn: 'Fast Food & Ultra-Processed',
     emoji: '🍔',
     description: 'Lanches rápidos, frituras, refrigerantes e combos hipercalóricos.',
-    healthContext: 'Recomendado silenciar se sua meta for perda de peso, redução de gordura corporal ou reeducação alimentar.'
+    descriptionEn: 'Quick snacks, fried foods, sodas, and high-calorie combos.',
+    healthContext: 'Recomendado silenciar se sua meta for perda de peso, redução de gordura corporal ou reeducação alimentar.',
+    healthContextEn: 'Recommended to mute if your goal is weight loss, body fat reduction, or clean eating.'
   },
   {
     key: 'supplements',
     name: 'Suplementos',
+    nameEn: 'Supplements',
     emoji: '💊',
     description: 'Whey protein, creatina, pré-treinos e termogênicos.',
-    healthContext: 'Recomendado silenciar se seu plano priorizar alimentação 100% natural com alimentos integrais sem suplementação.'
+    descriptionEn: 'Whey protein, creatine, pre-workouts, and thermogenics.',
+    healthContext: 'Recomendado silenciar se seu plano priorizar alimentação 100% natural com alimentos integrais sem suplementação.',
+    healthContextEn: 'Recommended to mute if your plan prioritizes 100% natural whole-food meals without supplements.'
   },
   {
     key: 'fitness',
     name: 'Fitness & Equipamentos',
+    nameEn: 'Fitness & Equipment',
     emoji: '🏋️',
     description: 'Halteres, roupas esportivas, esteiras e acessórios de treino.',
-    healthContext: 'Equipamentos esportivos e itens de musculação, corrida e mobilidade articular.'
+    descriptionEn: 'Dumbbells, sportswear, treadmills, and workout accessories.',
+    healthContext: 'Equipamentos esportivos e itens de musculação, corrida e mobilidade articular.',
+    healthContextEn: 'Sports gear and items for strength training, running, and joint mobility.'
   },
   {
     key: 'organic',
     name: 'Orgânicos & Naturais',
+    nameEn: 'Organic & Natural',
     emoji: '🥗',
     description: 'Cestas de feira fresca, hortifrúti sem agrotóxicos e comida limpa.',
-    healthContext: 'Opções sustentáveis de produtores familiares e alimentos orgânicos certificados.'
+    descriptionEn: 'Fresh farm boxes, pesticide-free produce, and clean food.',
+    healthContext: 'Opções sustentáveis de produtores familiares e alimentos orgânicos certificados.',
+    healthContextEn: 'Sustainable options from family farms and certified organic foods.'
   },
   {
     key: 'nutrition',
     name: 'Nutrição & Hidratação',
+    nameEn: 'Nutrition & Hydration',
     emoji: '💧',
     description: 'Garrafas inteligentes, chás funcionais e produtos de bem-estar.',
-    healthContext: 'Foco em hidratação diária, ingestão hídrica e equilíbrio metabólico.'
+    descriptionEn: 'Smart bottles, functional teas, and wellness products.',
+    healthContext: 'Foco em hidratação diária, ingestão hídrica e equilíbrio metabólico.',
+    healthContextEn: 'Focused on daily hydration, water intake, and metabolic balance.'
   }
 ];
 
-export function getCategoryLabel(categoryKey: string): string {
+export function getCategoryLabel(categoryKey: string, isEn = false): string {
   const found = KNOWN_AD_CATEGORIES.find(c => c.key === categoryKey);
-  if (found) return found.name;
+  if (found) return isEn && found.nameEn ? found.nameEn : found.name;
   if (categoryKey === 'fast_food') return 'Fast Food';
-  if (categoryKey === 'supplements') return 'Suplementos';
+  if (categoryKey === 'supplements') return isEn ? 'Supplements' : 'Suplementos';
   return categoryKey.charAt(0).toUpperCase() + categoryKey.slice(1);
 }
 

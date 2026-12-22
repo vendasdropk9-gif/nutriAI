@@ -12,6 +12,7 @@ interface EvolutionComparisonProps {
 
 export function EvolutionComparison({ profile }: EvolutionComparisonProps) {
   const { t, language } = useLanguage();
+  const isEn = String(language || 'pt-BR').toLowerCase().startsWith('en');
   const [isTimelapseOpen, setIsTimelapseOpen] = useState(false);
 
   const evolutionData = useMemo(() => {
@@ -57,7 +58,7 @@ export function EvolutionComparison({ profile }: EvolutionComparisonProps) {
           className="px-4 py-2.5 rounded-2xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-black text-xs transition-all cursor-pointer shadow-lg shadow-purple-500/25 active:scale-95 flex items-center gap-2"
         >
           <Sparkles className="w-4 h-4 text-purple-200" />
-          <span>🎥 Timelapse 3D do Corpo (Antes vs. Hoje)</span>
+          <span>{isEn ? '🎥 3D Body Timelapse (Before vs. Today)' : '🎥 Timelapse 3D do Corpo (Antes vs. Hoje)'}</span>
         </button>
       </div>
 
@@ -71,8 +72,8 @@ export function EvolutionComparison({ profile }: EvolutionComparisonProps) {
               contentStyle={{ backgroundColor: 'rgba(15, 23, 42, 0.95)', borderRadius: '16px', border: 'none', color: '#fff' }}
             />
             <Legend />
-            <Line type="monotone" dataKey="weight" name="Peso (kg)" stroke="#8b5cf6" strokeWidth={3} dot={{ r: 4 }} />
-            <Line type="monotone" dataKey="bodyFat" name="Gordura Corporal (%)" stroke="#10b981" strokeWidth={3} dot={{ r: 4 }} />
+            <Line type="monotone" dataKey="weight" name={isEn ? 'Weight (kg)' : 'Peso (kg)'} stroke="#8b5cf6" strokeWidth={3} dot={{ r: 4 }} />
+            <Line type="monotone" dataKey="bodyFat" name={isEn ? 'Body Fat (%)' : 'Gordura Corporal (%)'} stroke="#10b981" strokeWidth={3} dot={{ r: 4 }} />
           </LineChart>
         </ResponsiveContainer>
       </div>

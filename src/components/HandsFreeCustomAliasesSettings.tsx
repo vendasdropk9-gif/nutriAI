@@ -9,6 +9,7 @@ import {
   resetCustomVoiceAliases
 } from '../lib/customVoiceAliases';
 import { playSfx, vibrate } from '../lib/sensory';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface HandsFreeCustomAliasesSettingsProps {
   onClose?: () => void;
@@ -19,6 +20,8 @@ export const HandsFreeCustomAliasesSettings: React.FC<HandsFreeCustomAliasesSett
   onClose,
   className = ''
 }) => {
+  const { language } = useLanguage();
+  const isEn = language.startsWith('en');
   const [aliases, setAliases] = useState<Record<BaseCommandKey, string[]>>(() => getCustomVoiceAliases());
   const [inputs, setInputs] = useState<Record<BaseCommandKey, string>>({
     pause: '',
@@ -52,7 +55,11 @@ export const HandsFreeCustomAliasesSettings: React.FC<HandsFreeCustomAliasesSett
     playSfx('crystal');
     vibrate([20, 30]);
 
-    setAddedFeedback(`Sinônimo "${val}" adicionado para ${cmdKey.toUpperCase()}!`);
+    setAddedFeedback(
+      isEn
+        ? `Alias "${val}" added for ${cmdKey.toUpperCase()}!`
+        : `Sinônimo "${val}" adicionado para ${cmdKey.toUpperCase()}!`
+    );
     setTimeout(() => setAddedFeedback(null), 2500);
   };
 
@@ -68,7 +75,11 @@ export const HandsFreeCustomAliasesSettings: React.FC<HandsFreeCustomAliasesSett
     setAliases(reset);
     playSfx('tap');
     vibrate(20);
-    setAddedFeedback('Sinônimos personalizados restaurados ao padrão!');
+    setAddedFeedback(
+      isEn
+        ? 'Custom aliases restored to defaults!'
+        : 'Sinônimos personalizados restaurados ao padrão!'
+    );
     setTimeout(() => setAddedFeedback(null), 2500);
   };
 
@@ -89,15 +100,19 @@ export const HandsFreeCustomAliasesSettings: React.FC<HandsFreeCustomAliasesSett
           <div>
             <div className="flex items-center gap-2">
               <h3 className="text-base sm:text-lg font-black text-white">
-                Sinônimos e Expressões Personalizadas
+                {isEn ? 'Custom Voice Aliases & Phrases' : 'Sinônimos e Expressões Personalizadas'}
               </h3>
               <span className="text-[10px] font-mono text-emerald-300 bg-emerald-950/70 px-2 py-0.5 rounded-full border border-emerald-500/30 flex items-center gap-1">
                 <Sparkles className="w-2.5 h-2.5 text-emerald-400" />
-                Voz IA Personalizada
+                {isEn ? 'Custom AI Voice' : 'Voz IA Personalizada'}
               </span>
             </div>
             <p className="text-xs text-slate-300 font-medium mt-0.5">
-              Crie frases e gírias do seu dia a dia (ex: trocar <em>"próximo"</em> por <em>"vai para a frente"</em>).
+              {isEn ? (
+                <>Create everyday phrases and shortcuts (e.g. swap <em>"next"</em> for <em>"move on"</em>).</>
+              ) : (
+                <>Crie frases e gírias do seu dia a dia (ex: trocar <em>"próximo"</em> por <em>"vai para a frente"</em>).</>
+              )}
             </p>
           </div>
         </div>
@@ -107,7 +122,7 @@ export const HandsFreeCustomAliasesSettings: React.FC<HandsFreeCustomAliasesSett
             type="button"
             onClick={onClose}
             className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-slate-300 hover:text-white transition-all cursor-pointer active:scale-95"
-            title="Concluir e fechar"
+            title={isEn ? 'Done and close' : 'Concluir e fechar'}
           >
             <X className="w-5 h-5" />
           </button>
@@ -127,6 +142,9 @@ export const HandsFreeCustomAliasesSettings: React.FC<HandsFreeCustomAliasesSett
         {CORE_COMMANDS_META.map((cmd) => {
           const userCustomList = aliases[cmd.key] || [];
           const currentInputVal = inputs[cmd.key] || '';
+          const cmdLabel = isEn ? (cmd.labelEn || cmd.label) : cmd.label;
+          const cmdDesc = isEn ? (cmd.descriptionEn || cmd.description) : cmd.description;
+          const cmdDefaults = isEn && cmd.defaultKeywordsEn ? cmd.defaultKeywordsEn : cmd.defaultKeywords;
 
           return (
             <div
@@ -137,23 +155,23 @@ export const HandsFreeCustomAliasesSettings: React.FC<HandsFreeCustomAliasesSett
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <span className={`text-xs font-black uppercase tracking-wider px-2.5 py-1 rounded-xl border ${cmd.badgeColor}`}>
-                    {cmd.label}
+                    {cmdLabel}
                   </span>
                   <span className="text-[10px] text-slate-400 font-mono">
-                    ({userCustomList.length} sinônimos personalizados)
+                    ({userCustomList.length} {isEn ? 'custom aliases' : 'sinônimos personalizados'})
                   </span>
                 </div>
                 <p className="text-[11px] text-slate-300 italic font-medium">
-                  {cmd.description}
+                  {cmdDesc}
                 </p>
               </div>
 
               {/* Default Triggers Badges */}
               <div className="flex flex-wrap items-center gap-1.5 pt-1">
                 <span className="text-[10px] font-mono text-slate-400 uppercase font-bold mr-1">
-                  Expressões Padrão:
+                  {isEn ? 'Default Phrases:' : 'Expressões Padrão:'}
                 </span>
-                {cmd.defaultKeywords.slice(0, 5).map((kw, i) => (
+                {cmdDefaults.slice(0, 5).map((kw, i) => (
                   <span
                     key={i}
                     className="text-[10px] font-mono bg-slate-800 text-slate-300 px-2 py-0.5 rounded-md border border-white/5"
@@ -161,9 +179,9 @@ export const HandsFreeCustomAliasesSettings: React.FC<HandsFreeCustomAliasesSett
                     "{kw}"
                   </span>
                 ))}
-                {cmd.defaultKeywords.length > 5 && (
+                {cmdDefaults.length > 5 && (
                   <span className="text-[10px] text-slate-400 font-mono">
-                    +{cmd.defaultKeywords.length - 5}
+                    +{cmdDefaults.length - 5}
                   </span>
                 )}
               </div>
@@ -173,7 +191,7 @@ export const HandsFreeCustomAliasesSettings: React.FC<HandsFreeCustomAliasesSett
                 <div className="flex flex-wrap items-center gap-1.5 bg-emerald-950/30 p-2 rounded-xl border border-emerald-500/20">
                   <span className="text-[10px] font-mono text-emerald-400 font-bold mr-1 flex items-center gap-1">
                     <Sparkles className="w-2.5 h-2.5" />
-                    Seus Sinônimos:
+                    {isEn ? 'Your Aliases:' : 'Seus Sinônimos:'}
                   </span>
                   {userCustomList.map((customAlias, idx) => (
                     <span
@@ -185,7 +203,7 @@ export const HandsFreeCustomAliasesSettings: React.FC<HandsFreeCustomAliasesSett
                         type="button"
                         onClick={() => handleRemoveAlias(cmd.key, customAlias)}
                         className="text-emerald-400 hover:text-rose-400 p-0.5 transition-colors cursor-pointer"
-                        title={`Remover sinônimo "${customAlias}"`}
+                        title={isEn ? `Remove alias "${customAlias}"` : `Remover sinônimo "${customAlias}"`}
                       >
                         <X className="w-3 h-3" />
                       </button>
@@ -208,7 +226,7 @@ export const HandsFreeCustomAliasesSettings: React.FC<HandsFreeCustomAliasesSett
                       handleAddAlias(cmd.key);
                     }
                   }}
-                  placeholder={`Digite nova frase para ${cmd.label} (ex: vai para a frente)...`}
+                  placeholder={isEn ? `Type a new phrase for ${cmdLabel} (e.g. move on)...` : `Digite nova frase para ${cmdLabel} (ex: vai para a frente)...`}
                   className="flex-1 bg-black/60 border border-white/10 focus:border-emerald-400 rounded-xl px-3 py-1.5 text-xs text-white placeholder-slate-500 outline-none transition-all font-medium"
                 />
                 <button
@@ -218,7 +236,7 @@ export const HandsFreeCustomAliasesSettings: React.FC<HandsFreeCustomAliasesSett
                   className="px-3.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 disabled:opacity-30 disabled:cursor-not-allowed text-slate-950 font-black text-xs transition-all cursor-pointer flex items-center gap-1 shrink-0 shadow-md shadow-emerald-500/20 active:scale-95"
                 >
                   <Plus className="w-3.5 h-3.5 stroke-[3]" />
-                  <span>Adicionar</span>
+                  <span>{isEn ? 'Add' : 'Adicionar'}</span>
                 </button>
               </div>
             </div>
@@ -234,7 +252,7 @@ export const HandsFreeCustomAliasesSettings: React.FC<HandsFreeCustomAliasesSett
           className="flex items-center gap-1.5 text-slate-400 hover:text-amber-300 transition-colors cursor-pointer"
         >
           <RotateCcw className="w-3.5 h-3.5" />
-          <span>Restaurar Sinônimos Padrão</span>
+          <span>{isEn ? 'Restore Default Aliases' : 'Restaurar Sinônimos Padrão'}</span>
         </button>
 
         {onClose && (
@@ -243,7 +261,7 @@ export const HandsFreeCustomAliasesSettings: React.FC<HandsFreeCustomAliasesSett
             onClick={onClose}
             className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs transition-all cursor-pointer active:scale-95"
           >
-            Concluir
+            {isEn ? 'Done' : 'Concluir'}
           </button>
         )}
       </div>

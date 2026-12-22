@@ -670,6 +670,7 @@ export function LiveAssistant({
   onUpdateProfile
 }: LiveAssistantProps) {
   const { language: currentLanguage, changeLanguage: setAppLanguage, t } = useLanguage();
+  const isEn = String(currentLanguage || 'pt-BR').toLowerCase().startsWith('en');
 
   const [isListening, setIsListening] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
@@ -955,14 +956,14 @@ export function LiveAssistant({
         console.log(`[NutriAI Query] Sending query to Gemini backend: "${cleanQuery}"`);
         // 2. Call Gemini Assistant backend with full app awareness, profile, and current language context
         const defaultProfile: UserProfile = profile || {
-          name: 'Amigo(a)',
+          name: isPt ? 'Amigo(a)' : 'Friend',
           age: 30,
-          gender: 'Outro',
+          gender: isPt ? 'Outro' : 'Other',
           weight: 70,
           height: 170,
-          activityLevel: 'Moderado',
-          goals: 'Alimentação saudável e energia',
-          routine: 'Rotina ativa',
+          activityLevel: isPt ? 'Moderado' : 'Moderate',
+          goals: isPt ? 'Alimentação saudável e energia' : 'Healthy eating and energy',
+          routine: isPt ? 'Rotina ativa' : 'Active routine',
           restrictions: [],
           allergies: [],
           equipment: [],
@@ -1596,7 +1597,7 @@ export function LiveAssistant({
           data-malu-voice-id="Aoede"
           role="button"
           tabIndex={0}
-          aria-label={isActive ? "Desativar Malu" : "Ativar Malu"}
+          aria-label={isEn ? (isActive ? 'Deactivate Malu' : 'Activate Malu') : (isActive ? 'Desativar Malu' : 'Ativar Malu')}
           aria-pressed={isActive}
           animate={
             isListening
@@ -1648,9 +1649,13 @@ export function LiveAssistant({
               : 'bg-gradient-to-tr from-slate-950 via-teal-950 to-slate-900 text-teal-300 border border-teal-500/40 hover:text-white hover:border-teal-300'
           }`}
           title={
-            isActive
-              ? "Toque para desativar a Malu"
-              : "Toque para falar com a Malu (Assistente de Voz)"
+            isEn
+              ? (isActive
+                  ? 'Tap to deactivate Malu'
+                  : 'Tap to talk with Malu (Voice Assistant)')
+              : (isActive
+                  ? 'Toque para desativar a Malu'
+                  : 'Toque para falar com a Malu (Assistente de Voz)')
           }
         >
           {isProcessing ? (

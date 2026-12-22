@@ -6,6 +6,7 @@ import {
   WaterPushSolarWindow,
 } from '../types';
 import { safeGet, safeSet } from './storage';
+import { getActiveLocale } from './formatters';
 
 export const WATER_PUSH_CONFIG_STORAGE_KEY = 'nutri-water-push-schedule-config';
 export const SOLAR_WINDOW_STORAGE_KEY = 'nutri-solar-window-cache';
@@ -322,39 +323,65 @@ function buildSlotCopy(
   solarWindow: WaterPushSolarWindow,
   config: WaterPushScheduleConfig
 ): { title: string; message: string } {
+  const isEn = getActiveLocale().startsWith('en');
+  const phaseLabel = isEn
+    ? ({
+        morning_boost: 'Solar Activation',
+        active_day: 'Daytime Metabolic Peak',
+        evening_taper: 'Evening Wind-Down',
+      } as Record<WaterPushPhase, string>)[phase]
+    : PHASE_LABELS[phase];
+
   const applyTokens = (template: string) =>
     template
       .replace(/\{ml\}/g, String(targetMl))
-      .replace(/\{phase\}/g, PHASE_LABELS[phase])
+      .replace(/\{phase\}/g, phaseLabel)
       .replace(/\{sunrise\}/g, solarWindow.sunrise)
       .replace(/\{sunset\}/g, solarWindow.sunset);
 
   if (config.customTitle?.trim() || config.customMessage?.trim()) {
     const title = config.customTitle?.trim()
       ? applyTokens(config.customTitle.trim())
-      : `💧 ${PHASE_LABELS[phase]} • Hora da Água`;
+      : isEn ? `💧 ${phaseLabel} • Water Time` : `💧 ${phaseLabel} • Hora da Água`;
     const message = config.customMessage?.trim()
       ? applyTokens(config.customMessage.trim())
-      : `Beba cerca de ${targetMl}ml agora para manter seu ritmo biológico hidratado.`;
+      : isEn
+        ? `Drink about ${targetMl}ml now to keep your biological rhythm hydrated.`
+        : `Beba cerca de ${targetMl}ml agora para manter seu ritmo biológico hidratado.`;
     return { title, message };
   }
 
   if (phase === 'morning_boost') {
-    return {
-      title: '☀️ Despertar Solar & Hidratação',
-      message: `Após o nascer do sol (${solarWindow.sunrise}), reponha ${targetMl}ml de água para ativar seu metabolismo e foco.`,
-    };
+    return isEn
+      ? {
+          title: '☀️ Sunrise Awakening & Hydration',
+          message: `After sunrise (${solarWindow.sunrise}), drink ${targetMl}ml of water to activate your metabolism and focus.`,
+        }
+      : {
+          title: '☀️ Despertar Solar & Hidratação',
+          message: `Após o nascer do sol (${solarWindow.sunrise}), reponha ${targetMl}ml de água para ativar seu metabolismo e foco.`,
+        };
   }
   if (phase === 'evening_taper') {
-    return {
-      title: '🌅 Hidratação Suave Pré-Sono',
-      message: `Entardecer sincronizado (${solarWindow.sunset}). Tome ${targetMl}ml em pequenos goles para hidratar sem interromper o sono.`,
-    };
+    return isEn
+      ? {
+          title: '🌅 Gentle Pre-Sleep Hydration',
+          message: `Sunset synced (${solarWindow.sunset}). Sip ${targetMl}ml slowly to stay hydrated without disrupting sleep.`,
+        }
+      : {
+          title: '🌅 Hidratação Suave Pré-Sono',
+          message: `Entardecer sincronizado (${solarWindow.sunset}). Tome ${targetMl}ml em pequenos goles para hidratar sem interromper o sono.`,
+        };
   }
-  return {
-    title: '💧 Lembrete Circadiano de Água',
-    message: `Mantenha o pico de energia diurna: hora de beber ${targetMl}ml de água fresca.`,
-  };
+  return isEn
+    ? {
+        title: '💧 Circadian Water Reminder',
+        message: `Keep your daytime energy peak: time to drink ${targetMl}ml of fresh water.`,
+      }
+    : {
+        title: '💧 Lembrete Circadiano de Água',
+        message: `Mantenha o pico de energia diurna: hora de beber ${targetMl}ml de água fresca.`,
+      };
 }
 
 export interface ComputeScheduleOptions {

@@ -37,6 +37,36 @@ export function scoreToQualityLabel(score: number): SleepQualityLabel {
   return 'Péssimo';
 }
 
+const SLEEP_QUALITY_EN_MAP: Record<SleepQualityLabel, string> = {
+  Péssimo: 'Poor',
+  Ruim: 'Fair',
+  Regular: 'Average',
+  Bom: 'Good',
+  Excelente: 'Excellent',
+};
+
+export function localizeSleepQualityLabel(
+  label: SleepQualityLabel | string | null | undefined,
+  isEn: boolean
+): string {
+  if (!label) return '—';
+  if (!isEn) return label;
+  return SLEEP_QUALITY_EN_MAP[label as SleepQualityLabel] || label;
+}
+
+const WINDDOWN_ACTIVITY_EN_MAP: Record<string, string> = {
+  'Meditação guiada': 'Guided meditation',
+  'Leitura leve': 'Light reading',
+  'Respiração 4-7-8': '4-7-8 breathing',
+  'Chá calmante sem cafeína': 'Caffeine-free calming tea',
+  'Alongamento suave': 'Gentle stretching',
+};
+
+export function localizeWindDownActivity(activity: string, isEn: boolean): string {
+  if (!isEn) return activity;
+  return WINDDOWN_ACTIVITY_EN_MAP[activity] || activity;
+}
+
 export function extractDateKey(isoOrDate: string): string {
   if (!isoOrDate) return '';
   return isoOrDate.slice(0, 10);
@@ -88,11 +118,13 @@ export interface WeeklySleepTrendAnalysis {
 }
 
 const SHORT_WEEKDAYS_PT = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+const SHORT_WEEKDAYS_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 export function buildWeeklySleepTrend(
   logs: SleepLog[],
   goalHours: number = 8,
-  referenceDate: Date = new Date()
+  referenceDate: Date = new Date(),
+  isEn: boolean = false
 ): WeeklySleepTrendAnalysis {
   const safeLogs = Array.isArray(logs) ? logs : [];
 
@@ -108,6 +140,7 @@ export function buildWeeklySleepTrend(
     }
   }
 
+  const weekdays = isEn ? SHORT_WEEKDAYS_EN : SHORT_WEEKDAYS_PT;
   const days: WeeklySleepDayPoint[] = [];
   for (let offset = 6; offset >= 0; offset--) {
     const d = new Date(referenceDate);
@@ -118,7 +151,7 @@ export function buildWeeklySleepTrend(
 
     days.push({
       dateKey,
-      label: SHORT_WEEKDAYS_PT[d.getDay()],
+      label: weekdays[d.getDay()],
       durationHours: log ? Number(log.durationHours) : 0,
       qualityScore: log ? SLEEP_QUALITY_SCORE[log.quality] || 3 : 0,
       qualityLabel: log ? log.quality : null,
@@ -318,7 +351,8 @@ export interface Sleep30DayAnalysis {
 
 export function build30DaySleepQualitySeries(
   logs: SleepLog[],
-  referenceDate: Date = new Date()
+  referenceDate: Date = new Date(),
+  isEn: boolean = false
 ): Sleep30DayAnalysis {
   const safeLogs = Array.isArray(logs) ? logs : [];
 
@@ -339,7 +373,9 @@ export function build30DaySleepQualitySeries(
     d.setHours(12, 0, 0, 0);
     d.setDate(d.getDate() - offset);
     const dateKey = formatLocalDateKey(d);
-    const shortDate = `${dateKey.slice(8, 10)}/${dateKey.slice(5, 7)}`;
+    const shortDate = isEn
+      ? `${dateKey.slice(5, 7)}/${dateKey.slice(8, 10)}`
+      : `${dateKey.slice(8, 10)}/${dateKey.slice(5, 7)}`;
     const log = logByDay.get(dateKey);
     const score = log ? SLEEP_QUALITY_SCORE[log.quality] || 3 : null;
 

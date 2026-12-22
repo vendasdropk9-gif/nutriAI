@@ -1180,9 +1180,10 @@ export const diagnosePlantHealth = async (
 };
 
 export const getWaterQualityAdvice = async (
-  queryText: string
+  queryText: string,
+  lang?: string
 ): Promise<string> => {
-  return callGeminiEndpoint('getWaterQualityAdvice', [queryText]);
+  return callGeminiEndpoint('getWaterQualityAdvice', [queryText, lang]);
 };
 
 export const generateRecipePreparationTips = async (

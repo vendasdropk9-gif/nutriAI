@@ -1,6 +1,8 @@
 import { UserProfile } from '../types';
 import { resolveUnifiedDailyGoals } from './nutritionGoals';
 import { getLocalDateKey } from './hydrationUtils';
+import { getActiveLocale } from './formatters';
+import { localizeIntensity } from './i18nHelpers';
 
 export interface HydrationAnalysis {
   temperature?: number;
@@ -89,11 +91,13 @@ export async function analyzeSmartHydration(profile: UserProfile | null): Promis
   const testTemp = getTestHighHeatTemperature();
   const isSimulated = testTemp !== null;
 
+  const isEn = getActiveLocale().startsWith('en');
+
   if (isSimulated) {
     temperature = testTemp;
     apparentTemperature = testTemp + 2;
     maxTemperatureToday = Math.max(testTemp, testTemp + 1);
-    locationName = 'Clima Personalizado';
+    locationName = isEn ? 'Custom Weather' : 'Clima Personalizado';
     geolocationStatus = 'simulated';
   } else {
     try {
@@ -186,29 +190,52 @@ export async function analyzeSmartHydration(profile: UserProfile | null): Promis
     intervalMinutes = Math.max(25, intervalMinutes - 15);
   }
 
-  const climateConditionLabel = ({
-    calor_extremo: 'Calor extremo',
-    quente: 'Quente',
-    moderado: 'Moderado',
-    frio: 'Frio',
-    indisponivel: 'Indisponível',
-  } as Record<string, string>)[climateCondition] || climateCondition;
+  const climateConditionLabel = isEn
+    ? (({
+        calor_extremo: 'Extreme heat',
+        quente: 'Warm',
+        moderado: 'Mild',
+        frio: 'Cool',
+        indisponivel: 'Unavailable',
+      } as Record<string, string>)[climateCondition] || climateCondition)
+    : (({
+        calor_extremo: 'Calor extremo',
+        quente: 'Quente',
+        moderado: 'Moderado',
+        frio: 'Frio',
+        indisponivel: 'Indisponível',
+      } as Record<string, string>)[climateCondition] || climateCondition);
 
-  let pushTitle = '💧 Pausa Inteligente de Hidratação';
-  let pushMessage =
-    temperature !== undefined
-      ? `Clima atual: ${Math.round(temperature)}°C (${climateConditionLabel}).`
-      : 'Mantenha sua meta diária de hidratação em dia para máxima energia e foco.';
+  const workoutIntensityDisplay = todayWorkout?.intensity
+    ? localizeIntensity(todayWorkout.intensity, isEn)
+    : undefined;
+
+  let pushTitle = isEn ? '💧 Smart Hydration Break' : '💧 Pausa Inteligente de Hidratação';
+  let pushMessage = isEn
+    ? (temperature !== undefined
+        ? `Current weather: ${Math.round(temperature)}°C (${climateConditionLabel}).`
+        : 'Keep up with your daily hydration goal for maximum energy and focus.')
+    : (temperature !== undefined
+        ? `Clima atual: ${Math.round(temperature)}°C (${climateConditionLabel}).`
+        : 'Mantenha sua meta diária de hidratação em dia para máxima energia e foco.');
   let heatSuggestionMessage: string | undefined;
 
   if (isHighHeat && temperature !== undefined && effectiveMaxOrCurrent !== undefined) {
-    pushTitle = `☀️ Alerta de Calor Local (${Math.round(effectiveMaxOrCurrent)}°C > 30°C)`;
-    heatSuggestionMessage = `Previsão local${locationName ? ` em ${locationName}` : ''} indica calor de ${Math.round(temperature)}°C (máx ${Math.round(effectiveMaxOrCurrent)}°C). Sugerimos elevar sua meta em +${suggestedHeatWaterBonus}ml hoje e beber água a cada ${intervalMinutes} minutos.`;
+    pushTitle = isEn
+      ? `☀️ Local Heat Alert (${Math.round(effectiveMaxOrCurrent)}°C > 30°C)`
+      : `☀️ Alerta de Calor Local (${Math.round(effectiveMaxOrCurrent)}°C > 30°C)`;
+    heatSuggestionMessage = isEn
+      ? `Local forecast${locationName ? ` in ${locationName}` : ''} shows ${Math.round(temperature)}°C heat (high ${Math.round(effectiveMaxOrCurrent)}°C). We suggest raising your goal by +${suggestedHeatWaterBonus}ml today and drinking water every ${intervalMinutes} minutes.`
+      : `Previsão local${locationName ? ` em ${locationName}` : ''} indica calor de ${Math.round(temperature)}°C (máx ${Math.round(effectiveMaxOrCurrent)}°C). Sugerimos elevar sua meta em +${suggestedHeatWaterBonus}ml hoje e beber água a cada ${intervalMinutes} minutos.`;
     pushMessage = heatSuggestionMessage;
   } else if (todayWorkout) {
-    pushMessage = `Com base no seu treino de hoje (${todayWorkout.intensity}, ${todayWorkout.durationMinutes}min), mantenha a reposição hídrica em dia.`;
+    pushMessage = isEn
+      ? `Based on today's workout (${workoutIntensityDisplay}, ${todayWorkout.durationMinutes} min), stay on top of your hydration.`
+      : `Com base no seu treino de hoje (${todayWorkout.intensity}, ${todayWorkout.durationMinutes}min), mantenha a reposição hídrica em dia.`;
   } else if (temperature !== undefined) {
-    pushMessage += ' Mantenha sua meta diária em dia para máxima energia e foco.';
+    pushMessage += isEn
+      ? ' Stay on track with your daily goal for maximum energy and focus.'
+      : ' Mantenha sua meta diária em dia para máxima energia e foco.';
   }
 
   return {
@@ -223,7 +250,7 @@ export async function analyzeSmartHydration(profile: UserProfile | null): Promis
     heatSuggestionMessage,
     climateCondition,
     hasWorkoutToday: !!todayWorkout,
-    workoutIntensity: todayWorkout?.intensity,
+    workoutIntensity: workoutIntensityDisplay,
     recommendedIntervalMinutes: intervalMinutes,
     recommendedWaterTotal,
     pushTitle,

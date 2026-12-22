@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { UserProfile, IntakeLog, MealPlan, Recipe } from '../types';
 import { analyzeNutritionDeficitsAndSuggestMacros, MacroBalanceAnalysisResult } from '../lib/gemini';
-import { Sparkles, X, Plus, CheckCircle2, TrendingUp, AlertCircle, ArrowRight, RefreshCw, Flame } from 'lucide-react';
+import { Sparkles, X, Plus, CheckCircle2, TrendingUp, RefreshCw, Flame } from 'lucide-react';
+import { useLanguage } from '../contexts/LanguageContext';
+import { localizeWeekday } from '../lib/i18nHelpers';
 
 interface AiMacroBalanceEngineModalProps {
   isOpen: boolean;
@@ -20,6 +22,9 @@ export const AiMacroBalanceEngineModal: React.FC<AiMacroBalanceEngineModalProps>
   mealPlan,
   onAddRecipeToPlan,
 }) => {
+  const { language } = useLanguage();
+  const isEn = (language || '').toLowerCase().startsWith('en');
+
   const [loading, setLoading] = useState<boolean>(true);
   const [analysis, setAnalysis] = useState<MacroBalanceAnalysisResult | null>(null);
   const [addedItems, setAddedItems] = useState<Record<string, boolean>>({});
@@ -44,6 +49,16 @@ export const AiMacroBalanceEngineModal: React.FC<AiMacroBalanceEngineModalProps>
 
   if (!isOpen) return null;
 
+  const localizeMealSlot = (slot: string) => {
+    if (!isEn) return slot;
+    const low = (slot || '').toLowerCase();
+    if (low.includes('caf') || low === 'breakfast') return 'Breakfast';
+    if (low.includes('almo') || low === 'lunch') return 'Lunch';
+    if (low.includes('jant') || low === 'dinner') return 'Dinner';
+    if (low.includes('lanch') || low === 'snack') return 'Snack';
+    return slot;
+  };
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fadeIn">
       <div className="bg-white dark:bg-zinc-900 rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-emerald-100 dark:border-zinc-800 flex flex-col">
@@ -55,13 +70,15 @@ export const AiMacroBalanceEngineModal: React.FC<AiMacroBalanceEngineModalProps>
             </div>
             <div>
               <h2 className="text-xl font-bold text-zinc-900 dark:text-white flex items-center gap-2">
-                Motor de Sugestão de IA (Macros)
+                {isEn ? 'AI Macro Balance Engine' : 'Motor de Sugestão de IA (Macros)'}
                 <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300">
-                  IA Avançada
+                  {isEn ? 'Advanced AI' : 'IA Avançada'}
                 </span>
               </h2>
               <p className="text-sm text-zinc-500 dark:text-zinc-400">
-                Análise semanal de deficiências nutricionais e balanceamento automático
+                {isEn
+                  ? 'Weekly nutrient deficit analysis and automatic macro balancing'
+                  : 'Análise semanal de deficiências nutricionais e balanceamento automático'}
               </p>
             </div>
           </div>
@@ -79,7 +96,9 @@ export const AiMacroBalanceEngineModal: React.FC<AiMacroBalanceEngineModalProps>
             <div className="py-16 flex flex-col items-center justify-center space-y-4">
               <div className="w-12 h-12 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin"></div>
               <p className="text-zinc-600 dark:text-zinc-400 font-medium animate-pulse">
-                Analisando histórico de consumo e calculando desequilíbrios de macronutrientes...
+                {isEn
+                  ? 'Analyzing intake history and calculating macronutrient imbalances...'
+                  : 'Analisando histórico de consumo e calculando desequilíbrios de macronutrientes...'}
               </p>
             </div>
           ) : analysis ? (
@@ -92,7 +111,7 @@ export const AiMacroBalanceEngineModal: React.FC<AiMacroBalanceEngineModalProps>
                   </div>
                   <div className="flex-1">
                     <h3 className="font-semibold text-emerald-900 dark:text-emerald-200 mb-1">
-                      Diagnóstico Nutricional Semanal
+                      {isEn ? 'Weekly Nutritional Diagnosis' : 'Diagnóstico Nutricional Semanal'}
                     </h3>
                     <p className="text-sm text-emerald-800 dark:text-emerald-300/90 leading-relaxed">
                       {analysis.deficitSummary}
@@ -107,25 +126,33 @@ export const AiMacroBalanceEngineModal: React.FC<AiMacroBalanceEngineModalProps>
               {/* Deficit Grid */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div className="bg-zinc-50 dark:bg-zinc-800/50 p-4 rounded-2xl border border-zinc-100 dark:border-zinc-800 text-center">
-                  <span className="text-xs text-zinc-500 dark:text-zinc-400 font-medium">Déficit de Proteína</span>
+                  <span className="text-xs text-zinc-500 dark:text-zinc-400 font-medium">
+                    {isEn ? 'Protein Deficit' : 'Déficit de Proteína'}
+                  </span>
                   <div className="text-xl font-bold text-emerald-600 dark:text-emerald-400 mt-1">
                     {analysis.proteinDeficitGrams}g
                   </div>
                 </div>
                 <div className="bg-zinc-50 dark:bg-zinc-800/50 p-4 rounded-2xl border border-zinc-100 dark:border-zinc-800 text-center">
-                  <span className="text-xs text-zinc-500 dark:text-zinc-400 font-medium">Déficit de Carboidratos</span>
+                  <span className="text-xs text-zinc-500 dark:text-zinc-400 font-medium">
+                    {isEn ? 'Carbs Deficit' : 'Déficit de Carboidratos'}
+                  </span>
                   <div className="text-xl font-bold text-amber-600 dark:text-amber-400 mt-1">
                     {analysis.carbsDeficitGrams}g
                   </div>
                 </div>
                 <div className="bg-zinc-50 dark:bg-zinc-800/50 p-4 rounded-2xl border border-zinc-100 dark:border-zinc-800 text-center">
-                  <span className="text-xs text-zinc-500 dark:text-zinc-400 font-medium">Déficit de Gorduras</span>
+                  <span className="text-xs text-zinc-500 dark:text-zinc-400 font-medium">
+                    {isEn ? 'Fat Deficit' : 'Déficit de Gorduras'}
+                  </span>
                   <div className="text-xl font-bold text-teal-600 dark:text-teal-400 mt-1">
                     {analysis.fatsDeficitGrams}g
                   </div>
                 </div>
                 <div className="bg-zinc-50 dark:bg-zinc-800/50 p-4 rounded-2xl border border-zinc-100 dark:border-zinc-800 text-center">
-                  <span className="text-xs text-zinc-500 dark:text-zinc-400 font-medium">Balanço Calórico</span>
+                  <span className="text-xs text-zinc-500 dark:text-zinc-400 font-medium">
+                    {isEn ? 'Calorie Balance' : 'Balanço Calórico'}
+                  </span>
                   <div className="text-xl font-bold text-indigo-600 dark:text-indigo-400 mt-1 flex items-center justify-center gap-1">
                     <Flame className="w-4 h-4" />
                     {analysis.calorieGap} kcal
@@ -136,9 +163,9 @@ export const AiMacroBalanceEngineModal: React.FC<AiMacroBalanceEngineModalProps>
               {/* Recommendations list */}
               <div className="space-y-3">
                 <h4 className="text-sm font-bold text-zinc-900 dark:text-white uppercase tracking-wider flex items-center gap-2">
-                  <span>Receitas Recomendadas para Ajuste</span>
+                  <span>{isEn ? 'Recommended Adjustment Recipes' : 'Receitas Recomendadas para Ajuste'}</span>
                   <span className="text-xs px-2 py-0.5 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 font-normal">
-                    {analysis.recommendations?.length || 0} sugestões
+                    {analysis.recommendations?.length || 0} {isEn ? 'suggestions' : 'sugestões'}
                   </span>
                 </h4>
 
@@ -152,7 +179,7 @@ export const AiMacroBalanceEngineModal: React.FC<AiMacroBalanceEngineModalProps>
                       <div className="space-y-1 flex-1">
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className="text-xs font-bold px-2.5 py-1 rounded-lg bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300">
-                            {rec.targetDay} • {rec.mealType}
+                            {localizeWeekday(rec.targetDay, isEn)} • {localizeMealSlot(rec.mealType)}
                           </span>
                           <span className="text-xs text-zinc-500 dark:text-zinc-400 font-medium">
                             {rec.reason}
@@ -168,7 +195,7 @@ export const AiMacroBalanceEngineModal: React.FC<AiMacroBalanceEngineModalProps>
                           <span>🔥 {rec.suggestedRecipe.nutrition.calories} kcal</span>
                           <span>🥩 {rec.suggestedRecipe.nutrition.protein}g P</span>
                           <span>🍞 {rec.suggestedRecipe.nutrition.carbs}g C</span>
-                          <span>🥑 {rec.suggestedRecipe.nutrition.fat}g G</span>
+                          <span>🥑 {rec.suggestedRecipe.nutrition.fat}g {isEn ? 'F' : 'G'}</span>
                         </div>
                       </div>
 
@@ -187,12 +214,12 @@ export const AiMacroBalanceEngineModal: React.FC<AiMacroBalanceEngineModalProps>
                         {isAdded ? (
                           <>
                             <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                            <span>Adicionado ao Plano</span>
+                            <span>{isEn ? 'Added to Plan' : 'Adicionado ao Plano'}</span>
                           </>
                         ) : (
                           <>
                             <Plus className="w-4 h-4" />
-                            <span>Adicionar ao Plano</span>
+                            <span>{isEn ? 'Add to Plan' : 'Adicionar ao Plano'}</span>
                           </>
                         )}
                       </button>
@@ -203,7 +230,7 @@ export const AiMacroBalanceEngineModal: React.FC<AiMacroBalanceEngineModalProps>
             </>
           ) : (
             <div className="py-12 text-center text-zinc-500">
-              Não foi possível carregar a análise no momento.
+              {isEn ? 'Could not load the analysis right now.' : 'Não foi possível carregar a análise no momento.'}
             </div>
           )}
         </div>
@@ -215,13 +242,13 @@ export const AiMacroBalanceEngineModal: React.FC<AiMacroBalanceEngineModalProps>
             className="text-xs text-zinc-600 dark:text-zinc-400 hover:text-emerald-600 dark:hover:text-emerald-400 flex items-center gap-1.5 font-medium transition-colors"
           >
             <RefreshCw className="w-3.5 h-3.5" />
-            <span>Atualizar Análise</span>
+            <span>{isEn ? 'Refresh Analysis' : 'Atualizar Análise'}</span>
           </button>
           <button
             onClick={onClose}
             className="px-5 py-2.5 rounded-xl bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-medium text-sm hover:opacity-90 transition-opacity"
           >
-            Concluir
+            {isEn ? 'Done' : 'Concluir'}
           </button>
         </div>
       </div>

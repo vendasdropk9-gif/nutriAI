@@ -10,6 +10,7 @@ import {
 } from '../lib/recipePrinter';
 import { playSfx, vibrate } from '../lib/sensory';
 import { ExportRecipePdfButton } from './ExportRecipePdfButton';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface PrintPreviewModalProps {
   isOpen: boolean;
@@ -18,6 +19,8 @@ interface PrintPreviewModalProps {
 }
 
 export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({ isOpen, onClose, recipe }) => {
+  const { language } = useLanguage();
+  const isEn = language.startsWith('en');
   const [showIngredients, setShowIngredients] = useState(true);
   const [showInstructions, setShowInstructions] = useState(true);
   const [showPhoto, setShowPhoto] = useState(true);
@@ -72,15 +75,15 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({ isOpen, on
     if (typeof navigator !== 'undefined' && navigator.share) {
       try {
         await navigator.share({
-          title: recipe.name || recipe.title || 'Receita NutriAI',
-          text: `Confira esta receita saudável no NutriAI: ${recipe.name || recipe.title}`,
-          url: shareUrl
-        });
-      } catch (e) {}
-    } else {
-      handleCopyLink();
-    }
-  };
+        title: recipe.name || recipe.title || (isEn ? 'NutriAI Recipe' : 'Receita NutriAI'),
+        text: isEn ? `Check out this healthy recipe on NutriAI: ${recipe.name || recipe.title}` : `Confira esta receita saudável no NutriAI: ${recipe.name || recipe.title}`,
+        url: shareUrl
+      });
+    } catch (e) {}
+  } else {
+    handleCopyLink();
+  }
+};
 
   const options: PrintableRecipeOptions = useMemo(() => ({
     showPhoto,
@@ -95,7 +98,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({ isOpen, on
 
   const previewContentHtml = useMemo(() => {
     return generatePrintableRecipeContentHtml(recipe, options);
-  }, [recipe, options]);
+  }, [recipe, options, language]);
 
   const printCss = useMemo(() => {
     return getRecipePrintCss();
@@ -131,17 +134,19 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({ isOpen, on
             </div>
             <div>
               <h3 className="font-bold text-base sm:text-lg text-slate-900 dark:text-white leading-tight">
-                Imprimir Receita Limpa
+                {isEn ? 'Print Clean Recipe' : 'Imprimir Receita Limpa'}
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Formato otimizado para papel A4, economia de tinta e modo culinária
+                {isEn
+                  ? 'Optimized for A4 paper, ink saving, and kitchen mode'
+                  : 'Formato otimizado para papel A4, economia de tinta e modo culinária'}
               </p>
             </div>
           </div>
           <button 
             onClick={handleClose} 
             className="p-2 rounded-full hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors cursor-pointer text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
-            title="Fechar prévia"
+            title={isEn ? 'Close preview' : 'Fechar prévia'}
           >
             <X className="w-5 h-5" />
           </button>
@@ -154,13 +159,13 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({ isOpen, on
           <div className="w-full md:w-72 p-5 border-b md:border-b-0 md:border-r border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 space-y-5 shrink-0 overflow-y-auto">
             <div>
               <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 block mb-3">
-                Seções do Conteúdo
+                {isEn ? 'Content Sections' : 'Seções do Conteúdo'}
               </span>
               <div className="space-y-2.5">
                 <label className="flex items-center justify-between p-3 rounded-xl bg-white dark:bg-slate-850 border border-slate-200 dark:border-slate-750 cursor-pointer hover:border-emerald-500/50 transition-colors">
                   <div className="flex items-center gap-2.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
                     <FileText className="w-4 h-4 text-emerald-500" />
-                    <span>Lista de Ingredientes</span>
+                    <span>{isEn ? 'Ingredients List' : 'Lista de Ingredientes'}</span>
                   </div>
                   <input 
                     type="checkbox" 
@@ -176,7 +181,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({ isOpen, on
                 <label className="flex items-center justify-between p-3 rounded-xl bg-white dark:bg-slate-850 border border-slate-200 dark:border-slate-750 cursor-pointer hover:border-emerald-500/50 transition-colors">
                   <div className="flex items-center gap-2.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
                     <Check className="w-4 h-4 text-emerald-500" />
-                    <span>Modo de Preparo</span>
+                    <span>{isEn ? 'Preparation Steps' : 'Modo de Preparo'}</span>
                   </div>
                   <input 
                     type="checkbox" 
@@ -192,7 +197,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({ isOpen, on
                 <label className="flex items-center justify-between p-3 rounded-xl bg-white dark:bg-slate-850 border border-slate-200 dark:border-slate-750 cursor-pointer hover:border-emerald-500/50 transition-colors">
                   <div className="flex items-center gap-2.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
                     <Scale className="w-4 h-4 text-emerald-500" />
-                    <span>Tabela Nutricional</span>
+                    <span>{isEn ? 'Nutrition Facts' : 'Tabela Nutricional'}</span>
                   </div>
                   <input 
                     type="checkbox" 
@@ -208,7 +213,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({ isOpen, on
                 <label className="flex items-center justify-between p-3 rounded-xl bg-white dark:bg-slate-850 border border-slate-200 dark:border-slate-750 cursor-pointer hover:border-emerald-500/50 transition-colors">
                   <div className="flex items-center gap-2.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
                     <ImageIcon className="w-4 h-4 text-emerald-500" />
-                    <span>Foto Ilustrativa</span>
+                    <span>{isEn ? 'Illustrative Photo' : 'Foto Ilustrativa'}</span>
                   </div>
                   <input 
                     type="checkbox" 
@@ -224,7 +229,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({ isOpen, on
                 <label className="flex items-center justify-between p-3 rounded-xl bg-white dark:bg-slate-850 border border-slate-200 dark:border-slate-750 cursor-pointer hover:border-emerald-500/50 transition-colors">
                   <div className="flex items-center gap-2.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
                     <Sparkles className="w-4 h-4 text-emerald-500" />
-                    <span>Dicas da Chef Malu</span>
+                    <span>{isEn ? "Chef Malu's Tips" : 'Dicas da Chef Malu'}</span>
                   </div>
                   <input 
                     type="checkbox" 
@@ -241,7 +246,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({ isOpen, on
 
             <div>
               <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 block mb-2.5">
-                Escala de Porções
+                {isEn ? 'Serving Scale' : 'Escala de Porções'}
               </span>
               <div className="grid grid-cols-4 gap-1.5">
                 {[1, 1.5, 2, 3].map((factor) => (
@@ -264,16 +269,18 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({ isOpen, on
               </div>
               <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-2 flex items-center gap-1.5">
                 <Users className="w-3.5 h-3.5" />
-                {servingsMultiplier === 1 ? 'Receita original' : `Multiplicada por ${servingsMultiplier}`}
+                {servingsMultiplier === 1 ? (isEn ? 'Original recipe' : 'Receita original') : (isEn ? `Scaled by ${servingsMultiplier}x` : `Multiplicada por ${servingsMultiplier}`)}
               </p>
             </div>
 
             <div className="p-3.5 rounded-2xl bg-emerald-50/60 dark:bg-emerald-950/20 border border-emerald-500/20 text-xs text-emerald-800 dark:text-emerald-300 space-y-1">
               <span className="font-bold flex items-center gap-1.5">
-                💡 Dica de Cozinha
+                {isEn ? '💡 Kitchen Tip' : '💡 Dica de Cozinha'}
               </span>
               <p className="text-[11px] leading-relaxed text-emerald-700 dark:text-emerald-400">
-                A folha impressa inclui caixas de marcação `[ ]` ao lado de cada ingrediente para você ir ticando durante o preparo!
+                {isEn
+                  ? 'The printed sheet includes `[ ]` checkboxes next to each ingredient so you can tick them off as you cook!'
+                  : 'A folha impressa inclui caixas de marcação `[ ]` ao lado de cada ingrediente para você ir ticando durante o preparo!'}
               </p>
             </div>
           </div>
@@ -294,9 +301,9 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({ isOpen, on
                     <PieChart>
                       <Pie
                         data={[
-                          { name: 'Proteína', value: recipe.nutrition.protein || recipe.protein || 0 },
-                          { name: 'Gordura', value: recipe.nutrition.fat || recipe.fat || 0 },
-                          { name: 'Carboidrato', value: recipe.nutrition.carbs || recipe.carbs || 0 },
+                          { name: isEn ? 'Protein' : 'Proteína', value: recipe.nutrition.protein || recipe.protein || 0 },
+                          { name: isEn ? 'Fat' : 'Gordura', value: recipe.nutrition.fat || recipe.fat || 0 },
+                          { name: isEn ? 'Carbs' : 'Carboidrato', value: recipe.nutrition.carbs || recipe.carbs || 0 },
                         ]}
                         cx="50%"
                         cy="50%"
@@ -331,7 +338,15 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({ isOpen, on
         <div className="px-4 sm:px-6 py-2.5 bg-amber-500/10 dark:bg-amber-500/5 border-t border-amber-500/20 text-xs text-amber-900 dark:text-amber-200 flex items-center gap-2.5">
           <Info className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
           <p className="text-[11px] sm:text-xs leading-relaxed text-slate-700 dark:text-slate-300">
-            <strong className="text-amber-700 dark:text-amber-400 font-semibold">Dica para melhor resultado:</strong> Na tela de impressão, verifique as configurações de <strong>Margem</strong> (recomendado: <em>&ldquo;Padrão&rdquo;</em> ou <em>&ldquo;Mínima&rdquo;</em>) e marque <em>&ldquo;Gráficos de segundo plano&rdquo;</em> para garantir um enquadramento perfeito no papel.
+            {isEn ? (
+              <>
+                <strong className="text-amber-700 dark:text-amber-400 font-semibold">Tip for best results:</strong> In the print dialog, check <strong>Margins</strong> (recommended: <em>&ldquo;Default&rdquo;</em> or <em>&ldquo;Minimum&rdquo;</em>) and enable <em>&ldquo;Background graphics&rdquo;</em> for a crisp page layout.
+              </>
+            ) : (
+              <>
+                <strong className="text-amber-700 dark:text-amber-400 font-semibold">Dica para melhor resultado:</strong> Na tela de impressão, verifique as configurações de <strong>Margem</strong> (recomendado: <em>&ldquo;Padrão&rdquo;</em> ou <em>&ldquo;Mínima&rdquo;</em>) e marque <em>&ldquo;Gráficos de segundo plano&rdquo;</em> para garantir um enquadramento perfeito no papel.
+              </>
+            )}
           </p>
         </div>
 
@@ -339,7 +354,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({ isOpen, on
         <div className="p-4 sm:p-5 border-t border-slate-100 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-850/80 flex items-center justify-between gap-3">
           <div className="hidden sm:flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
             <FileText className="w-4 h-4 text-emerald-500" />
-            <span>Compatível com qualquer impressora ou opção &ldquo;Salvar como PDF&rdquo;</span>
+            <span>{isEn ? 'Compatible with any printer or "Save as PDF"' : 'Compatível com qualquer impressora ou opção “Salvar como PDF”'}</span>
           </div>
 
           <div className="flex items-center gap-2.5 w-full sm:w-auto justify-end flex-wrap">
@@ -351,16 +366,16 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({ isOpen, on
                 setShowQrModal(true);
               }}
               className="flex-1 sm:flex-initial px-4 py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-750 text-slate-800 dark:text-slate-200 font-bold rounded-xl flex items-center justify-center gap-2 text-xs sm:text-sm border border-slate-200 dark:border-slate-700 transition-all cursor-pointer shadow-xs active:scale-95"
-              title="Compartilhar receita via QR Code para outros dispositivos"
+              title={isEn ? 'Share recipe via QR Code to other devices' : 'Compartilhar receita via QR Code para outros dispositivos'}
             >
               <QrCode className="w-4 h-4 text-emerald-500" />
-              <span>Compartilhar via QR Code</span>
+              <span>{isEn ? 'Share via QR Code' : 'Compartilhar via QR Code'}</span>
             </button>
             <button 
               onClick={handleClose} 
               className="px-4 py-2.5 bg-slate-200/80 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-300 font-bold rounded-xl text-xs sm:text-sm transition-colors cursor-pointer"
             >
-              Cancelar
+              {isEn ? 'Cancel' : 'Cancelar'}
             </button>
             <ExportRecipePdfButton
               recipe={recipe}
@@ -384,7 +399,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({ isOpen, on
               className="flex-1 sm:flex-initial px-6 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl flex items-center justify-center gap-2 text-xs sm:text-sm shadow-md shadow-emerald-600/20 active:scale-95 transition-all cursor-pointer disabled:opacity-70"
             >
               <Printer className="w-4 h-4" />
-              <span>{isPrintingNow ? 'Abrindo Impressão...' : 'Imprimir Receita'}</span>
+              <span>{isPrintingNow ? (isEn ? 'Opening Print...' : 'Abrindo Impressão...') : (isEn ? 'Print Recipe' : 'Imprimir Receita')}</span>
             </button>
           </div>
         </div>
@@ -400,7 +415,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({ isOpen, on
                   setShowQrModal(false);
                 }}
                 className="absolute top-4 right-4 p-2 rounded-full hover:bg-slate-150 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors cursor-pointer"
-                title="Fechar"
+                title={isEn ? 'Close' : 'Fechar'}
               >
                 <X className="w-5 h-5" />
               </button>
@@ -411,10 +426,14 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({ isOpen, on
 
               <div>
                 <h4 className="font-serif font-bold text-lg text-slate-900 dark:text-white leading-tight">
-                  Compartilhar via QR Code
+                  {isEn ? 'Share via QR Code' : 'Compartilhar via QR Code'}
                 </h4>
                 <p className="text-xs text-slate-500 dark:text-slate-400 max-w-xs mt-1">
-                  Aponte a câmera do celular para abrir ou importar <strong>&ldquo;{recipe.name || recipe.title}&rdquo;</strong> diretamente em outro aparelho.
+                  {isEn ? (
+                    <>Point your phone camera to open or import <strong>&ldquo;{recipe.name || recipe.title}&rdquo;</strong> directly on another device.</>
+                  ) : (
+                    <>Aponte a câmera do celular para abrir ou importar <strong>&ldquo;{recipe.name || recipe.title}&rdquo;</strong> diretamente em outro aparelho.</>
+                  )}
                 </p>
               </div>
 
@@ -423,20 +442,20 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({ isOpen, on
                 <div className="w-48 h-48 sm:w-52 sm:h-52 bg-white rounded-xl p-2 flex items-center justify-center relative overflow-hidden">
                   <img
                     src={`https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=4&data=${encodeURIComponent(shareUrl)}`}
-                    alt={`QR Code para ${recipe.name || recipe.title}`}
+                    alt={`QR Code ${recipe.name || recipe.title}`}
                     className="w-full h-full object-contain"
                     loading="lazy"
                   />
                 </div>
                 <span className="text-[10px] text-slate-500 mt-2 font-mono">
-                  NutriAI • Leitor de Câmera Universal
+                  {isEn ? 'NutriAI • Universal Camera Reader' : 'NutriAI • Leitor de Câmera Universal'}
                 </span>
               </div>
 
               {/* Link Copy Bar */}
               <div className="w-full space-y-1.5 text-left">
                 <label className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 block">
-                  Link Direto da Receita
+                  {isEn ? 'Direct Recipe Link' : 'Link Direto da Receita'}
                 </label>
                 <div className="flex items-center gap-2 p-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
                   <input
@@ -453,12 +472,12 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({ isOpen, on
                     {copiedLink ? (
                       <>
                         <Check className="w-3.5 h-3.5" />
-                        <span>Copiado!</span>
+                        <span>{isEn ? 'Copied!' : 'Copiado!'}</span>
                       </>
                     ) : (
                       <>
                         <Copy className="w-3.5 h-3.5" />
-                        <span>Copiar</span>
+                        <span>{isEn ? 'Copy' : 'Copiar'}</span>
                       </>
                     )}
                   </button>
@@ -474,7 +493,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({ isOpen, on
                     className="flex-1 py-2.5 px-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 font-bold text-xs flex items-center justify-center gap-1.5 hover:bg-emerald-100 transition-colors cursor-pointer"
                   >
                     <Share2 className="w-3.5 h-3.5" />
-                    <span>Compartilhar Link</span>
+                    <span>{isEn ? 'Share Link' : 'Compartilhar Link'}</span>
                   </button>
                 )}
                 <button
@@ -485,7 +504,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({ isOpen, on
                   }}
                   className="flex-1 py-2.5 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer"
                 >
-                  Concluir
+                  {isEn ? 'Done' : 'Concluir'}
                 </button>
               </div>
             </div>

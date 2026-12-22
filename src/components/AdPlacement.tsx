@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { UserProfile, HealthFocusMuteEvent, HealthFocusProfile } from '../types';
 import { useProfileSync } from '../lib/profileSync';
 import { useAdPreference } from '../hooks/useAdPreference';
+import { useTranslation } from '../contexts/LanguageContext';
 import {
   useMutedAdCategories,
   KNOWN_AD_CATEGORIES,
@@ -244,6 +245,65 @@ const INTEREST_CONTEXTUAL_ADS: ContextualSponsoredAd[] = [
   }
 ];
 
+const EN_AD_COPY_MAP: Record<string, Partial<Pick<SponsoredAdData, 'brand' | 'badge' | 'title' | 'description' | 'ctaText'>>> = {
+  'ad-organic-farm': {
+    brand: 'Fresh Farm',
+    badge: 'Certified Organic',
+    title: 'Weekly Basket: Fresh Fruits & Vegetables',
+    description: 'Harvested the same day directly from family growers. Pesticide-free with free shipping for NutriAI subscribers.',
+    ctaText: 'Claim Free-Shipping Basket',
+  },
+  'ad-biofit-supplements': {
+    brand: 'BioFit Nutrition',
+    badge: 'Quality Assured',
+    title: 'Creapure Creatine & Pure Whey Isolate',
+    description: '100% imported raw material, with zero chemical additives or sugar. Optimize your muscle recovery.',
+    ctaText: 'Get 20% OFF',
+  },
+  'ad-crave-fastfood-fallback': {
+    brand: 'Burger Crave Gourmet',
+    badge: 'Snacks & Fast Food',
+    title: 'Double Artisan Smash Burger with Fries',
+    description: 'Quick combos with express delivery to satisfy weekend cravings.',
+    ctaText: 'Order Delivery',
+  },
+  'ad-smarthydrate': {
+    brand: 'SmartHydrate',
+    badge: 'Health Tech',
+    title: 'Thermal Bottle with Water Reminder',
+    description: 'Track your hydration in real time with a digital temperature sensor and smart alerts.',
+    ctaText: 'View Smart Bottle',
+  },
+  'ad-crave-fastfood-promo': {
+    brand: 'Burger Crave Gourmet',
+    badge: 'Snacks & Fast Food',
+    title: 'Double Artisan Smash Burger with Rustic Fries',
+    description: 'Indulgent combos with express delivery for your weekend or cheat day.',
+    ctaText: 'View Delivery Menu',
+  },
+  'ad-irongear-gym-equipment': {
+    brand: 'IronGear Pro',
+    badge: 'Sports Equipment',
+    title: 'Adjustable Dumbbell Kit & Pro Olympic Bar',
+    description: 'Heavy-duty sports gear for strength training, power, and hypertrophy at home or the gym.',
+    ctaText: 'View Sports Gear',
+  },
+  'ad-stridesync-running': {
+    brand: 'StrideSync Athletics',
+    badge: 'Cardio & Performance',
+    title: 'Carbon Pro Running Shoes & Heart Rate Monitor',
+    description: 'Responsive cushioning and real-time pace metrics to elevate your running and cardio workouts.',
+    ctaText: 'Explore Cardio Line',
+  },
+  'ad-zenflow-mobility': {
+    brand: 'ZenFlow Studio',
+    badge: 'Wellness & Mobility',
+    title: 'Non-Slip TPE Mat & Stretching Kit',
+    description: 'High-density ergonomic gear for yoga, pilates, and post-workout joint recovery.',
+    ctaText: 'View Mobility Kit',
+  },
+};
+
 function normalizeInterestTerm(value: string): string {
   return value
     .normalize('NFD')
@@ -455,6 +515,8 @@ export const AdPlacement: React.FC<AdPlacementProps> = ({
   onHiddenCategoryTrack,
   onHealthFocusChange
 }) => {
+  const { language } = useTranslation();
+  const isEn = language.startsWith('en');
   const isAdFreeUser = profile?.isPremium === true;
   const [isDismissed, setIsDismissed] = useState(false);
   const [useFallback, setUseFallback] = useState(forceFallback);
@@ -562,8 +624,12 @@ export const AdPlacement: React.FC<AdPlacementProps> = ({
   );
 
   const selectedAd = React.useMemo(() => {
-    return customAdData ? { ...contextualAd, ...customAdData } : contextualAd;
-  }, [contextualAd, customAdData]);
+    const localizedBase =
+      isEn && EN_AD_COPY_MAP[contextualAd.id]
+        ? { ...contextualAd, ...EN_AD_COPY_MAP[contextualAd.id] }
+        : contextualAd;
+    return customAdData ? { ...localizedBase, ...customAdData } : localizedBase;
+  }, [contextualAd, customAdData, isEn]);
 
   // Hidden Tracking Callback: captures 'mute' or 'hide' events silently and refines Health Focus asynchronously
   const hiddenTrackAdCategory = React.useCallback(
@@ -1483,10 +1549,14 @@ export const AdPlacement: React.FC<AdPlacementProps> = ({
             </div>
             <div className="min-w-0">
               <h4 className="font-bold text-xs sm:text-sm text-slate-800 dark:text-slate-200 truncate">
-                Anúncios Silenciados por Meta de Saúde
+                {isEn ? 'Ads Muted by Health Goal' : 'Anúncios Silenciados por Meta de Saúde'}
               </h4>
               <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                Todas as categorias de anúncios foram silenciadas para manter seu foco em <strong>{profile?.goals || 'uma alimentação equilibrada'}</strong>.
+                {isEn ? (
+                  <>All ad categories have been muted to keep your focus on <strong>{profile?.goals || 'a balanced diet'}</strong>.</>
+                ) : (
+                  <>Todas as categorias de anúncios foram silenciadas para manter seu foco em <strong>{profile?.goals || 'uma alimentação equilibrada'}</strong>.</>
+                )}
               </p>
             </div>
           </div>
@@ -1497,7 +1567,7 @@ export const AdPlacement: React.FC<AdPlacementProps> = ({
             className="px-3.5 py-1.5 rounded-xl bg-slate-200/80 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold transition cursor-pointer self-end sm:self-auto shrink-0 flex items-center gap-1.5"
           >
             <Settings className="w-3.5 h-3.5" />
-            <span>{settingsOpen ? 'Fechar Ajustes' : 'Gerenciar Categorias'}</span>
+            <span>{settingsOpen ? (isEn ? 'Close Settings' : 'Fechar Ajustes') : (isEn ? 'Manage Categories' : 'Gerenciar Categorias')}</span>
           </button>
         </div>
 
@@ -1514,7 +1584,7 @@ export const AdPlacement: React.FC<AdPlacementProps> = ({
               <div className="flex items-center gap-2">
                 <ShieldAlert className="w-4 h-4 text-amber-500" />
                 <span className="font-bold text-xs text-slate-900 dark:text-white">
-                  Categorias de Anúncios Silenciadas
+                  {isEn ? 'Muted Ad Categories' : 'Categorias de Anúncios Silenciadas'}
                 </span>
               </div>
               <button
@@ -1527,7 +1597,9 @@ export const AdPlacement: React.FC<AdPlacementProps> = ({
             </div>
 
             <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-normal">
-              Reative qualquer categoria abaixo para voltar a receber recomendações parceiras:
+              {isEn
+                ? 'Re-enable any category below to resume receiving partner recommendations:'
+                : 'Reative qualquer categoria abaixo para voltar a receber recomendações parceiras:'}
             </p>
 
             <div 
@@ -1549,11 +1621,11 @@ export const AdPlacement: React.FC<AdPlacementProps> = ({
                       <div className="flex items-center gap-1.5">
                         <span className="text-base">{cat.emoji}</span>
                         <span className="font-bold text-xs text-slate-900 dark:text-white truncate">
-                          {cat.name}
+                          {isEn && cat.nameEn ? cat.nameEn : cat.name}
                         </span>
                       </div>
                       <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1 leading-tight">
-                        {cat.healthContext}
+                        {isEn && cat.healthContextEn ? cat.healthContextEn : cat.healthContext}
                       </p>
                     </div>
                     <button
@@ -1569,12 +1641,12 @@ export const AdPlacement: React.FC<AdPlacementProps> = ({
                       {isMuted ? (
                         <>
                           <EyeOff className="w-3 h-3" />
-                          <span>Silenciado</span>
+                          <span>{isEn ? 'Muted' : 'Silenciado'}</span>
                         </>
                       ) : (
                         <>
                           <Check className="w-3 h-3 text-emerald-500" />
-                          <span>Ativo</span>
+                          <span>{isEn ? 'Active' : 'Ativo'}</span>
                         </>
                       )}
                     </button>
@@ -1595,7 +1667,7 @@ export const AdPlacement: React.FC<AdPlacementProps> = ({
         ref={containerRef}
         data-testid={`ad-placement-skeleton-${placementId}`}
         className={`w-full overflow-hidden rounded-2xl bg-slate-100/60 dark:bg-slate-800/40 border border-slate-200/40 dark:border-slate-800/40 p-4 my-3 animate-pulse min-h-[90px] flex items-center justify-between gap-4 ${className}`}
-        aria-label="Carregando anúncio..."
+        aria-label={isEn ? 'Loading ad...' : 'Carregando anúncio...'}
       >
         <div className="flex items-center gap-3 flex-1">
           <div className="w-16 h-16 rounded-xl bg-slate-200 dark:bg-slate-700 shrink-0" />
@@ -1641,13 +1713,13 @@ export const AdPlacement: React.FC<AdPlacementProps> = ({
           className="flex items-center justify-between text-[10px] font-semibold tracking-wider text-slate-400 uppercase px-2 mb-1"
         >
           <span className="flex items-center gap-1">
-            <ShieldCheck className="w-3 h-3 text-emerald-500" /> Publicidade
+            <ShieldCheck className="w-3 h-3 text-emerald-500" /> {isEn ? 'Advertisement' : 'Publicidade'}
           </span>
           <button
             onClick={handleDismiss}
             className="hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
-            title="Ocultar anúncio"
-            aria-label="Ocultar anúncio"
+            title={isEn ? 'Hide ad' : 'Ocultar anúncio'}
+            aria-label={isEn ? 'Hide ad' : 'Ocultar anúncio'}
           >
             <X className="w-3 h-3" />
           </button>
@@ -1705,7 +1777,7 @@ export const AdPlacement: React.FC<AdPlacementProps> = ({
           whileFocus={isBannerAd ? { scale: 1.02 } : undefined}
           transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
           className={containerStyle}
-          aria-label="Conteúdo Patrocinado"
+          aria-label={isEn ? 'Sponsored Content' : 'Conteúdo Patrocinado'}
         >
           {/* Top Compliance Header & User Controls */}
           <div className="flex flex-wrap items-center justify-between px-3 sm:px-6 pt-2.5 sm:pt-3.5 pb-2 text-[10px] sm:text-[11px] font-semibold text-slate-400 dark:text-slate-400 border-b border-slate-100 dark:border-slate-800/60 gap-2">
@@ -1715,7 +1787,7 @@ export const AdPlacement: React.FC<AdPlacementProps> = ({
                   ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-[0_2px_8px_rgba(16,185,129,0.3),_inset_0_1px_1px_rgba(255,255,255,0.4)]'
                   : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
               }`}>
-                <Sparkles className="w-2.5 h-2.5 sm:w-3 sm:h-3" /> Patrocinado
+                <Sparkles className="w-2.5 h-2.5 sm:w-3 sm:h-3" /> {isEn ? 'Sponsored' : 'Patrocinado'}
               </span>
               <span className="text-slate-300 dark:text-slate-600 text-xs">•</span>
               <span className="font-medium text-slate-600 dark:text-slate-300 truncate max-w-[120px] sm:max-w-none">{selectedAd.brand}</span>
@@ -1734,7 +1806,7 @@ export const AdPlacement: React.FC<AdPlacementProps> = ({
               role="tablist"
               data-ad-control="true"
               onClick={(e) => e.stopPropagation()}
-              aria-label="Seletor de Preferências de Formato (Vídeo ou Banner)"
+              aria-label={isEn ? 'Format Preference Selector (Video or Banner)' : 'Seletor de Preferências de Formato (Vídeo ou Banner)'}
               className="inline-flex items-center p-0.5 rounded-xl bg-slate-200/80 dark:bg-slate-800 border border-slate-300/50 dark:border-slate-700/60 shadow-inner"
             >
               <button
@@ -1750,10 +1822,10 @@ export const AdPlacement: React.FC<AdPlacementProps> = ({
                     ? 'bg-gradient-to-r from-indigo-600 to-blue-600 text-white shadow-sm shadow-indigo-600/30'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                 }`}
-                title="Definir Vídeo como formato padrão"
+                title={isEn ? 'Set Video as default format' : 'Definir Vídeo como formato padrão'}
               >
                 <Video className="w-3.5 h-3.5" />
-                <span>Vídeo</span>
+                <span>{isEn ? 'Video' : 'Vídeo'}</span>
               </button>
               <button
                 type="button"
@@ -1768,7 +1840,7 @@ export const AdPlacement: React.FC<AdPlacementProps> = ({
                     ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-sm shadow-emerald-600/30'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                 }`}
-                title="Definir Banner como formato padrão"
+                title={isEn ? 'Set Banner as default format' : 'Definir Banner como formato padrão'}
               >
                 <ImageIcon className="w-3.5 h-3.5" />
                 <span>Banner</span>
@@ -1789,15 +1861,15 @@ export const AdPlacement: React.FC<AdPlacementProps> = ({
                     ? 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-400'
                     : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-200/50 dark:hover:bg-slate-800'
                 }`}
-                title="Configurar preferências e silenciar categorias de anúncios"
-                aria-label="Configurar preferências de anúncios"
+                title={isEn ? 'Configure ad preferences & mute categories' : 'Configurar preferências e silenciar categorias de anúncios'}
+                aria-label={isEn ? 'Configure ad preferences' : 'Configurar preferências de anúncios'}
               >
                 <Settings className="w-3.5 h-3.5" />
                 {mutedCategories.length > 0 && (
                   <span
                     data-testid="ad-header-muted-indicator"
                     className="w-1.5 h-1.5 rounded-full bg-amber-500"
-                    title={`${mutedCategories.length} categoria(s) silenciada(s)`}
+                    title={isEn ? `${mutedCategories.length} muted category(ies)` : `${mutedCategories.length} categoria(s) silenciada(s)`}
                   />
                 )}
               </button>
@@ -1806,8 +1878,8 @@ export const AdPlacement: React.FC<AdPlacementProps> = ({
                 data-testid="ad-quick-mute-category-btn"
                 onClick={() => setSettingsOpen(true)}
                 className="p-1.5 rounded-full text-slate-400 hover:text-amber-500 hover:bg-amber-50 dark:hover:bg-amber-950/40 transition cursor-pointer"
-                title={`Silenciar categoria: ${getCategoryLabel(selectedAd.category)}`}
-                aria-label={`Silenciar categoria: ${getCategoryLabel(selectedAd.category)}`}
+                title={isEn ? `Mute category: ${getCategoryLabel(selectedAd.category, true)}` : `Silenciar categoria: ${getCategoryLabel(selectedAd.category)}`}
+                aria-label={isEn ? `Mute category: ${getCategoryLabel(selectedAd.category, true)}` : `Silenciar categoria: ${getCategoryLabel(selectedAd.category)}`}
               >
                 <EyeOff className="w-3.5 h-3.5" />
               </button>
@@ -1815,8 +1887,8 @@ export const AdPlacement: React.FC<AdPlacementProps> = ({
                 type="button"
                 onClick={() => setInfoOpen(!infoOpen)}
                 className="p-1.5 rounded-full text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-200/50 dark:hover:bg-slate-800 transition cursor-pointer"
-                title="Informações sobre esta publicidade"
-                aria-label="Informações sobre anúncios"
+                title={isEn ? 'Information about this ad' : 'Informações sobre esta publicidade'}
+                aria-label={isEn ? 'Ad information' : 'Informações sobre anúncios'}
               >
                 <Info className="w-3.5 h-3.5" />
               </button>
@@ -1824,11 +1896,11 @@ export const AdPlacement: React.FC<AdPlacementProps> = ({
                 type="button"
                 onClick={handleDismiss}
                 className="p-1.5 rounded-full text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 transition cursor-pointer flex items-center gap-1 text-[10px]"
-                title="Dispensar anúncio por 24 horas"
-                aria-label="Dispensar anúncio"
+                title={isEn ? 'Dismiss ad for 24 hours' : 'Dispensar anúncio por 24 horas'}
+                aria-label={isEn ? 'Dismiss ad' : 'Dispensar anúncio'}
               >
                 <X className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Dispensar</span>
+                <span className="hidden sm:inline">{isEn ? 'Dismiss' : 'Dispensar'}</span>
               </button>
             </div>
           </div>
@@ -1848,7 +1920,7 @@ export const AdPlacement: React.FC<AdPlacementProps> = ({
                 <div className="flex items-center gap-2">
                   <Settings className="w-4 h-4 text-emerald-500" />
                   <span className="font-bold text-xs text-slate-900 dark:text-white">
-                    Formato Padrão de Anúncios (Vídeo ou Banner)
+                    {isEn ? 'Default Ad Format (Video or Banner)' : 'Formato Padrão de Anúncios (Vídeo ou Banner)'}
                   </span>
                 </div>
                 <button
@@ -1861,7 +1933,11 @@ export const AdPlacement: React.FC<AdPlacementProps> = ({
               </div>
 
               <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-normal">
-                Escolha o formato que prefere ver por padrão nos anúncios do NutriAI (<strong>Vídeo</strong> ou <strong>Banner</strong>). Sua escolha é salva no <code>localStorage</code> e aplicada automaticamente ao carregar o aplicativo:
+                {isEn ? (
+                  <>Choose the format you prefer to see by default in NutriAI ads (<strong>Video</strong> or <strong>Banner</strong>). Your choice is saved to <code>localStorage</code> and applied automatically on launch:</>
+                ) : (
+                  <>Escolha o formato que prefere ver por padrão nos anúncios do NutriAI (<strong>Vídeo</strong> ou <strong>Banner</strong>). Sua escolha é salva no <code>localStorage</code> e aplicada automaticamente ao carregar o aplicativo:</>
+                )}
               </p>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
@@ -1887,16 +1963,16 @@ export const AdPlacement: React.FC<AdPlacementProps> = ({
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between">
                       <span className="font-bold text-xs text-slate-900 dark:text-white block">
-                        Vídeo (IA Comercial)
+                        {isEn ? 'Video (AI Commercial)' : 'Vídeo (IA Comercial)'}
                       </span>
                       {isVideoMode && (
                         <span className="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 flex items-center gap-0.5">
-                          <Check className="w-3 h-3" /> Padrão Ativo
+                          <Check className="w-3 h-3" /> {isEn ? 'Active Default' : 'Padrão Ativo'}
                         </span>
                       )}
                     </div>
                     <span className="text-[10px] text-slate-500 dark:text-slate-400 block mt-0.5">
-                      Vídeo dinâmico de 15 segundos com áudio e movimento
+                      {isEn ? 'Dynamic 15-second video with audio and motion' : 'Vídeo dinâmico de 15 segundos com áudio e movimento'}
                     </span>
                   </div>
                 </button>
@@ -1923,16 +1999,16 @@ export const AdPlacement: React.FC<AdPlacementProps> = ({
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between">
                       <span className="font-bold text-xs text-slate-900 dark:text-white block">
-                        Banner (Foto de Produto)
+                        {isEn ? 'Banner (Product Photo)' : 'Banner (Foto de Produto)'}
                       </span>
                       {!isVideoMode && (
                         <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-0.5">
-                          <Check className="w-3 h-3" /> Padrão Ativo
+                          <Check className="w-3 h-3" /> {isEn ? 'Active Default' : 'Padrão Ativo'}
                         </span>
                       )}
                     </div>
                     <span className="text-[10px] text-slate-500 dark:text-slate-400 block mt-0.5">
-                      Imagem estática nítida em alta definição do produto
+                      {isEn ? 'Crisp high-definition static product image' : 'Imagem estática nítida em alta definição do produto'}
                     </span>
                   </div>
                 </button>
@@ -1947,7 +2023,7 @@ export const AdPlacement: React.FC<AdPlacementProps> = ({
                   <div className="flex items-center gap-2">
                     <ShieldAlert className="w-4 h-4 text-amber-500" />
                     <span className="font-bold text-xs text-slate-900 dark:text-white">
-                      Silenciar Categorias de Anúncios (Metas de Saúde)
+                      {isEn ? 'Mute Ad Categories (Health Goals)' : 'Silenciar Categorias de Anúncios (Metas de Saúde)'}
                     </span>
                   </div>
                   {mutedCategories.length > 0 && (
@@ -1955,13 +2031,20 @@ export const AdPlacement: React.FC<AdPlacementProps> = ({
                       data-testid="ad-muted-count-badge"
                       className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-600 dark:text-amber-400"
                     >
-                      {mutedCategories.length} {mutedCategories.length === 1 ? 'categoria silenciada' : 'categorias silenciadas'}
+                      {mutedCategories.length}{' '}
+                      {isEn
+                        ? (mutedCategories.length === 1 ? 'muted category' : 'muted categories')
+                        : (mutedCategories.length === 1 ? 'categoria silenciada' : 'categorias silenciadas')}
                     </span>
                   )}
                 </div>
 
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-normal">
-                  Silencie categorias de anúncios que você considerar contrárias às suas metas atuais ({profile?.goals || 'nutrição e bem-estar'}), como <strong>Fast Food</strong> ou <strong>Suplementos</strong>. Os anúncios selecionados serão ocultados do seu app:
+                  {isEn ? (
+                    <>Mute ad categories you find contrary to your current goals ({profile?.goals || 'nutrition and wellness'}), such as <strong>Fast Food</strong> or <strong>Supplements</strong>. Selected ads will be hidden across your app:</>
+                  ) : (
+                    <>Silencie categorias de anúncios que você considerar contrárias às suas metas atuais ({profile?.goals || 'nutrição e bem-estar'}), como <strong>Fast Food</strong> ou <strong>Suplementos</strong>. Os anúncios selecionados serão ocultados do seu app:</>
+                  )}
                 </p>
 
                 {/* Quick Mute Action for the Currently Displayed Ad */}
@@ -1971,10 +2054,12 @@ export const AdPlacement: React.FC<AdPlacementProps> = ({
                     className="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
                   >
                     <div className="text-[11px] min-w-0">
-                      <span className="text-slate-500 dark:text-slate-400 block">Categoria do anúncio em exibição:</span>
+                      <span className="text-slate-500 dark:text-slate-400 block">
+                        {isEn ? 'Displayed ad category:' : 'Categoria do anúncio em exibição:'}
+                      </span>
                       <span className="font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5 mt-0.5">
                         <span className="text-base">{getCategoryEmoji(selectedAd.category)}</span>
-                        <span>{getCategoryLabel(selectedAd.category)}</span>
+                        <span>{getCategoryLabel(selectedAd.category, isEn)}</span>
                         <span className="text-[10px] text-slate-400 font-normal">({selectedAd.brand})</span>
                       </span>
                     </div>
@@ -1992,12 +2077,12 @@ export const AdPlacement: React.FC<AdPlacementProps> = ({
                       {isCategoryMuted(selectedAd.category) ? (
                         <>
                           <Check className="w-3.5 h-3.5" />
-                          <span>Reativar Categoria</span>
+                          <span>{isEn ? 'Unmute Category' : 'Reativar Categoria'}</span>
                         </>
                       ) : (
                         <>
                           <EyeOff className="w-3.5 h-3.5" />
-                          <span>Silenciar Esta Categoria</span>
+                          <span>{isEn ? 'Mute This Category' : 'Silenciar Esta Categoria'}</span>
                         </>
                       )}
                     </button>
@@ -2024,11 +2109,11 @@ export const AdPlacement: React.FC<AdPlacementProps> = ({
                           <div className="flex items-center gap-1.5">
                             <span className="text-base">{cat.emoji}</span>
                             <span className="font-bold text-xs text-slate-900 dark:text-white truncate">
-                              {cat.name}
+                              {isEn && cat.nameEn ? cat.nameEn : cat.name}
                             </span>
                           </div>
                           <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1 leading-tight">
-                            {cat.healthContext}
+                            {isEn && cat.healthContextEn ? cat.healthContextEn : cat.healthContext}
                           </p>
                         </div>
                         <button
@@ -2044,12 +2129,12 @@ export const AdPlacement: React.FC<AdPlacementProps> = ({
                           {isMuted ? (
                             <>
                               <EyeOff className="w-3 h-3" />
-                              <span>Silenciado</span>
+                              <span>{isEn ? 'Muted' : 'Silenciado'}</span>
                             </>
                           ) : (
                             <>
                               <Check className="w-3 h-3 text-emerald-500" />
-                              <span>Ativo</span>
+                              <span>{isEn ? 'Active' : 'Ativo'}</span>
                             </>
                           )}
                         </button>
@@ -2068,7 +2153,7 @@ export const AdPlacement: React.FC<AdPlacementProps> = ({
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-700 dark:text-slate-200">
                       <FlaskConical className="w-3.5 h-3.5 text-indigo-500" />
-                      Teste A/B ({activeExperimentId})
+                      {isEn ? 'A/B Test' : 'Teste A/B'} ({activeExperimentId})
                     </span>
                     <div className="inline-flex items-center gap-1">
                       {(['A', 'B'] as ABVariantId[]).map((vId) => (
@@ -2083,7 +2168,7 @@ export const AdPlacement: React.FC<AdPlacementProps> = ({
                               : 'bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-300/80 dark:hover:bg-slate-700'
                           }`}
                         >
-                          Variante {vId} ({abVariantsConfig[vId].style === 'claymorphic' ? 'Claymorphic' : 'Clássico'})
+                          {isEn ? `Variant ${vId}` : `Variante ${vId}`} ({abVariantsConfig[vId].style === 'claymorphic' ? 'Claymorphic' : (isEn ? 'Classic' : 'Clássico')})
                         </button>
                       ))}
                     </div>
@@ -2107,16 +2192,16 @@ export const AdPlacement: React.FC<AdPlacementProps> = ({
                             }`}
                           >
                             <div className="flex items-center justify-between font-bold">
-                              <span>Variante {vId}</span>
+                              <span>{isEn ? `Variant ${vId}` : `Variante ${vId}`}</span>
                               {isWinner && (
                                 <span className="inline-flex items-center gap-0.5 text-amber-600 dark:text-amber-400">
-                                  <Trophy className="w-3 h-3" /> Melhor Desempenho
+                                  <Trophy className="w-3 h-3" /> {isEn ? 'Best Performer' : 'Melhor Desempenho'}
                                 </span>
                               )}
                             </div>
                             <div className="mt-1 flex items-center justify-between text-[10px] opacity-90">
-                              <span>Cliques: {stats.clicks} ({stats.ctr}% CTR)</span>
-                              <span>Visib.: {Math.round(stats.avgVisibility * 100)}% ({stats.impressions} imp.)</span>
+                              <span>{isEn ? 'Clicks:' : 'Cliques:'} {stats.clicks} ({stats.ctr}% CTR)</span>
+                              <span>{isEn ? 'Vis.:' : 'Visib.:'} {Math.round(stats.avgVisibility * 100)}% ({stats.impressions} imp.)</span>
                             </div>
                           </div>
                         );
@@ -2129,15 +2214,15 @@ export const AdPlacement: React.FC<AdPlacementProps> = ({
               <div className="flex items-center justify-between pt-1 text-[10px] text-slate-400 dark:text-slate-500">
                 <span className="flex items-center gap-1 font-medium">
                   <Check className="w-3 h-3 text-emerald-500" />
-                  Salvo no localStorage: <strong>{isVideoMode ? 'Vídeo' : 'Banner'}</strong>
-                  {mutedCategories.length > 0 && ` • ${mutedCategories.length} cat. silenciada(s)`}
+                  {isEn ? 'Saved in localStorage:' : 'Salvo no localStorage:'} <strong>{isVideoMode ? (isEn ? 'Video' : 'Vídeo') : 'Banner'}</strong>
+                  {mutedCategories.length > 0 && (isEn ? ` • ${mutedCategories.length} muted cat.` : ` • ${mutedCategories.length} cat. silenciada(s)`)}
                 </span>
                 <button
                   type="button"
                   onClick={() => setSettingsOpen(false)}
                   className="font-bold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
                 >
-                  Concluir
+                  {isEn ? 'Done' : 'Concluir'}
                 </button>
               </div>
             </motion.div>
@@ -2155,8 +2240,17 @@ export const AdPlacement: React.FC<AdPlacementProps> = ({
             >
               <ShieldCheck className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
               <p className="leading-relaxed">
-                O <strong>NutriAI</strong> exibe anúncios não-intrusivos de marcas parceiras selecionadas em saúde e alimentação. 
-                {isAdBlockActive && " (Bloqueador de anúncios detectado: exibindo anúncio selecionado de parceiro sustentável)."}
+                {isEn ? (
+                  <>
+                    <strong>NutriAI</strong> displays non-intrusive ads from curated health and nutrition partner brands.
+                    {isAdBlockActive && ' (Ad blocker detected: displaying curated sustainable partner ad).'}
+                  </>
+                ) : (
+                  <>
+                    O <strong>NutriAI</strong> exibe anúncios não-intrusivos de marcas parceiras selecionadas em saúde e alimentação. 
+                    {isAdBlockActive && " (Bloqueador de anúncios detectado: exibindo anúncio selecionado de parceiro sustentável)."}
+                  </>
+                )}
               </p>
             </motion.div>
           )}
@@ -2221,7 +2315,7 @@ export const AdPlacement: React.FC<AdPlacementProps> = ({
                 rel="noopener noreferrer"
                 className="text-emerald-600 dark:text-emerald-400 font-bold hover:underline shrink-0 flex items-center gap-1"
               >
-                <span>Conhecer</span>
+                <span>{isEn ? 'Learn More' : 'Conhecer'}</span>
                 <ExternalLink className="w-3 h-3" />
               </a>
             </div>
@@ -2266,7 +2360,7 @@ export const AdPlacement: React.FC<AdPlacementProps> = ({
                         data-malu-voice-id="Aoede"
                         onClick={toggleMute}
                         className="absolute bottom-1.5 right-1.5 p-1 rounded-xl bg-black/60 backdrop-blur-md text-white hover:bg-black/80 transition cursor-pointer z-10"
-                        title={isMuted ? "Ativar som" : "Silenciar"}
+                        title={isMuted ? (isEn ? 'Unmute' : 'Ativar som') : (isEn ? 'Mute' : 'Silenciar')}
                       >
                         {isMuted ? <VolumeX className="w-3 h-3" /> : <Volume2 className="w-3 h-3 text-emerald-400" />}
                       </button>
@@ -2310,7 +2404,7 @@ export const AdPlacement: React.FC<AdPlacementProps> = ({
                     {isVideoMode ? (
                       <>
                         <Video className="w-3 h-3 text-indigo-400" />
-                        <span>Vídeo IA • {selectedAd.badge}</span>
+                        <span>{isEn ? 'AI Video' : 'Vídeo IA'} • {selectedAd.badge}</span>
                       </>
                     ) : (
                       <>
@@ -2336,7 +2430,7 @@ export const AdPlacement: React.FC<AdPlacementProps> = ({
                 </p>
                 <div className="flex items-center gap-1.5 pt-0.5 text-[10px] sm:text-[11px] text-slate-400">
                   <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
-                  <span className="truncate">Verificado pela moderação NutriAI</span>
+                  <span className="truncate">{isEn ? 'Verified by NutriAI moderation' : 'Verificado pela moderação NutriAI'}</span>
                 </div>
               </div>
 
@@ -2348,7 +2442,7 @@ export const AdPlacement: React.FC<AdPlacementProps> = ({
                   rel="noopener noreferrer"
                   onClick={() => {
                     try {
-                      const event = new CustomEvent('nutri-award-points', { detail: { amount: 10, reason: 'Explorou anúncio de parceiro' } });
+                      const event = new CustomEvent('nutri-award-points', { detail: { amount: 10, reason: isEn ? 'Explored partner ad' : 'Explorou anúncio de parceiro' } });
                       window.dispatchEvent(event);
                     } catch (e) {}
                   }}

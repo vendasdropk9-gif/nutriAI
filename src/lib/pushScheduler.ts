@@ -24,6 +24,7 @@ import {
   findDueWaterSlot,
   PHASE_LABELS,
 } from './waterPushScheduler';
+import { getActiveLocale } from './formatters';
 
 export {
   computeCircadianWaterSchedule,
@@ -60,51 +61,65 @@ const DAYS_OF_WEEK = [
 export const MEAL_REMINDER_METADATA: Array<{
   key: MealReminderSlotKey;
   label: string;
+  labelEn: string;
   planKey: 'breakfast' | 'lunch' | 'snack' | 'dinner';
   defaultTime: string;
   defaultTip: string;
+  defaultTipEn: string;
 }> = [
   {
     key: 'breakfast',
     label: 'Café da Manhã',
+    labelEn: 'Breakfast',
     planKey: 'breakfast',
     defaultTime: DEFAULT_MEAL_TIMES.breakfast,
     defaultTip: 'Comece o dia com energia, fibras e boas fontes de proteína!',
+    defaultTipEn: 'Start your day with energy, fiber, and great protein sources!',
   },
   {
     key: 'morningSnack',
     label: 'Lanche da Manhã',
+    labelEn: 'Morning Snack',
     planKey: 'snack',
     defaultTime: DEFAULT_MEAL_TIMES.morningSnack,
     defaultTip: 'Momento para uma fruta fresca, castanhas ou um iogurte natural.',
+    defaultTipEn: 'Time for fresh fruit, nuts, or plain yogurt.',
   },
   {
     key: 'lunch',
     label: 'Almoço',
+    labelEn: 'Lunch',
     planKey: 'lunch',
     defaultTime: DEFAULT_MEAL_TIMES.lunch,
     defaultTip: 'Prato colorido com vegetais, carboidratos complexos e proteínas magras.',
+    defaultTipEn: 'Colorful plate with vegetables, complex carbs, and lean proteins.',
   },
   {
     key: 'afternoonSnack',
     label: 'Lanche da Tarde',
+    labelEn: 'Afternoon Snack',
     planKey: 'snack',
     defaultTime: DEFAULT_MEAL_TIMES.afternoonSnack,
     defaultTip: 'Evite picos de fome antes do jantar com um lanche equilibrado.',
+    defaultTipEn: 'Avoid hunger spikes before dinner with a balanced snack.',
   },
   {
     key: 'dinner',
     label: 'Jantar',
+    labelEn: 'Dinner',
     planKey: 'dinner',
     defaultTime: DEFAULT_MEAL_TIMES.dinner,
     defaultTip: 'Refeição leve e aconchegante para preparar uma noite de descanso.',
+    defaultTipEn: 'Light, comforting meal to prepare for a restful night.',
   },
   {
     key: 'supper',
     label: 'Ceia',
+    labelEn: 'Supper',
     planKey: 'snack',
     defaultTime: DEFAULT_MEAL_TIMES.supper,
     defaultTip: 'Um chá calmante de camomila ou melissa para otimizar a regeneração.',
+    defaultTipEn: 'A calming chamomile or lemon balm tea to support overnight recovery.',
   },
 ];
 
@@ -357,6 +372,8 @@ export function buildSchedulePayload(profile: UserProfile | null): NotificationS
   const mealAlertsEnabled = resolveMealRemindersGlobalEnabled(profile);
   const challengeAlertsEnabled = profile?.challengeRemindersEnabled !== false && safeGet('nutri-challenge-reminders') !== 'false';
 
+  const isEn = getActiveLocale().startsWith('en');
+
   // Obter receita planejada para hoje, se houver
   const now = new Date();
   const currentDayName = DAYS_OF_WEEK[now.getDay()];
@@ -368,14 +385,14 @@ export function buildSchedulePayload(profile: UserProfile | null): NotificationS
     const lead = cfg?.leadMinutes ?? 15;
     return {
       id: meta.key,
-      label: meta.label,
+      label: isEn ? meta.labelEn : meta.label,
       time: cfg?.time || meta.defaultTime,
       enabled: cfg?.enabled !== false,
       prepTime: lead > 0 ? calculatePreMealTime(cfg?.time || meta.defaultTime, lead) : cfg?.time || meta.defaultTime,
       leadMinutes: lead,
       recipeName: recipe?.name || recipe?.title,
       customMessage: cfg?.customMessage?.trim() || undefined,
-      defaultTip: meta.defaultTip,
+      defaultTip: isEn ? meta.defaultTipEn : meta.defaultTip,
     };
   });
 
@@ -387,24 +404,32 @@ export function buildSchedulePayload(profile: UserProfile | null): NotificationS
   const activeChallenges = profile?.weeklyChallenges?.filter(c => !c.completed) || [];
   const primaryChallenge = activeChallenges[0];
 
-  const challengeMorningBody = primaryChallenge
-    ? `Desafio ativo: "${primaryChallenge.title}". Seu progresso: ${primaryChallenge.current}/${primaryChallenge.target}! Vamos conquistar os ${primaryChallenge.rewardPoints} pontos!`
-    : 'Seus desafios de hidratação, proteínas e treinos de hoje estão disponíveis. Venha bater sua meta!';
+  const challengeMorningBody = isEn
+    ? (primaryChallenge
+        ? `Active challenge: "${primaryChallenge.title}". Progress: ${primaryChallenge.current}/${primaryChallenge.target}! Earn ${primaryChallenge.rewardPoints} points!`
+        : "Today's hydration, protein, and workout challenges are ready. Go hit your goal!")
+    : (primaryChallenge
+        ? `Desafio ativo: "${primaryChallenge.title}". Seu progresso: ${primaryChallenge.current}/${primaryChallenge.target}! Vamos conquistar os ${primaryChallenge.rewardPoints} pontos!`
+        : 'Seus desafios de hidratação, proteínas e treinos de hoje estão disponíveis. Venha bater sua meta!');
 
-  const challengeEveningBody = primaryChallenge
-    ? `Como foram seus hábitos hoje? Registre sua alimentação e conclua o desafio "${primaryChallenge.title}" para manter seu streak!`
-    : 'Revise suas metas nutricionais e registros de água do dia antes de descansar!';
+  const challengeEveningBody = isEn
+    ? (primaryChallenge
+        ? `How were your habits today? Log your meals and finish the "${primaryChallenge.title}" challenge to keep your streak!`
+        : 'Review your nutrition goals and daily water logs before resting!')
+    : (primaryChallenge
+        ? `Como foram seus hábitos hoje? Registre sua alimentação e conclua o desafio "${primaryChallenge.title}" para manter seu streak!`
+        : 'Revise suas metas nutricionais e registros de água do dia antes de descansar!');
 
   const challenges: ScheduledChallengePayload[] = [
     {
       id: 'morning-challenge',
-      title: 'Desafio do Dia NutriAI 🎯',
+      title: isEn ? 'NutriAI Challenge of the Day 🎯' : 'Desafio do Dia NutriAI 🎯',
       time: morningChallengeTime,
       body: challengeMorningBody
     },
     {
       id: 'evening-review',
-      title: 'Revisão Noturna de Metas 🏆',
+      title: isEn ? 'Evening Goal Review 🏆' : 'Revisão Noturna de Metas 🏆',
       time: eveningChallengeTime,
       body: challengeEveningBody
     }
@@ -487,9 +512,13 @@ export async function syncSchedulesToServiceWorker(profile: UserProfile | null):
  * Dispara uma notificação nativa imediata de teste utilizando o Service Worker
  */
 export async function triggerNativeTestNotification(
-  title: string = 'NutriAI - Teste de Notificação Nativa 🥗',
-  body: string = 'Seus alertas de refeições e desafios estão funcionando perfeitamente via Service Worker!'
+  title?: string,
+  body?: string
 ): Promise<boolean> {
+  const isEn = getActiveLocale().startsWith('en');
+  const resolvedTitle = title || (isEn ? 'NutriAI - Native Notification Test 🥗' : 'NutriAI - Teste de Notificação Nativa 🥗');
+  const resolvedBody = body || (isEn ? 'Your meal and challenge alerts are working smoothly via Service Worker!' : 'Seus alertas de refeições e desafios estão funcionando perfeitamente via Service Worker!');
+
   // Solicita permissão se ainda não foi decidida
   if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
     const perm = await Notification.requestPermission();
@@ -504,16 +533,16 @@ export async function triggerNativeTestNotification(
     try {
       const registration = await navigator.serviceWorker.ready;
       if (registration && registration.showNotification) {
-        await registration.showNotification(title, {
-          body,
+        await registration.showNotification(resolvedTitle, {
+          body: resolvedBody,
           icon: '/pwa-192x192.png',
           badge: '/icon-192.png',
           vibrate: [200, 100, 200],
           tag: `test-manual-${Date.now()}`,
           data: { url: '/?tab=profile', test: true },
           actions: [
-            { action: 'open', title: 'Abrir App' },
-            { action: 'dismiss', title: 'Fechar' }
+            { action: 'open', title: isEn ? 'Open App' : 'Abrir App' },
+            { action: 'dismiss', title: isEn ? 'Close' : 'Fechar' }
           ]
         } as any);
 
@@ -521,7 +550,7 @@ export async function triggerNativeTestNotification(
         if (registration.active) {
           registration.active.postMessage({
             type: 'TEST_PUSH_NOTIFICATION',
-            payload: { title, body }
+            payload: { title: resolvedTitle, body: resolvedBody }
           });
         }
         return true;
@@ -534,8 +563,8 @@ export async function triggerNativeTestNotification(
   // Fallback padrão se Service Worker indisponível
   if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
     try {
-      new Notification(title, {
-        body,
+      new Notification(resolvedTitle, {
+        body: resolvedBody,
         icon: '/pwa-192x192.png'
       });
       return true;
@@ -551,12 +580,15 @@ export async function triggerNativeTestNotification(
  * Dispara notificação push nativa quando uma refeição planejada estiver prestes a começar
  */
 export async function triggerUpcomingMealNotification(
-  mealLabel: string = 'Almoço',
+  mealLabel?: string,
   timeStr: string = '12:30',
   recipeName?: string,
   leadMinutes: number = 15,
   customMessage?: string
 ): Promise<boolean> {
+  const isEn = getActiveLocale().startsWith('en');
+  const resolvedLabel = mealLabel || (isEn ? 'Lunch' : 'Almoço');
+
   // Solicita permissão se ainda não foi decidida
   if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
     const perm = await Notification.requestPermission();
@@ -568,12 +600,20 @@ export async function triggerUpcomingMealNotification(
   playSfx('notification');
   vibrate([100, 60, 150]);
 
-  const title = leadMinutes > 0
-    ? `🥗 Lembrete de ${mealLabel} (${timeStr})`
-    : `🍲 Hora do ${mealLabel}! (${timeStr})`;
-  const baseBody = recipeName
-    ? `Refeição planejada: "${recipeName}" às ${timeStr}${leadMinutes > 0 ? ` (em ${leadMinutes} min)` : ''}.`
-    : `Seu ${mealLabel.toLowerCase()} está agendado para às ${timeStr}${leadMinutes > 0 ? ` (em ${leadMinutes} minutos)` : ''}.`;
+  const title = isEn
+    ? (leadMinutes > 0
+        ? `🥗 ${resolvedLabel} Reminder (${timeStr})`
+        : `🍲 Time for ${resolvedLabel}! (${timeStr})`)
+    : (leadMinutes > 0
+        ? `🥗 Lembrete de ${resolvedLabel} (${timeStr})`
+        : `🍲 Hora do ${resolvedLabel}! (${timeStr})`);
+  const baseBody = isEn
+    ? (recipeName
+        ? `Planned meal: "${recipeName}" at ${timeStr}${leadMinutes > 0 ? ` (in ${leadMinutes} min)` : ''}.`
+        : `Your ${resolvedLabel.toLowerCase()} is scheduled for ${timeStr}${leadMinutes > 0 ? ` (in ${leadMinutes} minutes)` : ''}.`)
+    : (recipeName
+        ? `Refeição planejada: "${recipeName}" às ${timeStr}${leadMinutes > 0 ? ` (em ${leadMinutes} min)` : ''}.`
+        : `Seu ${resolvedLabel.toLowerCase()} está agendado para às ${timeStr}${leadMinutes > 0 ? ` (em ${leadMinutes} minutos)` : ''}.`);
   const body = customMessage ? `${baseBody} · ${customMessage}` : baseBody;
 
   // Tenta via Service Worker Registration (Push nativo em background)
@@ -589,8 +629,8 @@ export async function triggerUpcomingMealNotification(
           tag: `upcoming-meal-${Date.now()}`,
           data: { url: '/?tab=plan', type: 'meal_upcoming' },
           actions: [
-            { action: 'open_plan', title: 'Ver Cardápio 🥗' },
-            { action: 'dismiss', title: 'Fechar' }
+            { action: 'open_plan', title: isEn ? 'View Meal Plan 🥗' : 'Ver Cardápio 🥗' },
+            { action: 'dismiss', title: isEn ? 'Close' : 'Fechar' }
           ]
         } as any);
 
@@ -627,12 +667,16 @@ export async function triggerUpcomingMealNotification(
  * Dispara notificação push nativa de hidratação sincronizada com o ritmo circadiano
  */
 export async function triggerWaterIntakePushNotification(
-  title: string = '💧 Hora de Beber Água!',
-  body: string = 'Mantenha seu metabolismo e energia equilibrados com 250ml de água.',
+  title?: string,
+  body?: string,
   targetMl: number = 250,
   phase: WaterPushPhase = 'active_day',
   tagSuffix?: string
 ): Promise<boolean> {
+  const isEn = getActiveLocale().startsWith('en');
+  const resolvedTitle = title || (isEn ? '💧 Time to Drink Water!' : '💧 Hora de Beber Água!');
+  const resolvedBody = body || (isEn ? 'Keep your metabolism and energy balanced with 250ml of water.' : 'Mantenha seu metabolismo e energia equilibrados com 250ml de água.');
+
   if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
     try {
       const perm = await Notification.requestPermission();
@@ -653,8 +697,8 @@ export async function triggerWaterIntakePushNotification(
     try {
       const registration = await navigator.serviceWorker.ready;
       if (registration && registration.showNotification) {
-        await registration.showNotification(title, {
-          body,
+        await registration.showNotification(resolvedTitle, {
+          body: resolvedBody,
           icon: '/pwa-192x192.png',
           badge: '/icon-192.png',
           vibrate: [120, 60, 120],
@@ -667,8 +711,8 @@ export async function triggerWaterIntakePushNotification(
             phase,
           },
           actions: [
-            { action: 'open_water', title: `Registrar ${targetMl}ml 💧` },
-            { action: 'dismiss', title: 'Mais tarde' },
+            { action: 'open_water', title: isEn ? `Log ${targetMl}ml 💧` : `Registrar ${targetMl}ml 💧` },
+            { action: 'dismiss', title: isEn ? 'Later' : 'Mais tarde' },
           ],
         } as any);
         return true;
@@ -680,8 +724,8 @@ export async function triggerWaterIntakePushNotification(
 
   if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
     try {
-      new Notification(title, {
-        body,
+      new Notification(resolvedTitle, {
+        body: resolvedBody,
         icon: '/pwa-192x192.png',
         tag,
       });
@@ -810,10 +854,14 @@ export function resolveNutritionalTipScheduleConfig(
  * Dispara notificação push nativa da Dica Nutricional Diária
  */
 export async function triggerNutritionalTipPushNotification(
-  title: string = '💡 Dica Nutricional do Dia NutriAI',
-  body: string = 'Confira sua recomendação personalizada de macronutrientes para otimizar seus resultados hoje!',
+  title?: string,
+  body?: string,
   tagSuffix?: string
 ): Promise<boolean> {
+  const isEn = getActiveLocale().startsWith('en');
+  const resolvedTitle = title || (isEn ? '💡 NutriAI Daily Nutrition Tip' : '💡 Dica Nutricional do Dia NutriAI');
+  const resolvedBody = body || (isEn ? 'Check your personalized macronutrient recommendation to optimize your results today!' : 'Confira sua recomendação personalizada de macronutrientes para otimizar seus resultados hoje!');
+
   if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
     try {
       const perm = await Notification.requestPermission();
@@ -834,8 +882,8 @@ export async function triggerNutritionalTipPushNotification(
     try {
       const registration = await navigator.serviceWorker.ready;
       if (registration && registration.showNotification) {
-        await registration.showNotification(title, {
-          body,
+        await registration.showNotification(resolvedTitle, {
+          body: resolvedBody,
           icon: '/pwa-192x192.png',
           badge: '/icon-192.png',
           vibrate: [140, 70, 140],
@@ -846,8 +894,8 @@ export async function triggerNutritionalTipPushNotification(
             type: 'daily_nutritional_tip',
           },
           actions: [
-            { action: 'open_tip', title: 'Ver Dica Nutricional 💡' },
-            { action: 'dismiss', title: 'Fechar' },
+            { action: 'open_tip', title: isEn ? 'View Nutrition Tip 💡' : 'Ver Dica Nutricional 💡' },
+            { action: 'dismiss', title: isEn ? 'Close' : 'Fechar' },
           ],
         } as any);
         return true;
@@ -859,8 +907,8 @@ export async function triggerNutritionalTipPushNotification(
 
   if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
     try {
-      new Notification(title, {
-        body,
+      new Notification(resolvedTitle, {
+        body: resolvedBody,
         icon: '/pwa-192x192.png',
         tag,
       });
@@ -877,10 +925,14 @@ export async function triggerNutritionalTipPushNotification(
  * Dispara notificação push matinal lembrando o usuário de registrar a qualidade do sono
  */
 export async function triggerMorningSleepQualityNotification(
-  title: string = '☀️ Bom dia! Como você dormiu?',
-  body: string = 'Registre agora a qualidade e duração do seu sono no Monitor de Sono NutriAI.',
+  title?: string,
+  body?: string,
   tagSuffix?: string
 ): Promise<boolean> {
+  const isEn = getActiveLocale().startsWith('en');
+  const resolvedTitle = title || (isEn ? '☀️ Good morning! How did you sleep?' : '☀️ Bom dia! Como você dormiu?');
+  const resolvedBody = body || (isEn ? 'Log your sleep quality and duration now in the NutriAI Sleep Monitor.' : 'Registre agora a qualidade e duração do seu sono no Monitor de Sono NutriAI.');
+
   if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
     try {
       const perm = await Notification.requestPermission();
@@ -901,8 +953,8 @@ export async function triggerMorningSleepQualityNotification(
     try {
       const registration = await navigator.serviceWorker.ready;
       if (registration && registration.showNotification) {
-        await registration.showNotification(title, {
-          body,
+        await registration.showNotification(resolvedTitle, {
+          body: resolvedBody,
           icon: '/pwa-192x192.png',
           badge: '/icon-192.png',
           vibrate: [120, 60, 120],
@@ -913,8 +965,8 @@ export async function triggerMorningSleepQualityNotification(
             type: 'morning_sleep_reminder',
           },
           actions: [
-            { action: 'log_sleep', title: 'Registrar Sono 🌙' },
-            { action: 'dismiss', title: 'Depois' },
+            { action: 'log_sleep', title: isEn ? 'Log Sleep 🌙' : 'Registrar Sono 🌙' },
+            { action: 'dismiss', title: isEn ? 'Later' : 'Depois' },
           ],
         } as any);
         return true;
@@ -926,8 +978,8 @@ export async function triggerMorningSleepQualityNotification(
 
   if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
     try {
-      new Notification(title, {
-        body,
+      new Notification(resolvedTitle, {
+        body: resolvedBody,
         icon: '/pwa-192x192.png',
         tag,
       });
@@ -944,10 +996,14 @@ export async function triggerMorningSleepQualityNotification(
  * Dispara notificação para o horário de preparação para dormir sugerindo atividades relaxantes
  */
 export async function triggerSleepWindDownNotification(
-  title: string = '🌙 Hora da Preparação para Dormir',
-  body: string = 'Desacelere agora: experimente meditação guiada ou leitura leve enquanto o brilho da tela reduz suavemente.',
+  title?: string,
+  body?: string,
   tagSuffix?: string
 ): Promise<boolean> {
+  const isEn = getActiveLocale().startsWith('en');
+  const resolvedTitle = title || (isEn ? '🌙 Sleep Wind-Down Time' : '🌙 Hora da Preparação para Dormir');
+  const resolvedBody = body || (isEn ? 'Wind down now: try guided meditation or light reading while screen brightness gently dims.' : 'Desacelere agora: experimente meditação guiada ou leitura leve enquanto o brilho da tela reduz suavemente.');
+
   if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
     try {
       const perm = await Notification.requestPermission();
@@ -968,8 +1024,8 @@ export async function triggerSleepWindDownNotification(
     try {
       const registration = await navigator.serviceWorker.ready;
       if (registration && registration.showNotification) {
-        await registration.showNotification(title, {
-          body,
+        await registration.showNotification(resolvedTitle, {
+          body: resolvedBody,
           icon: '/pwa-192x192.png',
           badge: '/icon-192.png',
           vibrate: [80, 40, 80],
@@ -980,8 +1036,8 @@ export async function triggerSleepWindDownNotification(
             type: 'sleep_winddown',
           },
           actions: [
-            { action: 'open_sleep_monitor', title: 'Ver Atividades 🌙' },
-            { action: 'dismiss', title: 'Agora não' },
+            { action: 'open_sleep_monitor', title: isEn ? 'View Activities 🌙' : 'Ver Atividades 🌙' },
+            { action: 'dismiss', title: isEn ? 'Not now' : 'Agora não' },
           ],
         } as any);
         return true;
@@ -993,8 +1049,8 @@ export async function triggerSleepWindDownNotification(
 
   if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
     try {
-      new Notification(title, {
-        body,
+      new Notification(resolvedTitle, {
+        body: resolvedBody,
         icon: '/pwa-192x192.png',
         tag,
       });

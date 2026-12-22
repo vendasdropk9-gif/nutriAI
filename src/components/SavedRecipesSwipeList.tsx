@@ -23,7 +23,8 @@ interface SwipeableRecipeItemProps {
 }
 
 function SwipeableRecipeItem({ recipe, onDismiss, onOpen }: SwipeableRecipeItemProps) {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
+  const isEn = Boolean(language?.toLowerCase().startsWith('en'));
   const x = useMotionValue(0);
   const isDraggingRef = useRef(false);
 
@@ -128,7 +129,7 @@ function SwipeableRecipeItem({ recipe, onDismiss, onOpen }: SwipeableRecipeItemP
         <div className="relative w-16 h-16 sm:w-18 sm:h-18 rounded-xl overflow-hidden shrink-0 border border-slate-100 dark:border-slate-700 shadow-inner">
           <img 
             src={recipeImage} 
-            alt={recipe.name || recipe.title || 'Receita'} 
+            alt={recipe.name || recipe.title || (isEn ? 'Recipe' : 'Receita')} 
             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
             loading="lazy"
           />
@@ -142,10 +143,10 @@ function SwipeableRecipeItem({ recipe, onDismiss, onOpen }: SwipeableRecipeItemP
         {/* Recipe Details */}
         <div className="flex-1 min-w-0">
           <h4 className="font-serif font-bold text-sm sm:text-base text-slate-800 dark:text-slate-100 truncate group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
-            {recipe.name || recipe.title || 'Receita Nutritiva'}
+            {recipe.name || recipe.title || (isEn ? 'Nutritious Recipe' : 'Receita Nutritiva')}
           </h4>
           <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-1 mt-0.5">
-            {recipe.description || (recipe.ingredients && recipe.ingredients.slice(0, 3).join(', ')) || 'Receita personalizada da NutriAI'}
+            {recipe.description || (recipe.ingredients && recipe.ingredients.slice(0, 3).join(', ')) || (isEn ? 'Personalized NutriAI recipe' : 'Receita personalizada da NutriAI')}
           </p>
 
           <div className="flex items-center gap-3 mt-2 text-[11px] text-slate-500 dark:text-slate-400 font-medium">
@@ -178,7 +179,8 @@ function SwipeableRecipeItem({ recipe, onDismiss, onOpen }: SwipeableRecipeItemP
 }
 
 export function SavedRecipesSwipeList({ profile, onSaveProfile }: SavedRecipesSwipeListProps) {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
+  const isEn = Boolean(language?.toLowerCase().startsWith('en'));
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedRecipe, setSelectedRecipe] = useState<Recipe | null>(null);
   const [lastDismissed, setLastDismissed] = useState<{ recipe: Recipe; index: number } | null>(null);
@@ -214,26 +216,42 @@ export function SavedRecipesSwipeList({ profile, onSaveProfile }: SavedRecipesSw
     vibrate(12);
     const sampleRecipe: Recipe = {
       id: 'sample-' + Date.now(),
-      name: 'Salmão Grelhado com Quinoa e Legumes ao Vapor',
-      description: 'Prato rico em ômega-3, fibras e gorduras boas com preparo prático e alta densidade nutritiva.',
+      name: isEn ? 'Grilled Salmon with Quinoa & Steamed Veggies' : 'Salmão Grelhado com Quinoa e Legumes ao Vapor',
+      description: isEn
+        ? 'Dish rich in omega-3, fiber, and healthy fats with quick prep and high nutrient density.'
+        : 'Prato rico em ômega-3, fibras e gorduras boas com preparo prático e alta densidade nutritiva.',
       prepTime: '20 min',
-      difficulty: 'Fácil',
+      difficulty: isEn ? 'Easy' : 'Fácil',
       calories: 420,
       protein: 38,
       carbs: 28,
       fat: 16,
-      ingredients: [
-        '1 filé de salmão fresco (180g)',
-        '1/2 xícara de quinoa cozida',
-        '1 xícara de brócolis ao vapor',
-        '1 colher de sopa de azeite extravirgem',
-        'Suco de 1/2 limão e ervas finas'
-      ],
-      instructions: [
-        'Tempere o salmão com limão, sal marinho e ervas finas.',
-        'Grelhe o salmão em frigideira quente com um fio de azeite por 4 minutos de cada lado.',
-        'Sirva com a quinoa aquecida e os brócolis cozidos no vapor.'
-      ],
+      ingredients: isEn
+        ? [
+            '1 fresh salmon fillet (180g)',
+            '1/2 cup cooked quinoa',
+            '1 cup steamed broccoli',
+            '1 tbsp extra-virgin olive oil',
+            'Juice of 1/2 lemon & fine herbs'
+          ]
+        : [
+            '1 filé de salmão fresco (180g)',
+            '1/2 xícara de quinoa cozida',
+            '1 xícara de brócolis ao vapor',
+            '1 colher de sopa de azeite extravirgem',
+            'Suco de 1/2 limão e ervas finas'
+          ],
+      instructions: isEn
+        ? [
+            'Season the salmon with lemon, sea salt, and fine herbs.',
+            'Sear the salmon in a hot skillet with a drizzle of olive oil for 4 minutes per side.',
+            'Serve with warm quinoa and steamed broccoli.'
+          ]
+        : [
+            'Tempere o salmão com limão, sal marinho e ervas finas.',
+            'Grelhe o salmão em frigideira quente com um fio de azeite por 4 minutos de cada lado.',
+            'Sirva com a quinoa aquecida e os brócolis cozidos no vapor.'
+          ],
       nutrition: {
         calories: 420,
         protein: 38,
@@ -294,10 +312,10 @@ export function SavedRecipesSwipeList({ profile, onSaveProfile }: SavedRecipesSw
                 }
               }}
               className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-md shadow-emerald-600/20 transition-all flex items-center gap-1.5 cursor-pointer"
-              title="Exportar Receitas Salvas para PDF"
+              title={isEn ? 'Export Saved Recipes to PDF' : 'Exportar Receitas Salvas para PDF'}
             >
               <Download className="w-3.5 h-3.5" />
-              <span>Exportar PDF</span>
+              <span>{isEn ? 'Export PDF' : 'Exportar PDF'}</span>
             </button>
           )}
 
@@ -319,7 +337,11 @@ export function SavedRecipesSwipeList({ profile, onSaveProfile }: SavedRecipesSw
           >
             <div className="flex items-center gap-2 text-xs">
               <Trash2 className="w-4 h-4 text-rose-400" />
-              <span>Receita <strong>"{lastDismissed.recipe.name || 'Prato'}"</strong> removida.</span>
+              <span>
+                {isEn ? 'Recipe ' : 'Receita '}
+                <strong>"{lastDismissed.recipe.name || (isEn ? 'Dish' : 'Prato')}"</strong>
+                {isEn ? ' removed.' : ' removida.'}
+              </span>
             </div>
             <button
               type="button"
@@ -327,7 +349,7 @@ export function SavedRecipesSwipeList({ profile, onSaveProfile }: SavedRecipesSw
               className="px-3 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              Desfazer
+              {isEn ? 'Undo' : 'Desfazer'}
             </button>
           </motion.div>
         )}
@@ -368,7 +390,7 @@ export function SavedRecipesSwipeList({ profile, onSaveProfile }: SavedRecipesSw
               className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs flex items-center gap-1.5 shadow-md shadow-emerald-500/20 transition-all cursor-pointer"
             >
               <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-              <span>Adicionar Receita Demonstrativa</span>
+              <span>{isEn ? 'Add Sample Recipe' : 'Adicionar Receita Demonstrativa'}</span>
             </button>
             <button
               type="button"
@@ -377,13 +399,13 @@ export function SavedRecipesSwipeList({ profile, onSaveProfile }: SavedRecipesSw
               }}
               className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-xs transition-colors cursor-pointer"
             >
-              Ir ao Gerador de Receitas
+              {isEn ? 'Go to Recipe Generator' : 'Ir ao Gerador de Receitas'}
             </button>
           </div>
         </div>
       ) : filteredRecipes.length === 0 ? (
         <div className="py-8 text-center text-xs text-slate-500">
-          Nenhuma receita encontrada para "{searchQuery}".
+          {isEn ? `No recipes found for "${searchQuery}".` : `Nenhuma receita encontrada para "${searchQuery}".`}
         </div>
       ) : (
         <div className="space-y-1">

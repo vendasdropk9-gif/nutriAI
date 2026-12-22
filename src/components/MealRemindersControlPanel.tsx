@@ -42,20 +42,20 @@ const DAY_NAME_EN: Record<string, string> = {
 
 const MEAL_LABEL_EN: Record<string, string> = {
   breakfast: 'Breakfast',
+  morningSnack: 'Morning Snack',
   lunch: 'Lunch',
-  snack: 'Snack',
-  afternoon_snack: 'Afternoon Snack',
+  afternoonSnack: 'Afternoon Snack',
   dinner: 'Dinner',
   supper: 'Supper',
 };
 
 const MEAL_TIP_EN: Record<string, string> = {
-  breakfast: 'Start your day with protein and hydration',
-  lunch: 'Balanced plate with lean protein and fiber',
-  snack: 'Light snack to keep energy steady',
-  afternoon_snack: 'Smart snack between lunch and dinner',
-  dinner: 'Light and nutritious evening meal',
-  supper: 'Optional light evening snack',
+  breakfast: 'Start your day with energy, fiber, and great protein sources!',
+  morningSnack: 'Time for fresh fruit, nuts, or plain yogurt.',
+  lunch: 'Colorful plate with vegetables, complex carbs, and lean proteins.',
+  afternoonSnack: 'Avoid hunger spikes before dinner with a balanced snack.',
+  dinner: 'Light, comforting meal to prepare for a restful night.',
+  supper: 'A calming chamomile or lemon balm tea to support overnight recovery.',
 };
 
 interface MealRemindersControlPanelProps {
@@ -80,10 +80,10 @@ export const MealRemindersControlPanel: React.FC<MealRemindersControlPanelProps>
   const { language } = useLanguage();
   const isEn = String(language || 'pt-BR').toLowerCase().startsWith('en');
   const displayDay = isEn ? (DAY_NAME_EN[selectedDay] || selectedDay) : selectedDay;
-  const getMealLabel = (meta: { key: string; label: string }) =>
-    isEn ? (MEAL_LABEL_EN[meta.key] || meta.label) : meta.label;
-  const getMealTip = (meta: { key: string; defaultTip: string }) =>
-    isEn ? (MEAL_TIP_EN[meta.key] || meta.defaultTip) : meta.defaultTip;
+  const getMealLabel = (meta: { key: string; label: string; labelEn?: string }) =>
+    isEn ? (meta.labelEn || MEAL_LABEL_EN[meta.key] || meta.label) : meta.label;
+  const getMealTip = (meta: { key: string; defaultTip: string; defaultTipEn?: string }) =>
+    isEn ? (meta.defaultTipEn || MEAL_TIP_EN[meta.key] || meta.defaultTip) : meta.defaultTip;
   const [internalExpanded, setInternalExpanded] = useState(true);
   const expanded = controlledExpanded !== undefined ? controlledExpanded : internalExpanded;
 

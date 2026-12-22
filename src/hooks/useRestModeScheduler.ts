@@ -9,6 +9,7 @@ import {
   saveLocalRestModeConfig,
   saveRestModeRuntimeState,
 } from '../lib/restModeScheduler';
+import { getActiveLocale } from '../lib/formatters';
 
 interface UseRestModeSchedulerOptions {
   profile: UserProfile | null;
@@ -128,9 +129,12 @@ export function useRestModeScheduler({
           setIsDarkMode(true);
         }
         if (!preview && nextEval.isScheduledActive && addNotificationRef.current) {
+          const isEn = getActiveLocale().startsWith('en');
           addNotificationRef.current({
-            title: 'Modo Descanso Ativado 🌙',
-            message: `Brilho ajustado para ${nextEval.brightnessPercent}% e tema escuro ativado para sua higiene do sono.`,
+            title: isEn ? 'Rest Mode Activated 🌙' : 'Modo Descanso Ativado 🌙',
+            message: isEn
+              ? `Brightness adjusted to ${nextEval.brightnessPercent}% and dark theme enabled for your sleep hygiene.`
+              : `Brilho ajustado para ${nextEval.brightnessPercent}% e tema escuro ativado para sua higiene do sono.`,
             type: 'info',
           });
         }
@@ -147,9 +151,12 @@ export function useRestModeScheduler({
             notifiedCycleKey: shouldNotify ? nextEval.cycleKey : runtime.notifiedCycleKey,
           });
           if (shouldNotify && addNotificationRef.current) {
+            const isEn = getActiveLocale().startsWith('en');
             addNotificationRef.current({
-              title: 'Modo Descanso Ativado 🌙',
-              message: `Brilho ajustado para ${nextEval.brightnessPercent}% e tema escuro ativado para sua higiene do sono.`,
+              title: isEn ? 'Rest Mode Activated 🌙' : 'Modo Descanso Ativado 🌙',
+              message: isEn
+                ? `Brightness adjusted to ${nextEval.brightnessPercent}% and dark theme enabled for your sleep hygiene.`
+                : `Brilho ajustado para ${nextEval.brightnessPercent}% e tema escuro ativado para sua higiene do sono.`,
               type: 'info',
             });
           }

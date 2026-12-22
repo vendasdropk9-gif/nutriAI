@@ -2,12 +2,15 @@ import React from 'react';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts';
 import { UserProfile } from '../types';
 import { resolveUnifiedDailyGoals } from '../lib/nutritionGoals';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface NutritionalProgressRechartsRingProps {
   profile: UserProfile | null;
 }
 
 export const NutritionalProgressRechartsRing: React.FC<NutritionalProgressRechartsRingProps> = ({ profile }) => {
+  const { language } = useLanguage();
+  const isEn = String(language || 'pt-BR').toLowerCase().startsWith('en');
   const today = new Date().toISOString().split('T')[0];
   const todayLogs = profile?.intakeLogs?.filter(l => l.date && l.date.startsWith(today)) || [];
 
@@ -21,9 +24,9 @@ export const NutritionalProgressRechartsRing: React.FC<NutritionalProgressRechar
   const targetFat = unifiedGoals.fatG;
 
   const data = [
-    { name: 'Proteína', value: currentProtein, goal: targetProtein, color: '#10B981' },
-    { name: 'Carbos', value: currentCarbs, goal: targetCarbs, color: '#F59E0B' },
-    { name: 'Gorduras', value: currentFat, goal: targetFat, color: '#38BDF8' },
+    { name: isEn ? 'Protein' : 'Proteína', value: currentProtein, goal: targetProtein, color: '#10B981' },
+    { name: isEn ? 'Carbs' : 'Carbos', value: currentCarbs, goal: targetCarbs, color: '#F59E0B' },
+    { name: isEn ? 'Fat' : 'Gorduras', value: currentFat, goal: targetFat, color: '#38BDF8' },
   ];
 
   return (

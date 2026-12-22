@@ -29,6 +29,7 @@ import { MuscleHighlightsLegend } from './MuscleHighlightsLegend';
 import { InteractiveAvatarStudioModal } from './InteractiveAvatarStudioModal';
 import { avatarGlobalStore, useAvatarGlobalState } from '../lib/avatarGlobalState';
 import { persistAvatarCustomizationToProfile } from './AvatarCustomizationPanel';
+import { useLanguage, useTranslation } from '../contexts/LanguageContext';
 
 // Lazy load the 3D Anatomical Avatar
 const AvatarAnatomico = lazy(() => import('./AvatarAnatomico'));
@@ -67,6 +68,11 @@ export function NutriAiExerciseDetailCard({
   className = '',
   isModal = false
 }: NutriAiExerciseDetailCardProps) {
+  const { language } = useLanguage();
+  const { t } = useTranslation();
+  const isEn = (language || '').toLowerCase().startsWith('en');
+  const langCode = isEn ? 'en-US' : 'pt-BR';
+
   // Resolve exercise object
   const currentExercise: DetailedExercise = useMemo(() => {
     if (typeof exercise === 'string') {
@@ -136,8 +142,12 @@ export function NutriAiExerciseDetailCard({
     } else {
       setIsSpeaking(true);
       try {
-        await speak(currentExercise.audioExplanation, {
+        const spokenText = isEn
+          ? `${currentExercise.englishName || currentExercise.name}. Primary muscle: ${(currentExercise.primaryMuscles || []).map((m) => t(m)).join(', ')}. Suggested: ${sets} sets of ${reps} reps with ${weight} kg. Control every repetition and breathe steadily.`
+          : currentExercise.audioExplanation;
+        await speak(spokenText, {
           voice: 'Aoede',
+          lang: langCode,
           onEnded: () => setIsSpeaking(false),
           onError: () => setIsSpeaking(false)
         });
@@ -148,8 +158,9 @@ export function NutriAiExerciseDetailCard({
   };
 
   // Primary muscle name string
-  const primaryMuscleName = currentExercise.primaryMuscles?.[0] || 'Deltóides (ombros)';
-  const formattedCategory = currentExercise.categoryLabel || 'Ombros';
+  const primaryMuscleName = t(currentExercise.primaryMuscles?.[0] || 'Deltóides (ombros)');
+  const formattedCategory = t(currentExercise.categoryLabel || 'Ombros');
+  const displayExerciseName = isEn && currentExercise.englishName ? currentExercise.englishName : currentExercise.name;
 
   return (
     <div
@@ -177,14 +188,14 @@ export function NutriAiExerciseDetailCard({
       <div className="relative z-10 flex items-center justify-between pb-3 pt-1 px-1">
         <div className="flex items-center gap-2">
           <div className="w-8 h-8 rounded-full ring-2 ring-orange-500/70 overflow-hidden shadow-[0_0_12px_rgba(249,115,22,0.5)] bg-slate-900 flex-shrink-0">
-            <img src="/assets/robot_avatar_portrait.jpg" alt="Avatar NutriAi 3D" className="w-full h-full object-cover" />
+            <img src="/assets/robot_avatar_portrait.jpg" alt={isEn ? 'NutriAi 3D Avatar' : 'Avatar NutriAi 3D'} className="w-full h-full object-cover" />
           </div>
           <span className="hidden sm:inline-block text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-orange-500/15 border border-orange-500/40 text-orange-400">
             SYS.3D//V2
           </span>
         </div>
         <h2 className="text-center font-sans font-bold text-lg sm:text-xl text-white tracking-tight drop-shadow-[0_2px_12px_rgba(56,189,248,0.5)]">
-          NutriAi - Detalhes do Exercício
+          {isEn ? 'NutriAi - Exercise Details' : 'NutriAi - Detalhes do Exercício'}
         </h2>
         {isModal && onClose ? (
           <button
@@ -194,7 +205,7 @@ export function NutriAiExerciseDetailCard({
               onClose();
             }}
             className="w-8 h-8 rounded-full bg-slate-900/80 border border-sky-500/40 text-slate-300 hover:text-white flex items-center justify-center transition-all cursor-pointer hover:border-sky-400"
-            title="Fechar"
+            title={isEn ? 'Close' : 'Fechar'}
           >
             <X className="w-4 h-4" />
           </button>
@@ -385,9 +396,9 @@ export function NutriAiExerciseDetailCard({
                   ? 'bg-gradient-to-r from-red-600 to-orange-500 text-white shadow-sm'
                   : 'text-sky-300 hover:text-white'
               }`}
-              title="Destacar todos os músculos ativos no atlas 3D"
+              title={isEn ? 'Highlight all active muscles in the 3D atlas' : 'Destacar todos os músculos ativos no atlas 3D'}
             >
-              Todos
+              {isEn ? 'All' : 'Todos'}
             </button>
             <button
               type="button"
@@ -401,9 +412,9 @@ export function NutriAiExerciseDetailCard({
                   ? 'bg-gradient-to-r from-red-600 to-red-500 text-white shadow-sm shadow-red-500/50'
                   : 'text-sky-300 hover:text-white'
               }`}
-              title="Destacar apenas músculo primário em vermelho neon"
+              title={isEn ? 'Highlight only primary muscle in neon red' : 'Destacar apenas músculo primário em vermelho neon'}
             >
-              Primário
+              {isEn ? 'Primary' : 'Primário'}
             </button>
             <button
               type="button"
@@ -417,9 +428,9 @@ export function NutriAiExerciseDetailCard({
                   ? 'bg-gradient-to-r from-amber-600 to-orange-500 text-white shadow-sm shadow-orange-500/50'
                   : 'text-sky-300 hover:text-white'
               }`}
-              title="Destacar apenas músculos secundários (sinergistas) em âmbar"
+              title={isEn ? 'Highlight only secondary (synergist) muscles in amber' : 'Destacar apenas músculos secundários (sinergistas) em âmbar'}
             >
-              Secundário
+              {isEn ? 'Secondary' : 'Secundário'}
             </button>
           </div>
 
@@ -439,9 +450,9 @@ export function NutriAiExerciseDetailCard({
                     ? 'bg-emerald-500 text-slate-950 shadow-sm'
                     : 'text-slate-300 hover:text-white'
                 }`}
-                title="Exibir modelo masculino (David)"
+                title={isEn ? 'Show male model (David)' : 'Exibir modelo masculino (David)'}
               >
-                Homem
+                {isEn ? 'Men' : 'Homem'}
               </button>
               <button
                 type="button"
@@ -456,19 +467,19 @@ export function NutriAiExerciseDetailCard({
                     ? 'bg-emerald-500 text-slate-950 shadow-sm'
                     : 'text-slate-300 hover:text-white'
                 }`}
-                title="Exibir modelo feminino (Jody)"
+                title={isEn ? 'Show female model (Jody)' : 'Exibir modelo feminino (Jody)'}
               >
-                Mulher
+                {isEn ? 'Women' : 'Mulher'}
               </button>
             </div>
 
             {/* Quick Angle Strip: Frente / Lado / Costas / Cima */}
             <div className="flex items-center p-0.5 rounded-full bg-slate-950/90 border border-sky-500/30 shadow-md">
               {([
-                { id: 'front' as const, label: 'Frente' },
-                { id: 'side' as const, label: 'Lado' },
-                { id: 'back' as const, label: 'Costas' },
-                { id: 'top' as const, label: 'Cima' },
+                { id: 'front' as const, label: isEn ? 'Front' : 'Frente' },
+                { id: 'side' as const, label: isEn ? 'Side' : 'Lado' },
+                { id: 'back' as const, label: isEn ? 'Back' : 'Costas' },
+                { id: 'top' as const, label: isEn ? 'Top' : 'Cima' },
               ]).map((v) => (
                 <button
                   key={v.id}
@@ -497,7 +508,7 @@ export function NutriAiExerciseDetailCard({
                 setIsPlaying((prev) => !prev);
               }}
               className="w-7 h-7 rounded-full bg-slate-950/90 border border-sky-500/35 text-sky-300 hover:text-white flex items-center justify-center cursor-pointer"
-              title={isPlaying ? 'Pausar animação' : 'Reproduzir animação'}
+              title={isPlaying ? (isEn ? 'Pause animation' : 'Pausar animação') : (isEn ? 'Play animation' : 'Reproduzir animação')}
             >
               {isPlaying ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3 fill-current" />}
             </button>
@@ -533,7 +544,7 @@ export function NutriAiExerciseDetailCard({
                 <div className="w-full h-full flex flex-col items-center justify-center space-y-3 bg-[#060a16]">
                   <div className="w-9 h-9 rounded-full border-2 border-sky-400/30 border-t-sky-400 animate-spin" />
                   <p className="text-[11px] font-mono text-sky-300 tracking-wider">
-                    Carregando Biomecânica...
+                    {isEn ? 'Loading Biomechanics...' : 'Carregando Biomecânica...'}
                   </p>
                 </div>
               }
@@ -558,7 +569,7 @@ export function NutriAiExerciseDetailCard({
             primaryMuscleName.toLowerCase().includes('delt')) && (
             <div className="pointer-events-none absolute bottom-12 left-1/2 -translate-x-1/2 z-30 flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-slate-950/80 border border-red-500/40 text-[10px] font-medium text-red-100 backdrop-blur-sm whitespace-nowrap shadow-md">
               <span className="w-1.5 h-1.5 rounded-full bg-red-500 shadow-[0_0_8px_#ef4444]" />
-              <span>Músculo Ativado: Deltóides Laterais</span>
+              <span>{isEn ? 'Activated Muscle: Lateral Deltoids' : 'Músculo Ativado: Deltóides Laterais'}</span>
             </div>
           )}
 
@@ -571,15 +582,15 @@ export function NutriAiExerciseDetailCard({
               setIsStudioModalOpen(true);
             }}
             className="absolute bottom-3 right-3 z-30 flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-950/90 hover:bg-slate-900 active:scale-95 text-emerald-300 text-[11px] font-bold border border-emerald-500/50 shadow-xl backdrop-blur-md transition-all cursor-pointer"
-            title="Abrir Estúdio Interativo do Avatar 3D (Poses, Giro 360°, Músculos)"
+            title={isEn ? 'Open Interactive 3D Avatar Studio (Poses, 360° Orbit, Muscles)' : 'Abrir Estúdio Interativo do Avatar 3D (Poses, Giro 360°, Músculos)'}
           >
             <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
-            <span>Interagir com Avatar</span>
+            <span>{isEn ? 'Interact with Avatar' : 'Interagir com Avatar'}</span>
           </button>
 
           {/* 360° Drag Orbit Hint Badge */}
           <div className="absolute bottom-3 left-3 z-30 flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-950/75 border border-slate-700/60 text-[10px] text-slate-300 font-mono pointer-events-none backdrop-blur-sm">
-            <span>🔄 360° Livre (Arraste)</span>
+            <span>{isEn ? '🔄 360° Free (Drag)' : '🔄 360° Livre (Arraste)'}</span>
           </div>
         </div>
 
@@ -588,12 +599,12 @@ export function NutriAiExerciseDetailCard({
         {/* ================================================================== */}
         {(() => {
           const formatHudMuscle = (raw: string | undefined, fallback: string) =>
-            (raw || fallback).split('(')[0].trim().toUpperCase().slice(0, 18);
-          const primaryHud = formatHudMuscle(currentExercise.primaryMuscles?.[0], currentExercise.categoryLabel || 'ALVO');
-          const primarySecondaryHud = formatHudMuscle(currentExercise.primaryMuscles?.[1] || currentExercise.secondaryMuscles?.[0], 'ESTABILIZADORES');
-          const secHud1 = formatHudMuscle(currentExercise.secondaryMuscles?.[0], 'ABDÔMEN');
-          const secHud2 = formatHudMuscle(currentExercise.secondaryMuscles?.[1], 'SUPORTE');
-          const categoryHud = (currentExercise.categoryLabel || 'FOCO').toUpperCase().slice(0, 16);
+            t(raw || fallback).split('(')[0].trim().toUpperCase().slice(0, 18);
+          const primaryHud = formatHudMuscle(currentExercise.primaryMuscles?.[0], currentExercise.categoryLabel || (isEn ? 'TARGET' : 'ALVO'));
+          const primarySecondaryHud = formatHudMuscle(currentExercise.primaryMuscles?.[1] || currentExercise.secondaryMuscles?.[0], isEn ? 'STABILIZERS' : 'ESTABILIZADORES');
+          const secHud1 = formatHudMuscle(currentExercise.secondaryMuscles?.[0], isEn ? 'ABS' : 'ABDÔMEN');
+          const secHud2 = formatHudMuscle(currentExercise.secondaryMuscles?.[1], isEn ? 'SUPPORT' : 'SUPORTE');
+          const categoryHud = t(currentExercise.categoryLabel || (isEn ? 'FOCUS' : 'FOCO')).toUpperCase().slice(0, 16);
 
           return (
             <div className="absolute inset-0 pointer-events-none z-20">
@@ -618,7 +629,7 @@ export function NutriAiExerciseDetailCard({
                   <span className="w-2 h-2 rounded-full bg-[#ff0033] shadow-[0_0_10px_#ff0033] animate-pulse shrink-0" />
                 </div>
                 <p className="text-[9px] font-mono font-bold text-[#ff2244] pr-3 drop-shadow-[0_0_6px_rgba(255,0,51,0.8)]">
-                  ATIVAÇÃO MÁXIMA
+                  {isEn ? 'MAX ACTIVATION' : 'ATIVAÇÃO MÁXIMA'}
                 </p>
                 <div className="w-20 h-[1.5px] bg-gradient-to-l from-[#ff0033] to-transparent mt-0.5 mr-1 ml-auto" />
               </div>
@@ -629,7 +640,7 @@ export function NutriAiExerciseDetailCard({
                   {secHud1}:
                 </p>
                 <p className="text-[8px] font-mono text-sky-400/80">
-                  ESTABILIZAÇÃO
+                  {isEn ? 'STABILIZATION' : 'ESTABILIZAÇÃO'}
                 </p>
                 <div className="w-12 h-[1px] bg-gradient-to-l from-sky-400/60 to-transparent mt-0.5 mr-0 ml-auto" />
               </div>
@@ -640,7 +651,7 @@ export function NutriAiExerciseDetailCard({
                   {secHud2}:
                 </p>
                 <p className="text-[8px] font-mono text-sky-400/80">
-                  SUPORTE
+                  {isEn ? 'SUPPORT' : 'SUPORTE'}
                 </p>
                 <div className="w-12 h-[1px] bg-gradient-to-l from-sky-400/60 to-transparent mt-0.5 mr-0 ml-auto" />
               </div>
@@ -651,7 +662,7 @@ export function NutriAiExerciseDetailCard({
                   {primaryHud}:
                 </p>
                 <p className="text-[8px] font-mono text-sky-400/80">
-                  ATIVAÇÃO
+                  {isEn ? 'ACTIVATION' : 'ATIVAÇÃO'}
                 </p>
                 <div className="w-14 h-[1px] bg-gradient-to-r from-sky-400/60 to-transparent mt-0.5 ml-0" />
               </div>
@@ -666,31 +677,31 @@ export function NutriAiExerciseDetailCard({
       {/* ==================================================================== */}
       <div className="relative z-10 py-2.5 px-1 space-y-1 text-left">
         <h3 className="text-sky-400 font-bold text-sm sm:text-base tracking-wide flex items-center gap-1.5 drop-shadow-[0_1px_6px_rgba(56,189,248,0.4)]">
-          <span>DADOS DO TREINO:</span>
-          <span className="text-white font-semibold">{currentExercise.name}.</span>
+          <span>{isEn ? 'WORKOUT DATA:' : 'DADOS DO TREINO:'}</span>
+          <span className="text-white font-semibold">{displayExerciseName}.</span>
         </h3>
 
         <div className="space-y-1 text-xs sm:text-[13px] text-slate-200 font-medium leading-relaxed">
           <p className="flex items-center gap-2">
             <span className="text-sky-400 font-bold">🎯</span>
             <span>
-              <strong className="text-white font-semibold">Músculos-Alvo:</strong> {primaryMuscleName} ({formattedCategory.toLowerCase()}).
+              <strong className="text-white font-semibold">{isEn ? 'Target Muscles:' : 'Músculos-Alvo:'}</strong> {primaryMuscleName} ({formattedCategory.toLowerCase()}).
             </span>
           </p>
 
           <p className="flex items-center gap-2">
             <span className="text-sky-400 font-bold">🏋️</span>
             <span>
-              <strong className="text-white font-semibold">Séries:</strong> {sets}.{' '}
-              <strong className="text-white font-semibold">Repetições:</strong> {reps}.{' '}
-              <strong className="text-white font-semibold">Peso:</strong> {weight} kg.
+              <strong className="text-white font-semibold">{isEn ? 'Sets:' : 'Séries:'}</strong> {sets}.{' '}
+              <strong className="text-white font-semibold">{isEn ? 'Reps:' : 'Repetições:'}</strong> {reps}.{' '}
+              <strong className="text-white font-semibold">{isEn ? 'Weight:' : 'Peso:'}</strong> {weight} kg.
             </span>
           </p>
 
           <p className="flex items-center gap-2">
             <span className="text-sky-400 font-bold">⏱️</span>
             <span>
-              <strong className="text-white font-semibold">Descanso:</strong> {rest} seg.
+              <strong className="text-white font-semibold">{isEn ? 'Rest:' : 'Descanso:'}</strong> {rest} {isEn ? 'sec.' : 'seg.'}
             </span>
           </p>
         </div>
@@ -712,7 +723,7 @@ export function NutriAiExerciseDetailCard({
           <div className="flex items-center gap-2.5">
             <FileText className="w-4 h-4 text-sky-400" />
             <span className="font-mono text-xs sm:text-sm font-bold tracking-wider text-slate-200">
-              SÉRIE
+              {isEn ? 'SETS' : 'SÉRIE'}
             </span>
           </div>
 
@@ -721,7 +732,7 @@ export function NutriAiExerciseDetailCard({
               type="button"
               onClick={() => handleStep('sets', 'down')}
               className="w-8 h-8 rounded-lg bg-[#0e1c3a] border border-sky-500/40 text-sky-300 hover:text-white hover:border-sky-400 flex items-center justify-center transition-all cursor-pointer active:scale-90"
-              title="Diminuir série"
+              title={isEn ? 'Decrease sets' : 'Diminuir série'}
             >
               <ChevronDown className="w-4 h-4" />
             </button>
@@ -732,7 +743,7 @@ export function NutriAiExerciseDetailCard({
               type="button"
               onClick={() => handleStep('sets', 'up')}
               className="w-8 h-8 rounded-lg bg-[#0e1c3a] border border-sky-500/40 text-sky-300 hover:text-white hover:border-sky-400 flex items-center justify-center transition-all cursor-pointer active:scale-90"
-              title="Aumentar série"
+              title={isEn ? 'Increase sets' : 'Aumentar série'}
             >
               <ChevronUp className="w-4 h-4" />
             </button>
@@ -744,7 +755,7 @@ export function NutriAiExerciseDetailCard({
           <div className="flex items-center gap-2.5">
             <Layers className="w-4 h-4 text-sky-400" />
             <span className="font-mono text-xs sm:text-sm font-bold tracking-wider text-slate-200">
-              REPETIÇÕES
+              {isEn ? 'REPS' : 'REPETIÇÕES'}
             </span>
           </div>
 
@@ -753,7 +764,7 @@ export function NutriAiExerciseDetailCard({
               type="button"
               onClick={() => handleStep('reps', 'down')}
               className="w-8 h-8 rounded-lg bg-[#0e1c3a] border border-sky-500/40 text-sky-300 hover:text-white hover:border-sky-400 flex items-center justify-center transition-all cursor-pointer active:scale-90"
-              title="Diminuir repetições"
+              title={isEn ? 'Decrease reps' : 'Diminuir repetições'}
             >
               <ChevronDown className="w-4 h-4" />
             </button>
@@ -764,7 +775,7 @@ export function NutriAiExerciseDetailCard({
               type="button"
               onClick={() => handleStep('reps', 'up')}
               className="w-8 h-8 rounded-lg bg-[#0e1c3a] border border-sky-500/40 text-sky-300 hover:text-white hover:border-sky-400 flex items-center justify-center transition-all cursor-pointer active:scale-90"
-              title="Aumentar repetições"
+              title={isEn ? 'Increase reps' : 'Aumentar repetições'}
             >
               <ChevronUp className="w-4 h-4" />
             </button>
@@ -776,7 +787,7 @@ export function NutriAiExerciseDetailCard({
           <div className="flex items-center gap-2.5">
             <ShoppingBag className="w-4 h-4 text-sky-400" />
             <span className="font-mono text-xs sm:text-sm font-bold tracking-wider text-slate-200">
-              PESO
+              {isEn ? 'WEIGHT' : 'PESO'}
             </span>
           </div>
 
@@ -785,7 +796,7 @@ export function NutriAiExerciseDetailCard({
               type="button"
               onClick={() => handleStep('weight', 'down')}
               className="w-8 h-8 rounded-lg bg-[#0e1c3a] border border-sky-500/40 text-sky-300 hover:text-white hover:border-sky-400 flex items-center justify-center transition-all cursor-pointer active:scale-90"
-              title="Diminuir peso"
+              title={isEn ? 'Decrease weight' : 'Diminuir peso'}
             >
               <ChevronDown className="w-4 h-4" />
             </button>
@@ -796,7 +807,7 @@ export function NutriAiExerciseDetailCard({
               type="button"
               onClick={() => handleStep('weight', 'up')}
               className="w-8 h-8 rounded-lg bg-[#0e1c3a] border border-sky-500/40 text-sky-300 hover:text-white hover:border-sky-400 flex items-center justify-center transition-all cursor-pointer active:scale-90"
-              title="Aumentar peso"
+              title={isEn ? 'Increase weight' : 'Aumentar peso'}
             >
               <ChevronUp className="w-4 h-4" />
             </button>
@@ -840,7 +851,7 @@ export function NutriAiExerciseDetailCard({
           className="flex items-center justify-center gap-1.5 py-3 px-2 rounded-xl text-xs font-bold text-white transition-all cursor-pointer active:scale-95 shadow-[0_0_15px_rgba(56,189,248,0.35)] hover:shadow-[0_0_20px_rgba(56,189,248,0.55)] border border-sky-400/80 bg-gradient-to-r from-[#0c2a5e] to-[#124b94]"
         >
           <Play className="w-3.5 h-3.5 fill-current text-sky-300" />
-          <span className="truncate">Iniciar Treino</span>
+          <span className="truncate">{isEn ? 'Start Workout' : 'Iniciar Treino'}</span>
         </button>
 
         {/* BUTTON 2: VER VÍDEO / EXPLICAÇÃO DE VOZ */}
@@ -853,14 +864,14 @@ export function NutriAiExerciseDetailCard({
               ? 'bg-orange-500/25 border-orange-500 text-orange-300 shadow-[0_0_12px_rgba(249,115,22,0.4)] animate-pulse'
               : 'bg-[#09152e]/85 border-sky-500/40 text-sky-200 hover:border-sky-400 hover:text-white'
           }`}
-          title="Ver demonstração e ouvir explicação com a voz Aoede da Malu"
+          title={isEn ? "Watch demo and listen to Malu's explanation (Aoede voice)" : "Ver demonstração e ouvir explicação com a voz Aoede da Malu"}
         >
           {isSpeaking ? (
             <VolumeX className="w-3.5 h-3.5 text-orange-400" />
           ) : (
             <Video className="w-3.5 h-3.5 text-sky-400" />
           )}
-          <span className="truncate">{isSpeaking ? 'Parar Áudio' : 'Ver Vídeo'}</span>
+          <span className="truncate">{isSpeaking ? (isEn ? 'Stop Audio' : 'Parar Áudio') : (isEn ? 'Watch Video' : 'Ver Vídeo')}</span>
         </button>
 
         {/* BUTTON 3: PERSONALIZAR */}
@@ -874,7 +885,7 @@ export function NutriAiExerciseDetailCard({
           className="flex items-center justify-center gap-1.5 py-3 px-2 rounded-xl text-xs font-bold bg-[#09152e]/85 border border-sky-500/40 text-sky-200 hover:border-sky-400 hover:text-white transition-all cursor-pointer active:scale-95"
         >
           <Settings className="w-3.5 h-3.5 text-sky-400" />
-          <span className="truncate">Personalizar</span>
+          <span className="truncate">{isEn ? 'Customize' : 'Personalizar'}</span>
         </button>
       </div>
 
@@ -904,7 +915,7 @@ export function NutriAiExerciseDetailCard({
               <div className="flex items-center justify-between pb-2 border-b border-sky-500/30">
                 <h4 className="font-bold text-sm text-sky-400 flex items-center gap-2">
                   <Settings className="w-4 h-4" />
-                  Personalizar Parâmetros
+                  {isEn ? 'Customize Parameters' : 'Personalizar Parâmetros'}
                 </h4>
                 <button
                   type="button"
@@ -919,7 +930,7 @@ export function NutriAiExerciseDetailCard({
               <div className="space-y-1.5 text-left">
                 <label className="text-xs text-slate-300 flex items-center gap-1.5">
                   <Clock className="w-3.5 h-3.5 text-sky-400" />
-                  Tempo de Descanso entre Séries
+                  {isEn ? 'Rest Time Between Sets' : 'Tempo de Descanso entre Séries'}
                 </label>
                 <div className="grid grid-cols-4 gap-2">
                   {[30, 45, 60, 90].map((sec) => (
@@ -944,10 +955,12 @@ export function NutriAiExerciseDetailCard({
 
               {/* Posição Inicial e Dica Pro */}
               <div className="p-3 rounded-xl bg-sky-950/40 border border-sky-500/30 text-left space-y-1">
-                <p className="text-[11px] font-bold text-sky-300">💡 Dica Biomecânica</p>
+                <p className="text-[11px] font-bold text-sky-300">{isEn ? '💡 Biomechanical Tip' : '💡 Dica Biomecânica'}</p>
                 <p className="text-[11px] text-slate-300 leading-relaxed">
-                  {currentExercise.proTips?.[0] ||
-                    'Mantenha o tronco estável, ombros baixos e execute com cadência controlada.'}
+                  {isEn
+                    ? 'Keep your torso stable, shoulders depressed, and execute each rep with controlled cadence.'
+                    : (currentExercise.proTips?.[0] ||
+                      'Mantenha o tronco estável, ombros baixos e execute com cadência controlada.')}
                 </p>
               </div>
             </div>
@@ -962,7 +975,7 @@ export function NutriAiExerciseDetailCard({
               className="w-full py-3 rounded-xl bg-sky-500 hover:bg-sky-600 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-lg cursor-pointer"
             >
               <Check className="w-4 h-4" />
-              Salvar Configurações
+              {isEn ? 'Save Settings' : 'Salvar Configurações'}
             </button>
           </motion.div>
         )}

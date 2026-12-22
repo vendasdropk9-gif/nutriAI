@@ -39,7 +39,7 @@ export function MuscleHighlightsLegend({
   return (
     <div
       role="region"
-      aria-label="Legenda de Músculos Ativados"
+      aria-label={t('Legenda de Músculos Ativados')}
       className={`w-full rounded-2xl p-4 bg-slate-900/80 backdrop-blur-md border border-slate-700/60 shadow-xl text-white transition-all duration-300 ${className}`}
       style={{
         boxShadow: '0 10px 30px rgba(0, 0, 0, 0.5), inset 0 1px 1px rgba(255, 255, 255, 0.08)',
@@ -57,7 +57,7 @@ export function MuscleHighlightsLegend({
             </span>
           </div>
           <span className="text-[10px] font-mono text-cyan-400 bg-cyan-500/10 border border-cyan-500/20 px-2 py-0.5 rounded-full">
-            Shader Dinâmico R3F
+            {t('Shader Dinâmico R3F')}
           </span>
         </div>
       )}

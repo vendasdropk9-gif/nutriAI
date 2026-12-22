@@ -5231,10 +5231,15 @@ Analise o caso e forneça um diagnóstico ecológico preciso, as causas prováve
 };
 
 export const getWaterQualityAdvice = async (
-  queryText: string
+  queryText: string,
+  lang?: string
 ): Promise<string> => {
   const ai = getGenAI(); if (!ai) throw new Error("API_KEY_UNAVAILABLE");
-  const systemInstruction = `Você é um Engenheiro de Recursos Hídricos, Nutrólogo e Botânico especialista em Qualidade da Água e Hidratação.
+  const isEn = lang?.toLowerCase().startsWith('en');
+  const systemInstruction = isEn
+    ? `You are a Water Resources Engineer, Clinical Nutritionist, and Botanist specialized in Water Quality and Hydration for the NutriAI application.
+Your mission is to provide accurate, scientific, supportive, and clear answers in English on water filtration, pH, TDS (total dissolved solids), filter types (clay filter, activated carbon, reverse osmosis, ozonizers), remineralization, tap water safety, and their physiological impacts on the human body and plants. Keep an educational, friendly, and professional tone.`
+    : `Você é um Engenheiro de Recursos Hídricos, Nutrólogo e Botânico especialista em Qualidade da Água e Hidratação.
 Sua missão é dar respostas precisas, científicas, acolhedoras e em português do Brasil sobre filtragem de água, pH, TDS (sólidos dissolvidos totais), tipos de filtros (filtro de barro, carvão ativado, osmose reversa, ozonizadores), mineralização, água da torneira e os impactos de cada origem de água no corpo humano e plantas. Se limite a responder sobre qualidade e consumo de água, mantendo um tom educativo e profissional.`;
 
   try {
@@ -6910,51 +6915,94 @@ export const generateContextualRecipeAdvice = async (
   userQuestion: string = "",
   profile?: UserProfile | null
 ): Promise<ContextualRecipeAdvice> => {
-  const recipeTitle = recipe.name || "Receita Selecionada";
+  const activeLang = getActiveAiLanguage(profile?.language);
+  const isEn = activeLang.startsWith('en');
+  const recipeTitle = recipe.name || (isEn ? "Selected Recipe" : "Receita Selecionada");
   const recipeIngredients = recipe.ingredients || [];
   const recipeInstructions = recipe.instructions || [];
   const restrictions = profile?.restrictions || [];
 
-  const fallback: ContextualRecipeAdvice = {
-    recipeTitle,
-    summaryAdvice: `Para a receita "${recipeTitle}", explicamos as principais técnicas gastronômicas envolvidas e mapeamos substituições inteligentes com os itens da sua despensa.`,
-    techniques: [
-      {
-        name: "Selagem e Caramelização (Reação de Maillard)",
-        description: "Aqueça bem a panela antes de colocar proteínas ou vegetais. Isso sela os sucos internos e cria uma crosta dourada e muito saborosa.",
-        stepToApply: "Aplica-se nas etapas iniciais de grelhar ou dourar os ingredientes.",
-        proTip: "Não encha a panela; deixe espaço entre os alimentos para não gerar vapor e cozinhar em vez de selar."
-      },
-      {
-        name: "Emulsão e Controle de Temperatura",
-        description: "Adicione caldos ou laticínios aos poucos sob fogo brando ou desligado para manter a textura cremosa e sem talhar.",
-        stepToApply: "Aplica-se ao finalizar molhos e incorporar ingredientes cremosos.",
-        proTip: "Tempere ingredientes frios com um pouco do molho morno antes de adicionar à panela."
+  const fallback: ContextualRecipeAdvice = isEn
+    ? {
+        recipeTitle,
+        summaryAdvice: `For "${recipeTitle}", we explain the key culinary techniques involved and map smart ingredient swaps using items already in your pantry.`,
+        techniques: [
+          {
+            name: "Searing & Caramelization (Maillard Reaction)",
+            description: "Preheat the pan well before adding proteins or vegetables. This locks in moisture and builds a golden, flavorful crust.",
+            stepToApply: "Applies during initial searing or browning stages.",
+            proTip: "Don't overcrowd the pan; leave space between pieces so ingredients sear rather than steam."
+          },
+          {
+            name: "Emulsion & Heat Control",
+            description: "Gradually incorporate broths or dairy over low or off heat to preserve a creamy texture without curdling.",
+            stepToApply: "Applies when finishing sauces and folding in creamy ingredients.",
+            proTip: "Temper chilled ingredients with a splash of warm sauce before mixing them into the pot."
+          }
+        ],
+        pantrySubstitutions: pantryItems.length > 0 ? [
+          {
+            originalIngredient: recipeIngredients[0] || "Heavy cream or butter",
+            pantryMatchItem: pantryItems[0] || "Plain yogurt or olive oil",
+            substitutionRatio: "1:1",
+            culinaryImpact: "Preserves creaminess while keeping a lighter, vibrant flavor profile.",
+            nutritionalNote: "Lowers saturated fat and boosts protein content per serving."
+          }
+        ] : [
+          {
+            originalIngredient: "Refined ingredient",
+            pantryMatchItem: "Whole / functional pantry option",
+            substitutionRatio: "1:1",
+            culinaryImpact: "Similar taste with a richer texture and longer-lasting satiety.",
+            nutritionalNote: "Higher fiber content and lower glycemic impact."
+          }
+        ],
+        suggestedFollowUps: [
+          "How can I swap the main ingredient if my pantry is missing it?",
+          "What is the ideal doneness or cooking time for this recipe?",
+          "How should I store leftovers to preserve texture and flavor?"
+        ]
       }
-    ],
-    pantrySubstitutions: pantryItems.length > 0 ? [
-      {
-        originalIngredient: recipeIngredients[0] || "Creme de leite ou manteiga",
-        pantryMatchItem: pantryItems[0] || "Iogurte natural ou azeite",
-        substitutionRatio: "1:1",
-        culinaryImpact: "Conserva a cremosidade mantendo o sabor marcante e mais leve.",
-        nutritionalNote: "Reduz gorduras saturadas e eleva o aporte proteico da refeição."
-      }
-    ] : [
-      {
-        originalIngredient: "Ingrediente refinado",
-        pantryMatchItem: "Versão integral / funcional da despensa",
-        substitutionRatio: "1:1",
-        culinaryImpact: "Sabor idêntico com textura mais rica e saciedade prolongada.",
-        nutritionalNote: "Mais fibras e menor índice glicêmico."
-      }
-    ],
-    suggestedFollowUps: [
-      "Como substituir o ingrediente principal se minha despensa estiver incompleta?",
-      "Qual o melhor ponto de cozimento para esta receita?",
-      "Como armazenar as sobras mantendo o sabor original?"
-    ]
-  };
+    : {
+        recipeTitle,
+        summaryAdvice: `Para a receita "${recipeTitle}", explicamos as principais técnicas gastronômicas envolvidas e mapeamos substituições inteligentes com os itens da sua despensa.`,
+        techniques: [
+          {
+            name: "Selagem e Caramelização (Reação de Maillard)",
+            description: "Aqueça bem a panela antes de colocar proteínas ou vegetais. Isso sela os sucos internos e cria uma crosta dourada e muito saborosa.",
+            stepToApply: "Aplica-se nas etapas iniciais de grelhar ou dourar os ingredientes.",
+            proTip: "Não encha a panela; deixe espaço entre os alimentos para não gerar vapor e cozinhar em vez de selar."
+          },
+          {
+            name: "Emulsão e Controle de Temperatura",
+            description: "Adicione caldos ou laticínios aos poucos sob fogo brando ou desligado para manter a textura cremosa e sem talhar.",
+            stepToApply: "Aplica-se ao finalizar molhos e incorporar ingredientes cremosos.",
+            proTip: "Tempere ingredientes frios com um pouco do molho morno antes de adicionar à panela."
+          }
+        ],
+        pantrySubstitutions: pantryItems.length > 0 ? [
+          {
+            originalIngredient: recipeIngredients[0] || "Creme de leite ou manteiga",
+            pantryMatchItem: pantryItems[0] || "Iogurte natural ou azeite",
+            substitutionRatio: "1:1",
+            culinaryImpact: "Conserva a cremosidade mantendo o sabor marcante e mais leve.",
+            nutritionalNote: "Reduz gorduras saturadas e eleva o aporte proteico da refeição."
+          }
+        ] : [
+          {
+            originalIngredient: "Ingrediente refinado",
+            pantryMatchItem: "Versão integral / funcional da despensa",
+            substitutionRatio: "1:1",
+            culinaryImpact: "Sabor idêntico com textura mais rica e saciedade prolongada.",
+            nutritionalNote: "Mais fibras e menor índice glicêmico."
+          }
+        ],
+        suggestedFollowUps: [
+          "Como substituir o ingrediente principal se minha despensa estiver incompleta?",
+          "Qual o melhor ponto de cozimento para esta receita?",
+          "Como armazenar as sobras mantendo o sabor original?"
+        ]
+      };
 
   try {
     const ai = getGenAI();
@@ -6974,7 +7022,8 @@ TAREFAS OBRIGATÓRIAS:
 1. Explique de 2 a 3 TÉCNICAS CULINÁRIAS ESPECÍFICAS usadas nesta receita com o PORQUÊ técnico (temperatura, ponto visual e erro comum a evitar).
 2. Analise a lista da despensa do usuário e sugira de 1 a 3 SUBSTITUIÇÕES CONTEXTUAIS inteligentes de ingredientes da receita por itens que ele JÁ POSSUI na despensa (ou substitutos funcionais acessíveis), com proporção exata e ganho nutricional.
 3. Elabore um resumo acolhedor, didático e detalhado (summaryAdvice) explicando como aproveitar ao máximo essa receita para o objetivo/restrições do usuário.
-4. Sugira 3 perguntas de acompanhamento relevantes.`;
+4. Sugira 3 perguntas de acompanhamento relevantes.
+${getLanguagePromptDirective(activeLang)}`;
 
     const response = await callWithModelFallback(ai, {
       contents: prompt,

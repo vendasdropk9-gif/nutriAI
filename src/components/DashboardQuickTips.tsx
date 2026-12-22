@@ -482,7 +482,7 @@ export function DashboardQuickTips({ profile, onNavigate, onLogIntake }: Dashboa
                   playSfx('tap');
                   setCurrentIndex(idx);
                 }}
-                aria-label={`Ir para dica ${idx + 1}`}
+                aria-label={language.startsWith('en') ? `Go to tip ${idx + 1}` : `Ir para dica ${idx + 1}`}
                 className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
                   currentIndex === idx 
                     ? 'w-6 bg-emerald-500' 

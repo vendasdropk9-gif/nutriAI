@@ -29,6 +29,8 @@ import { speak, resolveAutoLocale } from '../lib/speech';
 import { UserProfile, WeeklyWorkoutPlan, WeeklyWorkoutDay } from '../types';
 import { DEFAULT_WEEKLY_PLAN } from './PersonalTrainer';
 import { safeGet, safeSet } from '../lib/storage';
+import { useLanguage } from '../contexts/LanguageContext';
+import { localizeWorkoutDay, localizeIntensity, localizeMuscleGroup } from '../lib/i18nHelpers';
 
 interface WorkoutCalendarProps {
   profile: UserProfile | null;
@@ -38,19 +40,23 @@ interface WorkoutCalendarProps {
 
 const DAY_ORDER = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
 
-const DAY_LABELS: Record<string, { short: string; full: string }> = {
-  monday: { short: 'Seg', full: 'Segunda-feira' },
-  tuesday: { short: 'Ter', full: 'Terça-feira' },
-  wednesday: { short: 'Qua', full: 'Quarta-feira' },
-  thursday: { short: 'Qui', full: 'Quinta-feira' },
-  friday: { short: 'Sex', full: 'Sexta-feira' },
-  saturday: { short: 'Sáb', full: 'Sábado' },
-  sunday: { short: 'Dom', full: 'Domingo' },
+const DAY_LABELS: Record<string, { short: string; full: string; shortEn: string; fullEn: string }> = {
+  monday: { short: 'Seg', full: 'Segunda-feira', shortEn: 'Mon', fullEn: 'Monday' },
+  tuesday: { short: 'Ter', full: 'Terça-feira', shortEn: 'Tue', fullEn: 'Tuesday' },
+  wednesday: { short: 'Qua', full: 'Quarta-feira', shortEn: 'Wed', fullEn: 'Wednesday' },
+  thursday: { short: 'Qui', full: 'Quinta-feira', shortEn: 'Thu', fullEn: 'Thursday' },
+  friday: { short: 'Sex', full: 'Sexta-feira', shortEn: 'Fri', fullEn: 'Friday' },
+  saturday: { short: 'Sáb', full: 'Sábado', shortEn: 'Sat', fullEn: 'Saturday' },
+  sunday: { short: 'Dom', full: 'Domingo', shortEn: 'Sun', fullEn: 'Sunday' },
 };
 
 const COMMON_WORKOUT_TIMES = ['06:30', '07:00', '08:00', '12:00', '17:30', '18:00', '19:00', '20:00'];
 
 export function WorkoutCalendarComponent({ profile, onUpdateProfile, onStartWorkoutDay }: WorkoutCalendarProps) {
+  const { language } = useLanguage();
+  const isEn = Boolean(language?.toLowerCase().startsWith('en'));
+  const langCode = isEn ? 'en-US' : 'pt-BR';
+
   const [calendarViewMode, setCalendarViewMode] = useState<'weekly' | 'monthly'>('weekly');
   const [currentDate, setCurrentDate] = useState(() => new Date());
   const [draggedDayKey, setDraggedDayKey] = useState<string | null>(null);
@@ -92,10 +98,15 @@ export function WorkoutCalendarComponent({ profile, onUpdateProfile, onStartWork
   const year = currentDate.getFullYear();
   const month = currentDate.getMonth();
 
-  const monthNames = [
-    'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
-    'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'
-  ];
+  const monthNames = isEn
+    ? [
+        'January', 'February', 'March', 'April', 'May', 'June',
+        'July', 'August', 'September', 'October', 'November', 'December'
+      ]
+    : [
+        'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
+        'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'
+      ];
 
   // Drag and Drop Handler: Swaps/Moves a workout to a new day
   const handleSwapWorkouts = (sourceKey: string, targetKey: string) => {
@@ -159,9 +170,15 @@ export function WorkoutCalendarComponent({ profile, onUpdateProfile, onStartWork
     }
 
     // Malu voice confirmation using mandatory Aoede voice profile
+    const localizedSource = localizeWorkoutDay(sourceDay, isEn);
+    const dayFullLabel = isEn
+      ? (DAY_LABELS[targetKey]?.fullEn || targetKey)
+      : (DAY_LABELS[targetKey]?.full || targetKey);
     speak(
-      `Treino de ${sourceDay.workoutTitle} reagendado para ${DAY_LABELS[targetKey]?.full || targetKey}! Seu lembrete foi atualizado.`,
-      { voice: 'Aoede', lang: resolveAutoLocale() }
+      isEn
+        ? `${localizedSource.workoutTitle} workout rescheduled to ${dayFullLabel}! Your reminder has been updated.`
+        : `Treino de ${sourceDay.workoutTitle} reagendado para ${dayFullLabel}! Seu lembrete foi atualizado.`,
+      { voice: 'Aoede', lang: langCode || resolveAutoLocale() }
     );
   };
 
@@ -201,9 +218,12 @@ export function WorkoutCalendarComponent({ profile, onUpdateProfile, onStartWork
   const handleTestReminderSpeech = (day: WeeklyWorkoutDay, time: string) => {
     playSfx('tap');
     vibrate(20);
+    const localizedDay = localizeWorkoutDay(day, isEn);
     speak(
-      `Hora do seu treino de ${day.workoutTitle}! ${day.workoutFocus}. Vamos começar agora?`,
-      { voice: 'Aoede', lang: resolveAutoLocale() }
+      isEn
+        ? `Time for your ${localizedDay.workoutTitle} workout! ${localizedDay.workoutFocus}. Ready to start now?`
+        : `Hora do seu treino de ${day.workoutTitle}! ${day.workoutFocus}. Vamos começar agora?`,
+      { voice: 'Aoede', lang: langCode || resolveAutoLocale() }
     );
   };
 
@@ -217,7 +237,12 @@ export function WorkoutCalendarComponent({ profile, onUpdateProfile, onStartWork
         weeklyWorkoutPlan: DEFAULT_WEEKLY_PLAN
       });
     }
-    speak("Plano semanal restaurado para a programação padrão recomendada.", { voice: 'Aoede', lang: resolveAutoLocale() });
+    speak(
+      isEn
+        ? 'Weekly plan restored to the recommended default schedule.'
+        : 'Plano semanal restaurado para a programação padrão recomendada.',
+      { voice: 'Aoede', lang: langCode || resolveAutoLocale() }
+    );
   };
 
   // Generate calendar grid for monthly view
@@ -274,13 +299,15 @@ export function WorkoutCalendarComponent({ profile, onUpdateProfile, onStartWork
             <div>
               <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-bold uppercase tracking-wider mb-1">
                 <Sparkles className="w-3.5 h-3.5" />
-                <span>Interativo • Arraste e Solte</span>
+                <span>{isEn ? 'Interactive • Drag & Drop' : 'Interativo • Arraste e Solte'}</span>
               </div>
               <h3 className="text-2xl sm:text-3xl font-display font-black text-slate-900 dark:text-white tracking-tight">
-                Calendário de Treinos
+                {isEn ? 'Workout Calendar' : 'Calendário de Treinos'}
               </h3>
               <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-medium">
-                Arraste e solte os treinos entre os dias da semana para reorganizar sua rotina e sincronizar os horários de notificação.
+                {isEn
+                  ? 'Drag and drop workouts between days of the week to reorganize your routine and sync notification times.'
+                  : 'Arraste e solte os treinos entre os dias da semana para reorganizar sua rotina e sincronizar os horários de notificação.'}
               </p>
             </div>
           </div>
@@ -301,7 +328,7 @@ export function WorkoutCalendarComponent({ profile, onUpdateProfile, onStartWork
                 }`}
               >
                 <MoveHorizontal className="w-3.5 h-3.5 text-emerald-500" />
-                <span>Semana (Arrastar)</span>
+                <span>{isEn ? 'Week (Drag)' : 'Semana (Arrastar)'}</span>
               </button>
               <button
                 onClick={() => {
@@ -316,14 +343,14 @@ export function WorkoutCalendarComponent({ profile, onUpdateProfile, onStartWork
                 }`}
               >
                 <CalendarDays className="w-3.5 h-3.5 text-emerald-500" />
-                <span>Mês Completo</span>
+                <span>{isEn ? 'Full Month' : 'Mês Completo'}</span>
               </button>
             </div>
 
             <button
               onClick={handleResetWeeklyPlan}
               className="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-900 dark:hover:text-white transition-all cursor-pointer"
-              title="Restaurar programação padrão"
+              title={isEn ? 'Restore default schedule' : 'Restaurar programação padrão'}
             >
               <RotateCcw className="w-4 h-4" />
             </button>
@@ -339,18 +366,22 @@ export function WorkoutCalendarComponent({ profile, onUpdateProfile, onStartWork
             <div>
               <div className="flex items-center gap-2">
                 <span className="text-sm font-bold text-slate-900 dark:text-white">
-                  Lembretes de Treino Conectados
+                  {isEn ? 'Connected Workout Reminders' : 'Lembretes de Treino Conectados'}
                 </span>
                 <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                   workoutRemindersEnabled
                     ? 'bg-purple-500/20 text-purple-700 dark:text-purple-300'
                     : 'bg-slate-200 dark:bg-slate-800 text-slate-500'
                 }`}>
-                  {workoutRemindersEnabled ? 'Ativados no Sistema' : 'Desativados'}
+                  {workoutRemindersEnabled
+                    ? (isEn ? 'Enabled in System' : 'Ativados no Sistema')
+                    : (isEn ? 'Disabled' : 'Desativados')}
                 </span>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Os horários agendados nos cards abaixo disparam notificações e áudio com a voz da Malu.
+                {isEn
+                  ? 'Scheduled times on the cards below trigger notifications and voice alerts with Malu.'
+                  : 'Os horários agendados nos cards abaixo disparam notificações e áudio com a voz da Malu.'}
               </p>
             </div>
           </div>
@@ -367,12 +398,12 @@ export function WorkoutCalendarComponent({ profile, onUpdateProfile, onStartWork
               {workoutRemindersEnabled ? (
                 <>
                   <Check className="w-3.5 h-3.5" />
-                  <span>Lembretes Ativos</span>
+                  <span>{isEn ? 'Reminders Active' : 'Lembretes Ativos'}</span>
                 </>
               ) : (
                 <>
                   <Bell className="w-3.5 h-3.5" />
-                  <span>Ativar Lembretes</span>
+                  <span>{isEn ? 'Enable Reminders' : 'Ativar Lembretes'}</span>
                 </>
               )}
             </button>
@@ -385,16 +416,19 @@ export function WorkoutCalendarComponent({ profile, onUpdateProfile, onStartWork
             <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 px-1">
               <span className="font-semibold flex items-center gap-1.5">
                 <GripVertical className="w-4 h-4 text-emerald-500" />
-                Segure e arraste qualquer treino para outro dia para reagendar:
+                {isEn
+                  ? 'Press and drag any workout to another day to reschedule:'
+                  : 'Segure e arraste qualquer treino para outro dia para reagendar:'}
               </span>
               <span className="hidden sm:inline">
-                Sincronizado com os horários de notificação
+                {isEn ? 'Synced with notification times' : 'Sincronizado com os horários de notificação'}
               </span>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-7 gap-3.5">
               {DAY_ORDER.map((dayKey) => {
-                const day = activePlan.days.find(d => d.dayKey === dayKey);
+                const rawDay = activePlan.days.find(d => d.dayKey === dayKey);
+                const day = rawDay ? localizeWorkoutDay(rawDay, isEn) : undefined;
                 const isToday = dayKey === todayDayKey;
                 const isDragSource = draggedDayKey === dayKey;
                 const isDragOver = dragOverDayKey === dayKey;
@@ -436,16 +470,16 @@ export function WorkoutCalendarComponent({ profile, onUpdateProfile, onStartWork
                     <div className="flex items-center justify-between pb-2 border-b border-slate-200/60 dark:border-slate-800">
                       <div>
                         <div className="text-[11px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-wider">
-                          {DAY_LABELS[dayKey]?.short}
+                          {isEn ? DAY_LABELS[dayKey]?.shortEn : DAY_LABELS[dayKey]?.short}
                         </div>
                         <div className="text-sm font-bold text-slate-800 dark:text-slate-200">
-                          {DAY_LABELS[dayKey]?.full.split('-')[0]}
+                          {isEn ? DAY_LABELS[dayKey]?.fullEn : DAY_LABELS[dayKey]?.full.split('-')[0]}
                         </div>
                       </div>
 
                       {isToday && (
                         <span className="px-2 py-0.5 rounded-full bg-emerald-500 text-white text-[10px] font-black uppercase">
-                          Hoje
+                          {isEn ? 'Today' : 'Hoje'}
                         </span>
                       )}
                     </div>
@@ -475,11 +509,11 @@ export function WorkoutCalendarComponent({ profile, onUpdateProfile, onStartWork
                         <div className="flex items-center justify-between">
                           <div className="flex items-center gap-1 text-slate-400 group-hover:text-emerald-500 transition-colors">
                             <GripVertical className="w-3.5 h-3.5" />
-                            <span className="text-[10px] font-semibold">Arrastar</span>
+                            <span className="text-[10px] font-semibold">{isEn ? 'Drag' : 'Arrastar'}</span>
                           </div>
 
                           <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300">
-                            {day.intensity}
+                            {localizeIntensity(day.intensity, isEn)}
                           </span>
                         </div>
 
@@ -497,7 +531,7 @@ export function WorkoutCalendarComponent({ profile, onUpdateProfile, onStartWork
                         <div className="flex flex-wrap gap-1">
                           {day.targetMuscles.slice(0, 2).map((m, i) => (
                             <span key={i} className="text-[9px] font-semibold px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
-                              {m}
+                              {localizeMuscleGroup(m, isEn)}
                             </span>
                           ))}
                           {day.exercises?.length > 0 && (
@@ -517,7 +551,7 @@ export function WorkoutCalendarComponent({ profile, onUpdateProfile, onStartWork
                                 setEditingReminderDayKey(editingReminderDayKey === dayKey ? null : dayKey);
                               }}
                               className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-purple-500/10 hover:bg-purple-500/20 text-purple-700 dark:text-purple-300 text-[11px] font-bold transition cursor-pointer"
-                              title="Alterar horário do lembrete"
+                              title={isEn ? 'Change reminder time' : 'Alterar horário do lembrete'}
                             >
                               <Clock className="w-3 h-3 text-purple-500" />
                               <span>{dayReminderTime}</span>
@@ -531,7 +565,7 @@ export function WorkoutCalendarComponent({ profile, onUpdateProfile, onStartWork
                                 handleTestReminderSpeech(day, dayReminderTime);
                               }}
                               className="p-1 rounded-md text-slate-400 hover:text-purple-500 transition cursor-pointer"
-                              title="Ouvir lembrete da Malu"
+                              title={isEn ? "Listen to Malu's reminder" : 'Ouvir lembrete da Malu'}
                             >
                               <Volume2 className="w-3.5 h-3.5" />
                             </button>
@@ -540,7 +574,7 @@ export function WorkoutCalendarComponent({ profile, onUpdateProfile, onStartWork
                           {/* Quick Reminder Time Selector Dropdown */}
                           {editingReminderDayKey === dayKey && (
                             <div className="mt-2 p-2 bg-slate-900 text-white rounded-xl shadow-xl space-y-1.5 z-20">
-                              <span className="text-[10px] text-slate-400 block font-bold">Definir Horário:</span>
+                              <span className="text-[10px] text-slate-400 block font-bold">{isEn ? 'Set Time:' : 'Definir Horário:'}</span>
                               <div className="grid grid-cols-2 gap-1">
                                 {COMMON_WORKOUT_TIMES.map((time) => (
                                   <button
@@ -567,7 +601,7 @@ export function WorkoutCalendarComponent({ profile, onUpdateProfile, onStartWork
                             className="w-full py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-bold transition flex items-center justify-center gap-1 cursor-pointer"
                           >
                             <MoveHorizontal className="w-3 h-3 text-emerald-500" />
-                            <span>Mover</span>
+                            <span>{isEn ? 'Move' : 'Mover'}</span>
                           </button>
 
                           {onStartWorkoutDay && (
@@ -578,7 +612,7 @@ export function WorkoutCalendarComponent({ profile, onUpdateProfile, onStartWork
                                 onStartWorkoutDay(day);
                               }}
                               className="p-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white transition flex items-center justify-center cursor-pointer shadow-sm"
-                              title="Iniciar este treino"
+                              title={isEn ? 'Start this workout' : 'Iniciar este treino'}
                             >
                               <Play className="w-3.5 h-3.5 fill-current" />
                             </button>
@@ -588,7 +622,7 @@ export function WorkoutCalendarComponent({ profile, onUpdateProfile, onStartWork
                     ) : (
                       <div className="my-auto py-6 text-center text-slate-400">
                         <Coffee className="w-6 h-6 mx-auto mb-1 opacity-50" />
-                        <span className="text-xs">Dia Livre</span>
+                        <span className="text-xs">{isEn ? 'Rest Day' : 'Dia Livre'}</span>
                       </div>
                     )}
 
@@ -597,11 +631,11 @@ export function WorkoutCalendarComponent({ profile, onUpdateProfile, onStartWork
                       {isCompletedToday ? (
                         <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 flex items-center justify-center gap-1">
                           <CheckCircle2 className="w-3 h-3" />
-                          <span>Concluído</span>
+                          <span>{isEn ? 'Completed' : 'Concluído'}</span>
                         </span>
                       ) : (
                         <span className="text-[10px] text-slate-400">
-                          {dayReminderTime ? `⏰ ${dayReminderTime}` : 'Sem lembrete'}
+                          {dayReminderTime ? `⏰ ${dayReminderTime}` : (isEn ? 'No reminder' : 'Sem lembrete')}
                         </span>
                       )}
                     </div>
@@ -618,7 +652,7 @@ export function WorkoutCalendarComponent({ profile, onUpdateProfile, onStartWork
             {/* Month Navigation */}
             <div className="flex items-center justify-between">
               <h4 className="text-lg font-bold text-slate-900 dark:text-white capitalize">
-                {monthNames[month]} de {year}
+                {isEn ? `${monthNames[month]} ${year}` : `${monthNames[month]} de ${year}`}
               </h4>
               <div className="flex items-center gap-2">
                 <button
@@ -631,7 +665,7 @@ export function WorkoutCalendarComponent({ profile, onUpdateProfile, onStartWork
                   onClick={() => setCurrentDate(new Date())}
                   className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-300 cursor-pointer"
                 >
-                  Hoje
+                  {isEn ? 'Today' : 'Hoje'}
                 </button>
                 <button
                   onClick={() => setCurrentDate(new Date(year, month + 1, 1))}
@@ -644,7 +678,7 @@ export function WorkoutCalendarComponent({ profile, onUpdateProfile, onStartWork
 
             {/* Grid Weekday Headers */}
             <div className="grid grid-cols-7 gap-2 text-center text-xs font-bold text-slate-400 uppercase">
-              {['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'].map((d, i) => (
+              {(isEn ? ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] : ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']).map((d, i) => (
                 <div key={i} className="py-1">{d}</div>
               ))}
             </div>
@@ -652,7 +686,8 @@ export function WorkoutCalendarComponent({ profile, onUpdateProfile, onStartWork
             {/* Month Days Grid */}
             <div className="grid grid-cols-7 gap-2">
               {calendarGrid.map((cell, idx) => {
-                const dayPlan = activePlan.days.find(d => d.dayKey === cell.dayKey);
+                const rawDayPlan = activePlan.days.find(d => d.dayKey === cell.dayKey);
+                const dayPlan = rawDayPlan ? localizeWorkoutDay(rawDayPlan, isEn) : undefined;
                 const isToday = cell.dateKey === todayDateStr;
                 const isCompleted = (completedWorkoutDates.get(cell.dateKey) || 0) > 0;
                 const reminderTime = reminderTimes[cell.dayKey] || '18:00';
@@ -705,7 +740,7 @@ export function WorkoutCalendarComponent({ profile, onUpdateProfile, onStartWork
                     )}
 
                     <div className="text-[9px] text-slate-400 text-right">
-                      {DAY_LABELS[cell.dayKey]?.short}
+                      {isEn ? DAY_LABELS[cell.dayKey]?.shortEn : DAY_LABELS[cell.dayKey]?.short}
                     </div>
                   </div>
                 );
@@ -733,10 +768,12 @@ export function WorkoutCalendarComponent({ profile, onUpdateProfile, onStartWork
               <div className="flex items-center justify-between">
                 <div>
                   <h4 className="font-bold text-lg text-slate-900 dark:text-white">
-                    Reagendar Treino
+                    {isEn ? 'Reschedule Workout' : 'Reagendar Treino'}
                   </h4>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Selecione o novo dia da semana para '{rescheduleModalDay.workoutTitle}':
+                    {isEn
+                      ? `Select the new day of the week for '${localizeWorkoutDay(rescheduleModalDay, true).workoutTitle}':`
+                      : `Selecione o novo dia da semana para '${rescheduleModalDay.workoutTitle}':`}
                   </p>
                 </div>
                 <button
@@ -750,7 +787,8 @@ export function WorkoutCalendarComponent({ profile, onUpdateProfile, onStartWork
               <div className="space-y-2">
                 {DAY_ORDER.map((targetKey) => {
                   const isCurrent = targetKey === rescheduleModalDay.dayKey;
-                  const targetDay = activePlan.days.find(d => d.dayKey === targetKey);
+                  const rawTargetDay = activePlan.days.find(d => d.dayKey === targetKey);
+                  const targetDay = rawTargetDay ? localizeWorkoutDay(rawTargetDay, isEn) : undefined;
 
                   return (
                     <button
@@ -768,15 +806,19 @@ export function WorkoutCalendarComponent({ profile, onUpdateProfile, onStartWork
                     >
                       <div>
                         <span className="font-bold text-xs text-slate-900 dark:text-white">
-                          {DAY_LABELS[targetKey]?.full}
+                          {isEn ? DAY_LABELS[targetKey]?.fullEn : DAY_LABELS[targetKey]?.full}
                         </span>
                         <p className="text-[11px] text-slate-500">
-                          Atual: {targetDay?.workoutTitle || 'Dia Livre'}
+                          {isEn
+                            ? `Current: ${targetDay?.workoutTitle || 'Rest Day'}`
+                            : `Atual: ${targetDay?.workoutTitle || 'Dia Livre'}`}
                         </p>
                       </div>
 
                       <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400">
-                        {isCurrent ? '(Dia Atual)' : 'Reagendar Aqui →'}
+                        {isCurrent
+                          ? (isEn ? '(Current Day)' : '(Dia Atual)')
+                          : (isEn ? 'Move Here →' : 'Reagendar Aqui →')}
                       </span>
                     </button>
                   );

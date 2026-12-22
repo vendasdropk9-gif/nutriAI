@@ -34,6 +34,8 @@ import { safeGet, safeSet } from '../lib/storage';
 import { playSfx, vibrate } from '../lib/sensory';
 import { auth, db } from '../lib/firebase';
 import { collection, getDocs } from 'firebase/firestore';
+import { useLanguage } from '../contexts/LanguageContext';
+import { localizeGoal, localizeWeekday } from '../lib/i18nHelpers';
 
 interface WeeklyMealGeneratorModalProps {
   isOpen: boolean;
@@ -51,12 +53,24 @@ const QUICK_DIET_FILTERS = [
   'Sem Açúcar',
 ];
 
+const DIET_FILTER_EN: Record<string, string> = {
+  'Vegano': 'Vegan',
+  'Vegetariano': 'Vegetarian',
+  'Sem Glúten': 'Gluten-Free',
+  'Sem Lactose': 'Lactose-Free',
+  'Low Carb': 'Low Carb',
+  'Sem Açúcar': 'Sugar-Free',
+};
+
 export function WeeklyMealGeneratorModal({
   isOpen,
   onClose,
   profile,
   onApplyWeeklyPlan,
 }: WeeklyMealGeneratorModalProps) {
+  const { language } = useLanguage();
+  const isEn = (language || '').toLowerCase().startsWith('en');
+
   const [availableIngredients, setAvailableIngredients] = useState<string[]>([]);
   const [selectedIngredients, setSelectedIngredients] = useState<Record<string, boolean>>({});
   const [newIngredientInput, setNewIngredientInput] = useState('');
@@ -239,9 +253,10 @@ export function WeeklyMealGeneratorModal({
     window.dispatchEvent(
       new CustomEvent('app:notification', {
         detail: {
-          title: 'Cronograma de 7 Dias Aplicado! 📅',
-          message:
-            'Cardápio dos 7 dias e lista de compras consolidada (já descontando seu estoque) foram salvos.',
+          title: isEn ? '7-Day Schedule Applied! 📅' : 'Cronograma de 7 Dias Aplicado! 📅',
+          message: isEn
+            ? 'Your 7-day menu and consolidated shopping list (minus your stock) have been saved.'
+            : 'Cardápio dos 7 dias e lista de compras consolidada (já descontando seu estoque) foram salvos.',
           type: 'success',
         },
       })
@@ -278,17 +293,19 @@ export function WeeklyMealGeneratorModal({
               </div>
               <div>
                 <h3 className="font-serif text-xl sm:text-2xl font-bold text-slate-900 dark:text-white leading-tight">
-                  Planejador Semanal Saudável (7 Dias)
+                  {isEn ? 'Healthy Weekly Planner (7 Days)' : 'Planejador Semanal Saudável (7 Dias)'}
                 </h3>
                 <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-                  Gera Café da Manhã, Almoço e Jantar para Segunda a Domingo usando sua despensa e respeitando suas restrições.
+                  {isEn
+                    ? 'Generates Breakfast, Lunch, and Dinner for Monday through Sunday using your pantry and respecting your restrictions.'
+                    : 'Gera Café da Manhã, Almoço e Jantar para Segunda a Domingo usando sua despensa e respeitando suas restrições.'}
                 </p>
               </div>
             </div>
             <button
               type="button"
               onClick={onClose}
-              aria-label="Fechar planejador semanal"
+              aria-label={isEn ? 'Close weekly planner' : 'Fechar planejador semanal'}
               className="p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 cursor-pointer border-none bg-transparent"
             >
               <X className="w-5 h-5" />
@@ -304,9 +321,11 @@ export function WeeklyMealGeneratorModal({
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5">
                     <Leaf className="w-4 h-4" />
-                    Ingredientes Disponíveis ({activeIngredients.length})
+                    {isEn ? `Available Ingredients (${activeIngredients.length})` : `Ingredientes Disponíveis (${activeIngredients.length})`}
                   </span>
-                  <span className="text-[11px] text-slate-400">Despensa & manuais</span>
+                  <span className="text-[11px] text-slate-400">
+                    {isEn ? 'Pantry & manual' : 'Despensa & manuais'}
+                  </span>
                 </div>
 
                 <form onSubmit={handleAddIngredient} className="flex gap-2">
@@ -314,7 +333,7 @@ export function WeeklyMealGeneratorModal({
                     type="text"
                     value={newIngredientInput}
                     onChange={(e) => setNewIngredientInput(e.target.value)}
-                    placeholder="Ex: Peito de frango, espinafre, abacate..."
+                    placeholder={isEn ? 'e.g. Chicken breast, spinach, avocado...' : 'Ex: Peito de frango, espinafre, abacate...'}
                     data-testid="input-weekly-available-ingredient"
                     className="flex-1 min-w-0 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs sm:text-sm outline-none focus:ring-2 focus:ring-emerald-500 dark:text-white"
                   />
@@ -324,13 +343,15 @@ export function WeeklyMealGeneratorModal({
                     className="px-3 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold flex items-center gap-1 cursor-pointer border-none shrink-0"
                   >
                     <Plus className="w-3.5 h-3.5" />
-                    Incluir
+                    {isEn ? 'Add' : 'Incluir'}
                   </button>
                 </form>
 
                 {availableIngredients.length === 0 ? (
                   <p className="text-xs text-slate-500 dark:text-slate-400 italic">
-                    Nenhum ingrediente carregado da despensa ainda. Adicione acima ou gere com base em alimentos saudáveis padrão.
+                    {isEn
+                      ? 'No pantry ingredients loaded yet. Add above or generate based on default healthy foods.'
+                      : 'Nenhum ingrediente carregado da despensa ainda. Adicione acima ou gere com base em alimentos saudáveis padrão.'}
                   </p>
                 ) : (
                   <div className="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto pt-1">
@@ -361,11 +382,11 @@ export function WeeklyMealGeneratorModal({
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-black uppercase tracking-wider text-teal-700 dark:text-teal-400 flex items-center gap-1.5">
                     <ShieldCheck className="w-4 h-4" />
-                    Restrições & Perfil Nutricional
+                    {isEn ? 'Restrictions & Nutrition Profile' : 'Restrições & Perfil Nutricional'}
                   </span>
                   {profile?.goals && (
                     <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 truncate max-w-[180px]">
-                      Meta: {profile.goals}
+                      {isEn ? 'Goal:' : 'Meta:'} {localizeGoal(profile.goals, isEn)}
                     </span>
                   )}
                 </div>
@@ -376,6 +397,7 @@ export function WeeklyMealGeneratorModal({
                       (r) => r.toLowerCase() === tag.toLowerCase()
                     );
                     const isActive = fromProfile || dietaryOverrides.includes(tag);
+                    const displayTag = isEn ? (DIET_FILTER_EN[tag] || tag) : tag;
                     return (
                       <button
                         key={tag}
@@ -387,8 +409,8 @@ export function WeeklyMealGeneratorModal({
                             : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-teal-400'
                         }`}
                       >
-                        {tag}
-                        {fromProfile ? ' (Perfil)' : ''}
+                        {displayTag}
+                        {fromProfile ? (isEn ? ' (Profile)' : ' (Perfil)') : ''}
                       </button>
                     );
                   })}
@@ -398,20 +420,22 @@ export function WeeklyMealGeneratorModal({
                   <div className="text-xs text-slate-600 dark:text-slate-300 space-y-1 pt-1">
                     {effectiveRestrictions.length > 0 && (
                       <p>
-                        <span className="font-bold">Restrições ativas:</span>{' '}
-                        {effectiveRestrictions.join(', ')}
+                        <span className="font-bold">{isEn ? 'Active restrictions:' : 'Restrições ativas:'}</span>{' '}
+                        {effectiveRestrictions.map((r) => (isEn ? DIET_FILTER_EN[r] || r : r)).join(', ')}
                       </p>
                     )}
                     {profile?.allergies && profile.allergies.length > 0 && (
                       <p className="text-rose-600 dark:text-rose-400">
-                        <span className="font-bold">Alergias bloqueadas:</span>{' '}
+                        <span className="font-bold">{isEn ? 'Blocked allergies:' : 'Alergias bloqueadas:'}</span>{' '}
                         {profile.allergies.join(', ')}
                       </p>
                     )}
                   </div>
                 ) : (
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Nenhuma restrição ou alergia cadastrada. Você pode ativar filtros rápidos acima antes de gerar.
+                    {isEn
+                      ? 'No restrictions or allergies registered. You can enable quick filters above before generating.'
+                      : 'Nenhuma restrição ou alergia cadastrada. Você pode ativar filtros rápidos acima antes de gerar.'}
                   </p>
                 )}
 
@@ -426,17 +450,17 @@ export function WeeklyMealGeneratorModal({
                     {isGenerating ? (
                       <>
                         <Loader2 className="w-4 h-4 animate-spin" />
-                        <span>Montando cardápio saudável de 7 dias...</span>
+                        <span>{isEn ? 'Building healthy 7-day menu...' : 'Montando cardápio saudável de 7 dias...'}</span>
                       </>
                     ) : generatedResult ? (
                       <>
                         <RefreshCw className="w-4 h-4" />
-                        <span>Gerar Novo Cronograma de 7 Dias</span>
+                        <span>{isEn ? 'Generate New 7-Day Schedule' : 'Gerar Novo Cronograma de 7 Dias'}</span>
                       </>
                     ) : (
                       <>
                         <Sparkles className="w-4 h-4 text-amber-300" />
-                        <span>Gerar Cronograma Saudável de 7 Dias</span>
+                        <span>{isEn ? 'Generate Healthy 7-Day Schedule' : 'Gerar Cronograma Saudável de 7 Dias'}</span>
                       </>
                     )}
                   </button>
@@ -451,7 +475,7 @@ export function WeeklyMealGeneratorModal({
                   <div className="space-y-1">
                     <h4 className="font-bold text-sm text-emerald-900 dark:text-emerald-200 flex items-center gap-2">
                       <Sparkles className="w-4 h-4 text-emerald-600" />
-                      Cronograma Completo Gerado (21 refeições · 7 dias)
+                      {isEn ? 'Complete Schedule Generated (21 meals · 7 days)' : 'Cronograma Completo Gerado (21 refeições · 7 dias)'}
                     </h4>
                     <div className="flex flex-wrap gap-2 text-xs text-emerald-800 dark:text-emerald-300">
                       {generatedResult.dietaryNotes.map((note, idx) => (
@@ -463,7 +487,7 @@ export function WeeklyMealGeneratorModal({
                   </div>
                   {generatedResult.utilizedIngredients.length > 0 && (
                     <div className="text-xs font-semibold text-teal-800 dark:text-teal-300 shrink-0">
-                      Aproveitou: {generatedResult.utilizedIngredients.slice(0, 4).join(', ')}
+                      {isEn ? 'Used:' : 'Aproveitou:'} {generatedResult.utilizedIngredients.slice(0, 4).join(', ')}
                       {generatedResult.utilizedIngredients.length > 4
                         ? ` +${generatedResult.utilizedIngredients.length - 4}`
                         : ''}
@@ -474,9 +498,9 @@ export function WeeklyMealGeneratorModal({
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {generatedResult.days.map((dayItem) => {
                     const slots = [
-                      { key: 'breakfast', label: 'Café da Manhã', icon: '🌅', recipe: dayItem.breakfast },
-                      { key: 'lunch', label: 'Almoço', icon: '☀️', recipe: dayItem.lunch },
-                      { key: 'dinner', label: 'Jantar', icon: '🌙', recipe: dayItem.dinner },
+                      { key: 'breakfast', label: isEn ? 'Breakfast' : 'Café da Manhã', icon: '🌅', recipe: dayItem.breakfast },
+                      { key: 'lunch', label: isEn ? 'Lunch' : 'Almoço', icon: '☀️', recipe: dayItem.lunch },
+                      { key: 'dinner', label: isEn ? 'Dinner' : 'Jantar', icon: '🌙', recipe: dayItem.dinner },
                     ];
                     const dayCalories = slots.reduce(
                       (acc, s) => acc + (s.recipe.nutrition?.calories || 0),
@@ -490,7 +514,7 @@ export function WeeklyMealGeneratorModal({
                       >
                         <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-700/60 pb-2">
                           <span className="font-serif font-bold text-base text-slate-900 dark:text-white">
-                            {dayItem.day}
+                            {localizeWeekday(dayItem.day, isEn)}
                           </span>
                           <span className="text-xs font-mono font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
                             <Flame className="w-3.5 h-3.5" />
@@ -526,7 +550,7 @@ export function WeeklyMealGeneratorModal({
                                         key={ing}
                                         className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
                                       >
-                                        ✓ Usa {ing}
+                                        ✓ {isEn ? 'Uses' : 'Usa'} {ing}
                                       </span>
                                     ))}
                                   </div>
@@ -552,13 +576,15 @@ export function WeeklyMealGeneratorModal({
                         </div>
                         <div>
                           <h5 className="font-bold text-sm text-slate-900 dark:text-white">
-                            Lista de Compras Consolidada da Semana (Automática)
+                            {isEn ? 'Consolidated Weekly Shopping List (Automatic)' : 'Lista de Compras Consolidada da Semana (Automática)'}
                           </h5>
                           <p
                             data-testid="weekly-shopping-counts"
                             className="text-xs text-slate-500 dark:text-slate-400 tabular-nums"
                           >
-                            {consolidatedShopping.toBuyCount} a comprar · {consolidatedShopping.haveAtHomeCount} removidos (em estoque) · Total est. R$ {consolidatedShopping.estimatedToBuyCost.toFixed(2)}
+                            {isEn
+                              ? `${consolidatedShopping.toBuyCount} to buy · ${consolidatedShopping.haveAtHomeCount} removed (in stock) · Est. total R$ ${consolidatedShopping.estimatedToBuyCost.toFixed(2)}`
+                              : `${consolidatedShopping.toBuyCount} a comprar · ${consolidatedShopping.haveAtHomeCount} removidos (em estoque) · Total est. R$ ${consolidatedShopping.estimatedToBuyCost.toFixed(2)}`}
                           </p>
                         </div>
                       </div>
@@ -572,7 +598,7 @@ export function WeeklyMealGeneratorModal({
                             className="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300 text-xs font-bold flex items-center gap-1.5 cursor-pointer hover:bg-emerald-50"
                           >
                             <Home className="w-3.5 h-3.5" />
-                            <span>Descontar Estoque Declarado</span>
+                            <span>{isEn ? 'Deduct Declared Stock' : 'Descontar Estoque Declarado'}</span>
                           </button>
                         )}
                         {consolidatedShopping.haveAtHomeCount > 0 && (
@@ -583,8 +609,8 @@ export function WeeklyMealGeneratorModal({
                             className="px-3 py-1.5 rounded-xl bg-slate-200/70 dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold cursor-pointer border-none"
                           >
                             {showRemovedStockItems
-                              ? 'Ocultar Removidos'
-                              : `Ver Removidos (${consolidatedShopping.haveAtHomeCount})`}
+                              ? (isEn ? 'Hide Removed' : 'Ocultar Removidos')
+                              : (isEn ? `View Removed (${consolidatedShopping.haveAtHomeCount})` : `Ver Removidos (${consolidatedShopping.haveAtHomeCount})`)}
                           </button>
                         )}
                       </div>
@@ -621,7 +647,7 @@ export function WeeklyMealGeneratorModal({
                                 )}
                               </div>
                               <p className="text-[10px] text-slate-400 truncate">
-                                {item.section} · {item.occurrences}x na semana
+                                {item.section} · {item.occurrences}x {isEn ? 'this week' : 'na semana'}
                               </p>
                             </div>
 
@@ -636,19 +662,19 @@ export function WeeklyMealGeneratorModal({
                               }`}
                               title={
                                 item.haveAtHome
-                                  ? 'Restaurar item para a lista de compras'
-                                  : 'Remover item que já possui em estoque'
+                                  ? (isEn ? 'Restore item to shopping list' : 'Restaurar item para a lista de compras')
+                                  : (isEn ? 'Remove item already in stock' : 'Remover item que já possui em estoque')
                               }
                             >
                               {item.haveAtHome ? (
                                 <>
                                   <RotateCcw className="w-3 h-3" />
-                                  <span>Restaurar</span>
+                                  <span>{isEn ? 'Restore' : 'Restaurar'}</span>
                                 </>
                               ) : (
                                 <>
                                   <Trash2 className="w-3 h-3" />
-                                  <span>Já tenho</span>
+                                  <span>{isEn ? 'Have it' : 'Já tenho'}</span>
                                 </>
                               )}
                             </button>
@@ -657,7 +683,9 @@ export function WeeklyMealGeneratorModal({
 
                       {!showRemovedStockItems && consolidatedShopping.toBuyCount === 0 && (
                         <div className="sm:col-span-2 text-center py-4 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
-                          Todos os ingredientes necessários já estão marcados no seu estoque!
+                          {isEn
+                            ? 'All needed ingredients are already marked in your stock!'
+                            : 'Todos os ingredientes necessários já estão marcados no seu estoque!'}
                         </div>
                       )}
                     </div>
@@ -674,7 +702,7 @@ export function WeeklyMealGeneratorModal({
               onClick={onClose}
               className="px-4 py-2.5 rounded-xl bg-slate-200/70 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-bold cursor-pointer border-none"
             >
-              Fechar
+              {isEn ? 'Close' : 'Fechar'}
             </button>
 
             <div className="flex flex-wrap items-center gap-2.5">
@@ -687,7 +715,7 @@ export function WeeklyMealGeneratorModal({
                     className="px-4 py-2.5 rounded-xl bg-teal-50 dark:bg-teal-900/40 hover:bg-teal-100 text-teal-700 dark:text-teal-300 text-xs font-bold flex items-center gap-1.5 cursor-pointer border border-teal-500/30"
                   >
                     <ShoppingCart className="w-4 h-4" />
-                    <span>Ver Lista de Compras Consolidada</span>
+                    <span>{isEn ? 'View Consolidated Shopping List' : 'Ver Lista de Compras Consolidada'}</span>
                   </button>
                   <button
                     type="button"
@@ -698,12 +726,12 @@ export function WeeklyMealGeneratorModal({
                     {appliedSuccess ? (
                       <>
                         <Check className="w-4 h-4" />
-                        <span>Cronograma Aplicado!</span>
+                        <span>{isEn ? 'Schedule Applied!' : 'Cronograma Aplicado!'}</span>
                       </>
                     ) : (
                       <>
                         <Utensils className="w-4 h-4" />
-                        <span>Aplicar Cronograma de 7 Dias</span>
+                        <span>{isEn ? 'Apply 7-Day Schedule' : 'Aplicar Cronograma de 7 Dias'}</span>
                       </>
                     )}
                   </button>

@@ -56,6 +56,8 @@ import {
   extractDateKey,
   formatLocalDateKey,
   inferHabitualWakeTime,
+  localizeSleepQualityLabel,
+  localizeWindDownActivity,
   mergeSleepLogs,
   parseHHMMToMinutes,
   parseImportedSleepJson,
@@ -192,8 +194,8 @@ export function SleepMonitor({
     }
   };
 
-  const trend = useMemo(() => buildWeeklySleepTrend(sleepLogs, 8), [sleepLogs]);
-  const monthlyQuality = useMemo(() => build30DaySleepQualitySeries(sleepLogs), [sleepLogs]);
+  const trend = useMemo(() => buildWeeklySleepTrend(sleepLogs, 8, new Date(), isEn), [sleepLogs, isEn]);
+  const monthlyQuality = useMemo(() => build30DaySleepQualitySeries(sleepLogs, new Date(), isEn), [sleepLogs, isEn]);
 
   const scheduledReminderTime = useMemo(
     () => computeReminderTriggerTime(reminderConfig.wakeTime, reminderConfig.delayMinutes),
@@ -217,8 +219,12 @@ export function SleepMonitor({
       const check = shouldTriggerMorningSleepReminder(latestConfig, sleepLogs, new Date());
 
       if (check.shouldTrigger) {
-        const title = '☀️ Bom dia! Registre a qualidade do seu sono';
-        const message = `Baseado no seu horário habitual de acordar (${latestConfig.wakeTime}), como foi a qualidade do seu descanso hoje?`;
+        const title = isEn
+          ? '☀️ Good morning! Log your sleep quality'
+          : '☀️ Bom dia! Registre a qualidade do seu sono';
+        const message = isEn
+          ? `Based on your usual wake time (${latestConfig.wakeTime}), how was your rest quality today?`
+          : `Baseado no seu horário habitual de acordar (${latestConfig.wakeTime}), como foi a qualidade do seu descanso hoje?`;
 
         const saved = saveMorningSleepReminderConfig({
           ...latestConfig,
@@ -329,9 +335,14 @@ export function SleepMonitor({
       applySleepWindDownVisualEffects(nextEval);
 
       if (shouldTriggerWindDownNotification(latestCfg, nextEval)) {
-        const activitiesList = nextEval.suggestedActivities.slice(0, 3).join(', ');
-        const title = '🌙 Preparação para Dormir';
-        const message = `Já são ${latestCfg.startTime}. Desacelere com ${activitiesList} enquanto diminuímos gradualmente o brilho da tela até ${latestCfg.targetBrightnessPercent}%.`;
+        const activitiesList = nextEval.suggestedActivities
+          .slice(0, 3)
+          .map((a) => localizeWindDownActivity(a, isEn))
+          .join(', ');
+        const title = isEn ? '🌙 Bedtime Wind-Down' : '🌙 Preparação para Dormir';
+        const message = isEn
+          ? `It is ${latestCfg.startTime}. Unwind with ${activitiesList} while screen brightness gradually dims to ${latestCfg.targetBrightnessPercent}%.`
+          : `Já são ${latestCfg.startTime}. Desacelere com ${activitiesList} enquanto diminuímos gradualmente o brilho da tela até ${latestCfg.targetBrightnessPercent}%.`;
 
         const saved = saveSleepWindDownConfig({
           ...latestCfg,
@@ -402,9 +413,14 @@ export function SleepMonitor({
       clearInterval(previewTimerRef.current);
     }
 
-    const activitiesList = windDownConfig.activities.slice(0, 3).join(', ');
-    const title = '🌙 Preparação para Dormir Ativada';
-    const message = `Sugestões relaxantes para agora: ${activitiesList}. Reduzindo gradualmente o brilho da interface até ${windDownConfig.targetBrightnessPercent}%.`;
+    const activitiesList = windDownConfig.activities
+      .slice(0, 3)
+      .map((a) => localizeWindDownActivity(a, isEn))
+      .join(', ');
+    const title = isEn ? '🌙 Bedtime Wind-Down Active' : '🌙 Preparação para Dormir Ativada';
+    const message = isEn
+      ? `Relaxing suggestions for right now: ${activitiesList}. Gradually dimming UI brightness to ${windDownConfig.targetBrightnessPercent}%.`
+      : `Sugestões relaxantes para agora: ${activitiesList}. Reduzindo gradualmente o brilho da interface até ${windDownConfig.targetBrightnessPercent}%.`;
 
     if (typeof window !== 'undefined') {
       window.dispatchEvent(
@@ -419,7 +435,9 @@ export function SleepMonitor({
     setWindDownPreviewProgress(step);
     setSyncError(null);
     setSyncMessage(
-      `Modo Preparação iniciado: brilho reduzindo gradualmente para ${windDownConfig.targetBrightnessPercent}% com sugestões relaxantes.`
+      isEn
+        ? `Wind-down mode started: brightness gradually dimming to ${windDownConfig.targetBrightnessPercent}% with relaxing ideas.`
+        : `Modo Preparação iniciado: brilho reduzindo gradualmente para ${windDownConfig.targetBrightnessPercent}% com sugestões relaxantes.`
     );
 
     previewTimerRef.current = setInterval(() => {
@@ -443,7 +461,7 @@ export function SleepMonitor({
       document.documentElement.dataset.sleepWinddownPreview = 'false';
     }
     setWindDownPreviewProgress(null);
-    setSyncMessage('Brilho normal da interface restaurado.');
+    setSyncMessage(isEn ? 'Normal UI brightness restored.' : 'Brilho normal da interface restaurado.');
   };
 
   const handleBedOrWakeChange = (nextBed: string, nextWake: string) => {
@@ -476,12 +494,21 @@ export function SleepMonitor({
     persistSleepLogs(nextLogs);
 
     if (onAwardPoints) {
-      onAwardPoints(15, `Monitor de Sono: ${durationHours}h (${quality})`);
+      onAwardPoints(
+        15,
+        isEn
+          ? `Sleep Monitor: ${durationHours}h (${localizeSleepQualityLabel(quality, true)})`
+          : `Monitor de Sono: ${durationHours}h (${quality})`
+      );
     }
 
     setNotes('');
     setSyncError(null);
-    setSyncMessage(`Sono registrado manualmente (${durationHours}h · ${quality}).`);
+    setSyncMessage(
+      isEn
+        ? `Sleep logged manually (${durationHours}h · ${localizeSleepQualityLabel(quality, true)}).`
+        : `Sono registrado manualmente (${durationHours}h · ${quality}).`
+    );
   };
 
   const handleProviderImport = async (provider: 'apple_health' | 'google_fit') => {
@@ -504,10 +531,17 @@ export function SleepMonitor({
         playSfx('success');
 
         if (onAwardPoints) {
-          onAwardPoints(20, `Sincronização de sono via ${SOURCE_LABELS[provider]}`);
+          onAwardPoints(
+            20,
+            isEn
+              ? `Sleep sync via ${SOURCE_LABELS[provider]}`
+              : `Sincronização de sono via ${SOURCE_LABELS[provider]}`
+          );
         }
         setSyncMessage(
-          `${result.logs.length} registros de sono sincronizados do ${SOURCE_LABELS[provider]}.`
+          isEn
+            ? `${result.logs.length} sleep logs synced from ${SOURCE_LABELS[provider]}.`
+            : `${result.logs.length} registros de sono sincronizados do ${SOURCE_LABELS[provider]}.`
         );
       } else {
         setSyncMessage(result.message);
@@ -515,7 +549,9 @@ export function SleepMonitor({
     } catch (err: any) {
       setSyncError(
         err?.message ||
-          `Não foi possível sincronizar automaticamente com o ${SOURCE_LABELS[provider]}.`
+          (isEn
+            ? `Could not automatically sync with ${SOURCE_LABELS[provider]}.`
+            : `Não foi possível sincronizar automaticamente com o ${SOURCE_LABELS[provider]}.`)
       );
     } finally {
       setSyncingProvider(null);
@@ -544,7 +580,11 @@ export function SleepMonitor({
           const merged = mergeSleepLogs(sleepLogs, incoming);
           if (merged.length > sleepLogs.length) {
             persistSleepLogs(merged);
-            setSyncMessage(`Sincronização automática: ${incoming.length} registros de sono atualizados.`);
+            setSyncMessage(
+              isEn
+                ? `Auto-sync: ${incoming.length} sleep logs updated.`
+                : `Sincronização automática: ${incoming.length} registros de sono atualizados.`
+            );
           }
         }
       } catch {
@@ -577,7 +617,11 @@ export function SleepMonitor({
           : parseImportedSleepJson(rawText, pendingImportProvider);
 
         if (parsed.length === 0) {
-          setSyncError('Arquivo sem registros válidos de duração/qualidade de sono.');
+          setSyncError(
+            isEn
+              ? 'File contains no valid sleep duration/quality records.'
+              : 'Arquivo sem registros válidos de duração/qualidade de sono.'
+          );
           return;
         }
         const merged = mergeSleepLogs(sleepLogs, parsed);
@@ -585,10 +629,16 @@ export function SleepMonitor({
         playSfx('success');
         setSyncError(null);
         setSyncMessage(
-          `${parsed.length} registros importados de arquivo (${SOURCE_LABELS[pendingImportProvider]}).`
+          isEn
+            ? `${parsed.length} records imported from file (${SOURCE_LABELS[pendingImportProvider]}).`
+            : `${parsed.length} registros importados de arquivo (${SOURCE_LABELS[pendingImportProvider]}).`
         );
       } catch {
-        setSyncError('Não foi possível ler o arquivo de sono (JSON ou Apple Health XML). Verifique o formato.');
+        setSyncError(
+          isEn
+            ? 'Could not read the sleep file (JSON or Apple Health XML). Please check the format.'
+            : 'Não foi possível ler o arquivo de sono (JSON ou Apple Health XML). Verifique o formato.'
+        );
       }
     };
     reader.readAsText(file);
@@ -617,7 +667,7 @@ export function SleepMonitor({
       source: 'manual',
       bedtime: bedtime || undefined,
       wakeTime: effectiveWake,
-      notes: 'Registro matinal via lembrete de sono',
+      notes: isEn ? 'Morning log via sleep reminder' : 'Registro matinal via lembrete de sono',
     });
 
     const nextLogs = mergeSleepLogs(sleepLogs, [entry]);
@@ -626,12 +676,23 @@ export function SleepMonitor({
     setMorningPromptDue(false);
     setDismissedPromptDate(todayKey);
 
+    const displayQuality = localizeSleepQualityLabel(selectedQuality, isEn);
+
     if (onAwardPoints) {
-      onAwardPoints(15, `Check-in matinal de sono: ${selectedQuality}`);
+      onAwardPoints(
+        15,
+        isEn
+          ? `Morning sleep check-in: ${displayQuality}`
+          : `Check-in matinal de sono: ${selectedQuality}`
+      );
     }
 
     setSyncError(null);
-    setSyncMessage(`Qualidade matinal registrada (${computedDuration}h · ${selectedQuality}).`);
+    setSyncMessage(
+      isEn
+        ? `Morning quality logged (${computedDuration}h · ${displayQuality}).`
+        : `Qualidade matinal registrada (${computedDuration}h · ${selectedQuality}).`
+    );
   };
 
   const handleDetectHabitualWakeTime = () => {
@@ -642,15 +703,21 @@ export function SleepMonitor({
     const triggerAt = computeReminderTriggerTime(inferred, reminderConfig.delayMinutes);
     setSyncError(null);
     setSyncMessage(
-      `Horário habitual detectado (${inferred}). Lembrete automático ajustado para ${triggerAt}.`
+      isEn
+        ? `Usual wake time detected (${inferred}). Automatic reminder set for ${triggerAt}.`
+        : `Horário habitual detectado (${inferred}). Lembrete automático ajustado para ${triggerAt}.`
     );
   };
 
   const handleTestMorningReminder = () => {
     vibrate(18);
     playSfx('notification');
-    const title = '☀️ Bom dia! Registre a qualidade do seu sono';
-    const message = `Lembrete programado para ${scheduledReminderTime} (acorda às ${reminderConfig.wakeTime} + ${reminderConfig.delayMinutes}min). Como foi seu descanso hoje?`;
+    const title = isEn
+      ? '☀️ Good morning! Log your sleep quality'
+      : '☀️ Bom dia! Registre a qualidade do seu sono';
+    const message = isEn
+      ? `Reminder scheduled for ${scheduledReminderTime} (wakes at ${reminderConfig.wakeTime} + ${reminderConfig.delayMinutes}min). How was your rest today?`
+      : `Lembrete programado para ${scheduledReminderTime} (acorda às ${reminderConfig.wakeTime} + ${reminderConfig.delayMinutes}min). Como foi seu descanso hoje?`;
     setDismissedPromptDate(null);
     setMorningPromptDue(true);
 
@@ -663,17 +730,21 @@ export function SleepMonitor({
     }
     void triggerMorningSleepQualityNotification(title, message, `test-${todayKey}`);
     setSyncError(null);
-    setSyncMessage(`Lembrete matinal disparado para teste (horário configurado: ${scheduledReminderTime}).`);
+    setSyncMessage(
+      isEn
+        ? `Test morning reminder triggered (scheduled time: ${scheduledReminderTime}).`
+        : `Lembrete matinal disparado para teste (horário configurado: ${scheduledReminderTime}).`
+    );
   };
 
   const trendBadgeText =
     trend.loggedDaysCount < 2
-      ? 'Aguardando mais dias'
+      ? (isEn ? 'Awaiting more days' : 'Aguardando mais dias')
       : trend.trendDirection === 'up'
-        ? `+${trend.trendDeltaHours}h · Melhora semanal`
+        ? (isEn ? `+${trend.trendDeltaHours}h · Weekly gain` : `+${trend.trendDeltaHours}h · Melhora semanal`)
         : trend.trendDirection === 'down'
-          ? `${trend.trendDeltaHours}h · Queda semanal`
-          : 'Ritmo estável na semana';
+          ? (isEn ? `${trend.trendDeltaHours}h · Weekly dip` : `${trend.trendDeltaHours}h · Queda semanal`)
+          : (isEn ? 'Steady weekly rhythm' : 'Ritmo estável na semana');
 
   const TrendIcon =
     trend.trendDirection === 'up'
@@ -804,7 +875,10 @@ export function SleepMonitor({
             </div>
             <p className="text-xs text-violet-700 dark:text-violet-200/90">
               {isEn ? 'Tips to wind down now: ' : 'Sugestões para desacelerar agora: '}
-              {windDownEval.suggestedActivities.slice(0, 3).join(' • ')}
+              {windDownEval.suggestedActivities
+                .slice(0, 3)
+                .map((a) => localizeWindDownActivity(a, isEn))
+                .join(' • ')}
             </p>
           </div>
           {windDownEval.isPreview ? (
@@ -838,10 +912,12 @@ export function SleepMonitor({
                 </div>
                 <div>
                   <h4 className="text-sm font-bold text-slate-900 dark:text-white">
-                    Rotina de Preparação para Dormir
+                    {isEn ? 'Bedtime Wind-Down Routine' : 'Rotina de Preparação para Dormir'}
                   </h4>
                   <p className="text-xs text-slate-600 dark:text-slate-400">
-                    Ao atingir o horário definido, você recebe uma notificação com atividades relaxantes e o brilho da interface reduz gradualmente.
+                    {isEn
+                      ? 'When the scheduled time arrives, you get a notification with relaxing activities and UI brightness dims gradually.'
+                      : 'Ao atingir o horário definido, você recebe uma notificação com atividades relaxantes e o brilho da interface reduz gradualmente.'}
                   </p>
                 </div>
               </div>
@@ -860,14 +936,14 @@ export function SleepMonitor({
                     : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-700'
                 }`}
               >
-                {windDownConfig.enabled ? 'Ativado' : 'Desativado'}
+                {windDownConfig.enabled ? (isEn ? 'Enabled' : 'Ativado') : (isEn ? 'Disabled' : 'Desativado')}
               </button>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
-                  Horário de preparação
+                  {isEn ? 'Wind-down start time' : 'Horário de preparação'}
                 </label>
                 <input
                   type="time"
@@ -882,7 +958,7 @@ export function SleepMonitor({
 
               <div>
                 <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
-                  Redução gradual ao longo de
+                  {isEn ? 'Gradual dimming over' : 'Redução gradual ao longo de'}
                 </label>
                 <select
                   data-testid="select-sleep-winddown-fade"
@@ -892,17 +968,17 @@ export function SleepMonitor({
                   }
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs dark:text-white outline-none focus:ring-2 focus:ring-violet-500"
                 >
-                  <option value={15}>15 minutos</option>
-                  <option value={30}>30 minutos</option>
-                  <option value={45}>45 minutos</option>
-                  <option value={60}>60 minutos</option>
+                  <option value={15}>{isEn ? '15 minutes' : '15 minutos'}</option>
+                  <option value={30}>{isEn ? '30 minutes' : '30 minutos'}</option>
+                  <option value={45}>{isEn ? '45 minutes' : '45 minutos'}</option>
+                  <option value={60}>{isEn ? '60 minutes' : '60 minutos'}</option>
                 </select>
               </div>
 
               <div>
                 <div className="flex items-center justify-between mb-1">
                   <label className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                    Brilho mínimo alvo
+                    {isEn ? 'Target minimum brightness' : 'Brilho mínimo alvo'}
                   </label>
                   <span className="text-xs font-bold text-violet-600 dark:text-violet-400 tabular-nums">
                     {windDownConfig.targetBrightnessPercent}%
@@ -930,7 +1006,7 @@ export function SleepMonitor({
             >
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span className="font-bold text-slate-700 dark:text-slate-200">
-                  Brilho atual da interface:{' '}
+                  {isEn ? 'Current UI brightness: ' : 'Brilho atual da interface: '}
                   <span
                     data-testid="sleep-winddown-current-brightness"
                     className="text-violet-600 dark:text-violet-400 tabular-nums"
@@ -940,10 +1016,16 @@ export function SleepMonitor({
                 </span>
                 <span className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
                   {windDownEval.isActive
-                    ? `Redução de ${Math.round(windDownEval.progress * 100)}% concluída`
+                    ? (isEn
+                        ? `${Math.round(windDownEval.progress * 100)}% dimming complete`
+                        : `Redução de ${Math.round(windDownEval.progress * 100)}% concluída`)
                     : windDownConfig.enabled
-                      ? `Agendado diariamente às ${windDownConfig.startTime}`
-                      : 'Ative para reduzir o brilho automaticamente'}
+                      ? (isEn
+                          ? `Scheduled daily at ${windDownConfig.startTime}`
+                          : `Agendado diariamente às ${windDownConfig.startTime}`)
+                      : (isEn
+                          ? 'Enable to dim screen automatically'
+                          : 'Ative para reduzir o brilho automaticamente')}
                 </span>
               </div>
               <div className="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
@@ -959,7 +1041,11 @@ export function SleepMonitor({
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
                   <BookOpen className="w-3.5 h-3.5 text-violet-500" />
-                  <span>Atividades relaxantes sugeridas na notificação</span>
+                  <span>
+                    {isEn
+                      ? 'Relaxing activities suggested in notification'
+                      : 'Atividades relaxantes sugeridas na notificação'}
+                  </span>
                 </span>
               </div>
 
@@ -981,7 +1067,7 @@ export function SleepMonitor({
                       }`}
                     >
                       <Wind className="w-3 h-3" />
-                      <span>{activity}</span>
+                      <span>{localizeWindDownActivity(activity, isEn)}</span>
                     </button>
                   );
                 })}
@@ -993,7 +1079,7 @@ export function SleepMonitor({
                   data-testid="input-custom-winddown-activity"
                   value={customWindDownActivity}
                   onChange={(e) => setCustomWindDownActivity(e.target.value)}
-                  placeholder="Adicionar atividade relaxante (ex: Diário de gratidão)"
+                  placeholder={isEn ? 'Add relaxing activity (e.g., Gratitude journal)' : 'Adicionar atividade relaxante (ex: Diário de gratidão)'}
                   className="flex-1 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs dark:text-white outline-none focus:ring-2 focus:ring-violet-500"
                 />
                 <button
@@ -1001,7 +1087,7 @@ export function SleepMonitor({
                   data-testid="btn-add-custom-winddown-activity"
                   className="px-3.5 py-2 rounded-xl bg-slate-900 dark:bg-slate-800 text-white text-xs font-bold border-none cursor-pointer hover:bg-slate-800"
                 >
-                  Adicionar
+                  {isEn ? 'Add' : 'Adicionar'}
                 </button>
               </form>
             </div>
@@ -1014,7 +1100,7 @@ export function SleepMonitor({
                 className="px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold flex items-center gap-2 cursor-pointer border-none transition-all shadow-sm"
               >
                 <Sparkles className="w-4 h-4" />
-                <span>Simular Preparação Agora</span>
+                <span>{isEn ? 'Preview Wind-Down Now' : 'Simular Preparação Agora'}</span>
               </button>
 
               {windDownEval.isPreview && (
@@ -1023,7 +1109,7 @@ export function SleepMonitor({
                   onClick={handleStopWindDownPreview}
                   className="px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold cursor-pointer"
                 >
-                  Restaurar Brilho Normal
+                  {isEn ? 'Restore Normal Brightness' : 'Restaurar Brilho Normal'}
                 </button>
               )}
             </div>
@@ -1055,17 +1141,19 @@ export function SleepMonitor({
               </div>
               <div>
                 <h4 className="text-xs font-black uppercase tracking-wider text-amber-800 dark:text-amber-300">
-                  Bom dia! Como foi seu descanso hoje?
+                  {isEn ? 'Good morning! How was your rest today?' : 'Bom dia! Como foi seu descanso hoje?'}
                 </h4>
                 <p className="text-xs text-amber-700/90 dark:text-amber-200/80 mt-0.5">
-                  Lembrete automático das {scheduledReminderTime} (horário habitual de acordar: {reminderConfig.wakeTime}). Toque para registrar em 1 clique:
+                  {isEn
+                    ? `Automatic reminder at ${scheduledReminderTime} (usual wake time: ${reminderConfig.wakeTime}). Tap to log in 1 click:`
+                    : `Lembrete automático das ${scheduledReminderTime} (horário habitual de acordar: ${reminderConfig.wakeTime}). Toque para registrar em 1 clique:`}
                 </p>
               </div>
             </div>
             <button
               type="button"
               data-testid="btn-dismiss-morning-prompt"
-              aria-label="Dispensar lembrete matinal"
+              aria-label={isEn ? 'Dismiss morning reminder' : 'Dispensar lembrete matinal'}
               onClick={() => {
                 setDismissedPromptDate(todayKey);
                 setMorningPromptDue(false);
@@ -1085,7 +1173,7 @@ export function SleepMonitor({
                 onClick={() => handleQuickMorningQualityLog(opt)}
                 className="py-1.5 px-1 rounded-xl text-[11px] font-bold bg-white dark:bg-slate-900 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700 hover:bg-amber-500 hover:text-white hover:border-amber-500 transition-all cursor-pointer"
               >
-                {opt}
+                {localizeSleepQualityLabel(opt, isEn)}
               </button>
             ))}
           </div>
@@ -1099,26 +1187,28 @@ export function SleepMonitor({
       >
         <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-100 dark:border-slate-800">
           <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-            Média Semanal
+            {isEn ? 'Weekly Average' : 'Média Semanal'}
           </span>
           <div
             data-testid="sleep-weekly-avg-duration"
             className="text-xl font-display font-bold text-slate-900 dark:text-white mt-0.5 tabular-nums"
           >
             {trend.loggedDaysCount > 0 ? `${trend.averageDuration}h` : '—'}
-            <span className="text-xs font-normal text-slate-400"> / meta {trend.goalHours}h</span>
+            <span className="text-xs font-normal text-slate-400">
+              {isEn ? ` / goal ${trend.goalHours}h` : ` / meta ${trend.goalHours}h`}
+            </span>
           </div>
         </div>
 
         <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-100 dark:border-slate-800">
           <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-            Qualidade Média
+            {isEn ? 'Average Quality' : 'Qualidade Média'}
           </span>
           <div
             data-testid="sleep-weekly-avg-quality"
             className="text-xl font-display font-bold text-indigo-600 dark:text-indigo-400 mt-0.5 tabular-nums"
           >
-            {trend.averageQualityLabel || '—'}
+            {localizeSleepQualityLabel(trend.averageQualityLabel, isEn)}
             {trend.loggedDaysCount > 0 && (
               <span className="text-xs font-normal text-slate-400 ml-1">
                 ({trend.averageQualityScore}/5)
@@ -1129,7 +1219,7 @@ export function SleepMonitor({
 
         <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-100 dark:border-slate-800">
           <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-            Tendência (7 Dias)
+            {isEn ? 'Trend (7 Days)' : 'Tendência (7 Dias)'}
           </span>
           <div
             data-testid="sleep-weekly-trend-direction"
@@ -1148,12 +1238,12 @@ export function SleepMonitor({
 
         <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-100 dark:border-slate-800">
           <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-            Consistência
+            {isEn ? 'Consistency' : 'Consistência'}
           </span>
           <div className="text-xl font-display font-bold text-slate-900 dark:text-white mt-0.5 tabular-nums">
             {trend.loggedDaysCount}/7{' '}
             <span className="text-xs font-normal text-slate-400">
-              noites ({trend.goalMetDays} na meta)
+              {isEn ? `nights (${trend.goalMetDays} on goal)` : `noites (${trend.goalMetDays} na meta)`}
             </span>
           </div>
         </div>
@@ -1166,10 +1256,14 @@ export function SleepMonitor({
       >
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
           <span className="text-xs font-bold text-slate-600 dark:text-slate-300">
-            Análise de Tendência Semanal (Duração em horas · Qualidade 1–5)
+            {isEn
+              ? 'Weekly Trend Analysis (Duration in hours · Quality 1–5)'
+              : 'Análise de Tendência Semanal (Duração em horas · Qualidade 1–5)'}
           </span>
           <span className="text-[11px] text-slate-400 tabular-nums">
-            Linha tracejada = meta ideal ({trend.goalHours}h)
+            {isEn
+              ? `Dashed line = ideal goal (${trend.goalHours}h)`
+              : `Linha tracejada = meta ideal (${trend.goalHours}h)`}
           </span>
         </div>
 
@@ -1182,8 +1276,8 @@ export function SleepMonitor({
               <YAxis yAxisId="right" orientation="right" domain={[0, 5]} tick={{ fontSize: 11 }} />
               <Tooltip
                 formatter={(value: any, name: string) => {
-                  if (name === 'Duração (h)') return [`${value}h`, name];
-                  if (name === 'Qualidade (1-5)') return [`${value}/5`, name];
+                  if (name === 'Duration (h)' || name === 'Duração (h)') return [`${value}h`, name];
+                  if (name === 'Quality (1-5)' || name === 'Qualidade (1-5)') return [`${value}/5`, name];
                   return [value, name];
                 }}
               />
@@ -1196,7 +1290,7 @@ export function SleepMonitor({
               <Bar
                 yAxisId="left"
                 dataKey="durationHours"
-                name="Duração (h)"
+                name={isEn ? 'Duration (h)' : 'Duração (h)'}
                 fill="#6366F1"
                 radius={[8, 8, 0, 0]}
                 maxBarSize={36}
@@ -1205,7 +1299,7 @@ export function SleepMonitor({
                 yAxisId="right"
                 type="monotone"
                 dataKey="qualityScore"
-                name="Qualidade (1-5)"
+                name={isEn ? 'Quality (1-5)' : 'Qualidade (1-5)'}
                 stroke="#F59E0B"
                 strokeWidth={2.5}
                 dot={{ r: 4 }}
@@ -1235,7 +1329,9 @@ export function SleepMonitor({
             <span className="text-violet-600 dark:text-violet-400" data-testid="sleep-30day-avg">
               {isEn ? '30d avg:' : 'Média 30d:'}{' '}
               {monthlyQuality.loggedDaysCount > 0 ? `${monthlyQuality.averageQualityScore}/5` : '—'}
-              {monthlyQuality.averageQualityLabel ? ` (${monthlyQuality.averageQualityLabel})` : ''}
+              {monthlyQuality.averageQualityLabel
+                ? ` (${localizeSleepQualityLabel(monthlyQuality.averageQualityLabel, isEn)})`
+                : ''}
             </span>
             <span className="text-slate-500 dark:text-slate-400">
               {monthlyQuality.loggedDaysCount}/30 {isEn ? 'days' : 'dias'}
@@ -1271,7 +1367,9 @@ export function SleepMonitor({
                   const pt = props?.payload;
                   const metricName = isEn ? 'Sleep Quality' : 'Qualidade do Sono';
                   if (value === null || value === undefined) return [isEn ? 'No log' : 'Sem registro', metricName];
-                  const labelText = pt?.qualityLabel ? ` (${pt.qualityLabel})` : '';
+                  const labelText = pt?.qualityLabel
+                    ? ` (${localizeSleepQualityLabel(pt.qualityLabel, isEn)})`
+                    : '';
                   const durText = pt?.durationHours ? ` · ${pt.durationHours}h` : '';
                   return [`${value}/5${labelText}${durText}`, metricName];
                 }}
@@ -1304,10 +1402,12 @@ export function SleepMonitor({
             </div>
             <div>
               <h4 className="text-xs font-black uppercase tracking-wider text-indigo-900 dark:text-indigo-200">
-                Lembrete Automático Matinal
+                {isEn ? 'Automatic Morning Reminder' : 'Lembrete Automático Matinal'}
               </h4>
               <p className="text-[11px] text-slate-600 dark:text-slate-400">
-                Notifica toda manhã após seu horário habitual de acordar caso ainda não tenha registrado o sono
+                {isEn
+                  ? 'Notifies every morning after your usual wake time if you have not logged sleep yet'
+                  : 'Notifica toda manhã após seu horário habitual de acordar caso ainda não tenha registrado o sono'}
               </p>
             </div>
           </div>
@@ -1326,14 +1426,14 @@ export function SleepMonitor({
                 : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-700'
             }`}
           >
-            {reminderConfig.enabled ? 'Ativo' : 'Pausado'}
+            {reminderConfig.enabled ? (isEn ? 'Active' : 'Ativo') : (isEn ? 'Paused' : 'Pausado')}
           </button>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5 items-end">
           <div>
             <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
-              Costuma acordar às
+              {isEn ? 'Usually wake up at' : 'Costuma acordar às'}
             </label>
             <input
               type="time"
@@ -1346,7 +1446,7 @@ export function SleepMonitor({
 
           <div>
             <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
-              Momento do alerta
+              {isEn ? 'Alert timing' : 'Momento do alerta'}
             </label>
             <select
               data-testid="select-sleep-reminder-delay"
@@ -1356,10 +1456,10 @@ export function SleepMonitor({
               }
               className="w-full px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs dark:text-white outline-none focus:ring-2 focus:ring-indigo-500"
             >
-              <option value={0}>Na hora de acordar</option>
-              <option value={15}>15 min após acordar</option>
-              <option value={30}>30 min após acordar</option>
-              <option value={60}>1h após acordar</option>
+              <option value={0}>{isEn ? 'At wake-up time' : 'Na hora de acordar'}</option>
+              <option value={15}>{isEn ? '15 min after waking' : '15 min após acordar'}</option>
+              <option value={30}>{isEn ? '30 min after waking' : '30 min após acordar'}</option>
+              <option value={60}>{isEn ? '1h after waking' : '1h após acordar'}</option>
             </select>
           </div>
 
@@ -1369,7 +1469,7 @@ export function SleepMonitor({
             onClick={handleDetectHabitualWakeTime}
             className="py-2 px-3 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold hover:border-indigo-400 cursor-pointer transition-all"
           >
-            Detectar do histórico
+            {isEn ? 'Detect from history' : 'Detectar do histórico'}
           </button>
 
           <button
@@ -1378,19 +1478,21 @@ export function SleepMonitor({
             onClick={handleTestMorningReminder}
             className="py-2 px-3 rounded-xl bg-indigo-100 dark:bg-indigo-900/50 border border-indigo-200 dark:border-indigo-800 text-indigo-800 dark:text-indigo-200 text-xs font-bold hover:bg-indigo-200/70 cursor-pointer transition-all"
           >
-            Testar Lembrete
+            {isEn ? 'Test Reminder' : 'Testar Lembrete'}
           </button>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
           <span data-testid="sleep-morning-scheduled-time" className="font-semibold tabular-nums">
             {reminderConfig.enabled
-              ? `Notificação diária agendada para ${scheduledReminderTime}`
-              : 'Lembretes matinais pausados'}
+              ? (isEn
+                  ? `Daily notification scheduled for ${scheduledReminderTime}`
+                  : `Notificação diária agendada para ${scheduledReminderTime}`)
+              : (isEn ? 'Morning reminders paused' : 'Lembretes matinais pausados')}
           </span>
           {hasLoggedToday && (
             <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
-              Sono de hoje já registrado
+              {isEn ? "Today's sleep already logged" : 'Sono de hoje já registrado'}
             </span>
           )}
         </div>
@@ -1427,7 +1529,7 @@ export function SleepMonitor({
                 {isEn ? 'Manual Sleep Log' : 'Registro Manual de Sono'}
               </h4>
               <span className="text-[11px] font-mono text-slate-400 tabular-nums">
-                {durationHours}h · {quality}
+                {durationHours}h · {localizeSleepQualityLabel(quality, isEn)}
               </span>
             </div>
 
@@ -1447,7 +1549,7 @@ export function SleepMonitor({
               </div>
               <div>
                 <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
-                  Dormiu às
+                  {isEn ? 'Bedtime' : 'Dormiu às'}
                 </label>
                 <input
                   type="time"
@@ -1459,7 +1561,7 @@ export function SleepMonitor({
               </div>
               <div>
                 <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
-                  Acordou às
+                  {isEn ? 'Woke up at' : 'Acordou às'}
                 </label>
                 <input
                   type="time"
@@ -1474,7 +1576,7 @@ export function SleepMonitor({
             <div>
               <div className="flex items-center justify-between mb-1">
                 <label className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                  Duração do Sono (horas)
+                  {isEn ? 'Sleep Duration (hours)' : 'Duração do Sono (horas)'}
                 </label>
                 <span className="text-xs font-bold text-indigo-600 dark:text-indigo-400 tabular-nums">
                   {durationHours}h
@@ -1494,7 +1596,7 @@ export function SleepMonitor({
 
             <div>
               <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1.5">
-                Qualidade Percebida
+                {isEn ? 'Perceived Quality' : 'Qualidade Percebida'}
               </label>
               <div className="grid grid-cols-5 gap-1.5">
                 {SLEEP_QUALITY_OPTIONS.map((opt) => (
@@ -1512,7 +1614,7 @@ export function SleepMonitor({
                         : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-indigo-400'
                     }`}
                   >
-                    {opt}
+                    {localizeSleepQualityLabel(opt, isEn)}
                   </button>
                 ))}
               </div>
@@ -1522,7 +1624,7 @@ export function SleepMonitor({
               type="text"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="Observação opcional (ex: acordei descansado, café tarde...)"
+              placeholder={isEn ? 'Optional note (e.g., woke up rested, late coffee...)' : 'Observação opcional (ex: acordei descansado, café tarde...)'}
               className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs dark:text-white outline-none focus:ring-2 focus:ring-indigo-500"
             />
 
@@ -1532,7 +1634,7 @@ export function SleepMonitor({
               className="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center justify-center gap-2 cursor-pointer border-none transition-all shadow-sm"
             >
               <Moon className="w-4 h-4" />
-              <span>Salvar Registro de Sono</span>
+              <span>{isEn ? 'Save Sleep Log' : 'Salvar Registro de Sono'}</span>
             </button>
           </form>
 
@@ -1545,12 +1647,14 @@ export function SleepMonitor({
               <div className="flex items-center justify-between">
                 <h4 className="text-xs font-black uppercase tracking-wider text-teal-700 dark:text-teal-400 flex items-center gap-1.5">
                   <Smartphone className="w-3.5 h-3.5" />
-                  Importar de Dispositivos & Saúde
+                  {isEn ? 'Import from Devices & Health' : 'Importar de Dispositivos & Saúde'}
                 </h4>
-                <span className="text-[11px] text-slate-400">7 últimos dias</span>
+                <span className="text-[11px] text-slate-400">{isEn ? 'Last 7 days' : '7 últimos dias'}</span>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                Conecte e importe automaticamente seus registros de duração, sono profundo/REM e qualidade do Apple Health ou Google Fit.
+                {isEn
+                  ? 'Connect and automatically import duration, deep/REM sleep, and quality logs from Apple Health or Google Fit.'
+                  : 'Conecte e importe automaticamente seus registros de duração, sono profundo/REM e qualidade do Apple Health ou Google Fit.'}
               </p>
             </div>
 
@@ -1566,8 +1670,8 @@ export function SleepMonitor({
                   <Sparkles className="w-4 h-4 text-rose-400" />
                   <span>
                     {syncingProvider === 'apple_health'
-                      ? 'Sincronizando Apple Health...'
-                      : 'Sincronizar Apple Health'}
+                      ? (isEn ? 'Syncing Apple Health...' : 'Sincronizando Apple Health...')
+                      : (isEn ? 'Sync Apple Health' : 'Sincronizar Apple Health')}
                   </span>
                 </span>
                 <RefreshCw
@@ -1588,8 +1692,8 @@ export function SleepMonitor({
                   <Smartphone className="w-4 h-4 text-emerald-100" />
                   <span>
                     {syncingProvider === 'google_fit'
-                      ? 'Conectando Google Fit...'
-                      : 'Conectar e Sincronizar Google Fit'}
+                      ? (isEn ? 'Connecting Google Fit...' : 'Conectando Google Fit...')
+                      : (isEn ? 'Connect & Sync Google Fit' : 'Conectar e Sincronizar Google Fit')}
                   </span>
                 </span>
                 <RefreshCw
@@ -1634,7 +1738,7 @@ export function SleepMonitor({
         <div className="space-y-2 pt-1" data-testid="sleep-recent-history">
           <div className="flex items-center justify-between">
             <h4 className="text-xs font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              Histórico Recente ({sleepLogs.length})
+              {isEn ? `Recent History (${sleepLogs.length})` : `Histórico Recente (${sleepLogs.length})`}
             </h4>
           </div>
           <div className="divide-y divide-slate-100 dark:divide-slate-800 rounded-2xl border border-slate-100 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-900/30 overflow-hidden">
@@ -1645,18 +1749,18 @@ export function SleepMonitor({
               >
                 <div className="min-w-0">
                   <div className="font-bold text-slate-800 dark:text-slate-100 tabular-nums">
-                    {log.date.slice(0, 10)} · {log.durationHours}h · {log.quality}
+                    {log.date.slice(0, 10)} · {log.durationHours}h · {localizeSleepQualityLabel(log.quality, isEn)}
                   </div>
                   <div className="text-[11px] text-slate-400 truncate">
-                    Fonte: {SOURCE_LABELS[log.source || 'manual']}
+                    {isEn ? 'Source:' : 'Fonte:'} {SOURCE_LABELS[log.source || 'manual']}
                     {log.bedtime && log.wakeTime ? ` · ${log.bedtime} – ${log.wakeTime}` : ''}
-                    {log.deepSleepHours ? ` · Profundo ${log.deepSleepHours}h` : ''}
+                    {log.deepSleepHours ? ` · ${isEn ? 'Deep' : 'Profundo'} ${log.deepSleepHours}h` : ''}
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => handleDeleteLog(log.id)}
-                  aria-label="Remover registro de sono"
+                  aria-label={isEn ? 'Remove sleep log' : 'Remover registro de sono'}
                   className="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/30 border-none bg-transparent cursor-pointer shrink-0"
                 >
                   <Trash2 className="w-3.5 h-3.5" />

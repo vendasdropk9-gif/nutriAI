@@ -10,12 +10,21 @@ import { playSfx, vibrate } from '../lib/sensory';
 import { analyzeSmartHydration } from '../lib/smartHydrationEngine';
 import { safeGet } from '../lib/storage';
 import { DEFAULT_WEEKLY_PLAN } from '../components/PersonalTrainer';
+import { getActiveLocale } from '../lib/formatters';
+import { localizeWorkoutDay } from '../lib/i18nHelpers';
 
-const PROACTIVE_TIPS = [
+const PROACTIVE_TIPS_PT = [
   "Você bebeu pouca água hoje. Que tal um copo fresco agora?",
   "Sua ingestão de proteínas está abaixo da meta do dia.",
   "Que tal uma caminhada de 20 minutos para acelerar o metabolismo?",
   "Há frutas na sua geladeira que podem estragar em breve."
+];
+
+const PROACTIVE_TIPS_EN = [
+  "You've had little water today. How about a fresh glass now?",
+  "Your protein intake is below your daily target.",
+  "How about a 20-minute walk to boost your metabolism?",
+  "There are fruits in your fridge that may expire soon."
 ];
 
 export function useMealPushNotifications(
@@ -59,15 +68,18 @@ export function useMealPushNotifications(
 
     const proactiveInterval = setInterval(() => {
       if (!proactiveNotified.current && Math.random() > 0.5) {
-        const randomTip = PROACTIVE_TIPS[Math.floor(Math.random() * PROACTIVE_TIPS.length)];
+        const isEn = getActiveLocale().startsWith('en');
+        const tipsList = isEn ? PROACTIVE_TIPS_EN : PROACTIVE_TIPS_PT;
+        const randomTip = tipsList[Math.floor(Math.random() * tipsList.length)];
+        const title = isEn ? 'Proactive Assistant 🤖' : 'Assistente Proativo 🤖';
         
         addNotification({
-          title: 'Assistente Proativo 🤖',
+          title,
           message: randomTip,
           type: 'info'
         });
         
-        sendNativePushNotification('Assistente Proativo 🤖', randomTip, {
+        sendNativePushNotification(title, randomTip, {
           tag: `proactive-${Date.now()}`
         });
 
@@ -141,6 +153,8 @@ export function useMealPushNotifications(
 
       const scheduleData = buildSchedulePayload(profile);
 
+      const isEn = getActiveLocale().startsWith('en');
+
       // 1. Checar Alertas de Refeições (Prestes a Começar e Horário Exato)
       if (scheduleData.mealAlertsEnabled && Array.isArray(scheduleData.meals)) {
         for (const meal of scheduleData.meals) {
@@ -160,10 +174,16 @@ export function useMealPushNotifications(
             if (!notifiedKeys.current.has(preKey)) {
               notifiedKeys.current.add(preKey);
 
-              const title = `🥗 Refeição prestes a começar: ${meal.label}!`;
-              const baseMessage = meal.recipeName
-                ? `Faltam cerca de ${diffMins} min para seu ${meal.label}. Prepare-se para saborear "${meal.recipeName}" às ${meal.time}!`
-                : `Seu ${meal.label.toLowerCase()} está agendado para às ${meal.time} (em ${diffMins} minutos). Prepare-se para sua refeição planejada!`;
+              const title = isEn
+                ? `🥗 Meal about to start: ${meal.label}!`
+                : `🥗 Refeição prestes a começar: ${meal.label}!`;
+              const baseMessage = isEn
+                ? (meal.recipeName
+                    ? `About ${diffMins} min left until ${meal.label}. Get ready to enjoy "${meal.recipeName}" at ${meal.time}!`
+                    : `Your ${meal.label.toLowerCase()} is scheduled for ${meal.time} (in ${diffMins} minutes). Get ready for your planned meal!`)
+                : (meal.recipeName
+                    ? `Faltam cerca de ${diffMins} min para seu ${meal.label}. Prepare-se para saborear "${meal.recipeName}" às ${meal.time}!`
+                    : `Seu ${meal.label.toLowerCase()} está agendado para às ${meal.time} (em ${diffMins} minutos). Prepare-se para sua refeição planejada!`);
               const message = `${baseMessage}${customNoteSuffix}`;
 
               playSfx('notification');
@@ -188,9 +208,9 @@ export function useMealPushNotifications(
             if (!notifiedKeys.current.has(key)) {
               notifiedKeys.current.add(key);
 
-              const title = `🍲 Hora do ${meal.label}!`;
+              const title = isEn ? `🍲 Time for ${meal.label}!` : `🍲 Hora do ${meal.label}!`;
               const baseMessage = meal.recipeName
-                ? `Está na hora de saborear: ${meal.recipeName}. Bom apetite!`
+                ? (isEn ? `Time to enjoy: ${meal.recipeName}. Bon appétit!` : `Está na hora de saborear: ${meal.recipeName}. Bom apetite!`)
                 : meal.defaultTip;
               const message = `${baseMessage}${customNoteSuffix}`;
 
@@ -247,6 +267,7 @@ export function useMealPushNotifications(
         const todayWorkoutDay = weeklyPlan?.days?.find(d => d.dayKey === todayDayKey) || weeklyPlan?.days?.[now.getDay()];
 
         if (todayWorkoutDay) {
+          const localizedWorkoutDay = localizeWorkoutDay(todayWorkoutDay, isEn);
           const workoutTime = profile?.workoutReminderTimes?.[todayDayKey] || (profile as any)?.workoutReminderTime || safeGet('nutri-workout-time') || '18:00';
           const [wHour, wMin] = workoutTime.split(':').map(Number);
           const currentTotalMinutes = now.getHours() * 60 + now.getMinutes();
@@ -258,8 +279,12 @@ export function useMealPushNotifications(
             const preWorkoutKey = `${todayStr}-pre-workout-${todayDayKey}`;
             if (!notifiedKeys.current.has(preWorkoutKey)) {
               notifiedKeys.current.add(preWorkoutKey);
-              const title = `⏰ Treino em ${diffMins} min: ${todayWorkoutDay.workoutTitle}!`;
-              const message = `Seu treino no Personal Trainer está programado para às ${workoutTime}. Separe seu equipamento e água!`;
+              const title = isEn
+                ? `⏰ Workout in ${diffMins} min: ${localizedWorkoutDay.workoutTitle}!`
+                : `⏰ Treino em ${diffMins} min: ${localizedWorkoutDay.workoutTitle}!`;
+              const message = isEn
+                ? `Your Personal Trainer workout is scheduled for ${workoutTime}. Get your gear and water ready!`
+                : `Seu treino no Personal Trainer está programado para às ${workoutTime}. Separe seu equipamento e água!`;
 
               playSfx('notification');
               vibrate([80, 40, 80]);
@@ -282,8 +307,12 @@ export function useMealPushNotifications(
             const workoutKey = `${todayStr}-workout-${todayDayKey}`;
             if (!notifiedKeys.current.has(workoutKey)) {
               notifiedKeys.current.add(workoutKey);
-              const title = `🏋️ Hora do Treino: ${todayWorkoutDay.workoutTitle}!`;
-              const message = `Foco em: ${todayWorkoutDay.workoutFocus}. Abra o Personal Trainer para iniciar sua sessão guiada!`;
+              const title = isEn
+                ? `🏋️ Workout Time: ${localizedWorkoutDay.workoutTitle}!`
+                : `🏋️ Hora do Treino: ${localizedWorkoutDay.workoutTitle}!`;
+              const message = isEn
+                ? `Focus: ${localizedWorkoutDay.workoutFocus}. Open Personal Trainer to start your guided session!`
+                : `Foco em: ${localizedWorkoutDay.workoutFocus}. Abra o Personal Trainer para iniciar sua sessão guiada!`;
 
               playSfx('success');
               vibrate([150, 80, 150]);

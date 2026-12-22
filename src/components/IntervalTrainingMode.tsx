@@ -5,6 +5,7 @@ import { playSfx, vibrate } from '../lib/sensory';
 import { speak, stopSpeech } from '../lib/speech';
 import { UserProfile } from '../types';
 import avatarGlobalStore, { useAvatarGlobalState } from '../lib/avatarGlobalState';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface IntervalTrainingModeProps {
   profile: UserProfile | null;
@@ -15,6 +16,10 @@ export const IntervalTrainingMode: React.FC<IntervalTrainingModeProps> = ({
   profile,
   onCompleteSession
 }) => {
+  const { language } = useLanguage();
+  const isEn = Boolean(language?.toLowerCase().startsWith('en'));
+  const langCode = isEn ? 'en-US' : 'pt-BR';
+
   // Customization state
   const [workTime, setWorkTime] = useState<number>(30); // seconds
   const [restTime, setRestTime] = useState<number>(15); // seconds
@@ -44,7 +49,7 @@ export const IntervalTrainingMode: React.FC<IntervalTrainingModeProps> = ({
           if (prev <= 4 && sessionState !== 'countdown') {
             playSfx('tap');
             vibrate(10);
-            speak(String(prev - 1), { voice: 'Aoede' }).catch(() => {});
+            speak(String(prev - 1), { voice: 'Aoede', lang: langCode }).catch(() => {});
           }
           return prev - 1;
         }
@@ -53,7 +58,7 @@ export const IntervalTrainingMode: React.FC<IntervalTrainingModeProps> = ({
         if (sessionState === 'countdown') {
           playSfx('success');
           vibrate(30);
-          speak('Valendo! Força total!', { voice: 'Aoede' }).catch(() => {});
+          speak(isEn ? 'Go! Full power!' : 'Valendo! Força total!', { voice: 'Aoede', lang: langCode }).catch(() => {});
           setSessionState('work');
           return workTime;
         }
@@ -67,11 +72,21 @@ export const IntervalTrainingMode: React.FC<IntervalTrainingModeProps> = ({
 
           if (currentSet >= totalSets) {
             setSessionState('finished');
-            speak('Treino intervalado concluído com sucesso! Excelente trabalho!', { voice: 'Aoede' }).catch(() => {});
+            speak(
+              isEn
+                ? 'Interval workout completed successfully! Great job!'
+                : 'Treino intervalado concluído com sucesso! Excelente trabalho!',
+              { voice: 'Aoede', lang: langCode }
+            ).catch(() => {});
             if (onCompleteSession) onCompleteSession(caloriesBurned + 12);
             return 0;
           } else {
-            speak('Tempo esgotado! Descanse e recupere o fôlego.', { voice: 'Aoede' }).catch(() => {});
+            speak(
+              isEn
+                ? 'Time is up! Rest and catch your breath.'
+                : 'Tempo esgotado! Descanse e recupere o fôlego.',
+              { voice: 'Aoede', lang: langCode }
+            ).catch(() => {});
             setSessionState('rest');
             return restTime;
           }
@@ -82,7 +97,12 @@ export const IntervalTrainingMode: React.FC<IntervalTrainingModeProps> = ({
           playSfx('tap');
           vibrate(20);
           setCurrentSet(s => s + 1);
-          speak(`Série ${currentSet + 1} de ${totalSets}. Preparar!`, { voice: 'Aoede' }).catch(() => {});
+          speak(
+            isEn
+              ? `Set ${currentSet + 1} of ${totalSets}. Get ready!`
+              : `Série ${currentSet + 1} de ${totalSets}. Preparar!`,
+            { voice: 'Aoede', lang: langCode }
+          ).catch(() => {});
           setSessionState('work');
           return workTime;
         }
@@ -94,7 +114,7 @@ export const IntervalTrainingMode: React.FC<IntervalTrainingModeProps> = ({
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
     };
-  }, [sessionState, currentSet, totalSets, workTime, restTime, caloriesBurned, onCompleteSession]);
+  }, [sessionState, currentSet, totalSets, workTime, restTime, caloriesBurned, onCompleteSession, isEn, langCode]);
 
   const handleStartSession = () => {
     playSfx('success');
@@ -103,7 +123,12 @@ export const IntervalTrainingMode: React.FC<IntervalTrainingModeProps> = ({
     setCaloriesBurned(0);
     setSessionState('countdown');
     setTimeLeft(3);
-    speak('Preparando treino intervalado. Atenção em 3, 2, 1.', { voice: 'Aoede' }).catch(() => {});
+    speak(
+      isEn
+        ? 'Preparing interval training. Ready in 3, 2, 1.'
+        : 'Preparando treino intervalado. Atenção em 3, 2, 1.',
+      { voice: 'Aoede', lang: langCode }
+    ).catch(() => {});
   };
 
   const handlePauseSession = () => {
@@ -130,6 +155,13 @@ export const IntervalTrainingMode: React.FC<IntervalTrainingModeProps> = ({
   };
 
   const totalDurationMinutes = Math.ceil((totalSets * (workTime + restTime)) / 60);
+  const exerciseDisplayMap: Record<string, string> = {
+    'Polichinelos & Agachamentos': 'Jumping Jacks & Squats',
+    'Flexões & Prancha': 'Push-Ups & Isometric Plank',
+    'Burpees & Alpinistas': 'Burpees & Mountain Climbers',
+    'Afundos & Elevação Pélvica': 'Lunges & Glute Bridges'
+  };
+  const displayExerciseName = isEn ? (exerciseDisplayMap[selectedExerciseName] || selectedExerciseName) : selectedExerciseName;
 
   return (
     <div className="w-full max-w-4xl mx-auto space-y-8 animate-in fade-in duration-500 py-4 px-2 sm:px-4">
@@ -139,13 +171,15 @@ export const IntervalTrainingMode: React.FC<IntervalTrainingModeProps> = ({
         <div className="relative z-10 max-w-2xl space-y-3">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-purple-500/20 border border-purple-400/40 text-purple-300 text-xs font-bold">
             <Timer className="w-3.5 h-3.5 animate-pulse text-purple-400" />
-            <span>Modo Treino Intervalado (HIIT Customizável)</span>
+            <span>{isEn ? 'Interval Training Mode (Customizable HIIT)' : 'Modo Treino Intervalado (HIIT Customizável)'}</span>
           </div>
           <h2 className="text-2xl sm:text-3xl font-serif font-bold tracking-tight">
-            Cronômetro Inteligente com Voz & Avatar
+            {isEn ? 'Smart Timer with Voice & Avatar' : 'Cronômetro Inteligente com Voz & Avatar'}
           </h2>
           <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-            Personalize seus tempos de esforço e descanso, acompanhe as séries em tempo real com contagem regressiva sonora (voz Aoede) e feedback biomecânico automático.
+            {isEn
+              ? 'Customize your work and rest intervals, follow sets in real time with audio countdown (Aoede voice) and automatic biomechanical feedback.'
+              : 'Personalize seus tempos de esforço e descanso, acompanhe as séries em tempo real com contagem regressiva sonora (voz Aoede) e feedback biomecânico automático.'}
           </p>
         </div>
       </div>
@@ -156,14 +190,14 @@ export const IntervalTrainingMode: React.FC<IntervalTrainingModeProps> = ({
           <div className="md:col-span-7 space-y-6">
             <h3 className="font-serif text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <Sliders className="w-5 h-5 text-purple-500" />
-              <span>Configurar Parâmetros do Intervalo</span>
+              <span>{isEn ? 'Configure Interval Settings' : 'Configurar Parâmetros do Intervalo'}</span>
             </h3>
 
             <div className="space-y-4">
               <div>
                 <label className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 flex justify-between mb-1.5">
-                  <span>Tempo de Exercício (Esforço)</span>
-                  <span className="text-purple-600 dark:text-purple-400 font-black">{workTime} segundos</span>
+                  <span>{isEn ? 'Work Time (Effort)' : 'Tempo de Exercício (Esforço)'}</span>
+                  <span className="text-purple-600 dark:text-purple-400 font-black">{workTime} {isEn ? 'seconds' : 'segundos'}</span>
                 </label>
                 <input
                   type="range"
@@ -178,8 +212,8 @@ export const IntervalTrainingMode: React.FC<IntervalTrainingModeProps> = ({
 
               <div>
                 <label className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 flex justify-between mb-1.5">
-                  <span>Tempo de Descanso (Pausa)</span>
-                  <span className="text-purple-600 dark:text-purple-400 font-black">{restTime} segundos</span>
+                  <span>{isEn ? 'Rest Time (Pause)' : 'Tempo de Descanso (Pausa)'}</span>
+                  <span className="text-purple-600 dark:text-purple-400 font-black">{restTime} {isEn ? 'seconds' : 'segundos'}</span>
                 </label>
                 <input
                   type="range"
@@ -194,8 +228,8 @@ export const IntervalTrainingMode: React.FC<IntervalTrainingModeProps> = ({
 
               <div>
                 <label className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 flex justify-between mb-1.5">
-                  <span>Número de Séries (Rounds)</span>
-                  <span className="text-purple-600 dark:text-purple-400 font-black">{totalSets} séries</span>
+                  <span>{isEn ? 'Number of Sets (Rounds)' : 'Número de Séries (Rounds)'}</span>
+                  <span className="text-purple-600 dark:text-purple-400 font-black">{totalSets} {isEn ? 'sets' : 'séries'}</span>
                 </label>
                 <input
                   type="range"
@@ -210,17 +244,17 @@ export const IntervalTrainingMode: React.FC<IntervalTrainingModeProps> = ({
 
               <div>
                 <label className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1.5 block">
-                  Foco do Treino
+                  {isEn ? 'Workout Focus' : 'Foco do Treino'}
                 </label>
                 <select
                   value={selectedExerciseName}
                   onChange={(e) => setSelectedExerciseName(e.target.value)}
                   className="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-800 dark:text-white"
                 >
-                  <option value="Polichinelos & Agachamentos">Polichinelos & Agachamentos (Cardio & Pernas)</option>
-                  <option value="Flexões & Prancha">Flexões & Prancha Isométrica (Superiores & Core)</option>
-                  <option value="Burpees & Alpinistas">Burpees & Alpinistas (HIIT Extremo)</option>
-                  <option value="Afundos & Elevação Pélvica">Afundos & Elevação Pélvica (Glúteos & Membros Inferiores)</option>
+                  <option value="Polichinelos & Agachamentos">{isEn ? 'Jumping Jacks & Squats (Cardio & Legs)' : 'Polichinelos & Agachamentos (Cardio & Pernas)'}</option>
+                  <option value="Flexões & Prancha">{isEn ? 'Push-Ups & Isometric Plank (Upper Body & Core)' : 'Flexões & Prancha Isométrica (Superiores & Core)'}</option>
+                  <option value="Burpees & Alpinistas">{isEn ? 'Burpees & Mountain Climbers (Extreme HIIT)' : 'Burpees & Alpinistas (HIIT Extremo)'}</option>
+                  <option value="Afundos & Elevação Pélvica">{isEn ? 'Lunges & Glute Bridges (Glutes & Lower Body)' : 'Afundos & Elevação Pélvica (Glúteos & Membros Inferiores)'}</option>
                 </select>
               </div>
             </div>
@@ -229,19 +263,19 @@ export const IntervalTrainingMode: React.FC<IntervalTrainingModeProps> = ({
           {/* Summary & Start Action */}
           <div className="md:col-span-5 flex flex-col justify-between bg-purple-50 dark:bg-purple-950/20 p-6 rounded-2xl border border-purple-500/25 space-y-6">
             <div className="space-y-4">
-              <h4 className="font-bold text-base text-purple-900 dark:text-purple-300">Resumo da Sessão</h4>
+              <h4 className="font-bold text-base text-purple-900 dark:text-purple-300">{isEn ? 'Session Summary' : 'Resumo da Sessão'}</h4>
               <div className="space-y-2.5 text-xs text-slate-600 dark:text-slate-300">
                 <div className="flex justify-between py-1.5 border-b border-purple-200/50 dark:border-purple-800/40">
-                  <span>Duração Estimada:</span>
-                  <span className="font-bold text-slate-900 dark:text-white">~{totalDurationMinutes} minutos</span>
+                  <span>{isEn ? 'Estimated Duration:' : 'Duração Estimada:'}</span>
+                  <span className="font-bold text-slate-900 dark:text-white">~{totalDurationMinutes} {isEn ? 'minutes' : 'minutos'}</span>
                 </div>
                 <div className="flex justify-between py-1.5 border-b border-purple-200/50 dark:border-purple-800/40">
-                  <span>Gasto Calórico Estimado:</span>
+                  <span>{isEn ? 'Estimated Calorie Burn:' : 'Gasto Calórico Estimado:'}</span>
                   <span className="font-bold text-purple-600 dark:text-purple-400">~{totalSets * 14} kcal</span>
                 </div>
                 <div className="flex justify-between py-1.5">
-                  <span>Assistente de Voz:</span>
-                  <span className="font-bold text-emerald-600 dark:text-emerald-400">Aoede (Ativo)</span>
+                  <span>{isEn ? 'Voice Assistant:' : 'Assistente de Voz:'}</span>
+                  <span className="font-bold text-emerald-600 dark:text-emerald-400">{isEn ? 'Aoede (Active)' : 'Aoede (Ativo)'}</span>
                 </div>
               </div>
             </div>
@@ -252,7 +286,7 @@ export const IntervalTrainingMode: React.FC<IntervalTrainingModeProps> = ({
               className="w-full py-4 bg-purple-600 hover:bg-purple-700 text-white font-bold rounded-2xl shadow-xl shadow-purple-600/30 flex items-center justify-center gap-2.5 transition-all cursor-pointer text-sm sm:text-base active:scale-95"
             >
               <Play className="w-5 h-5 fill-white" />
-              <span>Iniciar Treino Intervalado</span>
+              <span>{isEn ? 'Start Interval Workout' : 'Iniciar Treino Intervalado'}</span>
             </button>
           </div>
         </div>
@@ -268,10 +302,14 @@ export const IntervalTrainingMode: React.FC<IntervalTrainingModeProps> = ({
 
           <div className="relative z-10 space-y-2">
             <span className="px-4 py-1.5 rounded-full text-xs font-bold tracking-wider uppercase bg-white/10 backdrop-blur-md border border-white/20 text-purple-300">
-              Série {currentSet} de {totalSets} • {selectedExerciseName}
+              {isEn ? `Set ${currentSet} of ${totalSets} • ${displayExerciseName}` : `Série ${currentSet} de ${totalSets} • ${displayExerciseName}`}
             </span>
             <h3 className="font-serif text-2xl sm:text-4xl font-bold tracking-tight">
-              {sessionState === 'countdown' ? 'Preparar...' : sessionState === 'work' ? '🔥 HORA DE EXERCITAR!' : '🧘 DESCANSO & RECUPERAÇÃO'}
+              {sessionState === 'countdown'
+                ? (isEn ? 'Get Ready...' : 'Preparar...')
+                : sessionState === 'work'
+                ? (isEn ? '🔥 TIME TO WORK!' : '🔥 HORA DE EXERCITAR!')
+                : (isEn ? '🧘 REST & RECOVER' : '🧘 DESCANSO & RECUPERAÇÃO')}
             </h3>
           </div>
 
@@ -279,13 +317,17 @@ export const IntervalTrainingMode: React.FC<IntervalTrainingModeProps> = ({
           <div className="relative z-10 flex items-center justify-center">
             <div className="w-48 h-48 sm:w-60 sm:h-60 rounded-full border-4 border-purple-500/40 bg-purple-950/40 backdrop-blur-xl flex flex-col items-center justify-center shadow-2xl shadow-purple-500/20">
               <span className="text-xs uppercase tracking-widest text-slate-400 font-bold mb-1">
-                {sessionState === 'countdown' ? 'Início' : sessionState === 'work' ? 'Esforço' : 'Descanso'}
+                {sessionState === 'countdown'
+                  ? (isEn ? 'Start' : 'Início')
+                  : sessionState === 'work'
+                  ? (isEn ? 'Work' : 'Esforço')
+                  : (isEn ? 'Rest' : 'Descanso')}
               </span>
               <span className="font-mono text-6xl sm:text-7xl font-black text-white tracking-tighter">
                 {timeLeft}s
               </span>
               <span className="text-[11px] text-purple-300 font-semibold mt-1">
-                {caloriesBurned} kcal gastas
+                {isEn ? `${caloriesBurned} kcal burned` : `${caloriesBurned} kcal gastas`}
               </span>
             </div>
           </div>
@@ -299,7 +341,7 @@ export const IntervalTrainingMode: React.FC<IntervalTrainingModeProps> = ({
                 className="px-6 py-3 bg-purple-600 hover:bg-purple-700 text-white font-bold rounded-2xl shadow-lg flex items-center gap-2 cursor-pointer"
               >
                 <Play className="w-4 h-4 fill-white" />
-                <span>Continuar</span>
+                <span>{isEn ? 'Resume' : 'Continuar'}</span>
               </button>
             ) : (
               <button
@@ -308,7 +350,7 @@ export const IntervalTrainingMode: React.FC<IntervalTrainingModeProps> = ({
                 className="px-6 py-3 bg-slate-800 hover:bg-slate-700 text-white font-bold rounded-2xl shadow-lg flex items-center gap-2 cursor-pointer border border-slate-700"
               >
                 <Pause className="w-4 h-4" />
-                <span>Pausar</span>
+                <span>{isEn ? 'Pause' : 'Pausar'}</span>
               </button>
             )}
 
@@ -318,7 +360,7 @@ export const IntervalTrainingMode: React.FC<IntervalTrainingModeProps> = ({
               className="px-6 py-3 bg-slate-800/80 hover:bg-slate-700 text-slate-300 font-bold rounded-2xl shadow-lg flex items-center gap-2 cursor-pointer border border-slate-700"
             >
               <RotateCcw className="w-4 h-4" />
-              <span>Encerrar</span>
+              <span>{isEn ? 'End' : 'Encerrar'}</span>
             </button>
           </div>
         </div>
@@ -331,9 +373,17 @@ export const IntervalTrainingMode: React.FC<IntervalTrainingModeProps> = ({
             <CheckCircle2 className="w-10 h-10" />
           </div>
           <div className="space-y-2">
-            <h3 className="font-serif text-3xl font-bold">Treino Intervalado Concluído!</h3>
+            <h3 className="font-serif text-3xl font-bold">{isEn ? 'Interval Workout Complete!' : 'Treino Intervalado Concluído!'}</h3>
             <p className="text-sm text-slate-300 max-w-md mx-auto">
-              Você completou todas as {totalSets} séries com sucesso. Gasto calórico total estimado em <strong className="text-purple-400">{caloriesBurned + 12} kcal</strong>.
+              {isEn ? (
+                <>
+                  You completed all {totalSets} sets successfully. Estimated total calorie burn: <strong className="text-purple-400">{caloriesBurned + 12} kcal</strong>.
+                </>
+              ) : (
+                <>
+                  Você completou todas as {totalSets} séries com sucesso. Gasto calórico total estimado em <strong className="text-purple-400">{caloriesBurned + 12} kcal</strong>.
+                </>
+              )}
             </p>
           </div>
 
@@ -343,7 +393,7 @@ export const IntervalTrainingMode: React.FC<IntervalTrainingModeProps> = ({
             className="px-8 py-3.5 bg-purple-600 hover:bg-purple-700 text-white font-bold rounded-2xl shadow-xl shadow-purple-600/30 transition-all cursor-pointer inline-flex items-center gap-2"
           >
             <RotateCcw className="w-4 h-4" />
-            <span>Novo Treino Intervalado</span>
+            <span>{isEn ? 'New Interval Workout' : 'Novo Treino Intervalado'}</span>
           </button>
         </div>
       )}

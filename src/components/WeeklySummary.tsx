@@ -164,21 +164,21 @@ export function WeeklySummary({ profile }: WeeklySummaryProps) {
     const toTarget = parseFloat(Math.abs(endWeight - targetWeight).toFixed(1));
 
     // Determine status
-    let statusText = 'Peso Estável';
+    let statusText = isEn ? 'Stable Weight' : 'Peso Estável';
     let statusBadgeColor = 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300';
     let isLoss = false;
     let isGain = false;
 
     if (weightChange > 0.1) {
       isLoss = true;
-      statusText = 'Perda de Peso';
+      statusText = isEn ? 'Weight Loss' : 'Perda de Peso';
       statusBadgeColor = 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/40';
     } else if (weightChange < -0.1) {
       isGain = true;
-      statusText = 'Aumento de Peso';
+      statusText = isEn ? 'Weight Gain' : 'Aumento de Peso';
       statusBadgeColor = 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800/40';
     } else {
-      statusText = 'Peso Estável';
+      statusText = isEn ? 'Stable Weight' : 'Peso Estável';
       statusBadgeColor = 'bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200 dark:border-blue-800/40';
     }
 
@@ -196,7 +196,7 @@ export function WeeklySummary({ profile }: WeeklySummaryProps) {
       isTrackingWeek,
       toTarget
     };
-  }, [profile?.progressLogs, currentWeight, targetWeight]);
+  }, [profile?.progressLogs, currentWeight, targetWeight, isEn]);
 
   return (
     <div id="weekly-summary-component" className="bg-white/80 dark:bg-slate-800/80 backdrop-blur-2xl p-6 md:p-8 rounded-[36px] shadow-xl border border-slate-200/80 dark:border-slate-700/60 transition-all duration-300 flex flex-col justify-between">
@@ -206,16 +206,18 @@ export function WeeklySummary({ profile }: WeeklySummaryProps) {
         <div>
           <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400 mb-1.5">
             <Calendar className="w-4 h-4" />
-            <span className="text-xs font-black uppercase tracking-wider">Últimos 7 Dias</span>
+            <span className="text-xs font-black uppercase tracking-wider">{isEn ? 'Last 7 Days' : 'Últimos 7 Dias'}</span>
           </div>
           <h3 className="font-serif text-2xl md:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100 flex items-center gap-2.5">
-            Resumo Semanal
+            {isEn ? 'Weekly Summary' : 'Resumo Semanal'}
             <span className="text-xs font-sans font-semibold px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/40">
-              Consolidado
+              {isEn ? 'Consolidated' : 'Consolidado'}
             </span>
           </h3>
           <p className="text-xs md:text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-2xl">
-            Visão consolidada da sua média diária de consumo de água e da perda de peso total acumulada na última semana.
+            {isEn
+              ? 'Consolidated view of your daily average water intake and total accumulated weight change over the last week.'
+              : 'Visão consolidada da sua média diária de consumo de água e da perda de peso total acumulada na última semana.'}
           </p>
         </div>
 
@@ -223,7 +225,7 @@ export function WeeklySummary({ profile }: WeeklySummaryProps) {
         <div className="flex items-center gap-2 self-start sm:self-center px-3.5 py-2 rounded-2xl bg-slate-100 dark:bg-slate-900/80 border border-slate-200/60 dark:border-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-300 shrink-0">
           <Calendar className="w-3.5 h-3.5 text-emerald-500" />
           <span>
-            {last7Days[0]?.shortDate} até {last7Days[last7Days.length - 1]?.shortDate}
+            {last7Days[0]?.shortDate} {isEn ? 'to' : 'até'} {last7Days[last7Days.length - 1]?.shortDate}
           </span>
         </div>
       </div>
@@ -246,10 +248,10 @@ export function WeeklySummary({ profile }: WeeklySummaryProps) {
                 </div>
                 <div>
                   <span className="text-[11px] font-bold text-blue-700/80 dark:text-blue-400 uppercase tracking-wider block">
-                    Hidratação
+                    {isEn ? 'Hydration' : 'Hidratação'}
                   </span>
                   <h4 className="font-serif text-lg font-bold text-slate-900 dark:text-slate-100">
-                    Média de Consumo de Água
+                    {isEn ? 'Average Water Intake' : 'Média de Consumo de Água'}
                   </h4>
                 </div>
               </div>
@@ -265,12 +267,12 @@ export function WeeklySummary({ profile }: WeeklySummaryProps) {
                 {waterSummary.avgPercentage >= 100 ? (
                   <>
                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                    Meta Superada
+                    {isEn ? 'Goal Exceeded' : 'Meta Superada'}
                   </>
                 ) : (
                   <>
                     <Droplets className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                    {waterSummary.avgPercentage}% da Meta
+                    {isEn ? `${waterSummary.avgPercentage}% of Goal` : `${waterSummary.avgPercentage}% da Meta`}
                   </>
                 )}
               </span>
@@ -305,8 +307,8 @@ export function WeeklySummary({ profile }: WeeklySummaryProps) {
             {/* 7-Day Mini Bar Breakdown */}
             <div className="space-y-2 mt-4">
               <div className="flex items-center justify-between text-[11px] font-bold text-slate-500 dark:text-slate-400">
-                <span>Distribuição dos 7 Dias da Semana</span>
-                <span>Total: {waterSummary.litersTotal} L consumidos</span>
+                <span>{isEn ? '7-Day Weekly Breakdown' : 'Distribuição dos 7 Dias da Semana'}</span>
+                <span>{isEn ? `Total: ${waterSummary.litersTotal} L consumed` : `Total: ${waterSummary.litersTotal} L consumidos`}</span>
               </div>
 
               <div className="grid grid-cols-7 gap-1.5 pt-1">
@@ -328,7 +330,7 @@ export function WeeklySummary({ profile }: WeeklySummaryProps) {
                       <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 hidden group-hover:flex flex-col items-center z-30 pointer-events-none">
                         <div className="bg-slate-900 text-white text-[10px] py-1 px-2 rounded-lg shadow-xl whitespace-nowrap">
                           <p className="font-bold">{day.amount} ml</p>
-                          <p className="text-slate-400 text-[9px]">{day.pct}% da meta</p>
+                          <p className="text-slate-400 text-[9px]">{isEn ? `${day.pct}% of goal` : `${day.pct}% da meta`}</p>
                         </div>
                       </div>
                     </div>
@@ -337,7 +339,7 @@ export function WeeklySummary({ profile }: WeeklySummaryProps) {
                     <span className={`text-[10px] font-bold mt-1.5 ${day.isToday ? 'text-blue-600 dark:text-blue-400 font-black' : 'text-slate-500 dark:text-slate-400'}`}>
                       {day.dayName}
                     </span>
-                    <span className="text-[9px] text-slate-400">{day.shortDate.split('/')[0]}</span>
+                    <span className="text-[9px] text-slate-400">{day.shortDate.split('/')[isEn ? 1 : 0]}</span>
                   </div>
                 ))}
               </div>
@@ -349,8 +351,12 @@ export function WeeklySummary({ profile }: WeeklySummaryProps) {
             <Sparkles className="w-3.5 h-3.5 text-blue-500 shrink-0" />
             <span>
               {waterSummary.avgPercentage >= 100
-                ? 'Excelente hidratação celular! Isso otimiza sua queima lipídica e acelera a recuperação muscular.'
-                : `Aumente cerca de ${Math.max(0, waterGoal - waterSummary.avgDaily)} ml diários para atingir 100% da recomendação hídrica.`}
+                ? (isEn
+                    ? 'Excellent cellular hydration! This optimizes fat burning and speeds up muscle recovery.'
+                    : 'Excelente hidratação celular! Isso otimiza sua queima lipídica e acelera a recuperação muscular.')
+                : (isEn
+                    ? `Increase by about ${Math.max(0, waterGoal - waterSummary.avgDaily)} ml daily to reach 100% of your hydration target.`
+                    : `Aumente cerca de ${Math.max(0, waterGoal - waterSummary.avgDaily)} ml diários para atingir 100% da recomendação hídrica.`)}
             </span>
           </div>
         </div>
@@ -370,10 +376,10 @@ export function WeeklySummary({ profile }: WeeklySummaryProps) {
                 </div>
                 <div>
                   <span className="text-[11px] font-bold text-emerald-700/80 dark:text-emerald-400 uppercase tracking-wider block">
-                    Composição Corporal
+                    {isEn ? 'Body Composition' : 'Composição Corporal'}
                   </span>
                   <h4 className="font-serif text-lg font-bold text-slate-900 dark:text-slate-100">
-                    Perda de Peso na Última Semana
+                    {isEn ? 'Weight Change Last Week' : 'Perda de Peso na Última Semana'}
                   </h4>
                 </div>
               </div>
@@ -383,17 +389,17 @@ export function WeeklySummary({ profile }: WeeklySummaryProps) {
                 {weightSummary.isLoss ? (
                   <>
                     <TrendingDown className="w-3.5 h-3.5" />
-                    -{weightSummary.absChange} kg nesta semana
+                    {isEn ? `-${weightSummary.absChange} kg this week` : `-${weightSummary.absChange} kg nesta semana`}
                   </>
                 ) : weightSummary.isGain ? (
                   <>
                     <TrendingUp className="w-3.5 h-3.5" />
-                    +{weightSummary.absChange} kg na semana
+                    {isEn ? `+${weightSummary.absChange} kg this week` : `+${weightSummary.absChange} kg na semana`}
                   </>
                 ) : (
                   <>
                     <Minus className="w-3.5 h-3.5" />
-                    Peso Estável
+                    {isEn ? 'Stable Weight' : 'Peso Estável'}
                   </>
                 )}
               </span>
@@ -403,7 +409,7 @@ export function WeeklySummary({ profile }: WeeklySummaryProps) {
             <div className="my-5 p-4 rounded-2xl bg-white/80 dark:bg-slate-900/60 border border-emerald-100/70 dark:border-emerald-900/30 flex items-baseline justify-between">
               <div>
                 <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">
-                  Variação Total Acumulada
+                  {isEn ? 'Total Cumulative Change' : 'Variação Total Acumulada'}
                 </p>
                 <div className="flex items-baseline gap-2">
                   <span className={`font-serif text-4xl font-black tracking-tight ${
@@ -413,26 +419,26 @@ export function WeeklySummary({ profile }: WeeklySummaryProps) {
                       ? 'text-amber-600 dark:text-amber-400'
                       : 'text-slate-800 dark:text-slate-100'
                   }`}>
-                    {weightSummary.isLoss ? `-${weightSummary.absChange}` : weightSummary.isGain ? `+${weightSummary.absChange}` : '0,0'}
+                    {weightSummary.isLoss ? `-${weightSummary.absChange}` : weightSummary.isGain ? `+${weightSummary.absChange}` : (isEn ? '0.0' : '0,0')}
                   </span>
-                  <span className="text-sm font-bold text-slate-500 dark:text-slate-400">kg eliminados</span>
+                  <span className="text-sm font-bold text-slate-500 dark:text-slate-400">{isEn ? 'kg lost' : 'kg eliminados'}</span>
                 </div>
                 <span className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 block">
                   {weightSummary.isLoss
-                    ? '🎉 Perda efetiva no período de 7 dias'
+                    ? (isEn ? '🎉 Effective weight loss over 7 days' : '🎉 Perda efetiva no período de 7 dias')
                     : weightSummary.isGain
-                    ? 'Oscilação hídrica ou ganho de massa magra'
-                    : 'Fase de manutenção ou início do monitoramento'}
+                    ? (isEn ? 'Water fluctuation or lean mass gain' : 'Oscilação hídrica ou ganho de massa magra')
+                    : (isEn ? 'Maintenance phase or start of tracking' : 'Fase de manutenção ou início do monitoramento')}
                 </span>
               </div>
 
               <div className="text-right">
-                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block mb-1">Peso Atual</span>
+                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block mb-1">{isEn ? 'Current Weight' : 'Peso Atual'}</span>
                 <span className="text-lg font-bold text-slate-800 dark:text-slate-200">
                   {weightSummary.endWeight} kg
                 </span>
                 <span className="text-[11px] text-emerald-600 dark:text-emerald-400 block font-semibold">
-                  Meta: {targetWeight} kg ({weightSummary.toTarget} kg p/ meta)
+                  {isEn ? `Goal: ${targetWeight} kg (${weightSummary.toTarget} kg to goal)` : `Meta: ${targetWeight} kg (${weightSummary.toTarget} kg p/ meta)`}
                 </span>
               </div>
             </div>
@@ -442,27 +448,27 @@ export function WeeklySummary({ profile }: WeeklySummaryProps) {
               <div className="p-3.5 rounded-2xl bg-slate-50/90 dark:bg-slate-900/40 border border-slate-200/50 dark:border-slate-800 flex items-center justify-between">
                 <div className="flex items-center gap-3">
                   <div>
-                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">7 Dias Atrás</span>
+                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">{isEn ? '7 Days Ago' : '7 Dias Atrás'}</span>
                     <span className="text-sm font-bold text-slate-700 dark:text-slate-300">{weightSummary.startWeight} kg</span>
                   </div>
                   <ArrowRight className="w-4 h-4 text-emerald-500 shrink-0" />
                   <div>
-                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Peso Atual</span>
+                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">{isEn ? 'Current Weight' : 'Peso Atual'}</span>
                     <span className="text-sm font-bold text-emerald-600 dark:text-emerald-400">{weightSummary.endWeight} kg</span>
                   </div>
                 </div>
 
                 <div className="text-right">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Ritmo Recomendado</span>
-                  <span className="text-xs font-bold text-slate-700 dark:text-slate-300">0,5 a 1,0 kg / sem</span>
+                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">{isEn ? 'Recommended Pace' : 'Ritmo Recomendado'}</span>
+                  <span className="text-xs font-bold text-slate-700 dark:text-slate-300">{isEn ? '0.5 to 1.0 kg / wk' : '0,5 a 1,0 kg / sem'}</span>
                 </div>
               </div>
 
               {/* Progress bar towards final target */}
               <div>
                 <div className="flex items-center justify-between text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
-                  <span>Progresso em Direção à Meta Final ({targetWeight} kg)</span>
-                  <span className="text-emerald-600 dark:text-emerald-400 font-bold">{weightSummary.toTarget} kg restantes</span>
+                  <span>{isEn ? `Progress Toward Final Goal (${targetWeight} kg)` : `Progresso em Direção à Meta Final (${targetWeight} kg)`}</span>
+                  <span className="text-emerald-600 dark:text-emerald-400 font-bold">{isEn ? `${weightSummary.toTarget} kg left` : `${weightSummary.toTarget} kg restantes`}</span>
                 </div>
                 <div className="w-full h-2.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden border border-slate-200/50 dark:border-slate-700/50">
                   <div
@@ -489,8 +495,12 @@ export function WeeklySummary({ profile }: WeeklySummaryProps) {
             <Award className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
             <span>
               {weightSummary.isLoss
-                ? `Ritmo ideal! Perder entre 0,5 e 1,0 kg por semana é o padrão ouro para queimar gordura sem perder massa muscular.`
-                : `A constância nutricional e o déficit calórico moderado gerarão reflexos visíveis nas próximas pesagens.`}
+                ? (isEn
+                    ? 'Ideal pace! Losing 0.5 to 1.0 kg per week is the gold standard for burning fat while preserving muscle mass.'
+                    : 'Ritmo ideal! Perder entre 0,5 e 1,0 kg por semana é o padrão ouro para queimar gordura sem perder massa muscular.')
+                : (isEn
+                    ? 'Nutritional consistency and a moderate calorie deficit will show visible results in upcoming weigh-ins.'
+                    : 'A constância nutricional e o déficit calórico moderado gerarão reflexos visíveis nas próximas pesagens.')}
             </span>
           </div>
         </div>
@@ -505,19 +515,29 @@ export function WeeklySummary({ profile }: WeeklySummaryProps) {
           </div>
           <div>
             <h5 className="text-xs font-bold text-slate-800 dark:text-slate-200">
-              Sinergia Semanal: Água & Metabolismo
+              {isEn ? 'Weekly Synergy: Water & Metabolism' : 'Sinergia Semanal: Água & Metabolismo'}
             </h5>
             <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-              Consumir uma média de <strong>{waterSummary.avgDaily} ml/dia</strong> mantém a taxa metabólica basal ativa e reduz a retenção de sódio, acelerando os resultados da sua perda de peso.
+              {isEn ? (
+                <>
+                  Consuming an average of <strong>{waterSummary.avgDaily} ml/day</strong> keeps your basal metabolic rate active and reduces sodium retention, accelerating your weight loss results.
+                </>
+              ) : (
+                <>
+                  Consumir uma média de <strong>{waterSummary.avgDaily} ml/dia</strong> mantém a taxa metabólica basal ativa e reduz a retenção de sódio, acelerando os resultados da sua perda de peso.
+                </>
+              )}
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-2 self-stretch sm:self-auto shrink-0 justify-end">
           <div className="text-right">
-            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Balanço Semanal</span>
+            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">{isEn ? 'Weekly Balance' : 'Balanço Semanal'}</span>
             <span className="text-xs font-black text-emerald-600 dark:text-emerald-400">
-              {waterSummary.daysReachedGoal}/7 dias hidratação • {weightSummary.isLoss ? `-${weightSummary.absChange} kg` : `${weightSummary.statusText}`}
+              {isEn
+                ? `${waterSummary.daysReachedGoal}/7 days hydrated • ${weightSummary.isLoss ? `-${weightSummary.absChange} kg` : weightSummary.statusText}`
+                : `${waterSummary.daysReachedGoal}/7 dias hidratação • ${weightSummary.isLoss ? `-${weightSummary.absChange} kg` : weightSummary.statusText}`}
             </span>
           </div>
         </div>

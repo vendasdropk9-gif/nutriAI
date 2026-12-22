@@ -11,6 +11,7 @@ import {
   getUnifiedWaterGoalMl,
   removeLastTodayHydrationLogFromProfile,
 } from '../lib/hydrationUtils';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface QuickWaterLoggerProps {
   profile: UserProfile | null;
@@ -18,6 +19,8 @@ interface QuickWaterLoggerProps {
 }
 
 export function QuickWaterLogger({ profile, onUpdateProfile }: QuickWaterLoggerProps) {
+  const { language } = useLanguage();
+  const isEn = !language?.toLowerCase().startsWith('pt');
   const todayHydration = getTodayHydrationLogs(profile);
   const current = getTodayWaterMl(profile);
   const target = getUnifiedWaterGoalMl(profile);
@@ -52,7 +55,7 @@ export function QuickWaterLogger({ profile, onUpdateProfile }: QuickWaterLoggerP
           </div>
         </div>
         <div>
-          <h3 className="text-sm font-bold text-slate-300">Hidratação</h3>
+          <h3 className="text-sm font-bold text-slate-300">{isEn ? 'Hydration' : 'Hidratação'}</h3>
           <p className="text-2xl font-black text-white">{current}<span className="text-sm text-slate-500 font-medium">/{target}ml</span></p>
         </div>
       </div>
@@ -77,9 +80,9 @@ export function QuickWaterLogger({ profile, onUpdateProfile }: QuickWaterLoggerP
             type="button"
             onClick={undoLastWater}
             className="flex items-center justify-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl font-semibold text-[11px] transition cursor-pointer border border-slate-700"
-            title="Desfazer último registro de água de hoje"
+            title={isEn ? "Undo today's last water log" : "Desfazer último registro de água de hoje"}
           >
-            <Undo2 className="w-3 h-3" /> Desfazer
+            <Undo2 className="w-3 h-3" /> {isEn ? 'Undo' : 'Desfazer'}
           </button>
         )}
       </div>

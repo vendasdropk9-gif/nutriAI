@@ -403,14 +403,14 @@ export function RecipeCollectionsView({
                     onClick={() => setIsCreating(false)}
                     className="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
                   >
-                    Cancelar
+                    {isEn ? 'Cancel' : 'Cancelar'}
                   </button>
                   <button
                     type="submit"
                     disabled={!newCollectionName.trim()}
                     className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-bold text-xs uppercase tracking-wider shadow-md transition-all cursor-pointer"
                   >
-                    Salvar Pasta
+                    {isEn ? 'Save Folder' : 'Salvar Pasta'}
                   </button>
                 </div>
               </div>
@@ -424,7 +424,7 @@ export function RecipeCollectionsView({
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm animate-in fade-in">
           <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 max-w-sm w-full border border-slate-200 dark:border-slate-800 shadow-2xl space-y-4">
             <div className="flex items-center justify-between">
-              <h4 className="font-bold text-slate-900 dark:text-white text-base">Editar Pasta</h4>
+              <h4 className="font-bold text-slate-900 dark:text-white text-base">{isEn ? 'Edit Folder' : 'Editar Pasta'}</h4>
               <button onClick={() => setEditingCollection(null)} className="p-1 text-slate-400 hover:text-slate-600">
                 <X className="w-5 h-5" />
               </button>
@@ -443,7 +443,7 @@ export function RecipeCollectionsView({
                   value={editName}
                   onChange={(e) => setEditName(e.target.value)}
                   className="flex-1 bg-transparent text-slate-900 dark:text-white text-sm font-semibold outline-none"
-                  placeholder="Nome da pasta"
+                  placeholder={isEn ? 'Folder name' : 'Nome da pasta'}
                   autoFocus
                 />
               </div>
@@ -454,13 +454,13 @@ export function RecipeCollectionsView({
                   onClick={() => setEditingCollection(null)}
                   className="px-4 py-2 rounded-xl text-slate-500 font-bold text-xs cursor-pointer"
                 >
-                  Cancelar
+                  {isEn ? 'Cancel' : 'Cancelar'}
                 </button>
                 <button
                   type="submit"
                   className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-md cursor-pointer"
                 >
-                  Salvar Alterações
+                  {isEn ? 'Save Changes' : 'Salvar Alterações'}
                 </button>
               </div>
             </form>
@@ -482,7 +482,7 @@ export function RecipeCollectionsView({
               }`}
             >
               <Bookmark className="w-3.5 h-3.5" />
-              <span>Todas as Receitas</span>
+              <span>{isEn ? 'All Recipes' : 'Todas as Receitas'}</span>
               <span className="text-[10px] bg-black/20 dark:bg-white/20 px-1.5 py-0.5 rounded-full font-black">
                 {allRecipes.length}
               </span>
@@ -515,7 +515,7 @@ export function RecipeCollectionsView({
                       type="button"
                       onClick={() => handleStartRename(col)}
                       className="p-1.5 text-slate-400 hover:text-emerald-500 rounded-lg transition-colors cursor-pointer"
-                      title="Editar nome da pasta"
+                      title={isEn ? 'Edit folder name' : 'Editar nome da pasta'}
                     >
                       <Edit3 className="w-3 h-3" />
                     </button>
@@ -523,7 +523,7 @@ export function RecipeCollectionsView({
                       type="button"
                       onClick={() => handleDeleteCollection(col.id)}
                       className="p-1.5 text-slate-400 hover:text-rose-500 rounded-lg transition-colors cursor-pointer"
-                      title="Excluir pasta"
+                      title={isEn ? 'Delete folder' : 'Excluir pasta'}
                     >
                       <Trash2 className="w-3 h-3" />
                     </button>
@@ -541,7 +541,9 @@ export function RecipeCollectionsView({
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder={`Buscar em ${activeCollection ? activeCollection.name : 'todas as receitas'}...`}
+            placeholder={isEn
+              ? `Search in ${activeCollection ? activeCollection.name : 'all recipes'}...`
+              : `Buscar em ${activeCollection ? activeCollection.name : 'todas as receitas'}...`}
             className="w-full pl-9 pr-8 py-2 bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-2xl text-xs sm:text-sm text-slate-800 dark:text-slate-200 placeholder:text-slate-400 outline-none focus:border-emerald-500 transition-colors"
           />
           {searchQuery && (
@@ -564,17 +566,17 @@ export function RecipeCollectionsView({
             </div>
             <h4 className="text-sm font-bold text-slate-700 dark:text-slate-300">
               {searchQuery
-                ? 'Nenhuma receita encontrada para a busca.'
+                ? (isEn ? 'No recipes found for your search.' : 'Nenhuma receita encontrada para a busca.')
                 : allRecipes.length === 0
-                ? 'Nenhuma receita salva ainda.'
-                : 'Nenhuma receita nesta pasta ainda.'}
+                ? (isEn ? 'No saved recipes yet.' : 'Nenhuma receita salva ainda.')
+                : (isEn ? 'No recipes in this folder yet.' : 'Nenhuma receita nesta pasta ainda.')}
             </h4>
             <p className="text-xs text-slate-400 max-w-sm mx-auto">
               {searchQuery
-                ? 'Tente buscar por outro termo ou limpe a busca.'
+                ? (isEn ? 'Try another search term or clear the filter.' : 'Tente buscar por outro termo ou limpe a busca.')
                 : allRecipes.length === 0
-                ? 'Salve receitas ao gerar novos pratos ou montar seu cardápio para vê-las aqui.'
-                : 'Abra qualquer receita e clique em "Pastas" para adicioná-la a esta coleção.'}
+                ? (isEn ? 'Save recipes when generating new dishes or building your meal plan to see them here.' : 'Salve receitas ao gerar novos pratos ou montar seu cardápio para vê-las aqui.')
+                : (isEn ? 'Open any recipe and click "Folders" to add it to this collection.' : 'Abra qualquer receita e clique em "Pastas" para adicioná-la a esta coleção.')}
             </p>
             {activeCollectionId !== 'all' && (
               <button
@@ -582,14 +584,14 @@ export function RecipeCollectionsView({
                 onClick={() => setActiveCollectionId('all')}
                 className="mt-2 text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
               >
-                Ver todas as receitas salvas ({allRecipes.length})
+                {isEn ? `View all saved recipes (${allRecipes.length})` : `Ver todas as receitas salvas (${allRecipes.length})`}
               </button>
             )}
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {displayedRecipes.map((recipe) => {
-              const recipeName = recipe.name || (recipe as any).title || 'Receita';
+              const recipeName = recipe.name || (recipe as any).title || (isEn ? 'Recipe' : 'Receita');
               const recipeImage = recipe.imageUrl || recipe.image || 'https://images.unsplash.com/photo-1490645935967-10de6ba17061?auto=format&fit=crop&q=80&w=400';
               const calories = recipe.nutrition?.calories ?? recipe.calories ?? 0;
               const protein = recipe.nutrition?.protein ?? recipe.protein ?? 0;
@@ -636,7 +638,7 @@ export function RecipeCollectionsView({
 
                         {protein > 0 && (
                           <div className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 mt-0.5">
-                            {protein}g de proteína
+                            {isEn ? `${protein}g protein` : `${protein}g de proteína`}
                           </div>
                         )}
                       </div>
@@ -654,7 +656,7 @@ export function RecipeCollectionsView({
                         </span>
                       ))}
                       {assignedCollections.length === 0 && (
-                        <span className="text-[10px] text-slate-400 italic">Sem pasta associada</span>
+                        <span className="text-[10px] text-slate-400 italic">{isEn ? 'No folder assigned' : 'Sem pasta associada'}</span>
                       )}
                     </div>
                   </div>
@@ -667,7 +669,7 @@ export function RecipeCollectionsView({
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-emerald-50 dark:bg-slate-800 dark:hover:bg-emerald-950/40 text-slate-700 hover:text-emerald-600 dark:text-slate-300 dark:hover:text-emerald-300 text-xs font-bold transition-all border border-slate-200 dark:border-slate-700/80 cursor-pointer"
                     >
                       <FolderCheck className="w-3.5 h-3.5" />
-                      <span>Pastas</span>
+                      <span>{isEn ? 'Folders' : 'Pastas'}</span>
                     </button>
 
                     <div className="flex items-center gap-1">
@@ -681,7 +683,7 @@ export function RecipeCollectionsView({
                           }
                         }}
                         className="p-1.5 rounded-xl text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-                        title="Ver detalhes da receita"
+                        title={isEn ? 'View recipe details' : 'Ver detalhes da receita'}
                       >
                         <Eye className="w-4 h-4" />
                       </button>
@@ -691,7 +693,7 @@ export function RecipeCollectionsView({
                           type="button"
                           onClick={() => onRemoveFavorite(recipe.id)}
                           className="p-1.5 rounded-xl text-rose-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
-                          title="Remover das favoritas"
+                          title={isEn ? 'Remove from favorites' : 'Remover das favoritas'}
                         >
                           <Heart className="w-4 h-4 fill-current" />
                         </button>
@@ -718,7 +720,7 @@ export function RecipeCollectionsView({
               <div className="flex items-center justify-between">
                 <div>
                   <h4 className="font-bold text-slate-900 dark:text-white text-base">
-                    Organizar em Pastas
+                    {isEn ? 'Organize in Folders' : 'Organizar em Pastas'}
                   </h4>
                   <p className="text-xs text-slate-500 dark:text-slate-400 truncate max-w-xs">
                     {assigningRecipe.name || (assigningRecipe as any).title}
@@ -775,7 +777,7 @@ export function RecipeCollectionsView({
                   onClick={() => setAssigningRecipe(null)}
                   className="px-5 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs uppercase tracking-wider shadow-md cursor-pointer"
                 >
-                  Concluir
+                  {isEn ? 'Done' : 'Concluir'}
                 </button>
               </div>
             </motion.div>
@@ -829,15 +831,15 @@ export function RecipeCollectionsView({
                   <p className="text-sm font-black text-slate-800 dark:text-white">{inspectingRecipe.nutrition?.calories ?? inspectingRecipe.calories ?? 0}</p>
                 </div>
                 <div>
-                  <p className="text-[10px] text-slate-400 uppercase font-bold">Proteína</p>
+                  <p className="text-[10px] text-slate-400 uppercase font-bold">{isEn ? 'Protein' : 'Proteína'}</p>
                   <p className="text-sm font-black text-emerald-600">{inspectingRecipe.nutrition?.protein ?? inspectingRecipe.protein ?? 0}g</p>
                 </div>
                 <div>
-                  <p className="text-[10px] text-slate-400 uppercase font-bold">Carbos</p>
+                  <p className="text-[10px] text-slate-400 uppercase font-bold">{isEn ? 'Carbs' : 'Carbos'}</p>
                   <p className="text-sm font-black text-amber-500">{inspectingRecipe.nutrition?.carbs ?? inspectingRecipe.carbs ?? 0}g</p>
                 </div>
                 <div>
-                  <p className="text-[10px] text-slate-400 uppercase font-bold">Gorduras</p>
+                  <p className="text-[10px] text-slate-400 uppercase font-bold">{isEn ? 'Fat' : 'Gorduras'}</p>
                   <p className="text-sm font-black text-rose-500">{inspectingRecipe.nutrition?.fat ?? inspectingRecipe.fat ?? 0}g</p>
                 </div>
               </div>
@@ -870,7 +872,7 @@ export function RecipeCollectionsView({
               {/* Ingredients list */}
               {inspectingRecipe.ingredients && inspectingRecipe.ingredients.length > 0 && (
                 <div>
-                  <h5 className="font-bold text-xs uppercase tracking-wider text-slate-500 mb-2">Ingredientes</h5>
+                  <h5 className="font-bold text-xs uppercase tracking-wider text-slate-500 mb-2">{isEn ? 'Ingredients' : 'Ingredientes'}</h5>
                   <ul className="space-y-1">
                     {inspectingRecipe.ingredients.map((ing, idx) => (
                       <li key={idx} className="text-xs text-slate-700 dark:text-slate-300 flex items-center gap-2">
@@ -885,7 +887,7 @@ export function RecipeCollectionsView({
               {/* Instructions */}
               {inspectingRecipe.instructions && inspectingRecipe.instructions.length > 0 && (
                 <div>
-                  <h5 className="font-bold text-xs uppercase tracking-wider text-slate-500 mb-2">Modo de Preparo</h5>
+                  <h5 className="font-bold text-xs uppercase tracking-wider text-slate-500 mb-2">{isEn ? 'Preparation' : 'Modo de Preparo'}</h5>
                   <ol className="space-y-2">
                     {inspectingRecipe.instructions.map((step, idx) => (
                       <li key={idx} className="text-xs text-slate-700 dark:text-slate-300 flex items-start gap-2.5">
@@ -905,7 +907,7 @@ export function RecipeCollectionsView({
                   onClick={() => setInspectingRecipe(null)}
                   className="w-full py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs uppercase tracking-wider shadow-md cursor-pointer"
                 >
-                  Fechar
+                  {isEn ? 'Close' : 'Fechar'}
                 </button>
               </div>
             </motion.div>

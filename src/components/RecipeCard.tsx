@@ -121,6 +121,19 @@ interface RecipeCardProps {
 export function RecipeCard({ recipe, profile }: RecipeCardProps) {
   const { language } = useLanguage();
   const { t } = useTranslation();
+  const isEn = (language || '').toLowerCase().startsWith('en');
+  const langCode = isEn ? 'en-US' : 'pt-BR';
+  const getGcalMealTypeLabel = (val: string) => {
+    if (!isEn) return val;
+    const map: Record<string, string> = {
+      'Café da Manhã': 'Breakfast',
+      'Almoço': 'Lunch',
+      'Lanche': 'Snack',
+      'Jantar': 'Dinner',
+      'Ceia': 'Supper',
+    };
+    return map[val] || val;
+  };
   const [isNutritionExpanded, setIsNutritionExpanded] = useState(false);
   const [prepTips, setPrepTips] = useState<RecipePreparationTips | null>(null);
   const [loadingPrepTips, setLoadingPrepTips] = useState(false);
@@ -157,7 +170,7 @@ export function RecipeCard({ recipe, profile }: RecipeCardProps) {
 
   const handleSyncSingleMealGCal = async () => {
     if (!gcalConfirmed) {
-      alert("Por favor, marque a caixa autorizando o agendamento no Google Calendar.");
+      alert(isEn ? "Please check the box authorizing Google Calendar scheduling." : "Por favor, marque a caixa autorizando o agendamento no Google Calendar.");
       return;
     }
 
@@ -169,13 +182,13 @@ export function RecipeCard({ recipe, profile }: RecipeCardProps) {
       }
 
       if (!token) {
-        throw new Error("Não foi possível autenticar no Google.");
+        throw new Error(isEn ? "Could not authenticate with Google." : "Não foi possível autenticar no Google.");
       }
 
       const res = await syncMealToCalendar({
         dateStr: gcalMealDate,
         timeStr: gcalMealTime,
-        mealTypeLabel: gcalMealType,
+        mealTypeLabel: getGcalMealTypeLabel(gcalMealType),
         recipe,
         reminderMinutes: gcalReminderMins
       }, token);
@@ -185,14 +198,14 @@ export function RecipeCard({ recipe, profile }: RecipeCardProps) {
         vibrate([30, 50]);
         setGcalSuccessLink(res.htmlLink || 'https://calendar.google.com');
       } else {
-        throw new Error(res.error || "Falha ao agendar no Google Calendar.");
+        throw new Error(res.error || (isEn ? "Failed to schedule on Google Calendar." : "Falha ao agendar no Google Calendar."));
       }
     } catch (err: any) {
       console.error("Erro no agendamento do Google Calendar:", err);
       window.dispatchEvent(new CustomEvent('app:notification', {
         detail: {
-          title: "Erro ao Agendar no Google Calendar",
-          message: err.message || "Tente novamente mais tarde.",
+          title: isEn ? "Google Calendar Scheduling Error" : "Erro ao Agendar no Google Calendar",
+          message: err.message || (isEn ? "Please try again later." : "Tente novamente mais tarde."),
           type: "error"
         }
       }));
@@ -594,9 +607,12 @@ export function RecipeCard({ recipe, profile }: RecipeCardProps) {
     setIsNarratingFull(false);
     setIsPlaying(false);
     setIsNarratingIngredients(true);
-    const text = `Lista de ingredientes para ${recipe.name}: ` + ingredients.map((ing, i) => `Item ${i + 1}: ${ing}`).join('. ');
+    const text = isEn
+      ? `Ingredient list for ${recipe.name}: ` + ingredients.map((ing, i) => `Item ${i + 1}: ${ing}`).join('. ')
+      : `Lista de ingredientes para ${recipe.name}: ` + ingredients.map((ing, i) => `Item ${i + 1}: ${ing}`).join('. ');
     speak(text, {
       voice: 'Aoede',
+      lang: langCode,
       onEnded: () => setIsNarratingIngredients(false),
       onError: () => setIsNarratingIngredients(false)
     });
@@ -613,10 +629,13 @@ export function RecipeCard({ recipe, profile }: RecipeCardProps) {
     setIsPlaying(false);
     setIsNarratingFull(true);
     
-    const text = `Receita: ${recipe.name}. ${recipe.description}. Tempo de preparo: ${recipe.prepTime}. Calorias: ${nutrition.calories} calorias. Ingredientes: ${ingredients.join(', ')}. Modo de preparo: ` + recipe.instructions.map((step, idx) => `Passo ${idx + 1}: ${step}`).join('. ');
+    const text = isEn
+      ? `Recipe: ${recipe.name}. ${recipe.description}. Prep time: ${recipe.prepTime}. Calories: ${nutrition.calories} calories. Ingredients: ${ingredients.join(', ')}. Instructions: ` + recipe.instructions.map((step, idx) => `Step ${idx + 1}: ${step}`).join('. ')
+      : `Receita: ${recipe.name}. ${recipe.description}. Tempo de preparo: ${recipe.prepTime}. Calorias: ${nutrition.calories} calorias. Ingredientes: ${ingredients.join(', ')}. Modo de preparo: ` + recipe.instructions.map((step, idx) => `Passo ${idx + 1}: ${step}`).join('. ');
     
     speak(text, {
       voice: 'Aoede',
+      lang: langCode,
       onEnded: () => setIsNarratingFull(false),
       onError: () => setIsNarratingFull(false)
     });
@@ -805,8 +824,10 @@ export function RecipeCard({ recipe, profile }: RecipeCardProps) {
       window.dispatchEvent(new CustomEvent('app:prep-reminders-updated'));
       window.dispatchEvent(new CustomEvent('app:notification', {
         detail: {
-          title: "Preparo Agendado! 📅",
-          message: `Lembrete definido para iniciar às ${startTimeStr} (servir às ${targetEatTime}).`,
+          title: isEn ? "Prep Scheduled! 📅" : "Preparo Agendado! 📅",
+          message: isEn
+            ? `Reminder set to start at ${startTimeStr} (serve at ${targetEatTime}).`
+            : `Lembrete definido para iniciar às ${startTimeStr} (servir às ${targetEatTime}).`,
           type: "info"
         }
       }));
@@ -822,9 +843,9 @@ export function RecipeCard({ recipe, profile }: RecipeCardProps) {
     playSfx('crystal');
     vibrate([30, 50]);
 
-    const name = recipe.name || recipe.title || 'Receita NutriAI';
+    const name = recipe.name || recipe.title || (isEn ? 'NutriAI Recipe' : 'Receita NutriAI');
     const desc = recipe.description ? `\n\n${recipe.description}` : '';
-    const prep = recipe.prepTime ? `\n\n⏱️ Tempo de Preparo: ${recipe.prepTime}` : '';
+    const prep = recipe.prepTime ? (isEn ? `\n\n⏱️ Prep Time: ${recipe.prepTime}` : `\n\n⏱️ Tempo de Preparo: ${recipe.prepTime}`) : '';
     
     let macros = '';
     if (recipe.nutrition) {
@@ -832,21 +853,25 @@ export function RecipeCard({ recipe, profile }: RecipeCardProps) {
       const p = recipe.nutrition.protein || 0;
       const cb = recipe.nutrition.carbs || 0;
       const f = recipe.nutrition.fat || 0;
-      const fb = recipe.nutrition.fiber ? ` | 🥦 Fibras: ${recipe.nutrition.fiber}g` : '';
-      macros = `\n🔥 Calorias: ${c} kcal | 🥩 Proteínas: ${p}g | 🌾 Carbos: ${cb}g | 🥑 Gorduras: ${f}g${fb}`;
+      const fb = recipe.nutrition.fiber ? (isEn ? ` | 🥦 Fiber: ${recipe.nutrition.fiber}g` : ` | 🥦 Fibras: ${recipe.nutrition.fiber}g`) : '';
+      macros = isEn
+        ? `\n🔥 Calories: ${c} kcal | 🥩 Protein: ${p}g | 🌾 Carbs: ${cb}g | 🥑 Fat: ${f}g${fb}`
+        : `\n🔥 Calorias: ${c} kcal | 🥩 Proteínas: ${p}g | 🌾 Carbos: ${cb}g | 🥑 Gorduras: ${f}g${fb}`;
     }
 
     let ingSection = '';
     if (recipe.ingredients && recipe.ingredients.length > 0) {
-      ingSection = `\n\n🛒 **INGREDIENTES:**\n` + recipe.ingredients.map(ing => `• ${ing}`).join('\n');
+      ingSection = (isEn ? `\n\n🛒 **INGREDIENTS:**\n` : `\n\n🛒 **INGREDIENTES:**\n`) + recipe.ingredients.map(ing => `• ${ing}`).join('\n');
     }
 
     let instSection = '';
     if (recipe.instructions && recipe.instructions.length > 0) {
-      instSection = `\n\n👨‍🍳 **MODO DE PREPARO:**\n` + recipe.instructions.map((step, idx) => `${idx + 1}. ${step}`).join('\n');
+      instSection = (isEn ? `\n\n👨‍🍳 **INSTRUCTIONS:**\n` : `\n\n👨‍🍳 **MODO DE PREPARO:**\n`) + recipe.instructions.map((step, idx) => `${idx + 1}. ${step}`).join('\n');
     }
 
-    const formattedText = `🍽️ **${name}**${desc}${prep}${macros}${ingSection}${instSection}\n\n---\nGerado pelo NutriAI Inteligente 💚`;
+    const formattedText = isEn
+      ? `🍽️ **${name}**${desc}${prep}${macros}${ingSection}${instSection}\n\n---\nGenerated by Smart NutriAI 💚`
+      : `🍽️ **${name}**${desc}${prep}${macros}${ingSection}${instSection}\n\n---\nGerado pelo NutriAI Inteligente 💚`;
 
     try {
       if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -867,8 +892,8 @@ export function RecipeCard({ recipe, profile }: RecipeCardProps) {
 
       window.dispatchEvent(new CustomEvent('app:notification', {
         detail: {
-          title: "Receita Copiada! 📋",
-          message: "O texto formatado da receita foi copiado para a sua área de transferência.",
+          title: isEn ? "Recipe Copied! 📋" : "Receita Copiada! 📋",
+          message: isEn ? "The formatted recipe text was copied to your clipboard." : "O texto formatado da receita foi copiado para a sua área de transferência.",
           type: "success"
         }
       }));
@@ -891,8 +916,8 @@ export function RecipeCard({ recipe, profile }: RecipeCardProps) {
       window.dispatchEvent(new CustomEvent('app:prep-reminders-updated'));
       window.dispatchEvent(new CustomEvent('app:notification', {
         detail: {
-          title: "Agendamento Cancelado",
-          message: `O lembrete de preparo para "${recipe.name}" foi removido.`,
+          title: isEn ? "Reminder Canceled" : "Agendamento Cancelado",
+          message: isEn ? `The prep reminder for "${recipe.name}" was removed.` : `O lembrete de preparo para "${recipe.name}" foi removido.`,
           type: "info"
         }
       }));
@@ -936,7 +961,7 @@ export function RecipeCard({ recipe, profile }: RecipeCardProps) {
       const result = await exportElementAsImage(
         shareCardRef.current,
         fileName,
-        `NutriAI - Receita: ${recipe.name}`
+        isEn ? `NutriAI - Recipe: ${recipe.name}` : `NutriAI - Receita: ${recipe.name}`
       );
 
       if (result.success && result.dataUrl) {
@@ -947,22 +972,22 @@ export function RecipeCard({ recipe, profile }: RecipeCardProps) {
 
         window.dispatchEvent(new CustomEvent('app:notification', {
           detail: {
-            title: result.shared ? "Compartilhado! 📸" : "Card Gerado! 📸",
+            title: result.shared ? (isEn ? "Shared! 📸" : "Compartilhado! 📸") : (isEn ? "Card Generated! 📸" : "Card Gerado! 📸"),
             message: result.shared 
-              ? `Receita ${recipe.name} compartilhada.` 
-              : "Toque em Baixar ou segure o dedo na imagem para salvar.",
+              ? (isEn ? `Recipe ${recipe.name} shared.` : `Receita ${recipe.name} compartilhada.`)
+              : (isEn ? "Tap Download or press and hold the image to save." : "Toque em Baixar ou segure o dedo na imagem para salvar."),
             type: "success"
           }
         }));
       } else {
-        throw new Error(result.error || "Falha ao exportar imagem.");
+        throw new Error(result.error || (isEn ? "Failed to export image." : "Falha ao exportar imagem."));
       }
     } catch (err: any) {
       console.warn("Erro ao gerar imagem do card:", err);
       window.dispatchEvent(new CustomEvent('app:notification', {
         detail: {
-          title: "Aviso de Exportação",
-          message: "Você pode tirar um print da tela ou tentar novamente.",
+          title: isEn ? "Export Notice" : "Aviso de Exportação",
+          message: isEn ? "You can take a screenshot or try again." : "Você pode tirar um print da tela ou tentar novamente.",
           type: "info"
         }
       }));
@@ -972,7 +997,23 @@ export function RecipeCard({ recipe, profile }: RecipeCardProps) {
   };
 
   const handleCopyText = () => {
-    const text = `🍽️ *${recipe.name}* no NutriPlate!
+    const text = isEn
+      ? `🍽️ *${recipe.name}* on NutriPlate!
+
+📝 *Description:* ${recipe.description}
+⏱️ *Time:* ${recipe.prepTime}
+🔥 *Calories:* ${recipe.nutrition.calories} kcal
+
+*Nutrients:*
+• Protein: ${recipe.nutrition.protein}g
+• Carbs: ${recipe.nutrition.carbs}g
+• Fat: ${recipe.nutrition.fat}g
+
+*Ingredients:*
+${recipe.ingredients.map(i => `• ${i}`).join('\n')}
+
+_Generated with NutriPlate App - Your Healthy Guide_ 💚`
+      : `🍽️ *${recipe.name}* no NutriPlate!
 
 📝 *Descrição:* ${recipe.description}
 ⏱️ *Tempo:* ${recipe.prepTime}
@@ -994,8 +1035,8 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
     
     window.dispatchEvent(new CustomEvent('app:notification', {
       detail: {
-        title: "Texto Copiado! 📋",
-        message: "O resumo da receita foi copiado para sua área de transferência.",
+        title: isEn ? "Text Copied! 📋" : "Texto Copiado! 📋",
+        message: isEn ? "The recipe summary was copied to your clipboard." : "O resumo da receita foi copiado para sua área de transferência.",
         type: "info"
       }
     }));
@@ -1018,11 +1059,11 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
           console.warn("Could not save generated image to localStorage:", e2);
         }
       } else {
-        setImageError("A IA não retornou uma imagem para esta receita. Tente novamente.");
+        setImageError(isEn ? "AI did not return an image for this recipe. Please try again." : "A IA não retornou uma imagem para esta receita. Tente novamente.");
       }
     } catch (err: any) {
       console.warn("Error generating recipe image:", err);
-      setImageError("Não foi possível gerar a imagem. Verifique suas configurações ou tente novamente.");
+      setImageError(isEn ? "Could not generate image. Check your settings or try again." : "Não foi possível gerar a imagem. Verifique suas configurações ou tente novamente.");
     } finally {
       setIsGeneratingImage(false);
     }
@@ -1044,7 +1085,9 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
         recipeId,
         userName: 'Ana Souza',
         rating: 5,
-        comment: `Incrível! Fiz esse prato de "${name}" hoje e amei. Super prático e equilibrado.`,
+        comment: isEn
+          ? `Amazing! Made "${name}" today and loved it. Super practical and well balanced.`
+          : `Incrível! Fiz esse prato de "${name}" hoje e amei. Super prático e equilibrado.`,
         createdAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString()
       },
       {
@@ -1052,7 +1095,9 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
         recipeId,
         userName: 'Rodrigo M.',
         rating: 4,
-        comment: `Receita maravilhosa para a minha dieta de hipertrofia. Ajustei os macros conforme a IA sugeriu e o sabor ficou 10.`,
+        comment: isEn
+          ? `Wonderful recipe for my muscle-gain plan. Adjusted the macros as AI suggested and the flavor was 10/10.`
+          : `Receita maravilhosa para a minha dieta de hipertrofia. Ajustei os macros conforme a IA sugeriu e o sabor ficou 10.`,
         createdAt: new Date(Date.now() - 4 * 24 * 60 * 60 * 1000).toISOString()
       },
       {
@@ -1060,7 +1105,9 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
         recipeId,
         userName: 'Fernanda R.',
         rating: 5,
-        comment: `Muito bom! O guia passo a passo por áudio facilitou muito todo o preparo, parabéns ao aplicativo!`,
+        comment: isEn
+          ? `So good! The step-by-step audio guide made cooking much easier, great job on the app!`
+          : `Muito bom! O guia passo a passo por áudio facilitou muito todo o preparo, parabéns ao aplicativo!`,
         createdAt: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString()
       }
     ];
@@ -1126,11 +1173,11 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
           if (tips) {
             setPrepTips(tips);
           } else {
-            setPrepTipsError("Não foi possível carregar as dicas de preparo.");
+            setPrepTipsError(isEn ? "Could not load preparation tips." : "Não foi possível carregar as dicas de preparo.");
           }
         } catch (err) {
           console.warn("Error fetching prep tips:", err);
-          setPrepTipsError("Erro ao carregar as dicas de preparo com a IA.");
+          setPrepTipsError(isEn ? "Error loading AI preparation tips." : "Erro ao carregar as dicas de preparo com a IA.");
         } finally {
           setLoadingPrepTips(false);
         }
@@ -1147,7 +1194,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
     setReviewSuccessMessage('');
     setReviewErrorMessage('');
 
-    let finalProfileName = 'Usuário do App';
+    let finalProfileName = isEn ? 'App User' : 'Usuário do App';
     try {
       const uid = auth.currentUser?.uid;
       const profileStr = uid ? safeGet(`nutri-profile-${uid}`) : null;
@@ -1186,13 +1233,13 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
         });
       }
 
-      setReviewSuccessMessage('Avaliação enviada com sucesso! Obrigado pela colaboração.');
+      setReviewSuccessMessage(isEn ? 'Review submitted successfully! Thank you for your feedback.' : 'Avaliação enviada com sucesso! Obrigado pela colaboração.');
       setNewComment('');
       setNewRating(5);
       setReviews(prev => [newLocalReviewObj, ...prev]);
     } catch (err) {
       console.warn('Erro ao salvar avaliação:', err);
-      setReviewSuccessMessage('Avaliação salva!');
+      setReviewSuccessMessage(isEn ? 'Review saved!' : 'Avaliação salva!');
       setNewComment('');
       setNewRating(5);
     } finally {
@@ -1727,7 +1774,9 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
     
     if (!SpeechRecognition) {
       if (isVoiceModeActive) {
-        setVoiceError("Seu navegador não tem suporte à API de Reconhecimento de Voz nativa. Use os botões interativos de teste abaixo para validar os comandos.");
+        setVoiceError(isEn
+          ? "Your browser does not support the native Speech Recognition API. Use the interactive test buttons below to try commands."
+          : "Seu navegador não tem suporte à API de Reconhecimento de Voz nativa. Use os botões interativos de teste abaixo para validar os comandos.");
       }
       return;
     }
@@ -1761,7 +1810,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
             if (isBelowThreshold) {
               // Ignore accidental noise triggers (frying pan, water running, clattering cutlery)
               console.log(`[Hands-Free Sensitivity] Ruído de cozinha filtrado: ${measuredVolume}% < limiar ${sensitivityCutoff}%`);
-              setVoiceTranscript(`Ruído ambiente filtrado (${measuredVolume}% < ${sensitivityCutoff}%)`);
+              setVoiceTranscript(isEn ? `Ambient noise filtered (${measuredVolume}% < ${sensitivityCutoff}%)` : `Ruído ambiente filtrado (${measuredVolume}% < ${sensitivityCutoff}%)`);
               return;
             }
 
@@ -1801,7 +1850,9 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
         recognition.onerror = (errEvent: any) => {
           console.warn("Speech Recognition Error:", errEvent);
           if (errEvent.error === 'not-allowed') {
-            setVoiceError("Acesso ao microfone foi negado ou indisponível. Fórmulas de visualização de segurança (iframe) podem limitar o uso direto da captura de áudio. Sinta-se à vontade para utilizar e testar as ricas funcionalidades utilizando o simulador interativo abaixo.");
+            setVoiceError(isEn
+              ? "Microphone access was denied or is unavailable. Browser security policies (iframe) may restrict audio capture. You can still test features using the interactive simulator below."
+              : "Acesso ao microfone foi negado ou indisponível. Fórmulas de visualização de segurança (iframe) podem limitar o uso direto da captura de áudio. Sinta-se à vontade para utilizar e testar as ricas funcionalidades utilizando o simulador interativo abaixo.");
             setIsListening(false);
           } else if (errEvent.error === 'no-speech') {
             // Keep going, non-fatal
@@ -1829,7 +1880,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
         recognition.start();
       } catch (err: any) {
         console.warn("Failed to start SpeechRecognition:", err);
-        setVoiceError("Erro ao iniciar captura de áudio. Experimente utilizar os botões de simulação abaixo.");
+        setVoiceError(isEn ? "Failed to start audio capture. Try using the simulation buttons below." : "Erro ao iniciar captura de áudio. Experimente utilizar os botões de simulação abaixo.");
       }
     };
 
@@ -1964,21 +2015,21 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
               <span>{t('recipe_accessible_reading', 'Modo de Leitura Acessível')}</span>
             </span>
             <span className="hidden sm:inline-block text-xs font-bold opacity-80">
-              Fontes ampliadas • Alto contraste
+              {isEn ? 'Large fonts • High contrast' : 'Fontes ampliadas • Alto contraste'}
             </span>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             {/* Font Sizer Controls */}
             <div className={`flex items-center p-1 rounded-xl border ${activeContrast.divider} ${activeContrast.card}`}>
-              <span className="text-[11px] font-black uppercase px-2 opacity-70">Fonte:</span>
+              <span className="text-[11px] font-black uppercase px-2 opacity-70">{isEn ? 'Font:' : 'Fonte:'}</span>
               <button
                 type="button"
                 onClick={() => handleFontSizeChange('normal')}
                 className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                   readingFontSize === 'normal' ? activeContrast.badge : 'hover:opacity-80'
                 }`}
-                title="Fonte Normal (18px)"
+                title={isEn ? 'Normal Font (18px)' : 'Fonte Normal (18px)'}
               >
                 A
               </button>
@@ -1988,7 +2039,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                 className={`px-2.5 py-1.5 rounded-lg text-sm font-bold transition-all cursor-pointer ${
                   readingFontSize === 'large' ? activeContrast.badge : 'hover:opacity-80'
                 }`}
-                title="Fonte Grande (20px)"
+                title={isEn ? 'Large Font (20px)' : 'Fonte Grande (20px)'}
               >
                 A+
               </button>
@@ -1998,7 +2049,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                 className={`px-2.5 py-1.5 rounded-lg text-base font-black transition-all cursor-pointer ${
                   readingFontSize === 'xlarge' ? activeContrast.badge : 'hover:opacity-80'
                 }`}
-                title="Fonte Extra Grande (24px)"
+                title={isEn ? 'Extra Large Font (24px)' : 'Fonte Extra Grande (24px)'}
               >
                 A++
               </button>
@@ -2008,7 +2059,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                 className={`px-2.5 py-1.5 rounded-lg text-lg font-black transition-all cursor-pointer ${
                   readingFontSize === 'xxlarge' ? activeContrast.badge : 'hover:opacity-80'
                 }`}
-                title="Fonte Gigante (30px)"
+                title={isEn ? 'Giant Font (30px)' : 'Fonte Gigante (30px)'}
               >
                 A+++
               </button>
@@ -2022,9 +2073,9 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                 className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                   readingContrast === 'contrast-max' ? activeContrast.badge : 'hover:opacity-80'
                 }`}
-                title="Preto e Branco / Alto Contraste"
+                title={isEn ? 'Black & White / High Contrast' : 'Preto e Branco / Alto Contraste'}
               >
-                P&B
+                {isEn ? 'B&W' : 'P&B'}
               </button>
               <button
                 type="button"
@@ -2032,9 +2083,9 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                 className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                   readingContrast === 'contrast-yellow' ? activeContrast.badge : 'hover:opacity-80'
                 }`}
-                title="Amarelo sobre Preto (Baixa Visão)"
+                title={isEn ? 'Yellow on Black (Low Vision)' : 'Amarelo sobre Preto (Baixa Visão)'}
               >
-                🟡 Amarelo
+                {isEn ? '🟡 Yellow' : '🟡 Amarelo'}
               </button>
               <button
                 type="button"
@@ -2042,9 +2093,9 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                 className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                   readingContrast === 'contrast-soft' ? activeContrast.badge : 'hover:opacity-80'
                 }`}
-                title="Suave Esmeralda"
+                title={isEn ? 'Soft Emerald' : 'Suave Esmeralda'}
               >
-                🟢 Suave
+                {isEn ? '🟢 Soft' : '🟢 Suave'}
               </button>
             </div>
 
@@ -2057,18 +2108,22 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                   ? 'bg-emerald-600 text-white font-black'
                   : activeContrast.buttonSecondary
               }`}
-              title={isSavedOffline ? "Receita salva no dispositivo (acesso offline)" : "Salvar receita para ler mesmo sem conexão à internet"}
+              title={
+                isSavedOffline
+                  ? (isEn ? "Recipe saved on device (offline access)" : "Receita salva no dispositivo (acesso offline)")
+                  : (isEn ? "Save recipe to read even without internet connection" : "Salvar receita para ler mesmo sem conexão à internet")
+              }
               id={`btn-save-offline-reading-${recipe.id}`}
             >
               {isSavedOffline ? (
                 <>
                   <CheckCircle2 className="w-4 h-4 text-white" />
-                  <span>Salvo Offline</span>
+                  <span>{isEn ? 'Saved Offline' : 'Salvo Offline'}</span>
                 </>
               ) : (
                 <>
                   <WifiOff className="w-4 h-4" />
-                  <span>Salvar para Offline</span>
+                  <span>{isEn ? 'Save Offline' : 'Salvar para Offline'}</span>
                 </>
               )}
             </button>
@@ -2078,9 +2133,9 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
               recipe={recipe}
               variant="custom"
               className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${activeContrast.buttonSecondary}`}
-              title="Imprimir receita para cozinha (formato limpo de folha)"
+              title={isEn ? "Print recipe for the kitchen (clean sheet layout)" : "Imprimir receita para cozinha (formato limpo de folha)"}
               id={`btn-print-reading-${recipe.id}`}
-              label="Imprimir"
+              label={isEn ? "Print" : "Imprimir"}
               servingsMultiplier={multiplier}
             />
 
@@ -2104,11 +2159,11 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                   ? 'bg-amber-500 text-slate-950 font-black shadow-lg shadow-amber-500/30'
                   : activeContrast.buttonSecondary
               }`}
-              title="Modo Hands-Free: a síntese de fala do navegador lê o passo a passo da receita em voz alta enquanto você cozinha"
+              title={isEn ? "Hands-Free Mode: browser speech synthesis reads the step-by-step recipe aloud while you cook" : "Modo Hands-Free: a síntese de fala do navegador lê o passo a passo da receita em voz alta enquanto você cozinha"}
               id={`btn-hands-free-reading-${recipe.id}`}
             >
               <Headphones className="w-4 h-4" />
-              <span>{isHandsFreeActive ? 'Hands-Free Ativo' : 'Modo Hands-Free'}</span>
+              <span>{isHandsFreeActive ? (isEn ? 'Hands-Free Active' : 'Hands-Free Ativo') : (isEn ? 'Hands-Free Mode' : 'Modo Hands-Free')}</span>
             </button>
 
             {/* Exit Reading Mode Button */}
@@ -2116,10 +2171,10 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
               type="button"
               onClick={() => handleToggleReadingMode(false)}
               className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm transition-all cursor-pointer ${activeContrast.buttonSecondary}`}
-              title="Voltar ao layout normal"
+              title={isEn ? "Return to normal layout" : "Voltar ao layout normal"}
             >
               <X className="w-4 h-4" />
-              <span>Sair da Leitura</span>
+              <span>{isEn ? 'Exit Reading' : 'Sair da Leitura'}</span>
             </button>
           </div>
         </div>
@@ -2140,7 +2195,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                 <Clock className="w-6 h-6" />
               </div>
               <div>
-                <span className={activeFont.statLabel}>Tempo de Preparo</span>
+                <span className={activeFont.statLabel}>{isEn ? 'Prep Time' : 'Tempo de Preparo'}</span>
                 <div className={`${activeFont.statValue} leading-none mt-1`}>{recipe.prepTime}</div>
               </div>
             </div>
@@ -2150,7 +2205,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                 <Flame className="w-6 h-6" />
               </div>
               <div>
-                <span className={activeFont.statLabel}>Calorias</span>
+                <span className={activeFont.statLabel}>{isEn ? 'Calories' : 'Calorias'}</span>
                 <div className={`${activeFont.statValue} leading-none mt-1`}>{nutrition.calories} kcal</div>
               </div>
             </div>
@@ -2165,7 +2220,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                   {[
                     { label: 'Prot', value: nutrition.protein, max: 100, color: 'bg-blue-500' },
                     { label: 'Carb', value: nutrition.carbs, max: 100, color: 'bg-amber-500' },
-                    { label: 'Gord', value: nutrition.fat, max: 100, color: 'bg-pink-500' }
+                    { label: isEn ? 'Fat' : 'Gord', value: nutrition.fat, max: 100, color: 'bg-pink-500' }
                   ].map(macro => (
                     <div key={macro.label} className="text-xs">
                       <div className="flex justify-between mb-1">
@@ -2194,8 +2249,14 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                 <Utensils className="w-5 h-5 text-emerald-500" />
               </span>
               <div>
-                <h4 className="font-bold text-sm sm:text-base leading-tight">Ajustador de Porções ({servings} {servings === 1 ? 'porção' : 'porções'}) - TEST</h4>
-                <p className="text-xs opacity-75">Recalcula automaticamente os ingredientes e os macros nutricionais</p>
+                <h4 className="font-bold text-sm sm:text-base leading-tight">
+                  {isEn
+                    ? `Serving Size Adjuster (${servings} ${servings === 1 ? 'serving' : 'servings'})`
+                    : `Ajustador de Porções (${servings} ${servings === 1 ? 'porção' : 'porções'}) - TEST`}
+                </h4>
+                <p className="text-xs opacity-75">
+                  {isEn ? 'Automatically recalculates ingredients and nutritional macros' : 'Recalcula automaticamente os ingredientes e os macros nutricionais'}
+                </p>
               </div>
             </div>
 
@@ -2215,7 +2276,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                       : activeContrast.buttonSecondary
                   }`}
                 >
-                  {s} {s === 1 ? 'porção' : 'porções'}
+                  {s} {isEn ? (s === 1 ? 'serving' : 'servings') : (s === 1 ? 'porção' : 'porções')}
                 </button>
               ))}
 
@@ -2282,7 +2343,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                 ) : (
                   <>
                     <Volume2 className="w-4 h-4" />
-                    <span>Ouvir Receita Inteira</span>
+                    <span>{isEn ? 'Listen to Full Recipe' : 'Ouvir Receita Inteira'}</span>
                   </>
                 )}
               </button>
@@ -2295,13 +2356,13 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
           <div className={`flex flex-wrap items-center justify-between gap-4 pb-3 border-b ${activeContrast.divider}`}>
             <div>
               <h3 className={`${activeFont.sectionTitle} flex items-center gap-3`}>
-                <span>1. Lista de Ingredientes</span>
+                <span>{isEn ? '1. Ingredients List' : '1. Lista de Ingredientes'}</span>
                 <span className={`text-xs px-2.5 py-1 rounded-full ${activeContrast.badge}`}>
-                  {checkedIngCount} de {recipe.ingredients.length} separados
+                  {isEn ? `${checkedIngCount} of ${recipe.ingredients.length} ready` : `${checkedIngCount} de ${recipe.ingredients.length} separados`}
                 </span>
               </h3>
               <p className="text-xs sm:text-sm opacity-75 mt-1">
-                Toque nos ingredientes para marcá-los conforme for separando
+                {isEn ? 'Tap ingredients to check them off as you gather them' : 'Toque nos ingredientes para marcá-los conforme for separando'}
               </p>
             </div>
 
@@ -2313,10 +2374,10 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                 className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm transition-all cursor-pointer ${
                   isNarratingIngredients ? 'bg-rose-600 text-white font-bold' : activeContrast.buttonSecondary
                 }`}
-                title="Ouvir apenas os ingredientes"
+                title={isEn ? "Listen to ingredients only" : "Ouvir apenas os ingredientes"}
               >
                 {isNarratingIngredients ? <Square className="w-4 h-4 fill-current" /> : <Volume2 className="w-4 h-4" />}
-                <span>{isNarratingIngredients ? 'Parar Leitura' : 'Ouvir Ingredientes'}</span>
+                <span>{isNarratingIngredients ? (isEn ? 'Stop Reading' : 'Parar Leitura') : (isEn ? 'Listen Ingredients' : 'Ouvir Ingredientes')}</span>
               </button>
 
               <button
@@ -2324,7 +2385,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                 onClick={handleToggleAllIngredients}
                 className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${activeContrast.buttonSecondary}`}
               >
-                {checkedIngCount === recipe.ingredients.length ? 'Desmarcar Todos' : 'Marcar Todos'}
+                {checkedIngCount === recipe.ingredients.length ? (isEn ? 'Uncheck All' : 'Desmarcar Todos') : (isEn ? 'Check All' : 'Marcar Todos')}
               </button>
             </div>
           </div>
@@ -2368,15 +2429,17 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
           <div className={`flex flex-wrap items-center justify-between gap-4 pb-3 border-b ${activeContrast.divider}`}>
             <div>
               <h3 className={`${activeFont.sectionTitle} flex items-center gap-3`}>
-                <span>2. Modo de Preparo Passo a Passo</span>
+                <span>{isEn ? '2. Step-by-Step Instructions' : '2. Modo de Preparo Passo a Passo'}</span>
                 <span className={`text-xs px-2.5 py-1 rounded-full ${activeContrast.badge}`}>
-                  {isGuidedStepMode ? `${visibleStepsCount} de ${totalSteps} revelados` : `${completedStepCount} de ${totalSteps} concluídos (${progressPercent}%)`}
+                  {isGuidedStepMode
+                    ? (isEn ? `${visibleStepsCount} of ${totalSteps} revealed` : `${visibleStepsCount} de ${totalSteps} revelados`)
+                    : (isEn ? `${completedStepCount} of ${totalSteps} completed (${progressPercent}%)` : `${completedStepCount} de ${totalSteps} concluídos (${progressPercent}%)`)}
                 </span>
               </h3>
               <p className="text-xs sm:text-sm opacity-75 mt-1">
                 {isGuidedStepMode 
-                  ? 'Modo Guiado ativo: revele cada etapa uma a uma tocando em "Próximo Passo".'
-                  : 'Siga as instruções com calma. Toque em "Ouvir este passo" para narração isolada.'}
+                  ? (isEn ? 'Guided Mode active: reveal each step one by one by tapping "Next Step".' : 'Modo Guiado ativo: revele cada etapa uma a uma tocando em "Próximo Passo".')
+                  : (isEn ? 'Follow the instructions at your pace. Tap "Listen to this Step" for isolated narration.' : 'Siga as instruções com calma. Toque em "Ouvir este passo" para narração isolada.')}
               </p>
             </div>
 
@@ -2439,7 +2502,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                       : 'opacity-70 hover:opacity-100'
                   }`}
                 >
-                  Passo a Passo
+                  {isEn ? 'Step by Step' : 'Passo a Passo'}
                 </button>
                 <button
                   type="button"
@@ -2454,7 +2517,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                       : 'opacity-70 hover:opacity-100'
                   }`}
                 >
-                  Ver Todos ({totalSteps})
+                  {isEn ? `View All (${totalSteps})` : `Ver Todos (${totalSteps})`}
                 </button>
               </div>
             </div>
@@ -2524,7 +2587,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                       }`}
                     >
                       {isSpeakingThis ? <Square className="w-4 h-4 fill-current" /> : <Volume2 className="w-4 h-4" />}
-                      <span>{isSpeakingThis ? 'Parar Leitura do Passo' : 'Ouvir este Passo'}</span>
+                      <span>{isSpeakingThis ? (isEn ? 'Stop Step Reading' : 'Parar Leitura do Passo') : (isEn ? 'Listen to this Step' : 'Ouvir este Passo')}</span>
                     </button>
 
                     <button
@@ -2541,7 +2604,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                       }`}
                     >
                       <Check className="w-4 h-4 stroke-[3]" />
-                      <span>{isCompleted ? 'Passo Concluído!' : 'Marcar como Concluído'}</span>
+                      <span>{isCompleted ? (isEn ? 'Step Completed!' : 'Passo Concluído!') : (isEn ? 'Mark as Completed' : 'Marcar como Concluído')}</span>
                     </button>
                   </div>
                 </motion.div>
@@ -2560,13 +2623,13 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                   className={`flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer ${activeContrast.buttonSecondary}`}
                 >
                   <ChevronLeft className="w-4 h-4" />
-                  <span>Passo Anterior</span>
+                  <span>{isEn ? 'Previous Step' : 'Passo Anterior'}</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={handleResetSteps}
-                  title="Recomeçar do primeiro passo"
+                  title={isEn ? "Restart from first step" : "Recomeçar do primeiro passo"}
                   className={`p-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${activeContrast.buttonSecondary}`}
                 >
                   <RotateCcw className="w-4 h-4" />
@@ -2579,7 +2642,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                   onClick={handleNextStep}
                   className="flex items-center gap-2 px-6 py-3 rounded-xl text-xs sm:text-sm font-bold bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white shadow-lg shadow-emerald-500/25 hover:shadow-emerald-500/40 hover:scale-[1.02] active:scale-95 transition-all cursor-pointer"
                 >
-                  <span>Próximo Passo ({visibleStepsCount + 1} de {totalSteps})</span>
+                  <span>{isEn ? `Next Step (${visibleStepsCount + 1} of ${totalSteps})` : `Próximo Passo (${visibleStepsCount + 1} de ${totalSteps})`}</span>
                   <ChevronRight className="w-4 h-4" />
                 </button>
               ) : (
@@ -2589,7 +2652,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                   className="flex items-center gap-2 px-5 py-2.5 bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 rounded-xl text-xs sm:text-sm font-bold"
                 >
                   <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                  <span>Todas as etapas reveladas! Bom preparo! 🎉</span>
+                  <span>{isEn ? 'All steps revealed! Enjoy cooking! 🎉' : 'Todas as etapas reveladas! Bom preparo! 🎉'}</span>
                 </motion.div>
               )}
             </div>
@@ -2604,7 +2667,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
             className={`flex items-center gap-2 px-6 py-3 rounded-2xl text-sm font-bold transition-all cursor-pointer ${activeContrast.buttonSecondary}`}
           >
             <X className="w-4 h-4" />
-            <span>Voltar ao Modo Normal</span>
+            <span>{isEn ? 'Back to Normal Mode' : 'Voltar ao Modo Normal'}</span>
           </button>
 
           <button
@@ -2617,7 +2680,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
             className={`flex items-center gap-2 px-6 py-3 rounded-2xl text-sm font-bold transition-all cursor-pointer ${activeContrast.buttonSecondary}`}
           >
             <ArrowUp className="w-4 h-4" />
-            <span>Subir ao Topo</span>
+            <span>{isEn ? 'Back to Top' : 'Subir ao Topo'}</span>
           </button>
         </div>
       </div>
@@ -2653,12 +2716,12 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
             {isGeneratingImage ? (
               <>
                 <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                Regerando Imagem...
+                {isEn ? 'Regenerating Image...' : 'Regerando Imagem...'}
               </>
             ) : (
               <>
                 <Sparkles className="w-3.5 h-3.5 text-amber-300 animate-pulse" />
-                Regerar Imagem com IA
+                {isEn ? 'Regenerate AI Image' : 'Regerar Imagem com IA'}
               </>
             )}
           </button>
@@ -2674,10 +2737,10 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
               <Sparkles className="w-6 h-6 animate-pulse text-emerald-500" />
             </div>
             <h4 className="font-serif text-lg font-bold text-slate-700 dark:text-slate-200 mb-1">
-              Visualização da Receita
+              {isEn ? 'Recipe Preview' : 'Visualização da Receita'}
             </h4>
             <p className="text-xs text-slate-500 dark:text-slate-400 mb-4 leading-relaxed">
-              Deseja ver como seu prato ficará? Gere uma visualização premium e realista com nossa IA.
+              {isEn ? 'Want to see how your dish will look? Generate a realistic premium preview with our AI.' : 'Deseja ver como seu prato ficará? Gere uma visualização premium e realista com nossa IA.'}
             </p>
             <button
               onClick={handleGenerateImage}
@@ -2687,12 +2750,12 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
               {isGeneratingImage ? (
                 <>
                   <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                  Cozinhando Imagem...
+                  {isEn ? 'Cooking Image...' : 'Cozinhando Imagem...'}
                 </>
               ) : (
                 <>
                   <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-                  Gerar Foto Realista do Prato
+                  {isEn ? 'Generate Realistic Dish Photo' : 'Gerar Foto Realista do Prato'}
                 </>
               )}
             </button>
@@ -2716,14 +2779,16 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
               <div>
                 <div className="flex items-center gap-2">
                   <h4 className="font-serif text-sm sm:text-base font-bold text-white flex items-center gap-2">
-                    Modo Offline Dedicado
+                    {isEn ? 'Dedicated Offline Mode' : 'Modo Offline Dedicado'}
                   </h4>
                   <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 uppercase tracking-wider">
-                    {isNetworkOnline ? '✓ Salvo Localmente' : '📶 Sem Conexão'}
+                    {isNetworkOnline ? (isEn ? '✓ Saved Locally' : '✓ Salvo Localmente') : (isEn ? '📶 No Connection' : '📶 Sem Conexão')}
                   </span>
                 </div>
                 <p className="text-xs text-slate-300 mt-0.5">
-                  Instruções ({recipe.instructions?.length || 0} passos) e ingredientes ({recipe.ingredients?.length || 0} itens) armazenados em cache no seu dispositivo.
+                  {isEn
+                    ? `Instructions (${recipe.instructions?.length || 0} steps) and ingredients (${recipe.ingredients?.length || 0} items) cached on your device.`
+                    : `Instruções (${recipe.instructions?.length || 0} passos) e ingredientes (${recipe.ingredients?.length || 0} itens) armazenados em cache no seu dispositivo.`}
                 </p>
               </div>
             </div>
@@ -2741,9 +2806,9 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                     ? 'bg-emerald-500 text-slate-950 border-emerald-400 font-extrabold shadow-emerald-500/20'
                     : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700'
                 }`}
-                title="Alternar modo offline dedicado no prato"
+                title={isEn ? "Toggle dedicated offline mode for this dish" : "Alternar modo offline dedicado no prato"}
               >
-                {isOfflineModeActive ? 'Modo Offline Ativo' : 'Simular Offline'}
+                {isOfflineModeActive ? (isEn ? 'Offline Mode Active' : 'Modo Offline Ativo') : (isEn ? 'Simulate Offline' : 'Simular Offline')}
               </button>
 
               <button
@@ -2756,7 +2821,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                 className="px-3.5 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 active:scale-95"
               >
                 <BookOpen className="w-3.5 h-3.5 text-emerald-400" />
-                <span>Central Offline</span>
+                <span>{isEn ? 'Offline Hub' : 'Central Offline'}</span>
               </button>
             </div>
           </div>
@@ -2765,15 +2830,15 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
           <div className="pt-2.5 border-t border-emerald-500/15 flex flex-wrap items-center gap-4 text-[11px] text-emerald-300/90 font-medium">
             <span className="flex items-center gap-1.5">
               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-              Ingredientes em Cache Nativo
+              {isEn ? 'Ingredients Cached Locally' : 'Ingredientes em Cache Nativo'}
             </span>
             <span className="flex items-center gap-1.5">
               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-              Passo a Passo Preservado Sem Rede
+              {isEn ? 'Step-by-Step Preserved Offline' : 'Passo a Passo Preservado Sem Rede'}
             </span>
             <span className="flex items-center gap-1.5">
               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-              Cronômetro de Etapas Funcionando
+              {isEn ? 'Step Timers Working' : 'Cronômetro de Etapas Funcionando'}
             </span>
           </div>
         </div>
@@ -2782,7 +2847,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
           <div className="flex justify-center mb-3">
             <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-amber-500/10 dark:bg-amber-950/40 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-xs font-extrabold shadow-xs animate-pulse">
               <Zap className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
-              <span>⚡ Preparo Rápido (&lt; 15 min)</span>
+              <span>{isEn ? '⚡ Quick Prep (< 15 min)' : '⚡ Preparo Rápido (< 15 min)'}</span>
             </div>
           </div>
         )}
@@ -2810,7 +2875,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
             value={tagInput}
             onChange={(e) => setTagInput(e.target.value)}
             onKeyDown={handleAddTag}
-            placeholder="Adicionar tag e pressionar Enter..."
+            placeholder={isEn ? "Add tag and press Enter..." : "Adicionar tag e pressionar Enter..."}
             className="w-full sm:w-64 px-4 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm"
           />
         </div>
@@ -2826,7 +2891,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
           </div>
           <div className="flex items-center gap-2 bg-white/60 dark:bg-slate-800/60 px-4 py-2 rounded-full border border-white/60 dark:border-slate-600/50 shadow-sm text-sm font-medium text-slate-600 dark:text-slate-300 lg:ml-auto">
             <Info className="w-4 h-4 text-sky-500" />
-            P: {recipe.nutrition.protein}g • C: {recipe.nutrition.carbs}g • G: {recipe.nutrition.fat}g
+            P: {recipe.nutrition.protein}g • C: {recipe.nutrition.carbs}g • {isEn ? 'F' : 'G'}: {recipe.nutrition.fat}g
           </div>
         </div>
 
@@ -2839,19 +2904,23 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                   <Bell className="w-5 h-5 animate-bounce" />
                 </span>
                 <div>
-                  <h5 className="text-xs font-bold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider">Preparo Agendado!</h5>
+                  <h5 className="text-xs font-bold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider">{isEn ? 'Prep Scheduled!' : 'Preparo Agendado!'}</h5>
                   <p className="text-xs text-slate-600 dark:text-slate-300 font-medium mt-0.5">
-                    Lembrete definido para iniciar às <span className="font-bold text-slate-900 dark:text-white font-mono bg-emerald-500/10 px-1.5 py-0.5 rounded">{scheduledReminder.startTime}</span> (Refeição pronta às {scheduledReminder.targetTime})
+                    {isEn ? (
+                      <>Reminder set to start at <span className="font-bold text-slate-900 dark:text-white font-mono bg-emerald-500/10 px-1.5 py-0.5 rounded">{scheduledReminder.startTime}</span> (Meal ready at {scheduledReminder.targetTime})</>
+                    ) : (
+                      <>Lembrete definido para iniciar às <span className="font-bold text-slate-900 dark:text-white font-mono bg-emerald-500/10 px-1.5 py-0.5 rounded">{scheduledReminder.startTime}</span> (Refeição pronta às {scheduledReminder.targetTime})</>
+                    )}
                   </p>
                 </div>
               </div>
               <button
                 onClick={handleCancelReminder}
                 className="flex items-center gap-1.5 text-[11px] font-bold text-rose-600 hover:text-rose-700 dark:text-rose-450 dark:hover:text-rose-400 bg-rose-500/5 hover:bg-rose-500/10 px-3 py-1.5 rounded-xl border border-rose-500/20 hover:border-rose-500/30 transition-all active:scale-95 cursor-pointer"
-                title="Cancelar lembrete agendado"
+                title={isEn ? "Cancel scheduled reminder" : "Cancelar lembrete agendado"}
               >
                 <Trash2 className="w-3.5 h-3.5" />
-                Cancelar Lembrete
+                {isEn ? 'Cancel Reminder' : 'Cancelar Lembrete'}
               </button>
             </div>
           ) : isSchedulingOpen ? (
@@ -2859,20 +2928,20 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
               <div className="flex items-center justify-between border-b border-emerald-500/10 pb-2.5">
                 <span className="flex items-center gap-2 text-xs uppercase tracking-wider text-emerald-600 dark:text-emerald-400 font-bold">
                   <Calendar className="w-4 h-4 text-emerald-500" />
-                  Configurar Lembrete de Preparo
+                  {isEn ? 'Schedule Prep Reminder' : 'Configurar Lembrete de Preparo'}
                 </span>
                 <button
                   onClick={() => setIsSchedulingOpen(false)}
                   className="text-xs font-bold text-slate-400 hover:text-slate-500 dark:hover:text-slate-300 border-none bg-transparent cursor-pointer"
                 >
-                  Voltar
+                  {isEn ? 'Back' : 'Voltar'}
                 </button>
               </div>
               
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1.5">
-                    Que horas deseja que a refeição esteja pronta?
+                    {isEn ? 'What time would you like the meal to be ready?' : 'Que horas deseja que a refeição esteja pronta?'}
                   </label>
                   <input
                     type="time"
@@ -2884,10 +2953,10 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                 
                 <div className="flex flex-col justify-center bg-white/40 dark:bg-slate-900/40 p-3 rounded-xl border border-slate-100 dark:border-slate-800/60">
                   <div className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
-                    Duração média: <span className="font-bold text-slate-700 dark:text-slate-200">{recipe.prepTime}</span>
+                    {isEn ? 'Average duration:' : 'Duração média:'} <span className="font-bold text-slate-700 dark:text-slate-200">{recipe.prepTime}</span>
                   </div>
                   <div className="text-xs text-emerald-600 dark:text-emerald-400 font-bold mt-1 leading-relaxed">
-                    Horário ideal para começar a cozinhar: <span className="text-sm bg-emerald-500/10 px-1.5 py-0.5 rounded ml-1 font-mono">{calculateStartTime(targetEatTime, parsePrepTime(recipe.prepTime))}</span>
+                    {isEn ? 'Ideal time to start cooking:' : 'Horário ideal para começar a cozinhar:'} <span className="text-sm bg-emerald-500/10 px-1.5 py-0.5 rounded ml-1 font-mono">{calculateStartTime(targetEatTime, parsePrepTime(recipe.prepTime))}</span>
                   </div>
                 </div>
               </div>
@@ -2897,13 +2966,13 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                   onClick={() => setIsSchedulingOpen(false)}
                   className="px-3.5 py-2 text-xs font-bold text-slate-500 hover:text-slate-600 dark:text-slate-400 dark:hover:text-slate-300 border-none bg-transparent cursor-pointer"
                 >
-                  Fechar
+                  {isEn ? 'Close' : 'Fechar'}
                 </button>
                 <button
                   onClick={handleSchedulePrep}
                   className="bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold px-4 py-2 rounded-xl shadow-md shadow-emerald-500/10 active:scale-95 transition-all border-none cursor-pointer"
                 >
-                  Confirmar Agendamento
+                  {isEn ? 'Confirm Schedule' : 'Confirmar Agendamento'}
                 </button>
               </div>
             </div>
@@ -2913,7 +2982,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
               className="flex items-center gap-2 bg-emerald-500/10 hover:bg-emerald-500/15 border border-emerald-500/20 hover:border-emerald-500/35 text-emerald-600 dark:text-emerald-400 text-xs font-bold px-4 py-2 rounded-xl transition-all duration-300 active:scale-95 cursor-pointer"
             >
               <Calendar className="w-4 h-4 text-emerald-500" />
-              Agendar Preparo
+              {isEn ? 'Schedule Prep' : 'Agendar Preparo'}
             </button>
           )}
 
@@ -2926,11 +2995,11 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                   ? 'bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 text-white border-amber-400 font-extrabold shadow-amber-500/25 ring-2 ring-amber-400/50'
                   : 'bg-amber-500/10 hover:bg-amber-500/20 border-amber-500/30 hover:border-amber-500/40 text-amber-700 dark:text-amber-400'
               }`}
-              title="Ativar Modo Hands-Free: a síntese de fala do navegador lê o passo a passo da receita em voz alta enquanto você cozinha"
+              title={isEn ? "Enable Hands-Free Mode: browser speech synthesis reads the recipe steps aloud while you cook" : "Ativar Modo Hands-Free: a síntese de fala do navegador lê o passo a passo da receita em voz alta enquanto você cozinha"}
               id={`btn-hands-free-mode-${recipe.id}`}
             >
               <Headphones className={`w-4 h-4 ${isHandsFreeActive ? 'animate-bounce text-white' : 'text-amber-500'}`} />
-              <span>{isHandsFreeActive ? 'Hands-Free Ativo 🔊' : 'Modo Hands-Free'}</span>
+              <span>{isHandsFreeActive ? (isEn ? 'Hands-Free Active 🔊' : 'Hands-Free Ativo 🔊') : (isEn ? 'Hands-Free Mode' : 'Modo Hands-Free')}</span>
               {isHandsFreeActive && (
                 <span className="w-2 h-2 rounded-full bg-white animate-ping ml-0.5" />
               )}
@@ -2941,11 +3010,11 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
             <button
               onClick={() => handleToggleReadingMode(true)}
               className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-4 py-2 rounded-xl transition-all duration-300 active:scale-95 shadow-md shadow-emerald-600/20 cursor-pointer"
-              title="Ativar Modo de Leitura acessível (alto contraste e fontes ampliadas)"
+              title={isEn ? "Enable accessible Reading Mode (high contrast & larger fonts)" : "Ativar Modo de Leitura acessível (alto contraste e fontes ampliadas)"}
               id={`btn-open-reading-mode-${recipe.id}`}
             >
               <BookOpen className="w-4 h-4" />
-              <span>Modo de Leitura</span>
+              <span>{isEn ? 'Reading Mode' : 'Modo de Leitura'}</span>
             </button>
           )}
 
@@ -2953,11 +3022,11 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
             <button
               onClick={() => setShowContextualAssistant(true)}
               className="flex items-center gap-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-bold px-4 py-2 rounded-xl transition-all duration-300 active:scale-95 shadow-md shadow-emerald-600/20 cursor-pointer border border-emerald-400/30"
-              title="Explicações de técnicas culinárias e substituições por itens da sua despensa com IA Gemini"
+              title={isEn ? "Cooking technique tips & pantry ingredient swaps powered by Gemini AI" : "Explicações de técnicas culinárias e substituições por itens da sua despensa com IA Gemini"}
               id={`btn-contextual-assistant-${recipe.id}`}
             >
               <ChefHat className="w-4 h-4 text-emerald-200" />
-              <span>Assistente Culinário Contextual</span>
+              <span>{isEn ? 'Contextual Cooking Assistant' : 'Assistente Culinário Contextual'}</span>
               <Sparkles className="w-3.5 h-3.5 text-amber-300 animate-pulse" />
             </button>
           )}
@@ -2987,18 +3056,22 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                   ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-700 dark:text-emerald-300 shadow-sm'
                   : 'bg-slate-500/10 hover:bg-slate-500/15 border-slate-400/20 hover:border-slate-400/35 text-slate-700 dark:text-slate-300'
               }`}
-              title={isSavedOffline ? "Receita salva no dispositivo para acesso offline (clique para gerenciar)" : "Salvar esta receita para acessar o passo a passo sem internet"}
+              title={
+                isSavedOffline
+                  ? (isEn ? "Recipe saved on device for offline access (click to manage)" : "Receita salva no dispositivo para acesso offline (clique para gerenciar)")
+                  : (isEn ? "Save this recipe to access steps without internet" : "Salvar esta receita para acessar o passo a passo sem internet")
+              }
               id={`btn-save-offline-${recipe.id}`}
             >
               {isSavedOffline ? (
                 <>
                   <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-                  <span>Salvo para Offline</span>
+                  <span>{isEn ? 'Saved Offline' : 'Salvo para Offline'}</span>
                 </>
               ) : (
                 <>
                   <WifiOff className="w-4 h-4 text-slate-500 dark:text-slate-400" />
-                  <span>Salvar para Offline</span>
+                  <span>{isEn ? 'Save Offline' : 'Salvar para Offline'}</span>
                 </>
               )}
             </button>
@@ -3008,10 +3081,10 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
             <button
               onClick={() => setIsShareMealLinkOpen(true)}
               className="flex items-center gap-2 bg-emerald-500/10 hover:bg-emerald-500/15 border border-emerald-500/20 hover:border-emerald-500/35 text-emerald-600 dark:text-emerald-400 text-xs font-bold px-4 py-2 rounded-xl transition-all duration-300 active:scale-95 cursor-pointer shadow-sm hover:shadow"
-              title="Gerar link exclusivo com dados em base64 para importar esta refeição no NutriAI"
+              title={isEn ? "Generate unique link to import this meal into NutriAI" : "Gerar link exclusivo com dados em base64 para importar esta refeição no NutriAI"}
             >
               <Link2 className="w-4 h-4 text-emerald-500" />
-              <span>Compartilhar Refeição</span>
+              <span>{isEn ? 'Share Meal' : 'Compartilhar Refeição'}</span>
             </button>
           )}
 
@@ -3024,17 +3097,17 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                   ? 'bg-emerald-600 text-white border-emerald-500 font-extrabold shadow-emerald-600/30'
                   : 'bg-teal-500/10 hover:bg-teal-500/15 border-teal-500/20 hover:border-teal-500/35 text-teal-600 dark:text-teal-400'
               }`}
-              title="Copiar texto formatado da receita para colar em outros aplicativos (WhatsApp, Bloco de Notas, etc.)"
+              title={isEn ? "Copy formatted recipe text to paste into other apps (WhatsApp, Notes, etc.)" : "Copiar texto formatado da receita para colar em outros aplicativos (WhatsApp, Bloco de Notas, etc.)"}
             >
               {isCopied ? (
                 <>
                   <CheckCircle2 className="w-4 h-4 text-white animate-bounce" />
-                  <span>Copiado!</span>
+                  <span>{isEn ? 'Copied!' : 'Copiado!'}</span>
                 </>
               ) : (
                 <>
                   <Copy className="w-4 h-4 text-teal-500" />
-                  <span>Copiar Texto</span>
+                  <span>{isEn ? 'Copy Text' : 'Copiar Texto'}</span>
                 </>
               )}
             </button>
@@ -3046,7 +3119,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
               className="flex items-center gap-2 bg-indigo-500/10 hover:bg-indigo-500/15 border border-indigo-500/20 hover:border-indigo-500/35 text-indigo-600 dark:text-indigo-400 text-xs font-bold px-4 py-2 rounded-xl transition-all duration-300 active:scale-95 cursor-pointer"
             >
               <Share2 className="w-4 h-4 text-indigo-500" />
-              Compartilhar Receita
+              {isEn ? 'Share Recipe' : 'Compartilhar Receita'}
             </button>
           )}
 
@@ -3056,7 +3129,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
               className="flex items-center gap-2 bg-purple-500/10 hover:bg-purple-500/15 border border-purple-500/20 hover:border-purple-500/35 text-purple-600 dark:text-purple-400 text-xs font-bold px-4 py-2 rounded-xl transition-all duration-300 active:scale-95 cursor-pointer"
             >
               <Bookmark className="w-4 h-4 text-purple-500" />
-              Salvar em Coleção
+              {isEn ? 'Save to Collection' : 'Salvar em Coleção'}
             </button>
           )}
 
@@ -3064,10 +3137,10 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
             <button
               onClick={handleOpenGCalModal}
               className="flex items-center gap-2 bg-sky-500/10 hover:bg-sky-500/15 border border-sky-500/20 hover:border-sky-500/35 text-sky-600 dark:text-sky-400 text-xs font-bold px-4 py-2 rounded-xl transition-all duration-300 active:scale-95 cursor-pointer"
-              title="Configurar notificação no Google Calendar para esta refeição"
+              title={isEn ? "Set Google Calendar notification for this meal" : "Configurar notificação no Google Calendar para esta refeição"}
             >
               <Calendar className="w-4 h-4 text-sky-500" />
-              <span>Notificação Google Calendar 📅</span>
+              <span>{isEn ? 'Google Calendar Alert 📅' : 'Notificação Google Calendar 📅'}</span>
             </button>
           )}
 
@@ -3085,7 +3158,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
       <div className="p-8 md:p-12 grid grid-cols-1 md:grid-cols-3 gap-12 bg-white/20 dark:bg-slate-900/20">
         <div className="md:col-span-1 space-y-6">
           <h4 className="font-sans text-xs font-bold tracking-widest uppercase text-slate-400 dark:text-slate-500 border-b border-white/40 dark:border-slate-700/50 pb-4">
-            Ingredientes
+            {isEn ? 'Ingredients' : 'Ingredientes'}
           </h4>
           <ul className="space-y-4">
             {recipe.ingredients.map((ing, idx) => (
@@ -3100,7 +3173,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
         <div className="md:col-span-2 space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/40 dark:border-slate-700/50 pb-4">
             <h4 className="font-sans text-xs font-bold tracking-widest uppercase text-slate-400 dark:text-slate-500">
-              Modo de Preparo
+              {isEn ? 'Instructions' : 'Modo de Preparo'}
             </h4>
             <div className="flex flex-wrap items-center gap-2">
               <button
@@ -3112,10 +3185,10 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                     ? 'bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 text-white border-amber-400 shadow-md shadow-amber-500/30'
                     : 'bg-amber-500/10 border-amber-500/30 text-amber-600 dark:text-amber-400 hover:bg-amber-500/20'
                 }`}
-                title="Modo Hands-Free: a síntese de fala do navegador lê o passo a passo em voz alta enquanto você cozinha"
+                title={isEn ? "Hands-Free Mode: browser speech synthesis reads the steps aloud while you cook" : "Modo Hands-Free: a síntese de fala do navegador lê o passo a passo em voz alta enquanto você cozinha"}
               >
                 <Headphones className={`w-4 h-4 ${isHandsFreeActive ? 'animate-bounce text-white' : 'text-amber-500'}`} />
-                <span>{isHandsFreeActive ? 'Hands-Free Ligado 🎙️' : 'Modo Hands-Free'}</span>
+                <span>{isHandsFreeActive ? (isEn ? 'Hands-Free On 🎙️' : 'Hands-Free Ligado 🎙️') : (isEn ? 'Hands-Free Mode' : 'Modo Hands-Free')}</span>
               </button>
 
               <button
@@ -3167,12 +3240,12 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                 {isPlaying ? (
                   <>
                     <Square className="w-3.5 h-3.5 fill-current" />
-                    Parar Áudio
+                    {isEn ? 'Stop Audio' : 'Parar Áudio'}
                   </>
                 ) : (
                   <>
                     <Volume2 className="w-3.5 h-3.5" />
-                    Ouvir Passo a Passo
+                    {isEn ? 'Listen Step by Step' : 'Ouvir Passo a Passo'}
                   </>
                 )}
               </button>
@@ -3187,7 +3260,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                 }`}
               >
                 <Sparkles className="w-3.5 h-3.5 text-emerald-500" />
-                <span>{showAiAdvisor ? 'Fechar Dúvidas Chef' : 'Dúvidas com Chef Malu'}</span>
+                <span>{showAiAdvisor ? (isEn ? 'Close Chef Q&A' : 'Fechar Dúvidas Chef') : (isEn ? 'Ask Chef Malu' : 'Dúvidas com Chef Malu')}</span>
               </button>
             </div>
           </div>
@@ -3231,15 +3304,15 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                       <div>
                         <div className="flex items-center gap-2">
                           <span className="text-xs font-black uppercase tracking-wider text-amber-400 bg-amber-500/20 px-2.5 py-0.5 rounded-full border border-amber-500/30">
-                            Modo Hands-Free
+                            {isEn ? 'Hands-Free Mode' : 'Modo Hands-Free'}
                           </span>
                           <span className="flex items-center gap-1.5 text-[10px] font-bold text-emerald-400 bg-emerald-500/15 px-2.5 py-0.5 rounded-full border border-emerald-500/25">
                             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
-                            Síntese de Fala (Web Speech API)
+                            {isEn ? 'Speech Synthesis (Web Speech API)' : 'Síntese de Fala (Web Speech API)'}
                           </span>
                         </div>
                         <p className="text-xs text-slate-300 mt-0.5 font-medium">
-                          Ouvindo comandos de voz e lendo o passo a passo em voz alta para você cozinhar livremente.
+                          {isEn ? 'Listening for voice commands and reading steps aloud so you can cook hands-free.' : 'Ouvindo comandos de voz e lendo o passo a passo em voz alta para você cozinhar livremente.'}
                         </p>
                       </div>
                     </div>
@@ -3256,20 +3329,20 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                             ? 'bg-emerald-500 text-slate-950 border-emerald-400 font-black shadow-md shadow-emerald-500/20'
                             : 'bg-emerald-500/15 hover:bg-emerald-500/25 border-emerald-500/30 text-emerald-300'
                         }`}
-                        title="Ver lista de comandos de voz reconhecidos"
+                        title={isEn ? "View list of recognized voice commands" : "Ver lista de comandos de voz reconhecidos"}
                       >
                         <BookOpen className="w-4 h-4 text-emerald-400" />
-                        <span>Comandos de Voz</span>
+                        <span>{isEn ? 'Voice Commands' : 'Comandos de Voz'}</span>
                       </button>
 
                       <button
                         data-malu-voice-id="Aoede"
                         onClick={() => handleToggleHandsFree()}
                         className="px-3.5 py-1.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-rose-300 text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 active:scale-95"
-                        title="Encerrar Modo Hands-Free"
+                        title={isEn ? "Exit Hands-Free Mode" : "Encerrar Modo Hands-Free"}
                       >
                         <X className="w-4 h-4" />
-                        <span>Sair do Hands-Free</span>
+                        <span>{isEn ? 'Exit Hands-Free' : 'Sair do Hands-Free'}</span>
                       </button>
                     </div>
                   </div>
@@ -3313,7 +3386,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                           }}
                           currentAudioLevel={currentAudioLevel}
                           onSimulateCommand={(cmd) => {
-                            setVoiceTranscript(`Simulado: "${cmd}"`);
+                            setVoiceTranscript(`${isEn ? 'Simulated' : 'Simulado'}: "${cmd}"`);
                             handleVoiceCommand(cmd);
                           }}
                           onClose={() => setIsVoiceSettingsOpen(false)}
@@ -3336,7 +3409,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                           isOpen={isCommandsPanelOpen}
                           onClose={() => setIsCommandsPanelOpen(false)}
                           onSimulateCommand={(cmd) => {
-                            setVoiceTranscript(`Simulado: "${cmd}"`);
+                            setVoiceTranscript(`${isEn ? 'Simulated' : 'Simulado'}: "${cmd}"`);
                             handleVoiceCommand(cmd);
                           }}
                         />
@@ -3350,10 +3423,10 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                       <div className="flex items-center gap-2">
                         <span className="text-xs font-mono font-bold uppercase tracking-widest text-amber-400 flex items-center gap-1.5 bg-black/40 px-3 py-1 rounded-full border border-white/10">
                           <ChefHat className="w-4 h-4 text-amber-400" />
-                          Passo {handsFreeStepIndex + 1} de {recipe.instructions.length}
+                          {isEn ? `Step ${handsFreeStepIndex + 1} of ${recipe.instructions.length}` : `Passo ${handsFreeStepIndex + 1} de ${recipe.instructions.length}`}
                         </span>
                         <span className="text-xs text-slate-400 font-mono">
-                          ({Math.round(((handsFreeStepIndex + 1) / recipe.instructions.length) * 100)}% concluído)
+                          ({Math.round(((handsFreeStepIndex + 1) / recipe.instructions.length) * 100)}% {isEn ? 'completed' : 'concluído'})
                         </span>
                       </div>
 
@@ -3361,7 +3434,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                         {handsFreeSpeaking && (
                           <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-xs font-bold shadow-sm">
                             <Volume2 className="w-3.5 h-3.5 text-emerald-400 animate-pulse" />
-                            <span>Lendo agora...</span>
+                            <span>{isEn ? 'Reading now...' : 'Lendo agora...'}</span>
                             <span className="flex items-center gap-0.5 ml-1">
                               <span className="w-1 h-3 bg-emerald-400 rounded-full animate-bounce [animation-delay:0ms]" />
                               <span className="w-1 h-4 bg-emerald-400 rounded-full animate-bounce [animation-delay:150ms]" />
@@ -3372,13 +3445,13 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                         {autoAdvanceCountdown !== null && (
                           <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/25 border border-amber-500/40 text-amber-300 text-xs font-mono font-bold animate-pulse">
                             <Clock className="w-3.5 h-3.5 animate-spin" />
-                            <span>Próximo passo em {autoAdvanceCountdown}s...</span>
+                            <span>{isEn ? `Next step in ${autoAdvanceCountdown}s...` : `Próximo passo em ${autoAdvanceCountdown}s...`}</span>
                             <button
                               data-malu-voice-id="Aoede"
                               onClick={handleHandsFreeNext}
                               className="underline text-white font-bold ml-1 hover:text-amber-200 cursor-pointer"
                             >
-                              Avançar já
+                              {isEn ? 'Advance now' : 'Avançar já'}
                             </button>
                           </div>
                         )}
@@ -3403,11 +3476,11 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                         playSfx('tap');
                       }}
                       onSimulateCommand={(cmd) => {
-                        setVoiceTranscript(`Simulado: "${cmd}"`);
+                        setVoiceTranscript(`${isEn ? 'Simulated' : 'Simulado'}: "${cmd}"`);
                         handleVoiceCommand(cmd);
                       }}
                       onSimulateGesture={() => {
-                        setVoiceTranscript(`Gesto simulado: Aceno de Mão ✋`);
+                        setVoiceTranscript(isEn ? 'Simulated gesture: Hand Wave ✋' : 'Gesto simulado: Aceno de Mão ✋');
                         handleGestureDetected('wave');
                       }}
                       className="my-1"
@@ -3451,10 +3524,10 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                         onClick={handleHandsFreePrev}
                         disabled={handsFreeStepIndex === 0}
                         className="px-4 py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 disabled:opacity-30 disabled:cursor-not-allowed border border-white/10 text-xs sm:text-sm font-bold flex items-center gap-2 cursor-pointer transition-all active:scale-95"
-                        title="Ir para o passo anterior"
+                        title={isEn ? "Go to previous step" : "Ir para o passo anterior"}
                       >
                         <ChevronLeft className="w-4 h-4" />
-                        <span>Passo Anterior</span>
+                        <span>{isEn ? 'Previous Step' : 'Passo Anterior'}</span>
                       </button>
 
                       <button
@@ -3465,17 +3538,17 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                             ? 'bg-amber-500/20 hover:bg-amber-500/30 border-amber-500/40 text-amber-300 shadow-amber-500/10'
                             : 'bg-emerald-500 hover:bg-emerald-600 text-slate-950 border-emerald-400 shadow-emerald-500/20'
                         }`}
-                        title={handsFreeSpeaking ? "Pausar leitura em voz alta" : "Ler passo em voz alta"}
+                        title={handsFreeSpeaking ? (isEn ? "Pause voice reading" : "Pausar leitura em voz alta") : (isEn ? "Read step aloud" : "Ler passo em voz alta")}
                       >
                         {handsFreeSpeaking ? (
                           <>
                             <Pause className="w-4 h-4 fill-current" />
-                            <span>Pausar Leitura</span>
+                            <span>{isEn ? 'Pause Reading' : 'Pausar Leitura'}</span>
                           </>
                         ) : (
                           <>
                             <Play className="w-4 h-4 fill-current" />
-                            <span>Ouvir Passo</span>
+                            <span>{isEn ? 'Listen Step' : 'Ouvir Passo'}</span>
                           </>
                         )}
                       </button>
@@ -3484,20 +3557,20 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                         data-malu-voice-id="Aoede"
                         onClick={handleHandsFreeRepeat}
                         className="px-4 py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-white/10 text-xs sm:text-sm font-bold text-slate-200 flex items-center gap-2 cursor-pointer transition-all active:scale-95"
-                        title="Repetir o passo atual"
+                        title={isEn ? "Repeat current step" : "Repetir o passo atual"}
                       >
                         <RotateCcw className="w-4 h-4 text-amber-400" />
-                        <span>Repetir</span>
+                        <span>{isEn ? 'Repeat' : 'Repetir'}</span>
                       </button>
 
                       <button
                         data-malu-voice-id="Aoede"
                         onClick={handleReadIngredients}
                         className="px-4 py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-white/10 text-xs sm:text-sm font-bold text-slate-200 flex items-center gap-2 cursor-pointer transition-all active:scale-95"
-                        title="Malu lê em voz alta a lista completa de ingredientes"
+                        title={isEn ? "Malu reads the complete ingredients list aloud" : "Malu lê em voz alta a lista completa de ingredientes"}
                       >
                         <Utensils className="w-4 h-4 text-emerald-400" />
-                        <span>Ingredientes</span>
+                        <span>{isEn ? 'Ingredients' : 'Ingredientes'}</span>
                       </button>
 
                       <button
@@ -3505,9 +3578,9 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                         onClick={handleHandsFreeNext}
                         disabled={handsFreeStepIndex === recipe.instructions.length - 1}
                         className="px-5 py-3 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 disabled:opacity-30 disabled:cursor-not-allowed text-white font-black text-xs sm:text-sm flex items-center gap-2 cursor-pointer transition-all active:scale-95 shadow-lg shadow-amber-500/20 border border-amber-400/30"
-                        title="Ir para o próximo passo"
+                        title={isEn ? "Go to next step" : "Ir para o próximo passo"}
                       >
-                        <span>Próximo Passo</span>
+                        <span>{isEn ? 'Next Step' : 'Próximo Passo'}</span>
                         <ChevronRight className="w-4 h-4" />
                       </button>
                     </div>
@@ -3515,7 +3588,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                     {/* Speed & Auto-Advance & Voice Sensitivity Settings & Commands Guide */}
                     <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                       <div className="flex items-center gap-1 bg-black/40 p-1.5 rounded-2xl border border-white/10 text-xs">
-                        <span className="text-[10px] uppercase font-mono font-bold text-slate-400 px-2">Velocidade:</span>
+                        <span className="text-[10px] uppercase font-mono font-bold text-slate-400 px-2">{isEn ? 'Speed:' : 'Velocidade:'}</span>
                         {[0.8, 1.0, 1.2].map((r) => (
                           <button
                             key={r}
@@ -3543,10 +3616,10 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                             ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300 shadow-sm'
                             : 'bg-slate-800 border-white/10 text-slate-400'
                         }`}
-                        title="Avança automaticamente após a leitura de cada passo"
+                        title={isEn ? "Automatically advances after reading each step" : "Avança automaticamente após a leitura de cada passo"}
                       >
                         <span className={`w-2.5 h-2.5 rounded-full ${handsFreeAutoAdvance ? 'bg-emerald-400 animate-pulse' : 'bg-slate-500'}`} />
-                        <span>Auto-Avanço</span>
+                        <span>{isEn ? 'Auto-Advance' : 'Auto-Avanço'}</span>
                       </button>
 
                       {/* Voice Sensitivity Slider / Settings Button */}
@@ -3561,10 +3634,10 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                             ? 'bg-amber-500 text-slate-950 border-amber-300 font-black shadow-md shadow-amber-500/20'
                             : 'bg-slate-800 hover:bg-slate-700/80 border-white/10 text-slate-200'
                         }`}
-                        title="Ajustar sensibilidade de voz e controle de ruído de cozinha"
+                        title={isEn ? "Adjust voice sensitivity and kitchen noise control" : "Ajustar sensibilidade de voz e controle de ruído de cozinha"}
                       >
                         <Sliders className="w-3.5 h-3.5 text-amber-400" />
-                        <span>Sensibilidade ({voiceSensitivity}%)</span>
+                        <span>{isEn ? `Sensitivity (${voiceSensitivity}%)` : `Sensibilidade (${voiceSensitivity}%)`}</span>
                       </button>
 
                       {/* Voice Commands Guide Button */}
@@ -3579,10 +3652,10 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                             ? 'bg-emerald-500 text-slate-950 border-emerald-400 font-black shadow-md shadow-emerald-500/20'
                             : 'bg-slate-800 hover:bg-slate-700/80 border-white/10 text-emerald-300'
                         }`}
-                        title="Ver painel com todos os comandos de voz reconhecidos"
+                        title={isEn ? "View panel with all recognized voice commands" : "Ver painel com todos os comandos de voz reconhecidos"}
                       >
                         <BookOpen className="w-3.5 h-3.5" />
-                        <span>Comandos 📖</span>
+                        <span>{isEn ? 'Commands 📖' : 'Comandos 📖'}</span>
                       </button>
                     </div>
                   </div>
@@ -3591,7 +3664,11 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                   <div className="mt-4 pt-3 border-t border-white/5 flex flex-wrap items-center justify-between text-[11px] text-slate-400">
                     <span className="flex items-center gap-1.5 text-amber-300/90 font-medium">
                       <Mic className="w-3.5 h-3.5 text-amber-400" />
-                      Diga <strong>"PAUSA"</strong> ou acene a mão ✋ para parar imediatamente. Diga <strong>"repetir ingrediente"</strong>, <strong>"próximo"</strong> ou <strong>"continuar"</strong>.
+                      {isEn ? (
+                        <>Say <strong>"PAUSE"</strong> or wave your hand ✋ to stop immediately. Say <strong>"repeat ingredient"</strong>, <strong>"next"</strong> or <strong>"continue"</strong>.</>
+                      ) : (
+                        <>Diga <strong>"PAUSA"</strong> ou acene a mão ✋ para parar imediatamente. Diga <strong>"repetir ingrediente"</strong>, <strong>"próximo"</strong> ou <strong>"continuar"</strong>.</>
+                      )}
                     </span>
                     <span className="font-mono text-[10px] text-slate-500">
                       Powered by Browser Web Speech Synthesis API
@@ -3619,7 +3696,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                         <span className={`relative inline-flex rounded-full h-2 w-2 ${isListening ? 'bg-indigo-500 font-bold' : 'bg-slate-400'}`} />
                       </div>
                       <span className="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
-                        {isListening ? '🎙️ Escutando Comandos' : 'Mãos Livres • Aguardando'}
+                        {isListening ? (isEn ? '🎙️ Listening for Commands' : '🎙️ Escutando Comandos') : (isEn ? 'Hands-Free • Standby' : 'Mãos Livres • Aguardando')}
                       </span>
                     </div>
 
@@ -3628,7 +3705,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                         data-malu-voice-id="Aoede"
                         onClick={() => setVoiceHelpOpen(!voiceHelpOpen)}
                         className="p-1 hover:bg-indigo-500/10 dark:hover:bg-slate-800 rounded-lg transition-all text-slate-500 hover:text-indigo-600 dark:text-slate-400"
-                        title="Ajuda de comandos"
+                        title={isEn ? "Command help" : "Ajuda de comandos"}
                       >
                         <HelpCircle className="w-4 h-4" />
                       </button>
@@ -3639,7 +3716,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                           stopSpeech();
                         }}
                         className="p-1 hover:bg-rose-500/20 rounded-lg transition-all text-slate-400 hover:text-rose-500"
-                        title="Sair do modo cozinha"
+                        title={isEn ? "Exit kitchen mode" : "Sair do modo cozinha"}
                       >
                         <X className="w-4 h-4" />
                       </button>
@@ -3649,9 +3726,9 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                   {/* Visual representation of last speech heard */}
                   <div className="bg-white/70 dark:bg-slate-900/50 rounded-xl p-3.5 border border-indigo-500/10 min-h-[52px] flex items-center justify-between gap-4 shadow-sm">
                     <div className="flex-1">
-                      <span className="text-[10px] font-mono text-slate-400 dark:text-slate-500 block uppercase tracking-wide mb-1">Feedback do Modo Cozinha</span>
+                      <span className="text-[10px] font-mono text-slate-400 dark:text-slate-500 block uppercase tracking-wide mb-1">{isEn ? 'Kitchen Mode Feedback' : 'Feedback do Modo Cozinha'}</span>
                       <p className="text-sm font-sans font-medium text-slate-700 dark:text-slate-200 leading-relaxed italic">
-                        "{voiceTranscript || 'Inicie a fala ou diga \"Próximo\" para avançar...'}"
+                        "{voiceTranscript || (isEn ? 'Start speaking or say "Next" to advance...' : 'Inicie a fala ou diga "Próximo" para avançar...')}"
                       </p>
                     </div>
                     {recognizedCommand && (
@@ -3675,68 +3752,68 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                     >
                       <div className="p-2 space-y-0.5 border border-transparent hover:bg-white/40 dark:hover:bg-slate-800/40 rounded-lg">
                         <span className="font-bold text-slate-800 dark:text-slate-200 block text-indigo-600 dark:text-indigo-400">"Next" / "Próximo"</span>
-                        <span className="text-slate-500 dark:text-slate-400 text-[10px]">Avança ao próximo passo</span>
+                        <span className="text-slate-500 dark:text-slate-400 text-[10px]">{isEn ? 'Advances to next step' : 'Avança ao próximo passo'}</span>
                       </div>
                       <div className="p-2 space-y-0.5 border border-transparent hover:bg-white/40 dark:hover:bg-slate-800/40 rounded-lg">
                         <span className="font-bold text-slate-800 dark:text-slate-200 block text-indigo-600 dark:text-indigo-400">"Back" / "Voltar"</span>
-                        <span className="text-slate-500 dark:text-slate-400 text-[10px]">Retorna ao passo anterior</span>
+                        <span className="text-slate-500 dark:text-slate-400 text-[10px]">{isEn ? 'Returns to previous step' : 'Retorna ao passo anterior'}</span>
                       </div>
                       <div className="p-2 space-y-0.5 border border-transparent hover:bg-white/40 dark:hover:bg-slate-800/40 rounded-lg">
                         <span className="font-bold text-slate-800 dark:text-slate-200 block text-indigo-600 dark:text-indigo-400">"Repeat" / "Repetir"</span>
-                        <span className="text-slate-500 dark:text-slate-400 text-[10px]">Ouve o passo atual de novo</span>
+                        <span className="text-slate-500 dark:text-slate-400 text-[10px]">{isEn ? 'Listens to current step again' : 'Ouve o passo atual de novo'}</span>
                       </div>
                       <div className="p-2 space-y-0.5 border border-transparent hover:bg-white/40 dark:hover:bg-slate-800/40 rounded-lg">
                         <span className="font-bold text-slate-800 dark:text-slate-200 block text-indigo-600 dark:text-indigo-400">"Stop" / "Parar"</span>
-                        <span className="text-slate-500 dark:text-slate-400 text-[10px]">Silencia o áudio atual</span>
+                        <span className="text-slate-500 dark:text-slate-400 text-[10px]">{isEn ? 'Silences current audio' : 'Silencia o áudio atual'}</span>
                       </div>
                     </motion.div>
                   )}
 
                   <div className="space-y-2">
-                    <span className="text-[10px] font-bold tracking-widest text-slate-400 dark:text-slate-500 block uppercase">Simulador de Comando Culinário (Mãos Livres)</span>
+                    <span className="text-[10px] font-bold tracking-widest text-slate-400 dark:text-slate-500 block uppercase">{isEn ? 'Culinary Command Simulator (Hands-Free)' : 'Simulador de Comando Culinário (Mãos Livres)'}</span>
                     <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
                       <button
                         data-malu-voice-id="Aoede"
                         onClick={() => {
-                          setVoiceTranscript('Simulado: Next / Próximo');
+                          setVoiceTranscript(isEn ? 'Simulated: Next' : 'Simulado: Next / Próximo');
                           handleVoiceCommand('next');
                         }}
                         className="flex items-center justify-between px-3 py-2 bg-indigo-500/5 hover:bg-indigo-500/10 border border-indigo-500/20 hover:border-indigo-500/40 text-indigo-600 dark:text-indigo-400 font-semibold text-xs rounded-xl transition-all active:scale-95 text-left animate-pulse"
                       >
-                        <span>Próximo / Next</span>
+                        <span>{isEn ? 'Next' : 'Próximo / Next'}</span>
                         <ChevronRight className="w-3.5 h-3.5" />
                       </button>
                       <button
                         data-malu-voice-id="Aoede"
                         onClick={() => {
-                          setVoiceTranscript('Simulado: Back / Voltar');
+                          setVoiceTranscript(isEn ? 'Simulated: Back' : 'Simulado: Back / Voltar');
                           handleVoiceCommand('back');
                         }}
                         className="flex items-center justify-between px-3 py-2 bg-indigo-500/5 hover:bg-indigo-500/10 border border-indigo-500/20 hover:border-indigo-500/40 text-indigo-600 dark:text-indigo-400 font-semibold text-xs rounded-xl transition-all active:scale-95 text-left"
                       >
                         <ChevronLeft className="w-3.5 h-3.5" />
-                        <span>Voltar / Back</span>
+                        <span>{isEn ? 'Back' : 'Voltar / Back'}</span>
                       </button>
                       <button
                         data-malu-voice-id="Aoede"
                         onClick={() => {
-                          setVoiceTranscript('Simulado: Repeat / Repetir');
+                          setVoiceTranscript(isEn ? 'Simulated: Repeat' : 'Simulado: Repeat / Repetir');
                           handleVoiceCommand('repeat');
                         }}
                         className="flex items-center justify-between px-3 py-2 bg-emerald-500/5 hover:bg-emerald-500/10 border border-emerald-500/20 hover:border-emerald-500/40 text-emerald-600 dark:text-emerald-400 font-semibold text-xs rounded-xl transition-all active:scale-95 text-left"
                       >
-                        <span>Repetir / Repeat</span>
+                        <span>{isEn ? 'Repeat' : 'Repetir / Repeat'}</span>
                         <Volume2 className="w-3.5 h-3.5" />
                       </button>
                       <button
                         data-malu-voice-id="Aoede"
                         onClick={() => {
-                          setVoiceTranscript('Simulado: Stop / Silenciar');
+                          setVoiceTranscript(isEn ? 'Simulated: Stop' : 'Simulado: Stop / Silenciar');
                           handleVoiceCommand('stop');
                         }}
                         className="flex items-center justify-between px-3 py-2 bg-rose-500/5 hover:bg-rose-500/10 border border-rose-500/20 hover:border-rose-500/40 text-rose-600 dark:text-rose-450 font-semibold text-xs rounded-xl transition-all active:scale-95 text-left"
                       >
-                        <span>Silenciar / Stop</span>
+                        <span>{isEn ? 'Mute / Stop' : 'Silenciar / Stop'}</span>
                         <Square className="w-3 h-3 fill-current" />
                       </button>
                     </div>
@@ -3751,7 +3828,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
             <div className="flex items-center gap-2">
               <ChefHat className="w-5 h-5 text-emerald-500" />
               <h4 className="font-serif text-base font-bold text-slate-800 dark:text-slate-100">
-                Modo de Preparo
+                {isEn ? 'Instructions' : 'Modo de Preparo'}
               </h4>
             </div>
 
@@ -3815,7 +3892,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                       : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white'
                   }`}
                 >
-                  Passo a Passo
+                  {isEn ? 'Step by Step' : 'Passo a Passo'}
                 </button>
                 <button
                   type="button"
@@ -3830,7 +3907,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                       : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white'
                   }`}
                 >
-                  Ver Todos ({totalSteps})
+                  {isEn ? `View All (${totalSteps})` : `Ver Todos (${totalSteps})`}
                 </button>
               </div>
             </div>
@@ -3861,7 +3938,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                   <button
                     data-malu-voice-id="Aoede"
                     onClick={() => handlePlaySingleStep(idx)}
-                    title="Ouvir este passo"
+                    title={isEn ? "Listen to this step" : "Ouvir este passo"}
                     className={`w-9 h-9 rounded-full flex items-center justify-center font-serif text-sm flex-shrink-0 transition-all cursor-pointer ${
                       isActive
                         ? 'bg-emerald-500 text-white border-emerald-500 shadow-md shadow-emerald-500/20 scale-105'
@@ -3894,13 +3971,13 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                   className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all disabled:opacity-40 disabled:cursor-not-allowed bg-slate-100 dark:bg-slate-800/90 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer active:scale-95"
                 >
                   <ChevronLeft className="w-4 h-4" />
-                  <span>Passo Anterior</span>
+                  <span>{isEn ? 'Previous Step' : 'Passo Anterior'}</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={handleResetSteps}
-                  title="Recomeçar do primeiro passo"
+                  title={isEn ? "Restart from first step" : "Recomeçar do primeiro passo"}
                   className="p-2 rounded-xl text-xs font-bold transition-all bg-slate-100 dark:bg-slate-800/90 text-slate-500 hover:text-slate-800 dark:hover:text-white cursor-pointer active:scale-95"
                 >
                   <RotateCcw className="w-4 h-4" />
@@ -3913,7 +3990,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                   onClick={handleNextStep}
                   className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white shadow-lg shadow-emerald-500/25 hover:shadow-emerald-500/40 hover:scale-[1.02] active:scale-95 transition-all cursor-pointer"
                 >
-                  <span>Próximo Passo ({visibleStepsCount + 1} de {totalSteps})</span>
+                  <span>{isEn ? `Next Step (${visibleStepsCount + 1} of ${totalSteps})` : `Próximo Passo (${visibleStepsCount + 1} de ${totalSteps})`}</span>
                   <ChevronRight className="w-4 h-4" />
                 </button>
               ) : (
@@ -3923,7 +4000,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                   className="flex items-center gap-2 px-4 py-2 bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 rounded-xl text-xs font-bold"
                 >
                   <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                  <span>Todas as etapas reveladas! Bom apetite! 🎉</span>
+                  <span>{isEn ? 'All steps revealed! Enjoy your meal! 🎉' : 'Todas as etapas reveladas! Bom apetite! 🎉'}</span>
                 </motion.div>
               )}
             </div>
@@ -3950,7 +4027,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
               className="flex items-center gap-2 text-slate-500 hover:text-emerald-600 dark:text-slate-400 dark:hover:text-emerald-400 font-medium text-sm uppercase tracking-wide transition-colors"
             >
               <Activity className="w-4 h-4" />
-              Detalhes Nutricionais
+              {isEn ? 'Nutritional Details' : 'Detalhes Nutricionais'}
               {isNutritionExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
             </button>
                   {isNutritionExpanded && (
@@ -3985,14 +4062,14 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                   className="absolute top-0 bottom-0 left-0 w-[20%] bg-gradient-to-r from-transparent via-white/20 dark:via-white/5 to-transparent -skew-x-12 pointer-events-none z-10"
                 />
                 <div>
-                  <h5 className="text-xs uppercase tracking-wider text-slate-400 dark:text-slate-500 font-bold mb-4">Macronutrientes (Distribuição Energética)</h5>
+                  <h5 className="text-xs uppercase tracking-wider text-slate-400 dark:text-slate-500 font-bold mb-4">{isEn ? 'Macronutrients (Energy Distribution)' : 'Macronutrientes (Distribuição Energética)'}</h5>
                   
                   {(() => {
                     const totalGrams = (nutrition.protein || 0) + (nutrition.carbs || 0) + (nutrition.fat || 0);
                     const macroData = [
-                      { name: 'Proteínas', value: nutrition.protein || 0, color: '#10b981', calories: (nutrition.protein || 0) * 4 },
-                      { name: 'Carboidratos', value: nutrition.carbs || 0, color: '#f59e0b', calories: (nutrition.carbs || 0) * 4 },
-                      { name: 'Gorduras', value: nutrition.fat || 0, color: '#f43f5e', calories: (nutrition.fat || 0) * 9 }
+                      { name: isEn ? 'Protein' : 'Proteínas', value: nutrition.protein || 0, color: '#10b981', calories: (nutrition.protein || 0) * 4 },
+                      { name: isEn ? 'Carbs' : 'Carboidratos', value: nutrition.carbs || 0, color: '#f59e0b', calories: (nutrition.carbs || 0) * 4 },
+                      { name: isEn ? 'Fats' : 'Gorduras', value: nutrition.fat || 0, color: '#f43f5e', calories: (nutrition.fat || 0) * 9 }
                     ];
                     const hasMacroData = totalGrams > 0;
 
@@ -4048,7 +4125,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                             transition={{ delay: 0.4, duration: 0.4 }}
                             className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none"
                           >
-                            <span className="text-[10px] text-slate-400 dark:text-slate-500 font-bold uppercase tracking-widest">Energia</span>
+                            <span className="text-[10px] text-slate-400 dark:text-slate-500 font-bold uppercase tracking-widest">{isEn ? 'Energy' : 'Energia'}</span>
                             <span className="text-2xl font-black font-serif text-slate-800 dark:text-slate-100 leading-none my-0.5">{nutrition.calories}</span>
                             <span className="text-[10px] text-emerald-500 dark:text-emerald-400 font-bold font-mono">kcal</span>
                           </motion.div>
@@ -4061,7 +4138,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                             <div className="flex justify-between items-center mb-1">
                               <span className="text-sm font-semibold text-emerald-800 dark:text-emerald-400 flex items-center gap-1.5">
                                 <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                                Proteínas
+                                {isEn ? 'Protein' : 'Proteínas'}
                               </span>
                               <span className="text-xs font-mono font-bold text-emerald-600 dark:text-emerald-400">
                                 {Math.round(((nutrition.protein || 0) * 4) / (((nutrition.protein || 0) * 4) + ((nutrition.carbs || 0) * 4) + ((nutrition.fat || 0) * 9) || 1) * 100)}%
@@ -4083,7 +4160,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                             <div className="flex justify-between items-center mb-1">
                               <span className="text-sm font-semibold text-amber-800 dark:text-amber-400 flex items-center gap-1.5">
                                 <span className="w-2 h-2 rounded-full bg-amber-500" />
-                                Carboidratos
+                                {isEn ? 'Carbs' : 'Carboidratos'}
                               </span>
                               <span className="text-xs font-mono font-bold text-amber-600 dark:text-amber-400">
                                 {Math.round(((nutrition.carbs || 0) * 4) / (((nutrition.protein || 0) * 4) + ((nutrition.carbs || 0) * 4) + ((nutrition.fat || 0) * 9) || 1) * 100)}%
@@ -4105,7 +4182,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                             <div className="flex justify-between items-center mb-1">
                               <span className="text-sm font-semibold text-rose-800 dark:text-rose-400 flex items-center gap-1.5">
                                 <span className="w-2 h-2 rounded-full bg-rose-500" />
-                                Gorduras
+                                {isEn ? 'Fats' : 'Gorduras'}
                               </span>
                               <span className="text-xs font-mono font-bold text-rose-600 dark:text-rose-400">
                                 {Math.round(((nutrition.fat || 0) * 9) / (((nutrition.protein || 0) * 4) + ((nutrition.carbs || 0) * 4) + ((nutrition.fat || 0) * 9) || 1) * 100)}%
@@ -4125,15 +4202,15 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
 
                         {/* Quick Summary Table */}
                         <div className="lg:col-span-12 mt-2 bg-white/30 dark:bg-slate-900/40 rounded-xl p-4 border border-slate-200/40 dark:border-slate-800/40">
-                          <h6 className="text-[11px] uppercase tracking-wider text-slate-400 dark:text-slate-500 font-bold mb-2.5">Consulta Rápida de Nutrientes</h6>
+                          <h6 className="text-[11px] uppercase tracking-wider text-slate-400 dark:text-slate-500 font-bold mb-2.5">{isEn ? 'Quick Nutrient Reference' : 'Consulta Rápida de Nutrientes'}</h6>
                           <div className="overflow-x-auto">
                             <table className="w-full text-left text-xs">
                               <thead>
                                 <tr className="border-b border-slate-200/60 dark:border-slate-800 text-[10px] uppercase tracking-wider text-slate-400 dark:text-slate-500 font-semibold">
                                   <th className="pb-2 font-semibold">Macro</th>
-                                  <th className="pb-2 font-semibold text-center">Proporção</th>
-                                  <th className="pb-2 font-semibold text-right">Peso (g)</th>
-                                  <th className="pb-2 font-semibold text-right">Energia</th>
+                                  <th className="pb-2 font-semibold text-center">{isEn ? 'Ratio' : 'Proporção'}</th>
+                                  <th className="pb-2 font-semibold text-right">{isEn ? 'Weight (g)' : 'Peso (g)'}</th>
+                                  <th className="pb-2 font-semibold text-right">{isEn ? 'Energy' : 'Energia'}</th>
                                 </tr>
                               </thead>
                               <tbody className="divide-y divide-slate-100/60 dark:divide-slate-800/50">
@@ -4142,7 +4219,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                                     <span className="p-1 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
                                       <Beef className="w-3.5 h-3.5" />
                                     </span>
-                                    Proteínas
+                                    {isEn ? 'Protein' : 'Proteínas'}
                                   </td>
                                   <td className="py-2.5 text-center font-bold font-mono text-emerald-600 dark:text-emerald-400">
                                     {Math.round(((nutrition.protein || 0) * 4) / (((nutrition.protein || 0) * 4) + ((nutrition.carbs || 0) * 4) + ((nutrition.fat || 0) * 9) || 1) * 100)}%
@@ -4159,7 +4236,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                                     <span className="p-1 rounded bg-amber-500/10 text-amber-600 dark:text-amber-400">
                                       <Wheat className="w-3.5 h-3.5" />
                                     </span>
-                                    Carboidratos
+                                    {isEn ? 'Carbs' : 'Carboidratos'}
                                   </td>
                                   <td className="py-2.5 text-center font-bold font-mono text-amber-600 dark:text-amber-400">
                                     {Math.round(((nutrition.carbs || 0) * 4) / (((nutrition.protein || 0) * 4) + ((nutrition.carbs || 0) * 4) + ((nutrition.fat || 0) * 9) || 1) * 100)}%
@@ -4176,7 +4253,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                                     <span className="p-1 rounded bg-rose-500/10 text-rose-600 dark:text-rose-400">
                                       <Droplet className="w-3.5 h-3.5" />
                                     </span>
-                                    Gorduras
+                                    {isEn ? 'Fats' : 'Gorduras'}
                                   </td>
                                   <td className="py-2.5 text-center font-bold font-mono text-rose-600 dark:text-rose-400">
                                     {Math.round(((nutrition.fat || 0) * 9) / (((nutrition.protein || 0) * 4) + ((nutrition.carbs || 0) * 4) + ((nutrition.fat || 0) * 9) || 1) * 100)}%
@@ -4198,11 +4275,11 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                           <div className="flex items-center justify-between border-b border-emerald-500/10 pb-2.5 mb-3">
                             <span className="flex items-center gap-2 text-xs uppercase tracking-wider text-emerald-600 dark:text-emerald-400 font-bold">
                               <ChefHat className="w-4 h-4" />
-                              Dicas de Preparo da Chef Malu
+                              {isEn ? "Chef Malu's Prep Tips" : 'Dicas de Preparo da Chef Malu'}
                             </span>
                             <span className="flex items-center gap-1 text-[10px] bg-emerald-500/10 dark:bg-emerald-400/10 text-emerald-600 dark:text-emerald-400 font-bold font-sans uppercase tracking-wider px-2 py-0.5 rounded-full border border-emerald-500/20">
                               <Sparkles className="w-2.5 h-2.5" />
-                              Inteligência Artificial
+                              {isEn ? 'Artificial Intelligence' : 'Inteligência Artificial'}
                             </span>
                           </div>
 
@@ -4223,16 +4300,16 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                                     const { generateRecipePreparationTips } = await import('../lib/gemini');
                                     const tips = await generateRecipePreparationTips(recipe.name, recipe.ingredients);
                                     if (tips) setPrepTips(tips);
-                                    else setPrepTipsError("Não foi possível carregar as dicas de preparo.");
+                                    else setPrepTipsError(isEn ? "Could not load preparation tips." : "Não foi possível carregar as dicas de preparo.");
                                   } catch (err) {
-                                    setPrepTipsError("Erro ao carregar as dicas de preparo com a IA.");
+                                    setPrepTipsError(isEn ? "Error loading AI preparation tips." : "Erro ao carregar as dicas de preparo com a IA.");
                                   } finally {
                                     setLoadingPrepTips(false);
                                   }
                                 }}
                                 className="text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:underline flex items-center gap-1"
                               >
-                                Tentar novamente
+                                {isEn ? 'Try again' : 'Tentar novamente'}
                               </button>
                             </div>
                           ) : prepTips ? (
@@ -4242,7 +4319,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                                 <div className="bg-white/40 dark:bg-slate-900/40 rounded-lg p-3 border border-slate-100 dark:border-slate-800">
                                   <h6 className="text-[11px] uppercase tracking-wider text-emerald-700 dark:text-emerald-400 font-bold mb-2 flex items-center gap-1.5">
                                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                                    Como melhorar a Textura
+                                    {isEn ? 'How to improve Texture' : 'Como melhorar a Textura'}
                                   </h6>
                                   <ul className="text-xs text-slate-600 dark:text-slate-300 space-y-1.5 leading-relaxed font-medium">
                                     {prepTips.textureTips.map((tip, i) => (
@@ -4258,7 +4335,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                                 <div className="bg-white/40 dark:bg-slate-900/40 rounded-lg p-3 border border-slate-100 dark:border-slate-800">
                                   <h6 className="text-[11px] uppercase tracking-wider text-amber-700 dark:text-amber-400 font-bold mb-2 flex items-center gap-1.5">
                                     <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
-                                    Como realçar o Sabor
+                                    {isEn ? 'How to enhance Flavor' : 'Como realçar o Sabor'}
                                   </h6>
                                   <ul className="text-xs text-slate-600 dark:text-slate-300 space-y-1.5 leading-relaxed font-medium">
                                     {prepTips.flavorTips.map((tip, i) => (
@@ -4277,7 +4354,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                                   <Sparkles className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
                                 </span>
                                 <div>
-                                  <h6 className="text-[11px] uppercase tracking-wider text-indigo-700 dark:text-indigo-400 font-bold mb-0.5">O Segredo do Chef</h6>
+                                  <h6 className="text-[11px] uppercase tracking-wider text-indigo-700 dark:text-indigo-400 font-bold mb-0.5">{isEn ? "The Chef's Secret" : 'O Segredo do Chef'}</h6>
                                   <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed font-medium">{prepTips.chefSecret}</p>
                                 </div>
                               </div>
@@ -4292,9 +4369,9 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                                     const { generateRecipePreparationTips } = await import('../lib/gemini');
                                     const tips = await generateRecipePreparationTips(recipe.name, recipe.ingredients);
                                     if (tips) setPrepTips(tips);
-                                    else setPrepTipsError("Não foi possível carregar as dicas de preparo.");
+                                    else setPrepTipsError(isEn ? "Could not load preparation tips." : "Não foi possível carregar as dicas de preparo.");
                                   } catch (err) {
-                                    setPrepTipsError("Erro ao carregar as dicas de preparo com a IA.");
+                                    setPrepTipsError(isEn ? "Error loading AI preparation tips." : "Erro ao carregar as dicas de preparo com a IA.");
                                   } finally {
                                     setLoadingPrepTips(false);
                                   }
@@ -4302,7 +4379,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                                 className="text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:underline flex items-center gap-1.5"
                               >
                                 <Sparkles className="w-3.5 h-3.5" />
-                                Carregar Dicas de Preparo da Chef Malu
+                                {isEn ? "Load Chef Malu's Prep Tips" : 'Carregar Dicas de Preparo da Chef Malu'}
                               </button>
                             </div>
                           )}
@@ -4310,24 +4387,24 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                       </div>
                     ) : (
                       <div className="bg-slate-500/5 dark:bg-slate-500/10 border border-slate-500/10 rounded-xl p-4 text-center text-sm text-slate-400">
-                        Nenhum macronutriente disponível para exibição gráfica.
+                        {isEn ? 'No macronutrients available for chart display.' : 'Nenhum macronutriente disponível para exibição gráfica.'}
                       </div>
                     );
                   })()}
                 </div>
 
                 <div className="border-t border-white/40 dark:border-slate-700/50 pt-4">
-                  <h5 className="text-xs uppercase tracking-wider text-slate-400 dark:text-slate-500 font-bold mb-3">Fibras e Açúcares</h5>
+                  <h5 className="text-xs uppercase tracking-wider text-slate-400 dark:text-slate-500 font-bold mb-3">{isEn ? 'Fiber & Sugars' : 'Fibras e Açúcares'}</h5>
                   <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
                     {nutrition.fiber !== undefined && (
                       <div className="flex flex-col">
-                        <span className="text-xs uppercase tracking-wider text-slate-400 dark:text-slate-500 font-bold mb-1">Fibras</span>
+                        <span className="text-xs uppercase tracking-wider text-slate-400 dark:text-slate-500 font-bold mb-1">{isEn ? 'Fiber' : 'Fibras'}</span>
                         <span className="text-slate-700 dark:text-slate-200 font-medium text-lg">{nutrition.fiber}g</span>
                       </div>
                     )}
                     {nutrition.sugar !== undefined && (
                       <div className="flex flex-col">
-                        <span className="text-xs uppercase tracking-wider text-slate-400 dark:text-slate-500 font-bold mb-1">Açúcares</span>
+                        <span className="text-xs uppercase tracking-wider text-slate-400 dark:text-slate-500 font-bold mb-1">{isEn ? 'Sugars' : 'Açúcares'}</span>
                         <span className="text-slate-700 dark:text-slate-200 font-medium text-lg">{nutrition.sugar}g</span>
                       </div>
                     )}
@@ -4340,7 +4417,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                       <div className="flex-1">
                          <span className="flex items-center gap-2 text-xs uppercase tracking-wider text-emerald-600 dark:text-emerald-400 font-bold mb-3">
                            <LeafyGreen className="w-3 h-3" />
-                           Vitaminas Principais
+                           {isEn ? 'Key Vitamins' : 'Vitaminas Principais'}
                          </span>
                          <ul className="text-slate-600 dark:text-slate-300 space-y-1 text-sm font-medium">
                            {nutrition.vitamins.map((v, i) => <li key={i}>• {v}</li>)}
@@ -4351,7 +4428,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                       <div className="flex-1">
                          <span className="flex items-center gap-2 text-xs uppercase tracking-wider text-sky-600 dark:text-sky-400 font-bold mb-3">
                            <Activity className="w-3 h-3" />
-                           Minerais Principais
+                           {isEn ? 'Key Minerals' : 'Minerais Principais'}
                          </span>
                          <ul className="text-slate-600 dark:text-slate-300 space-y-1 text-sm font-medium">
                            {nutrition.minerals.map((m, i) => <li key={i}>• {m}</li>)}
@@ -4371,10 +4448,10 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
             <div className="space-y-2">
               <h4 className="font-serif text-2xl text-slate-800 dark:text-slate-100 flex items-center gap-2.5">
                 <MessageSquare className="w-6 h-6 text-emerald-500" />
-                Avaliações e Comentários
+                {isEn ? 'Reviews & Comments' : 'Avaliações e Comentários'}
               </h4>
               <p className="font-sans text-sm text-slate-500 dark:text-slate-400">
-                Veja o que outros usuários acharam ou deixe sua própria avaliação desta receita!
+                {isEn ? 'See what other users thought or leave your own review for this recipe!' : 'Veja o que outros usuários acharam ou deixe sua própria avaliação desta receita!'}
               </p>
             </div>
 
@@ -4385,7 +4462,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                   {getAverageRating()}
                 </span>
                 <span className="text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-300 font-bold">
-                  Média
+                  {isEn ? 'Average' : 'Média'}
                 </span>
               </div>
               <div className="h-8 w-px bg-slate-200 dark:bg-slate-700" />
@@ -4406,7 +4483,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                   })}
                 </div>
                 <span className="text-xs font-medium text-slate-600 dark:text-slate-200 font-mono">
-                  {(reviews.length > 0 ? reviews : getPresetReviews()).length} avaliações
+                  {(reviews.length > 0 ? reviews : getPresetReviews()).length} {isEn ? 'reviews' : 'avaliações'}
                 </span>
               </div>
             </div>
@@ -4417,10 +4494,10 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
             <div className="lg:col-span-1 bg-white/40 dark:bg-slate-800/20 border border-white/60 dark:border-slate-700/50 p-6 rounded-[24px] shadow-sm space-y-6">
               <div>
                 <h5 className="font-sans text-base font-bold tracking-tight text-slate-800 dark:text-slate-100 mb-1">
-                  Avalie esta receita
+                  {isEn ? 'Rate this recipe' : 'Avalie esta receita'}
                 </h5>
                 <p className="font-sans text-xs text-slate-400 dark:text-slate-500">
-                  Você já preparou este prato? Diga o que achou!
+                  {isEn ? 'Have you made this dish? Share what you thought!' : 'Você já preparou este prato? Diga o que achou!'}
                 </p>
               </div>
 
@@ -4428,7 +4505,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                 {/* Seleção de Estrelas */}
                 <div className="space-y-2">
                   <span className="text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 block">
-                    Sua Classificação
+                    {isEn ? 'Your Rating' : 'Sua Classificação'}
                   </span>
                   <div className="flex gap-1.5">
                     {[1, 2, 3, 4, 5].map((star) => (
@@ -4453,7 +4530,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                 {/* Comentário */}
                 <div className="space-y-1.5">
                   <div className="flex justify-between items-center text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-                    <span>Seu Comentário</span>
+                    <span>{isEn ? 'Your Comment' : 'Seu Comentário'}</span>
                     <span className="text-[10px] font-normal font-mono text-slate-400/70">
                       {newComment.length}/350
                     </span>
@@ -4463,7 +4540,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                     maxLength={350}
                     value={newComment}
                     onChange={(e) => setNewComment(e.target.value)}
-                    placeholder="Excelente prato! Recomendo fazer..."
+                    placeholder={isEn ? "Excellent dish! Highly recommend making it..." : "Excelente prato! Recomendo fazer..."}
                     rows={4}
                     className="w-full text-sm rounded-xl px-4 py-3 bg-white/50 dark:bg-slate-900/40 border border-white/60 dark:border-slate-700/50 text-slate-700 dark:text-slate-250 placeholder:text-slate-400 dark:placeholder:text-slate-550 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all font-sans leading-relaxed resize-none"
                   />
@@ -4491,7 +4568,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                   ) : (
                     <>
                       <Send className="w-3.5 h-3.5" />
-                      Enviar Avaliação
+                      {isEn ? 'Submit Review' : 'Enviar Avaliação'}
                     </>
                   )}
                 </button>
@@ -4515,7 +4592,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                   <div className="flex-1 space-y-1.5">
                     <div className="flex items-center justify-between gap-2 flex-wrap">
                       <span className="font-sans text-sm font-bold text-slate-700 dark:text-slate-200">
-                        {rev.userName || 'Usuário'}
+                        {rev.userName || (isEn ? 'User' : 'Usuário')}
                       </span>
                       <span className="text-[10px] font-mono font-medium text-slate-400 dark:text-slate-500">
                         {new Date(rev.createdAt).toLocaleDateString(resolveAutoLocale())}
@@ -4566,10 +4643,10 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                     </div>
                     <div>
                       <h3 className="font-serif text-lg sm:text-xl font-bold text-white leading-tight">
-                        Compartilhar Receita
+                        {isEn ? 'Share Recipe' : 'Compartilhar Receita'}
                       </h3>
                       <p className="text-xs text-slate-400">
-                        Card de Alta Resolução • {recipe.name}
+                        {isEn ? 'High-Resolution Card' : 'Card de Alta Resolução'} • {recipe.name}
                       </p>
                     </div>
                   </div>
@@ -4580,7 +4657,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                       setExportedBlobUrl(null);
                     }}
                     className="p-2 hover:bg-slate-800 rounded-full transition-all text-slate-400 hover:text-white"
-                    aria-label="Fechar"
+                    aria-label={isEn ? "Close" : "Fechar"}
                   >
                     <X className="w-5 h-5" />
                   </button>
@@ -4592,15 +4669,19 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                     <div className="flex flex-col items-center justify-center p-2 space-y-3 w-full">
                       <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-400 bg-emerald-950/80 px-3 py-1 rounded-full border border-emerald-500/30">
                         <Sparkles className="w-3.5 h-3.5" />
-                        Card de Receita Gerado!
+                        {isEn ? 'Recipe Card Generated!' : 'Card de Receita Gerado!'}
                       </div>
                       <img 
                         src={exportedCardUrl} 
-                        alt="Card Exportado" 
+                        alt={isEn ? "Exported Card" : "Card Exportado"} 
                         className="max-w-[260px] sm:max-w-[290px] rounded-2xl shadow-2xl border-2 border-emerald-500/30 object-contain" 
                       />
                       <p className="text-slate-300 text-center text-[11px] max-w-xs font-medium leading-relaxed bg-slate-900/80 p-2.5 rounded-xl border border-slate-800">
-                        💡 <strong>Dica:</strong> Toque no botão de baixar ou <strong>segure o dedo</strong> sobre a imagem para salvar na galeria.
+                        {isEn ? (
+                          <>💡 <strong>Tip:</strong> Tap the download button or <strong>press and hold</strong> the image to save it to your gallery.</>
+                        ) : (
+                          <>💡 <strong>Dica:</strong> Toque no botão de baixar ou <strong>segure o dedo</strong> sobre a imagem para salvar na galeria.</>
+                        )}
                       </p>
                     </div>
                   ) : (
@@ -4618,7 +4699,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                           </span>
                         </div>
                         <span className="text-[9px] uppercase tracking-widest font-black text-emerald-300 bg-emerald-950 px-2.5 py-0.5 rounded-full border border-emerald-500/30">
-                          Receita do Dia
+                          {isEn ? 'Recipe of the Day' : 'Receita do Dia'}
                         </span>
                       </div>
 
@@ -4663,15 +4744,15 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                       {/* Macro Nutrients Grid */}
                       <div className="grid grid-cols-3 gap-1.5 my-3">
                         <div className="bg-[#112033] border border-blue-500/30 p-1.5 rounded-xl text-center flex flex-col justify-center">
-                          <span className="text-[8px] font-bold uppercase text-blue-400 block tracking-tight">Proteína</span>
+                          <span className="text-[8px] font-bold uppercase text-blue-400 block tracking-tight">{isEn ? 'Protein' : 'Proteína'}</span>
                           <span className="text-xs font-black text-blue-300">{recipe.nutrition.protein}g</span>
                         </div>
                         <div className="bg-[#112033] border border-amber-500/30 p-1.5 rounded-xl text-center flex flex-col justify-center">
-                          <span className="text-[8px] font-bold uppercase text-amber-400 block tracking-tight">Carboidrato</span>
+                          <span className="text-[8px] font-bold uppercase text-amber-400 block tracking-tight">{isEn ? 'Carbs' : 'Carboidrato'}</span>
                           <span className="text-xs font-black text-amber-300">{recipe.nutrition.carbs}g</span>
                         </div>
                         <div className="bg-[#112033] border border-pink-500/30 p-1.5 rounded-xl text-center flex flex-col justify-center">
-                          <span className="text-[8px] font-bold uppercase text-pink-400 block tracking-tight">Gordura</span>
+                          <span className="text-[8px] font-bold uppercase text-pink-400 block tracking-tight">{isEn ? 'Fat' : 'Gordura'}</span>
                           <span className="text-xs font-black text-pink-300">{recipe.nutrition.fat}g</span>
                         </div>
                       </div>
@@ -4682,7 +4763,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                           NutriAI
                         </span>
-                        <span>Alimentação Saudável</span>
+                        <span>{isEn ? 'Healthy Eating' : 'Alimentação Saudável'}</span>
                       </div>
                     </div>
                   )}
@@ -4704,7 +4785,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                         className="flex-1 py-3 px-4 bg-emerald-600 hover:bg-emerald-500 text-white rounded-2xl font-black text-xs sm:text-sm transition-all shadow-lg shadow-emerald-600/30 flex items-center justify-center gap-2 border border-emerald-400/30"
                       >
                         <Download className="w-4 h-4" />
-                        <span>Baixar Arquivo</span>
+                        <span>{isEn ? 'Download File' : 'Baixar Arquivo'}</span>
                       </button>
 
                       {exportedBlobUrl && (
@@ -4713,7 +4794,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                           className="py-3 px-4 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-2xl font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-1.5 border border-slate-700"
                         >
                           <ExternalLink className="w-4 h-4" />
-                          <span>Abrir</span>
+                          <span>{isEn ? 'Open' : 'Abrir'}</span>
                         </button>
                       )}
 
@@ -4721,7 +4802,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                         onClick={() => setExportedCardUrl(null)}
                         className="py-3 px-4 bg-slate-800/80 hover:bg-slate-700 text-slate-400 hover:text-white rounded-2xl font-bold text-xs transition-all border border-slate-700"
                       >
-                        Voltar
+                        {isEn ? 'Back' : 'Voltar'}
                       </button>
                     </>
                   ) : (
@@ -4769,9 +4850,9 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                         className="flex-1 py-3 px-4 bg-purple-800 hover:bg-purple-700 text-purple-200 rounded-2xl font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-2 border border-purple-700"
                       >
                         {isGeneratingVideo ? (
-                          <><span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" /> Gerando...</>
+                          <><span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" /> {isEn ? 'Generating...' : 'Gerando...'}</>
                         ) : (
-                          <><Video className="w-4 h-4" /> Gerar Vídeo</>
+                          <><Video className="w-4 h-4" /> {isEn ? 'Generate Video' : 'Gerar Vídeo'}</>
                         )}
                       </button>
 
@@ -4782,12 +4863,12 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                         {isTextCopied ? (
                           <>
                             <Check className="w-4 h-4 text-emerald-400" />
-                            <span>Copiado!</span>
+                            <span>{isEn ? 'Copied!' : 'Copiado!'}</span>
                           </>
                         ) : (
                           <>
                             <Copy className="w-4 h-4" />
-                            <span>Copiar Texto</span>
+                            <span>{isEn ? 'Copy Text' : 'Copiar Texto'}</span>
                           </>
                         )}
                       </button>
@@ -4796,8 +4877,8 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                         recipe={recipe}
                         variant="custom"
                         className="py-3 px-4 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-2xl font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-2 border border-slate-700 active:scale-95 cursor-pointer"
-                        title="Imprimir receita em folha limpa para cozinhar"
-                        label="Imprimir"
+                        title={isEn ? "Print recipe on a clean sheet for cooking" : "Imprimir receita em folha limpa para cozinhar"}
+                        label={isEn ? "Print" : "Imprimir"}
                         servingsMultiplier={multiplier}
                       />
 
@@ -4816,9 +4897,9 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                         className="flex-1 py-3 px-4 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white rounded-2xl font-black text-xs sm:text-sm transition-all shadow-lg shadow-emerald-600/30 flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed border border-emerald-400/30"
                       >
                         {isExportingCard ? (
-                          <><span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" /> Gerando...</>
+                          <><span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" /> {isEn ? 'Generating...' : 'Gerando...'}</>
                         ) : (
-                          <><Download className="w-4 h-4" /> Baixar Imagem</>
+                          <><Download className="w-4 h-4" /> {isEn ? 'Download Image' : 'Baixar Imagem'}</>
                         )}
                       </button>
                     </>
@@ -4876,7 +4957,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                     <Calendar className="w-6 h-6" />
                   </div>
                   <div>
-                    <h3 className="font-serif text-lg font-bold leading-tight">Notificação no Google Calendar</h3>
+                    <h3 className="font-serif text-lg font-bold leading-tight">{isEn ? 'Google Calendar Notification' : 'Notificação no Google Calendar'}</h3>
                     <p className="text-xs text-slate-500 dark:text-slate-400 font-medium truncate max-w-[220px]">{recipe.name}</p>
                   </div>
                 </div>
@@ -4893,9 +4974,13 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                   <div className="w-14 h-14 rounded-full bg-emerald-500/20 text-emerald-500 flex items-center justify-center mx-auto border border-emerald-500/40">
                     <CheckCircle2 className="w-7 h-7" />
                   </div>
-                  <h4 className="font-serif text-xl font-bold">Notificação Agendada!</h4>
+                  <h4 className="font-serif text-xl font-bold">{isEn ? 'Notification Scheduled!' : 'Notificação Agendada!'}</h4>
                   <p className="text-xs text-slate-500 dark:text-slate-400 max-w-xs mx-auto">
-                    A refeição <strong>{recipe.name}</strong> foi agendada para <strong>{gcalMealDate}</strong> às <strong>{gcalMealTime}</strong> no seu Google Calendar.
+                    {isEn ? (
+                      <>Meal <strong>{recipe.name}</strong> has been scheduled for <strong>{gcalMealDate}</strong> at <strong>{gcalMealTime}</strong> on your Google Calendar.</>
+                    ) : (
+                      <>A refeição <strong>{recipe.name}</strong> foi agendada para <strong>{gcalMealDate}</strong> às <strong>{gcalMealTime}</strong> no seu Google Calendar.</>
+                    )}
                   </p>
                   <div className="flex justify-center gap-3 pt-2">
                     <a
@@ -4905,13 +4990,13 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                       className="px-5 py-2.5 bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs rounded-xl transition-all shadow-md flex items-center gap-2"
                     >
                       <ExternalLink className="w-4 h-4" />
-                      <span>Abrir no Google Calendar</span>
+                      <span>{isEn ? 'Open in Google Calendar' : 'Abrir no Google Calendar'}</span>
                     </a>
                     <button
                       onClick={() => setIsGCalModalOpen(false)}
                       className="px-4 py-2.5 bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs rounded-xl cursor-pointer"
                     >
-                      Fechar
+                      {isEn ? 'Close' : 'Fechar'}
                     </button>
                   </div>
                 </div>
@@ -4920,24 +5005,24 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                   <div className="grid grid-cols-2 gap-3">
                     <div>
                       <label className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block mb-1">
-                        Tipo da Refeição
+                        {isEn ? 'Meal Type' : 'Tipo da Refeição'}
                       </label>
                       <select
                         value={gcalMealType}
                         onChange={(e) => setGcalMealType(e.target.value)}
                         className="w-full p-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold outline-none focus:ring-2 focus:ring-sky-500/30"
                       >
-                        <option value="Café da Manhã">Café da Manhã</option>
-                        <option value="Almoço">Almoço</option>
-                        <option value="Lanche">Lanche</option>
-                        <option value="Jantar">Jantar</option>
-                        <option value="Ceia">Ceia</option>
+                        <option value="Café da Manhã">{isEn ? 'Breakfast' : 'Café da Manhã'}</option>
+                        <option value="Almoço">{isEn ? 'Lunch' : 'Almoço'}</option>
+                        <option value="Lanche">{isEn ? 'Snack' : 'Lanche'}</option>
+                        <option value="Jantar">{isEn ? 'Dinner' : 'Jantar'}</option>
+                        <option value="Ceia">{isEn ? 'Supper' : 'Ceia'}</option>
                       </select>
                     </div>
 
                     <div>
                       <label className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block mb-1">
-                        Horário Exato
+                        {isEn ? 'Exact Time' : 'Horário Exato'}
                       </label>
                       <input
                         type="time"
@@ -4951,7 +5036,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                   <div className="grid grid-cols-2 gap-3">
                     <div>
                       <label className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block mb-1">
-                        Data
+                        {isEn ? 'Date' : 'Data'}
                       </label>
                       <input
                         type="date"
@@ -4963,17 +5048,17 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
 
                     <div>
                       <label className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block mb-1">
-                        Lembrete Prévio
+                        {isEn ? 'Advance Reminder' : 'Lembrete Prévio'}
                       </label>
                       <select
                         value={gcalReminderMins}
                         onChange={(e) => setGcalReminderMins(Number(e.target.value))}
                         className="w-full p-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold outline-none focus:ring-2 focus:ring-sky-500/30"
                       >
-                        <option value={0}>No horário exato</option>
-                        <option value={10}>10 min antes</option>
-                        <option value={15}>15 min antes (Recomendado)</option>
-                        <option value={30}>30 min antes</option>
+                        <option value={0}>{isEn ? 'At exact time' : 'No horário exato'}</option>
+                        <option value={10}>{isEn ? '10 min before' : '10 min antes'}</option>
+                        <option value={15}>{isEn ? '15 min before (Recommended)' : '15 min antes (Recomendado)'}</option>
+                        <option value={30}>{isEn ? '30 min before' : '30 min antes'}</option>
                       </select>
                     </div>
                   </div>
@@ -4981,7 +5066,9 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                   {/* Mandatory Authorization Confirmation Checkbox */}
                   <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 space-y-2">
                     <p className="text-[11px] text-amber-800 dark:text-amber-200 leading-relaxed font-medium">
-                      O NutriAI incluirá o evento "🍽️ NutriAI: {gcalMealType} - {recipe.name}" no seu Google Calendar oficial.
+                      {isEn
+                        ? `NutriAI will add the event "🍽️ NutriAI: ${getGcalMealTypeLabel(gcalMealType)} - ${recipe.name}" to your official Google Calendar.`
+                        : `O NutriAI incluirá o evento "🍽️ NutriAI: ${gcalMealType} - ${recipe.name}" no seu Google Calendar oficial.`}
                     </p>
                     <label className="flex items-center gap-2 cursor-pointer pt-1 border-t border-amber-500/20">
                       <input
@@ -4991,7 +5078,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                         className="w-4 h-4 rounded text-sky-600 focus:ring-sky-500 cursor-pointer"
                       />
                       <span className="text-xs font-bold text-slate-800 dark:text-slate-100">
-                        Autorizo criar esta notificação na minha agenda do Google.
+                        {isEn ? 'I authorize creating this notification on my Google Calendar.' : 'Autorizo criar esta notificação na minha agenda do Google.'}
                       </span>
                     </label>
                   </div>
@@ -5002,7 +5089,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                       disabled={isSyncingGCal}
                       className="px-4 py-2.5 bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs rounded-xl cursor-pointer"
                     >
-                      Cancelar
+                      {isEn ? 'Cancel' : 'Cancelar'}
                     </button>
                     <button
                       onClick={handleSyncSingleMealGCal}
@@ -5012,12 +5099,12 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                       {isSyncingGCal ? (
                         <>
                           <Loader2 className="w-4 h-4 animate-spin" />
-                          <span>Agendando...</span>
+                          <span>{isEn ? 'Scheduling...' : 'Agendando...'}</span>
                         </>
                       ) : (
                         <>
                           <Calendar className="w-4 h-4" />
-                          <span>Agendar no Google Calendar</span>
+                          <span>{isEn ? 'Schedule on Google Calendar' : 'Agendar no Google Calendar'}</span>
                         </>
                       )}
                     </button>

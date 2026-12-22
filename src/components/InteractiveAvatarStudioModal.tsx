@@ -44,7 +44,7 @@ import {
   AvatarCustomizationPanel,
   persistAvatarCustomizationToProfile,
 } from './AvatarCustomizationPanel';
-
+import { useLanguage, useTranslation } from '../contexts/LanguageContext';
 export interface InteractiveAvatarStudioModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -58,148 +58,196 @@ export interface InteractiveAvatarStudioModalProps {
 export interface AvatarPoseItem {
   id: string;
   name: string;
+  nameEn?: string;
   category: 'pose' | 'exercise';
   icon: string;
   targetMuscles: string[];
+  targetMusclesEn?: string[];
   description: string;
+  descriptionEn?: string;
   maluTip: string;
+  maluTipEn?: string;
 }
 
 export const AVATAR_SPECIAL_POSES: AvatarPoseItem[] = [
   {
     id: 'pose-flex-biceps',
     name: 'Duplo Bíceps Frontal',
+    nameEn: 'Front Double Biceps',
     category: 'pose',
     icon: '💪',
     targetMuscles: ['Bíceps', 'Deltóides', 'Peitoral'],
+    targetMusclesEn: ['Biceps', 'Deltoids', 'Chest'],
     description: 'Pose clássica do fisiculturismo que contrai intensamente os picos dos bíceps, antebraços e deltóides com expansão da caixa torácica.',
-    maluTip: 'Contração máxima nos bíceps e deltóides! Mantenha os cotovelos alinhados aos ombros e o abdômen travado.'
+    descriptionEn: 'Classic bodybuilding pose that intensely contracts biceps peaks, forearms, and deltoids with ribcage expansion.',
+    maluTip: 'Contração máxima nos bíceps e deltóides! Mantenha os cotovelos alinhados aos ombros e o abdômen travado.',
+    maluTipEn: 'Maximum contraction in your biceps and deltoids! Keep your elbows aligned with your shoulders and engage your core.'
   },
   {
     id: 'pose-victory',
     name: 'Pose de Vitória',
+    nameEn: 'Victory Pose',
     category: 'pose',
     icon: '🏆',
     targetMuscles: ['Deltóides', 'Trapézio', 'Dorsais'],
+    targetMusclesEn: ['Deltoids', 'Trapezius', 'Lats'],
     description: 'Braços erguidos em celebração de vitória com expansão torácica e ativação da cadeia posterior.',
-    maluTip: 'Comemoração de vitória! Parabéns pelo foco. Essa postura eleva a energia e expande a capacidade pulmonar.'
+    descriptionEn: 'Arms raised in victory celebration with chest expansion and posterior chain activation.',
+    maluTip: 'Comemoração de vitória! Parabéns pelo foco. Essa postura eleva a energia e expande a capacidade pulmonar.',
+    maluTipEn: 'Victory celebration! Great job staying focused. This posture boosts energy and expands lung capacity.'
   },
   {
     id: 'pose-stretch',
     name: 'Alongamento Dinâmico',
+    nameEn: 'Dynamic Stretch',
     category: 'pose',
     icon: '🧘',
     targetMuscles: ['Dorsais', 'Oblíquos', 'Intercostais'],
+    targetMusclesEn: ['Lats', 'Obliques', 'Intercostals'],
     description: 'Alongamento lateral dos braços e cadeia lateral do tronco para aumentar flexibilidade e alívio articular.',
-    maluTip: 'Alongamento dinâmico: respire fundo e sinta o alívio nas fáscias musculares e na coluna vertebral.'
+    descriptionEn: 'Lateral stretch of the arms and side torso chain to increase flexibility and joint relief.',
+    maluTip: 'Alongamento dinâmico: respire fundo e sinta o alívio nas fáscias musculares e na coluna vertebral.',
+    maluTipEn: 'Dynamic stretch: breathe deeply and feel the release along your muscle fascia and spine.'
   },
   {
     id: 'pose-guard',
     name: 'Postura de Guarda & Foco',
+    nameEn: 'Guard & Focus Stance',
     category: 'pose',
     icon: '🥊',
     targetMuscles: ['Abdômen', 'Deltóides', 'Antebraço'],
+    targetMusclesEn: ['Abs', 'Deltoids', 'Forearms'],
     description: 'Postura atlética com queixo protegido, cotovelos fechados e core sob tensão contínua.',
-    maluTip: 'Postura de guarda ativa: queixo protegido, abdômen firme e pés bem apoiados para rápida resposta motora.'
+    descriptionEn: 'Athletic stance with chin tucked, elbows close, and core under continuous tension.',
+    maluTip: 'Postura de guarda ativa: queixo protegido, abdômen firme e pés bem apoiados para rápida resposta motora.',
+    maluTipEn: 'Active guard stance: chin tucked, core tight, and feet grounded for fast motor response.'
   },
   {
     id: 'pose-breathe',
     name: 'Respiração Diafragmática',
+    nameEn: 'Diaphragmatic Breathing',
     category: 'pose',
     icon: '🌬️',
     targetMuscles: ['Diafragma', 'Transverso Abdominal'],
+    targetMusclesEn: ['Diaphragm', 'Transverse Abdominis'],
     description: 'Exercício de regulação respiratória e expansão torácica para oxigenação muscular e foco mental.',
-    maluTip: 'Puxe o ar pelo nariz expandindo a caixa torácica por 4 segundos, segure por 2 e solte lentamente.'
+    descriptionEn: 'Breathing regulation and chest expansion exercise for muscle oxygenation and mental focus.',
+    maluTip: 'Puxe o ar pelo nariz expandindo a caixa torácica por 4 segundos, segure por 2 e solte lentamente.',
+    maluTipEn: 'Inhale through your nose expanding your ribcage for 4 seconds, hold for 2, and exhale slowly.'
   },
   {
     id: 'pose-wave',
     name: 'Aceno Amigável da Malu',
+    nameEn: "Malu's Friendly Wave",
     category: 'pose',
     icon: '👋',
     targetMuscles: ['Deltóides', 'Antebraço'],
+    targetMusclesEn: ['Deltoids', 'Forearms'],
     description: 'Aceno amigável da assistente virtual com movimento biomecânico natural do membro superior.',
-    maluTip: 'Olá! Sou a Malu, sua nutricionista e treinadora inteligente. Estou aqui para guiar cada movimento seu!'
+    descriptionEn: 'Friendly wave from your virtual assistant with natural upper-limb biomechanical motion.',
+    maluTip: 'Olá! Sou a Malu, sua nutricionista e treinadora inteligente. Estou aqui para guiar cada movimento seu!',
+    maluTipEn: 'Hi! I am Malu, your smart nutritionist and coach. I am here to guide every move you make!'
   }
 ];
 
 export const MUSCLE_ANATOMY_GUIDE: {
   id: string;
   name: string;
+  nameEn: string;
   role: string;
+  roleEn: string;
   bestExercises: string[];
   primaryTone: string;
 }[] = [
   {
     id: 'peitoral',
     name: 'Peitoral Maior & Menor',
+    nameEn: 'Pectoralis Major & Minor',
     role: 'Adução e flexão horizontal do ombro. Fundamental para empurrar, estabilizar os membros superiores e proteger a articulação gleno-umeral.',
+    roleEn: 'Horizontal shoulder adduction and flexion. Essential for pushing, upper-limb stabilization, and protecting the shoulder joint.',
     bestExercises: ['Supino Reto', 'Flexão de Braço', 'Crucifixo'],
     primaryTone: '#ef4444'
   },
   {
     id: 'biceps',
     name: 'Bíceps Braquial',
+    nameEn: 'Biceps Brachii',
     role: 'Flexão do cotovelo e supinação potente do antebraço. Composto por cabeça longa e curta.',
+    roleEn: 'Elbow flexion and strong forearm supination. Composed of the long and short heads.',
     bestExercises: ['Rosca Direta', 'Rosca Martelo', 'Rosca Scott'],
     primaryTone: '#f97316'
   },
   {
     id: 'triceps',
     name: 'Tríceps Braquial',
+    nameEn: 'Triceps Brachii',
     role: 'Extensão completa do cotovelo. Representa aproximadamente 60% do volume total do braço.',
+    roleEn: 'Full elbow extension. Accounts for roughly 60% of total upper-arm mass.',
     bestExercises: ['Tríceps Testa', 'Tríceps Corda', 'Mergulho'],
     primaryTone: '#38bdf8'
   },
   {
     id: 'deltoides',
     name: 'Deltóides (Ombros)',
+    nameEn: 'Deltoids (Shoulders)',
     role: 'Abdução, flexão e rotação do braço. Proporciona largura escapular e proteção do manguito rotador.',
+    roleEn: 'Arm abduction, flexion, and rotation. Provides shoulder width and rotator cuff protection.',
     bestExercises: ['Elevação Lateral', 'Desenvolvimento Militar', 'Elevação Frontal'],
     primaryTone: '#eab308'
   },
   {
     id: 'abdomen',
     name: 'Abdômen',
+    nameEn: 'Abdominals (Core)',
     role: 'Estabilização central da coluna vertebral, controle intra-abdominal e sustentação de cargas axiais.',
+    roleEn: 'Central spinal stabilization, intra-abdominal pressure control, and axial load support.',
     bestExercises: ['Prancha Isométrica', 'Crunch Abdominal', 'Elevação de Pernas'],
     primaryTone: '#10b981'
   },
   {
     id: 'costas',
     name: 'Dorsais & Trapézio',
+    nameEn: 'Lats & Trapezius',
     role: 'Puxadas verticais e horizontais, retração escapular e suporte da postura bípede ereta.',
+    roleEn: 'Vertical and horizontal pulling, scapular retraction, and upright posture support.',
     bestExercises: ['Puxada Alta', 'Remada Curvada', 'Barra Fixa'],
     primaryTone: '#8b5cf6'
   },
   {
     id: 'quadriceps',
     name: 'Quadríceps Femoral',
+    nameEn: 'Quadriceps Femoris',
     role: 'Extensão potente dos joelhos e absorção de impacto na marcha, salto e agachamento.',
+    roleEn: 'Powerful knee extension and impact absorption during walking, jumping, and squats.',
     bestExercises: ['Agachamento Livre', 'Leg Press 45°', 'Cadeira Extensora'],
     primaryTone: '#ec4899'
   },
   {
     id: 'gluteos',
     name: 'Glúteos (Máximo e Médio)',
+    nameEn: 'Glutes (Maximus & Medius)',
     role: 'Maior grupo muscular propulsor do corpo humano. Responsável pela extensão e abdução do quadril.',
+    roleEn: 'The largest propulsive muscle group in the human body. Drives hip extension and abduction.',
     bestExercises: ['Agachamento', 'Elevação Pélvica', 'Passada'],
     primaryTone: '#f43f5e'
   },
   {
     id: 'panturrilha',
     name: 'Panturrilhas (Tríceps Sural)',
+    nameEn: 'Calves (Gastrocnemius & Soleus)',
     role: 'Flexão plantar do tornozelo e bombeamento do sangue venoso de volta ao coração.',
+    roleEn: 'Ankle plantarflexion and assisting venous blood return from the lower limbs.',
     bestExercises: ['Gêmeos em Pé', 'Gêmeos Sentado', 'Pulos de Corda'],
     primaryTone: '#06b6d4'
   }
 ];
 
 export const GLOW_PRESETS = [
-  { id: 'fire', label: 'Fogo Neon', primary: '#ef4444', secondary: '#f97316' },
-  { id: 'emerald', label: 'NutriAI Bio', primary: '#10b981', secondary: '#34d399' },
-  { id: 'cyan', label: 'Cyber Tech', primary: '#06b6d4', secondary: '#38bdf8' },
-  { id: 'purple', label: 'Ametista VIP', primary: '#a855f7', secondary: '#c084fc' },
-  { id: 'amber', label: 'Âmbar Solar', primary: '#f59e0b', secondary: '#fbbf24' }
+  { id: 'fire', label: 'Fogo Neon', labelEn: 'Neon Fire', primary: '#ef4444', secondary: '#f97316' },
+  { id: 'emerald', label: 'NutriAI Bio', labelEn: 'NutriAI Bio', primary: '#10b981', secondary: '#34d399' },
+  { id: 'cyan', label: 'Cyber Tech', labelEn: 'Cyber Tech', primary: '#06b6d4', secondary: '#38bdf8' },
+  { id: 'purple', label: 'Ametista VIP', labelEn: 'VIP Amethyst', primary: '#a855f7', secondary: '#c084fc' },
+  { id: 'amber', label: 'Âmbar Solar', labelEn: 'Solar Amber', primary: '#f59e0b', secondary: '#fbbf24' }
 ];
 
 export function InteractiveAvatarStudioModal({
@@ -209,6 +257,11 @@ export function InteractiveAvatarStudioModal({
   onUpdateProfile,
   initialExerciseId = 'seated-lateral-raises'
 }: InteractiveAvatarStudioModalProps) {
+  const { language } = useLanguage();
+  const { t } = useTranslation();
+  const isEn = (language || '').toLowerCase().startsWith('en');
+  const langCode = isEn ? 'en-US' : 'pt-BR';
+
   // Global Avatar Morphing State
   const globalAvatarState = useAvatarGlobalState();
   const { bodyFatPercentage, somatotype, heightCm, shoulderWaistRatio } = globalAvatarState;
@@ -256,18 +309,18 @@ export function InteractiveAvatarStudioModal({
       const pose = AVATAR_SPECIAL_POSES.find(p => p.id === selectedPoseId) || AVATAR_SPECIAL_POSES[0];
       return {
         id: pose.id,
-        name: pose.name,
+        name: isEn ? (pose.nameEn || pose.name) : pose.name,
         category: 'shoulders',
-        categoryLabel: 'Pose Interativa',
+        categoryLabel: isEn ? 'Interactive Pose' : 'Pose Interativa',
         position: 'standing',
-        primaryMuscles: pose.targetMuscles,
-        secondaryMuscles: ['Abdômen', 'Estabilizadores'],
+        primaryMuscles: isEn ? (pose.targetMusclesEn || pose.targetMuscles) : pose.targetMuscles,
+        secondaryMuscles: isEn ? ['Abs', 'Stabilizers'] : ['Abdômen', 'Estabilizadores'],
         suggestedSets: 3,
-        suggestedReps: 'Contração isométrica',
+        suggestedReps: isEn ? 'Isometric hold' : 'Contração isométrica',
         restSeconds: 30,
-        description: pose.description,
-        executionTips: [pose.maluTip],
-        audioExplanation: pose.maluTip,
+        description: isEn ? (pose.descriptionEn || pose.description) : pose.description,
+        executionTips: [isEn ? (pose.maluTipEn || pose.maluTip) : pose.maluTip],
+        audioExplanation: isEn ? (pose.maluTipEn || pose.maluTip) : pose.maluTip,
         highlightColorPrimary: activeGlowPreset.primary,
         highlightColorSecondary: activeGlowPreset.secondary
       } as unknown as DetailedExercise;
@@ -279,7 +332,7 @@ export function InteractiveAvatarStudioModal({
       highlightColorPrimary: activeGlowPreset.primary,
       highlightColorSecondary: activeGlowPreset.secondary
     };
-  }, [isSpecialPoseActive, selectedPoseId, selectedExerciseId, activeGlowPreset]);
+  }, [isSpecialPoseActive, selectedPoseId, selectedExerciseId, activeGlowPreset, isEn]);
 
   // Handle Speech with Malu Aoede
   const speakWithMalu = async (text: string) => {
@@ -291,6 +344,7 @@ export function InteractiveAvatarStudioModal({
     try {
       await speak(text, {
         voice: 'Aoede',
+        lang: langCode,
         onEnded: () => setIsSpeaking(false),
         onError: () => setIsSpeaking(false)
       });
@@ -305,7 +359,7 @@ export function InteractiveAvatarStudioModal({
     vibrate(12);
     setSelectedPoseId(pose.id);
     setIsSpecialPoseActive(true);
-    speakWithMalu(pose.maluTip);
+    speakWithMalu(isEn ? (pose.maluTipEn || pose.maluTip) : pose.maluTip);
   };
 
   // Trigger exercise selection
@@ -314,7 +368,10 @@ export function InteractiveAvatarStudioModal({
     vibrate(12);
     setSelectedExerciseId(exercise.id);
     setIsSpecialPoseActive(false);
-    speakWithMalu(exercise.audioExplanation || exercise.description);
+    const exSpeech = isEn
+      ? `${exercise.englishName || exercise.name}. Target muscles: ${(exercise.primaryMuscles || []).map(m => t(m)).join(', ')}. ${exercise.suggestedSets || 3} sets of ${exercise.suggestedReps || '10 reps'}.`
+      : (exercise.audioExplanation || exercise.description || exercise.name);
+    speakWithMalu(exSpeech);
   };
 
   // Trigger muscle inspection
@@ -322,7 +379,7 @@ export function InteractiveAvatarStudioModal({
     playSfx('tap');
     vibrate(14);
     setSelectedMuscle(m.id);
-    speakWithMalu(`${m.name}: ${m.role}`);
+    speakWithMalu(isEn ? `${m.nameEn}: ${m.roleEn}` : `${m.name}: ${m.role}`);
   };
 
   // Screenshot / Snapshot feature
@@ -374,9 +431,9 @@ export function InteractiveAvatarStudioModal({
             <div className="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-900/90 border border-emerald-500/30 shadow-xl backdrop-blur-md">
               <span className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
               <h2 className="text-xs md:text-sm font-serif font-bold text-white tracking-wide flex items-center gap-1.5">
-                <span>Estúdio Interativo do Avatar 3D</span>
+                <span>{isEn ? '3D Interactive Avatar Studio' : 'Estúdio Interativo do Avatar 3D'}</span>
                 <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                  360° LIVRE
+                  {isEn ? '360° FREE' : '360° LIVRE'}
                 </span>
               </h2>
             </div>
@@ -384,7 +441,7 @@ export function InteractiveAvatarStudioModal({
             {/* Gesture Tip Badge */}
             <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-900/80 border border-slate-700/60 text-[11px] text-slate-300 backdrop-blur-md">
               <Compass className="w-3.5 h-3.5 text-cyan-400" />
-              <span>Arraste para girar em qualquer ângulo • Pinça para zoom</span>
+              <span>{isEn ? 'Drag to rotate at any angle • Pinch to zoom' : 'Arraste para girar em qualquer ângulo • Pinça para zoom'}</span>
             </div>
           </div>
 
@@ -398,10 +455,10 @@ export function InteractiveAvatarStudioModal({
                 setIsTimelapseOpen(true);
               }}
               className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white border border-purple-400/40 text-xs font-bold shadow-lg transition-all active:scale-95 cursor-pointer"
-              title="Abrir Comparativo 3D de Evolução e Timelapse Corporal"
+              title={isEn ? 'Open 3D Evolution Comparison & Body Timelapse' : 'Abrir Comparativo 3D de Evolução e Timelapse Corporal'}
             >
               <Sparkles className="w-3.5 h-3.5 text-purple-200" />
-              <span className="hidden sm:inline">Timelapse 3D</span>
+              <span className="hidden sm:inline">{isEn ? '3D Timelapse' : 'Timelapse 3D'}</span>
             </button>
 
             {/* Snapshot Button */}
@@ -409,10 +466,10 @@ export function InteractiveAvatarStudioModal({
               type="button"
               onClick={handleCaptureSnapshot}
               className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-slate-200 border border-slate-700/80 text-xs font-bold shadow-lg transition-all active:scale-95 cursor-pointer"
-              title="Salvar foto do avatar em alta definição"
+              title={isEn ? 'Save high-definition avatar photo' : 'Salvar foto do avatar em alta definição'}
             >
               <Camera className="w-3.5 h-3.5 text-emerald-400" />
-              <span className="hidden sm:inline">{screenshotSuccess ? 'Salvo!' : 'Capturar Foto'}</span>
+              <span className="hidden sm:inline">{screenshotSuccess ? (isEn ? 'Saved!' : 'Salvo!') : (isEn ? 'Capture Photo' : 'Capturar Foto')}</span>
             </button>
 
             {/* Malu Voice Guide Button */}
@@ -424,11 +481,12 @@ export function InteractiveAvatarStudioModal({
                   stopSpeech();
                   setIsSpeaking(false);
                 } else {
-                  speakWithMalu(
-                    isSpecialPoseActive
-                      ? activeExerciseFor3D.executionTips?.[0] || activeExerciseFor3D.description
-                      : activeExerciseFor3D.audioExplanation || activeExerciseFor3D.description
-                  );
+                  const exForSpeech = isSpecialPoseActive
+                    ? activeExerciseFor3D.executionTips?.[0] || activeExerciseFor3D.description
+                    : isEn
+                      ? `${activeExerciseFor3D.englishName || activeExerciseFor3D.name}. Target muscles: ${(activeExerciseFor3D.primaryMuscles || []).map(m => t(m)).join(', ')}.`
+                      : activeExerciseFor3D.audioExplanation || activeExerciseFor3D.description;
+                  speakWithMalu(exForSpeech || '');
                 }
               }}
               className={`p-2.5 rounded-xl border text-xs font-bold shadow-lg transition-all active:scale-95 cursor-pointer flex items-center justify-center ${
@@ -436,7 +494,7 @@ export function InteractiveAvatarStudioModal({
                   ? 'bg-emerald-500 text-white border-emerald-400 animate-pulse'
                   : 'bg-slate-900/90 text-slate-300 border-slate-700/80 hover:bg-slate-800'
               }`}
-              title="Ouvir instrução de voz com a Malu (Voz Aoede)"
+              title={isEn ? 'Listen to voice guidance with Malu (Aoede Voice)' : 'Ouvir instrução de voz com a Malu (Voz Aoede)'}
             >
               {isSpeaking ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4 text-emerald-400" />}
             </button>
@@ -450,7 +508,7 @@ export function InteractiveAvatarStudioModal({
                 onClose();
               }}
               className="p-2.5 rounded-xl bg-slate-900/90 hover:bg-red-500/20 text-slate-300 hover:text-white border border-slate-700/80 hover:border-red-500/40 transition-all active:scale-95 cursor-pointer"
-              title="Fechar Estúdio do Avatar"
+              title={isEn ? 'Close Avatar Studio' : 'Fechar Estúdio do Avatar'}
             >
               <X className="w-4 h-4" />
             </button>
@@ -497,9 +555,9 @@ export function InteractiveAvatarStudioModal({
                   ? 'bg-emerald-500 text-slate-950 shadow-sm'
                   : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
               }`}
-              title="Selecionar modelo masculino (David)"
+              title={isEn ? 'Select male model (David)' : 'Selecionar modelo masculino (David)'}
             >
-              Homem
+              {isEn ? 'Men' : 'Homem'}
             </button>
             <button
               type="button"
@@ -513,18 +571,18 @@ export function InteractiveAvatarStudioModal({
                   ? 'bg-emerald-500 text-slate-950 shadow-sm'
                   : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
               }`}
-              title="Selecionar modelo feminino (Jody)"
+              title={isEn ? 'Select female model (Jody)' : 'Selecionar modelo feminino (Jody)'}
             >
-              Mulher
+              {isEn ? 'Women' : 'Mulher'}
             </button>
           </div>
 
           <div className="bg-slate-950/85 backdrop-blur-md p-1.5 rounded-2xl border border-slate-700/60 shadow-2xl flex flex-col gap-1">
             {([
-              { id: 'front' as const, label: 'Frente', icon: Eye },
-              { id: 'side' as const, label: 'Lado', icon: Compass },
-              { id: 'back' as const, label: 'Costas', icon: RotateCcw },
-              { id: 'top' as const, label: 'Cima', icon: Maximize2 },
+              { id: 'front' as const, label: isEn ? 'Front' : 'Frente', icon: Eye },
+              { id: 'side' as const, label: isEn ? 'Side' : 'Lado', icon: Compass },
+              { id: 'back' as const, label: isEn ? 'Back' : 'Costas', icon: RotateCcw },
+              { id: 'top' as const, label: isEn ? 'Top' : 'Cima', icon: Maximize2 },
               { id: 'detail' as const, label: 'Zoom', icon: ZoomIn },
             ]).map(({ id, label, icon: Icon }) => (
               <button
@@ -540,7 +598,7 @@ export function InteractiveAvatarStudioModal({
                     ? 'bg-emerald-500 text-white shadow-md'
                     : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
                 }`}
-                title={`Mudar para visão de ${label}`}
+                title={isEn ? `Switch to ${label} view` : `Mudar para visão de ${label}`}
               >
                 <Icon className="w-3.5 h-3.5" />
                 <span>{label}</span>
@@ -558,7 +616,7 @@ export function InteractiveAvatarStudioModal({
                 setIsPlaying(!isPlaying);
               }}
               className="p-2 rounded-xl text-slate-300 hover:text-white hover:bg-slate-800 transition-all cursor-pointer"
-              title={isPlaying ? 'Pausar Animação' : 'Continuar Animação'}
+              title={isPlaying ? (isEn ? 'Pause Animation' : 'Pausar Animação') : (isEn ? 'Resume Animation' : 'Continuar Animação')}
             >
               {isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5 fill-emerald-400 text-emerald-400" />}
             </button>
@@ -570,7 +628,7 @@ export function InteractiveAvatarStudioModal({
                 setPlaybackSpeed(prev => prev === 1 ? 1.5 : prev === 1.5 ? 0.5 : 1);
               }}
               className="px-2.5 py-1 rounded-xl text-[11px] font-mono font-bold bg-slate-800/80 hover:bg-slate-700 text-emerald-400 transition-all cursor-pointer"
-              title="Velocidade da Animação (0.5x, 1x, 1.5x)"
+              title={isEn ? 'Animation Speed (0.5x, 1x, 1.5x)' : 'Velocidade da Animação (0.5x, 1x, 1.5x)'}
             >
               {playbackSpeed}x
             </button>
@@ -596,17 +654,17 @@ export function InteractiveAvatarStudioModal({
                 setIsDockCollapsed(!isDockCollapsed);
               }}
               className="flex items-center gap-1.5 px-4 py-1 rounded-full bg-slate-950/90 hover:bg-slate-900 border border-slate-700/80 text-[11px] font-bold text-slate-300 hover:text-white backdrop-blur-md shadow-xl transition-all cursor-pointer active:scale-95"
-              title="Ocultar ou Exibir Painel de Controle Interativo (Tecla H)"
+              title={isEn ? 'Show or Hide Interactive Control Panel (Key H)' : 'Ocultar ou Exibir Painel de Controle Interativo (Tecla H)'}
             >
               {isDockCollapsed ? (
                 <>
                   <ChevronUp className="w-3.5 h-3.5 text-emerald-400" />
-                  <span>Exibir Controles do Avatar</span>
+                  <span>{isEn ? 'Show Avatar Controls' : 'Exibir Controles do Avatar'}</span>
                 </>
               ) : (
                 <>
                   <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
-                  <span>Ocultar Controles (Modo Cinema)</span>
+                  <span>{isEn ? 'Hide Controls (Cinema Mode)' : 'Ocultar Controles (Modo Cinema)'}</span>
                 </>
               )}
             </button>
@@ -624,12 +682,12 @@ export function InteractiveAvatarStudioModal({
               <div className="flex items-center justify-between border-b border-slate-800/80 pb-2.5">
                 <div className="flex items-center gap-1 sm:gap-2 overflow-x-auto no-scrollbar">
                   {[
-                    { id: 'poses' as const, label: 'Poses Especiais', icon: Sparkles },
-                    { id: 'exercises' as const, label: 'Exercícios 3D', icon: Dumbbell },
-                    { id: 'anatomy' as const, label: 'Atlas Muscular', icon: Activity },
-                    { id: 'morphing' as const, label: 'Biotipo & Morphing', icon: SlidersHorizontal },
+                    { id: 'poses' as const, label: isEn ? 'Special Poses' : 'Poses Especiais', icon: Sparkles },
+                    { id: 'exercises' as const, label: isEn ? '3D Exercises' : 'Exercícios 3D', icon: Dumbbell },
+                    { id: 'anatomy' as const, label: isEn ? 'Muscle Atlas' : 'Atlas Muscular', icon: Activity },
+                    { id: 'morphing' as const, label: isEn ? 'Body Type & Morphing' : 'Biotipo & Morphing', icon: SlidersHorizontal },
                     { id: 'outfit' as const, label: 'Outfit Studio', icon: Layers },
-                    { id: 'style' as const, label: 'Estilo & Gênero', icon: Sliders }
+                    { id: 'style' as const, label: isEn ? 'Style & Gender' : 'Estilo & Gênero', icon: Sliders }
                   ].map(({ id, label, icon: Icon }) => (
                     <button
                       key={id}
@@ -660,9 +718,9 @@ export function InteractiveAvatarStudioModal({
                     setGender(prev => prev === 'female' ? 'male' : 'female');
                   }}
                   className="shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-xs font-bold text-cyan-300 border border-slate-700 transition-all cursor-pointer active:scale-95"
-                  title="Alternar entre variante Masculina e Feminina"
+                  title={isEn ? 'Switch between Male and Female models' : 'Alternar entre variante Masculina e Feminina'}
                 >
-                  <span>{gender === 'female' ? 'Feminino ♀' : 'Masculino ♂'}</span>
+                  <span>{gender === 'female' ? (isEn ? 'Female ♀' : 'Feminino ♀') : (isEn ? 'Male ♂' : 'Masculino ♂')}</span>
                 </button>
               </div>
 
@@ -671,6 +729,8 @@ export function InteractiveAvatarStudioModal({
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2 pt-1">
                   {AVATAR_SPECIAL_POSES.map((pose) => {
                     const isSelected = isSpecialPoseActive && selectedPoseId === pose.id;
+                    const displayName = isEn ? (pose.nameEn || pose.name) : pose.name;
+                    const displayMuscle = isEn ? (pose.targetMusclesEn?.[0] || pose.targetMuscles[0]) : pose.targetMuscles[0];
                     return (
                       <button
                         key={pose.id}
@@ -687,8 +747,8 @@ export function InteractiveAvatarStudioModal({
                           {isSelected && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />}
                         </div>
                         <div>
-                          <p className="text-xs font-bold truncate leading-snug">{pose.name}</p>
-                          <p className="text-[10px] text-slate-400 truncate">{pose.targetMuscles[0]}</p>
+                          <p className="text-xs font-bold truncate leading-snug">{displayName}</p>
+                          <p className="text-[10px] text-slate-400 truncate">{displayMuscle}</p>
                         </div>
                       </button>
                     );
@@ -709,7 +769,7 @@ export function InteractiveAvatarStudioModal({
                           : 'bg-slate-900/70 text-slate-400 border-slate-800 hover:text-slate-200'
                       }`}
                     >
-                      Todos ({EXERCISE_DATABASE.length})
+                      {isEn ? `All (${EXERCISE_DATABASE.length})` : `Todos (${EXERCISE_DATABASE.length})`}
                     </button>
                     {MUSCLE_GROUPS_CONFIG.map((g) => (
                       <button
@@ -728,7 +788,7 @@ export function InteractiveAvatarStudioModal({
                         }`}
                       >
                         <span className="w-2 h-2 rounded-full" style={{ backgroundColor: g.color }} />
-                        <span>{g.label}</span>
+                        <span>{t(g.label)}</span>
                       </button>
                     ))}
                   </div>
@@ -750,13 +810,15 @@ export function InteractiveAvatarStudioModal({
                           }`}
                         >
                           <Dumbbell className="w-3.5 h-3.5" />
-                          <span>{ex.name}</span>
+                          <span>{isEn && ex.englishName ? ex.englishName : ex.name}</span>
                         </button>
                       );
                     })}
                   </div>
                   <p className="text-[11px] text-slate-400 px-1">
-                    Selecione um grupo muscular e exercício para ver o avatar executando o movimento completo com biomecânica e ativação em tempo real.
+                    {isEn
+                      ? 'Select a muscle group and exercise to watch the avatar perform the full movement with real-time biomechanics and muscle activation.'
+                      : 'Selecione um grupo muscular e exercício para ver o avatar executando o movimento completo com biomecânica e ativação em tempo real.'}
                   </p>
                 </div>
               )}
@@ -767,6 +829,7 @@ export function InteractiveAvatarStudioModal({
                   <div className="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-9 gap-1.5">
                     {MUSCLE_ANATOMY_GUIDE.map((m) => {
                       const isSelected = selectedMuscle === m.id;
+                      const mLabel = isEn ? m.nameEn : m.name;
                       return (
                         <button
                           key={m.id}
@@ -779,28 +842,31 @@ export function InteractiveAvatarStudioModal({
                           }`}
                         >
                           <Activity className="w-3.5 h-3.5 text-emerald-400" />
-                          <span className="text-[10px] font-bold truncate w-full">{m.name.split(' ')[0]}</span>
+                          <span className="text-[10px] font-bold truncate w-full">{mLabel.split(' ')[0]}</span>
                         </button>
                       );
                     })}
                   </div>
-                  {selectedMuscle && (
-                    <div className="p-2.5 rounded-xl bg-slate-900/80 border border-slate-800 flex items-center justify-between text-xs text-slate-300">
-                      <p className="line-clamp-1">
-                        <strong className="text-emerald-300">
-                          {MUSCLE_ANATOMY_GUIDE.find(m => m.id === selectedMuscle)?.name}:
-                        </strong>{' '}
-                        {MUSCLE_ANATOMY_GUIDE.find(m => m.id === selectedMuscle)?.role}
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => setSelectedMuscle(null)}
-                        className="text-[10px] font-bold text-slate-400 hover:text-white shrink-0 ml-2"
-                      >
-                        Limpar
-                      </button>
-                    </div>
-                  )}
+                  {selectedMuscle && (() => {
+                    const activeAnatomy = MUSCLE_ANATOMY_GUIDE.find(m => m.id === selectedMuscle);
+                    return (
+                      <div className="p-2.5 rounded-xl bg-slate-900/80 border border-slate-800 flex items-center justify-between text-xs text-slate-300">
+                        <p className="line-clamp-1">
+                          <strong className="text-emerald-300">
+                            {isEn ? activeAnatomy?.nameEn : activeAnatomy?.name}:
+                          </strong>{' '}
+                          {isEn ? activeAnatomy?.roleEn : activeAnatomy?.role}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedMuscle(null)}
+                          className="text-[10px] font-bold text-slate-400 hover:text-white shrink-0 ml-2"
+                        >
+                          {isEn ? 'Clear' : 'Limpar'}
+                        </button>
+                      </div>
+                    );
+                  })()}
                 </div>
               )}
 
@@ -816,7 +882,7 @@ export function InteractiveAvatarStudioModal({
                   {/* Glow Color Palettes & Playback speed */}
                   <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                     <div className="flex items-center gap-2">
-                      <span className="text-xs text-slate-400 font-bold">Brilho Muscular:</span>
+                      <span className="text-xs text-slate-400 font-bold">{isEn ? 'Muscle Glow:' : 'Brilho Muscular:'}</span>
                       <div className="flex items-center gap-1.5 flex-wrap">
                         {GLOW_PRESETS.map((p) => {
                           const isSelected = activeGlowPreset.id === p.id;
@@ -839,7 +905,7 @@ export function InteractiveAvatarStudioModal({
                                 className="w-2.5 h-2.5 rounded-full"
                                 style={{ backgroundColor: p.primary }}
                               />
-                              <span>{p.label}</span>
+                              <span>{isEn ? p.labelEn : p.label}</span>
                             </button>
                           );
                         })}
@@ -847,7 +913,7 @@ export function InteractiveAvatarStudioModal({
                     </div>
 
                     <div className="flex items-center gap-1.5">
-                      <span className="text-xs text-slate-400 font-bold">Velocidade:</span>
+                      <span className="text-xs text-slate-400 font-bold">{isEn ? 'Speed:' : 'Velocidade:'}</span>
                       {[0.5, 1.0, 1.5, 2.0].map((s) => (
                         <button
                           key={s}
@@ -879,7 +945,7 @@ export function InteractiveAvatarStudioModal({
                     <div className="flex items-center justify-between">
                       <span className="text-xs text-slate-200 font-bold flex items-center gap-1.5">
                         <Flame className="w-4 h-4 text-amber-400" />
-                        <span>Percentual de Gordura Corporal Estimado:</span>
+                        <span>{isEn ? 'Estimated Body Fat Percentage:' : 'Percentual de Gordura Corporal Estimado:'}</span>
                       </span>
                       <span className="text-xs font-mono font-black text-amber-300 bg-amber-500/20 px-2.5 py-0.5 rounded-lg border border-amber-500/30">
                         {bodyFatPercentage}%
@@ -900,12 +966,12 @@ export function InteractiveAvatarStudioModal({
                       />
                       <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-white/10 shrink-0">
                         {bodyFatPercentage <= 11
-                          ? '🔥 Trincado Atleta'
+                          ? (isEn ? '🔥 Shredded Athlete' : '🔥 Trincado Atleta')
                           : bodyFatPercentage <= 16
-                          ? '⚡ Atlético Definido'
+                          ? (isEn ? '⚡ Defined Athletic' : '⚡ Atlético Definido')
                           : bodyFatPercentage <= 21
-                          ? '🌱 Natural Encorpado'
-                          : '🏋️ Suave / Endomorfo'}
+                          ? (isEn ? '🌱 Natural Solid' : '🌱 Natural Encorpado')
+                          : (isEn ? '🏋️ Soft / Endomorph' : '🏋️ Suave / Endomorfo')}
                       </span>
                     </div>
                   </div>
@@ -915,18 +981,22 @@ export function InteractiveAvatarStudioModal({
                     <div className="flex items-center justify-between">
                       <span className="text-xs text-slate-200 font-bold flex items-center gap-1.5">
                         <Scale className="w-4 h-4 text-emerald-400" />
-                        <span>Biotipo Somatotópico:</span>
+                        <span>{isEn ? 'Somatotype Body Build:' : 'Biotipo Somatotópico:'}</span>
                       </span>
                       <span className="text-[10px] font-mono text-slate-400">
-                        {somatotype === 'ectomorph' ? '⚡ Ectomorfo (Longilíneo & Magro)' : somatotype === 'endomorph' ? '🔥 Endomorfo (Robusto & Força)' : '💪 Mesomorfo (Atlético & V-Taper)'}
+                        {somatotype === 'ectomorph'
+                          ? (isEn ? '⚡ Ectomorph (Long & Lean)' : '⚡ Ectomorfo (Longilíneo & Magro)')
+                          : somatotype === 'endomorph'
+                          ? (isEn ? '🔥 Endomorph (Robust & Strong)' : '🔥 Endomorfo (Robusto & Força)')
+                          : (isEn ? '💪 Mesomorph (Athletic & V-Taper)' : '💪 Mesomorfo (Atlético & V-Taper)')}
                       </span>
                     </div>
 
                     <div className="grid grid-cols-3 gap-2">
                       {[
-                        { id: 'ectomorph' as const, build: 'lean' as const, label: '⚡ Mais magro (Ectomorfo)', bf: 10, sw: 1.1, desc: 'Silhueta esbelta' },
-                        { id: 'mesomorph' as const, build: 'athletic' as const, label: '💪 Atlético (Mesomorfo)', bf: 14, sw: 1.3, desc: 'Proporção equilibrada' },
-                        { id: 'endomorph' as const, build: 'strong' as const, label: '🔥 Mais forte (Endomorfo)', bf: 22, sw: 1.0, desc: 'Estrutura mais robusta' },
+                        { id: 'ectomorph' as const, build: 'lean' as const, label: isEn ? '⚡ Leaner (Ectomorph)' : '⚡ Mais magro (Ectomorfo)', bf: 10, sw: 1.1, desc: isEn ? 'Slender silhouette' : 'Silhueta esbelta' },
+                        { id: 'mesomorph' as const, build: 'athletic' as const, label: isEn ? '💪 Athletic (Mesomorph)' : '💪 Atlético (Mesomorfo)', bf: 14, sw: 1.3, desc: isEn ? 'Balanced proportion' : 'Proporção equilibrada' },
+                        { id: 'endomorph' as const, build: 'strong' as const, label: isEn ? '🔥 Stronger (Endomorph)' : '🔥 Mais forte (Endomorfo)', bf: 22, sw: 1.0, desc: isEn ? 'More robust frame' : 'Estrutura mais robusta' },
                       ].map((s) => {
                         const isSelected = somatotype === s.id;
                         return (
@@ -964,7 +1034,7 @@ export function InteractiveAvatarStudioModal({
                     <div className="p-3 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-1.5">
                       <div className="flex items-center justify-between text-xs">
                         <span className="text-slate-200 font-bold flex items-center gap-1.5">
-                          <Ruler className="w-3.5 h-3.5 text-cyan-400" /> Altura Estimada:
+                          <Ruler className="w-3.5 h-3.5 text-cyan-400" /> {isEn ? 'Estimated Height:' : 'Altura Estimada:'}
                         </span>
                         <span className="font-mono font-bold text-cyan-300">{heightCm} cm</span>
                       </div>
@@ -983,7 +1053,7 @@ export function InteractiveAvatarStudioModal({
                     <div className="p-3 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-1.5">
                       <div className="flex items-center justify-between text-xs">
                         <span className="text-slate-200 font-bold flex items-center gap-1.5">
-                          <SlidersHorizontal className="w-3.5 h-3.5 text-rose-400" /> Proporção V-Taper:
+                          <SlidersHorizontal className="w-3.5 h-3.5 text-rose-400" /> {isEn ? 'V-Taper Ratio:' : 'Proporção V-Taper:'}
                         </span>
                         <span className="font-mono font-bold text-rose-300">{shoulderWaistRatio.toFixed(2)}x</span>
                       </div>
@@ -1011,11 +1081,11 @@ export function InteractiveAvatarStudioModal({
                       className="text-[11px] text-slate-400 hover:text-amber-300 flex items-center gap-1 cursor-pointer transition-colors"
                     >
                       <RotateCcw className="w-3 h-3" />
-                      <span>Restaurar Biotipo Padrão</span>
+                      <span>{isEn ? 'Reset Default Body Type' : 'Restaurar Biotipo Padrão'}</span>
                     </button>
 
                     <span className="text-[10px] text-emerald-400/80 font-mono">
-                      ✓ Alterações aplicadas em tempo real ao modelo 3D
+                      {isEn ? '✓ Changes applied in real time to 3D model' : '✓ Alterações aplicadas em tempo real ao modelo 3D'}
                     </span>
                   </div>
                 </div>

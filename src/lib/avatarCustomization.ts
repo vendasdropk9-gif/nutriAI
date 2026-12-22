@@ -37,6 +37,7 @@ export interface AvatarCustomizationConfig {
 export interface SkinTonePreset {
   id: AvatarSkinToneId;
   label: string;
+  labelEn?: string;
   swatchHex: string;
   /** Calibrated target skin albedo for Mixamo PBR shader */
   shaderHex: string;
@@ -49,12 +50,15 @@ export interface SkinTonePreset {
 export interface HairStylePreset {
   id: AvatarHairStyleId;
   label: string;
+  labelEn?: string;
   shortDesc: string;
+  shortDescEn?: string;
 }
 
 export interface HairColorPreset {
   id: AvatarHairColorId;
   label: string;
+  labelEn?: string;
   swatchHex: string;
   /** Base tint for hair strands and native hair mesh */
   albedoHex: string;
@@ -65,6 +69,7 @@ export interface HairColorPreset {
 export interface OutfitColorPreset {
   id: AvatarOutfitColorId;
   label: string;
+  labelEn?: string;
   swatchHex: string;
   /** Top garment (Ch37_Shirt / Ch28_Hoody) */
   topHex: string;
@@ -75,6 +80,7 @@ export interface OutfitColorPreset {
 export interface BodyBuildPreset {
   id: AvatarBodyBuildId;
   label: string;
+  labelEn?: string;
   scaleXZ: [number, number];
   somatotype: 'ectomorph' | 'mesomorph' | 'endomorph';
   profileBodyType: BodyType;
@@ -84,6 +90,7 @@ export const SKIN_TONE_PRESETS: readonly SkinTonePreset[] = [
   {
     id: 'claro_rosado',
     label: 'Claro Rosado',
+    labelEn: 'Fair Rosy',
     swatchHex: '#F3C8B3',
     shaderHex: '#E8B8A2',
     contrast: 1.0,
@@ -92,6 +99,7 @@ export const SKIN_TONE_PRESETS: readonly SkinTonePreset[] = [
   {
     id: 'claro_dourado',
     label: 'Claro Dourado',
+    labelEn: 'Fair Warm',
     swatchHex: '#E2AF86',
     shaderHex: '#D8A276',
     contrast: 0.98,
@@ -100,6 +108,7 @@ export const SKIN_TONE_PRESETS: readonly SkinTonePreset[] = [
   {
     id: 'moreno_claro',
     label: 'Moreno Claro',
+    labelEn: 'Light Olive',
     swatchHex: '#C5865B',
     shaderHex: '#BA784C',
     contrast: 0.94,
@@ -108,6 +117,7 @@ export const SKIN_TONE_PRESETS: readonly SkinTonePreset[] = [
   {
     id: 'moreno_bronze',
     label: 'Bronzeado',
+    labelEn: 'Tan Bronze',
     swatchHex: '#9C5E39',
     shaderHex: '#95542F',
     contrast: 0.90,
@@ -116,6 +126,7 @@ export const SKIN_TONE_PRESETS: readonly SkinTonePreset[] = [
   {
     id: 'negro_medio',
     label: 'Pele Negra',
+    labelEn: 'Deep Brown',
     swatchHex: '#6D3E24',
     shaderHex: '#683820',
     contrast: 0.84,
@@ -124,6 +135,7 @@ export const SKIN_TONE_PRESETS: readonly SkinTonePreset[] = [
   {
     id: 'negro_retinto',
     label: 'Negro Retinto',
+    labelEn: 'Rich Ebony',
     swatchHex: '#3D2114',
     shaderHex: '#3B1E12',
     contrast: 0.78,
@@ -135,17 +147,23 @@ export const HAIR_STYLE_PRESETS: readonly HairStylePreset[] = [
   {
     id: 'shoulder',
     label: 'Solto até o ombro',
+    labelEn: 'Shoulder-Length',
     shortDesc: 'Camadas soltas na altura dos ombros',
+    shortDescEn: 'Loose shoulder-length layers',
   },
   {
     id: 'bun',
     label: 'Preso / Coque',
+    labelEn: 'High Bun',
     shortDesc: 'Cabelo preso atrás para treino',
+    shortDescEn: 'Tied back for training',
   },
   {
     id: 'short',
     label: 'Curto',
+    labelEn: 'Short Cut',
     shortDesc: 'Corte curto esportivo',
+    shortDescEn: 'Sporty short haircut',
   },
 ] as const;
 
@@ -153,6 +171,7 @@ export const HAIR_COLOR_PRESETS: readonly HairColorPreset[] = [
   {
     id: 'black',
     label: 'Preto',
+    labelEn: 'Black',
     swatchHex: '#17171C',
     albedoHex: '#1D1D24',
     highlightHex: '#3B3F4D',
@@ -160,6 +179,7 @@ export const HAIR_COLOR_PRESETS: readonly HairColorPreset[] = [
   {
     id: 'brown',
     label: 'Castanho',
+    labelEn: 'Brown',
     swatchHex: '#4E3121',
     albedoHex: '#593622',
     highlightHex: '#8C5C3E',
@@ -167,6 +187,7 @@ export const HAIR_COLOR_PRESETS: readonly HairColorPreset[] = [
   {
     id: 'blonde',
     label: 'Loiro',
+    labelEn: 'Blonde',
     swatchHex: '#D8B162',
     albedoHex: '#DCB460',
     highlightHex: '#F3D998',
@@ -174,16 +195,24 @@ export const HAIR_COLOR_PRESETS: readonly HairColorPreset[] = [
   {
     id: 'red',
     label: 'Ruivo',
+    labelEn: 'Auburn Red',
     swatchHex: '#9E3C1E',
     albedoHex: '#A63E1E',
     highlightHex: '#D4663B',
   },
 ] as const;
 
-export const AVATAR_OUTFIT_PRESETS: Array<{ id: AvatarOutfitId; labelMale: string; labelFemale: string }> = [{ id: 'conjunto', labelMale: 'Conjunto de academia', labelFemale: 'Conjunto de academia' }, { id: 'regata_bermuda', labelMale: 'Regata + bermuda', labelFemale: 'Top + shorts' }, { id: 'camiseta_legging', labelMale: 'Camiseta + calça de treino', labelFemale: 'Camiseta + legging' }, { id: 'moletom', labelMale: 'Moletom de treino', labelFemale: 'Moletom de treino' }]; export const OUTFIT_COLOR_PRESETS: readonly OutfitColorPreset[] = [
+export const AVATAR_OUTFIT_PRESETS: Array<{ id: AvatarOutfitId; labelMale: string; labelMaleEn?: string; labelFemale: string; labelFemaleEn?: string }> = [
+  { id: 'conjunto', labelMale: 'Conjunto de academia', labelMaleEn: 'Gym Set', labelFemale: 'Conjunto de academia', labelFemaleEn: 'Gym Set' },
+  { id: 'regata_bermuda', labelMale: 'Regata + bermuda', labelMaleEn: 'Tank + Shorts', labelFemale: 'Top + shorts', labelFemaleEn: 'Sports Bra + Shorts' },
+  { id: 'camiseta_legging', labelMale: 'Camiseta + calça de treino', labelMaleEn: 'T-Shirt + Training Pants', labelFemale: 'Camiseta + legging', labelFemaleEn: 'T-Shirt + Leggings' },
+  { id: 'moletom', labelMale: 'Moletom de treino', labelMaleEn: 'Training Hoodie', labelFemale: 'Moletom de treino', labelFemaleEn: 'Training Hoodie' }
+];
+export const OUTFIT_COLOR_PRESETS: readonly OutfitColorPreset[] = [
   {
     id: 'emerald',
     label: 'Esmeralda',
+    labelEn: 'Emerald',
     swatchHex: '#10B981',
     topHex: '#10B981',
     bottomHex: '#17232E',
@@ -191,6 +220,7 @@ export const AVATAR_OUTFIT_PRESETS: Array<{ id: AvatarOutfitId; labelMale: strin
   {
     id: 'onyx',
     label: 'Preto Ônix',
+    labelEn: 'Onyx Black',
     swatchHex: '#1E293B',
     topHex: '#252F3F',
     bottomHex: '#141923',
@@ -198,6 +228,7 @@ export const AVATAR_OUTFIT_PRESETS: Array<{ id: AvatarOutfitId; labelMale: strin
   {
     id: 'cobalt',
     label: 'Azul Cobalto',
+    labelEn: 'Cobalt Blue',
     swatchHex: '#2563EB',
     topHex: '#2563EB',
     bottomHex: '#152036',
@@ -205,6 +236,7 @@ export const AVATAR_OUTFIT_PRESETS: Array<{ id: AvatarOutfitId; labelMale: strin
   {
     id: 'ruby',
     label: 'Rubi Coral',
+    labelEn: 'Coral Ruby',
     swatchHex: '#E11D48',
     topHex: '#D9264E',
     bottomHex: '#1D1B29',
@@ -212,6 +244,7 @@ export const AVATAR_OUTFIT_PRESETS: Array<{ id: AvatarOutfitId; labelMale: strin
   {
     id: 'slate',
     label: 'Grafite Claro',
+    labelEn: 'Light Slate',
     swatchHex: '#64748B',
     topHex: '#7A8699',
     bottomHex: '#222A38',
@@ -219,6 +252,7 @@ export const AVATAR_OUTFIT_PRESETS: Array<{ id: AvatarOutfitId; labelMale: strin
   {
     id: 'amber',
     label: 'Ouro Solar',
+    labelEn: 'Solar Gold',
     swatchHex: '#D97706',
     topHex: '#D97706',
     bottomHex: '#1D222B',
@@ -229,6 +263,7 @@ export const BODY_BUILD_PRESETS: readonly BodyBuildPreset[] = [
   {
     id: 'lean',
     label: 'Mais magro',
+    labelEn: 'Lean',
     scaleXZ: [0.93, 0.94],
     somatotype: 'ectomorph',
     profileBodyType: 'Ectomorfo',
@@ -236,6 +271,7 @@ export const BODY_BUILD_PRESETS: readonly BodyBuildPreset[] = [
   {
     id: 'athletic',
     label: 'Atlético',
+    labelEn: 'Athletic',
     scaleXZ: [1.0, 1.0],
     somatotype: 'mesomorph',
     profileBodyType: 'Mesomorfo',
@@ -243,6 +279,7 @@ export const BODY_BUILD_PRESETS: readonly BodyBuildPreset[] = [
   {
     id: 'strong',
     label: 'Mais forte',
+    labelEn: 'Muscular',
     scaleXZ: [1.07, 1.05],
     somatotype: 'endomorph',
     profileBodyType: 'Endomorfo',

@@ -1,5 +1,6 @@
 import React from 'react';
 import { Trophy, Dumbbell, Flame, CheckCircle2, X } from 'lucide-react';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface WorkoutSummaryReportModalProps {
   isOpen: boolean;
@@ -19,6 +20,9 @@ export function WorkoutSummaryReportModal({
   caloriesBurned,
   exercisesCompleted
 }: WorkoutSummaryReportModalProps) {
+  const { language } = useLanguage();
+  const isEn = Boolean(language?.toLowerCase().startsWith('en'));
+
   if (!isOpen) return null;
 
   return (
@@ -36,7 +40,9 @@ export function WorkoutSummaryReportModal({
         </div>
 
         <div>
-          <h3 className="font-serif text-2xl font-bold text-slate-900 dark:text-white mb-1">Treino Concluído!</h3>
+          <h3 className="font-serif text-2xl font-bold text-slate-900 dark:text-white mb-1">
+            {isEn ? 'Workout Completed!' : 'Treino Concluído!'}
+          </h3>
           <p className="text-slate-500 dark:text-slate-400 text-sm">{workoutTitle}</p>
         </div>
 
@@ -44,7 +50,9 @@ export function WorkoutSummaryReportModal({
           <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
             <Dumbbell className="w-5 h-5 text-emerald-500 mx-auto mb-1" />
             <div className="text-lg font-bold text-slate-900 dark:text-white">{exercisesCompleted}</div>
-            <div className="text-[10px] text-slate-400 uppercase tracking-wider font-semibold">Exercícios</div>
+            <div className="text-[10px] text-slate-400 uppercase tracking-wider font-semibold">
+              {isEn ? 'Exercises' : 'Exercícios'}
+            </div>
           </div>
           <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
             <Flame className="w-5 h-5 text-amber-500 mx-auto mb-1" />
@@ -54,7 +62,9 @@ export function WorkoutSummaryReportModal({
           <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
             <CheckCircle2 className="w-5 h-5 text-teal-500 mx-auto mb-1" />
             <div className="text-lg font-bold text-slate-900 dark:text-white">{durationMinutes}m</div>
-            <div className="text-[10px] text-slate-400 uppercase tracking-wider font-semibold">Duração</div>
+            <div className="text-[10px] text-slate-400 uppercase tracking-wider font-semibold">
+              {isEn ? 'Duration' : 'Duração'}
+            </div>
           </div>
         </div>
 
@@ -62,7 +72,7 @@ export function WorkoutSummaryReportModal({
           onClick={onClose}
           className="w-full py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-2xl shadow-lg shadow-emerald-600/30 transition-all cursor-pointer"
         >
-          Continuar
+          {isEn ? 'Continue' : 'Continuar'}
         </button>
       </div>
     </div>

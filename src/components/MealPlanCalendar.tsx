@@ -20,6 +20,7 @@ import { generateMealSuggestions } from '../lib/gemini';
 import { resolveMealRemindersConfig, resolveMealRemindersGlobalEnabled } from '../lib/pushScheduler';
 import { resolveUnifiedDailyGoals } from '../lib/nutritionGoals';
 import { adjustDayPlanToGoals, calculateDayMealTotals } from '../lib/weeklyMealPlanner';
+import { localizeGoal, localizeActivityLevel } from '../lib/i18nHelpers';
 import { motion, AnimatePresence } from 'motion/react';
 
 
@@ -208,10 +209,13 @@ export function MealPlanView({
       updatedPlan[targetDay].meals[targetMealType] = recipe;
       await syncMealPlanToFirestore(updatedPlan);
 
+      const mealTypeLabel = DEFAULT_MEAL_LABELS[targetMealType] ? t(DEFAULT_MEAL_LABELS[targetMealType]) : targetMealType;
       window.dispatchEvent(new CustomEvent('app:notification', {
         detail: {
-          title: 'Receita Adicionada ao Plano! 🍳',
-          message: `"${recipe.name || recipe.title}" foi agendada para ${targetDay} (${DEFAULT_MEAL_LABELS[targetMealType] || targetMealType}).`,
+          title: isEn ? 'Recipe Added to Plan! 🍳' : 'Receita Adicionada ao Plano! 🍳',
+          message: isEn
+            ? `"${recipe.name || recipe.title}" scheduled for ${t(targetDay)} (${mealTypeLabel}).`
+            : `"${recipe.name || recipe.title}" foi agendada para ${targetDay} (${DEFAULT_MEAL_LABELS[targetMealType] || targetMealType}).`,
           type: 'success'
         }
       }));
@@ -249,8 +253,10 @@ export function MealPlanView({
 
       window.dispatchEvent(new CustomEvent('app:notification', {
         detail: {
-          title: 'Refeições Trocadas com Sucesso! 🔄',
-          message: `Trocado "${sourceRecipe.name || sourceRecipe.title}" (${sourceDay}) por "${targetRecipe.name || targetRecipe.title}" (${targetDay}).`,
+          title: isEn ? 'Meals Swapped! 🔄' : 'Refeições Trocadas com Sucesso! 🔄',
+          message: isEn
+            ? `Swapped "${sourceRecipe.name || sourceRecipe.title}" (${t(sourceDay)}) with "${targetRecipe.name || targetRecipe.title}" (${t(targetDay)}).`
+            : `Trocado "${sourceRecipe.name || sourceRecipe.title}" (${sourceDay}) por "${targetRecipe.name || targetRecipe.title}" (${targetDay}).`,
           type: 'success'
         }
       }));
@@ -269,10 +275,13 @@ export function MealPlanView({
       delete updatedPlan[sourceDay].meals[sourceMealType];
       await syncMealPlanToFirestore(updatedPlan);
 
+      const mealTypeLabel = DEFAULT_MEAL_LABELS[targetMealType] ? t(DEFAULT_MEAL_LABELS[targetMealType]) : targetMealType;
       window.dispatchEvent(new CustomEvent('app:notification', {
         detail: {
-          title: 'Refeição Movida! 🚚',
-          message: `"${sourceRecipe.name || sourceRecipe.title}" movida para ${targetDay} (${DEFAULT_MEAL_LABELS[targetMealType] || targetMealType}).`,
+          title: isEn ? 'Meal Moved! 🚚' : 'Refeição Movida! 🚚',
+          message: isEn
+            ? `"${sourceRecipe.name || sourceRecipe.title}" moved to ${t(targetDay)} (${mealTypeLabel}).`
+            : `"${sourceRecipe.name || sourceRecipe.title}" movida para ${targetDay} (${DEFAULT_MEAL_LABELS[targetMealType] || targetMealType}).`,
           type: 'success'
         }
       }));
@@ -319,10 +328,10 @@ export function MealPlanView({
 
       window.dispatchEvent(new CustomEvent('app:notification', {
         detail: {
-          title: `Refeição Transferida para ${targetDay}! 📅`,
+          title: isEn ? `Meal Transferred to ${t(targetDay)}! 📅` : `Refeição Transferida para ${targetDay}! 📅`,
           message: targetRecipe
-            ? `Trocada refeição com ${targetDay}.`
-            : `"${sourceRecipe.name || sourceRecipe.title}" movida para ${targetDay}.`,
+            ? (isEn ? `Swapped meal with ${t(targetDay)}.` : `Trocada refeição com ${targetDay}.`)
+            : (isEn ? `"${sourceRecipe.name || sourceRecipe.title}" moved to ${t(targetDay)}.` : `"${sourceRecipe.name || sourceRecipe.title}" movida para ${targetDay}.`),
           type: 'success'
         }
       }));
@@ -372,7 +381,15 @@ export function MealPlanView({
 
   const handleExecuteCalendarSync = async () => {
     if (!calendarConfirmAccepted) {
-      alert("Por favor, marque a caixa de confirmação autorizando o agendamento no Google Calendar.");
+      window.dispatchEvent(new CustomEvent('app:notification', {
+        detail: {
+          title: isEn ? 'Confirmation Required' : 'Confirmação Necessária',
+          message: isEn
+            ? 'Please check the confirmation box authorizing Google Calendar scheduling.'
+            : 'Por favor, marque a caixa de confirmação autorizando o agendamento no Google Calendar.',
+          type: 'info'
+        }
+      }));
       return;
     }
 
@@ -386,14 +403,14 @@ export function MealPlanView({
       }
 
       if (!token) {
-        throw new Error("Autenticação com o Google falhou ou foi cancelada.");
+        throw new Error(isEn ? "Google authentication failed or was canceled." : "Autenticação com o Google falhou ou foi cancelada.");
       }
 
       if (calendarScope === 'single' && singleMealToSync) {
         const datesMap = getDatesForMealPlanWeek(calendarWeekStartDate);
         const dateStr = singleMealDate || datesMap[singleMealToSync.day] || calendarWeekStartDate;
         const timeStr = singleMealTime || DEFAULT_MEAL_TIMES[singleMealToSync.mealType] || '12:30';
-        const labelStr = DEFAULT_MEAL_LABELS[singleMealToSync.mealType] || 'Refeição';
+        const labelStr = DEFAULT_MEAL_LABELS[singleMealToSync.mealType] ? t(DEFAULT_MEAL_LABELS[singleMealToSync.mealType]) : (isEn ? 'Meal' : 'Refeição');
 
         const res = await syncMealToCalendar({
           dateStr,
@@ -408,7 +425,7 @@ export function MealPlanView({
           vibrate([30, 50]);
           setCalendarSyncResult({ count: 1, links: res.htmlLink ? [res.htmlLink] : [] });
         } else {
-          throw new Error(res.error || 'Falha ao sincronizar refeição.');
+          throw new Error(res.error || (isEn ? 'Failed to sync meal.' : 'Falha ao sincronizar refeição.'));
         }
       } else {
         const datesMap = getDatesForMealPlanWeek(calendarWeekStartDate);
@@ -422,10 +439,10 @@ export function MealPlanView({
             Object.entries(dMeals).forEach(([mKey, r]) => {
               if (r) {
                 itemsToSync.push({
-                  dayName: dName,
+                  dayName: t(dName),
                   dateStr,
                   mealType: mKey as any,
-                  mealTypeLabel: DEFAULT_MEAL_LABELS[mKey] || mKey,
+                  mealTypeLabel: DEFAULT_MEAL_LABELS[mKey] ? t(DEFAULT_MEAL_LABELS[mKey]) : mKey,
                   timeStr: DEFAULT_MEAL_TIMES[mKey] || '12:00',
                   recipe: r
                 });
@@ -435,7 +452,13 @@ export function MealPlanView({
         });
 
         if (itemsToSync.length === 0) {
-          alert("Nenhuma refeição planejada encontrada para o período selecionado.");
+          window.dispatchEvent(new CustomEvent('app:notification', {
+            detail: {
+              title: isEn ? 'No Planned Meals' : 'Sem Refeições Planejadas',
+              message: isEn ? 'No planned meals found for the selected period.' : 'Nenhuma refeição planejada encontrada para o período selecionado.',
+              type: 'info'
+            }
+          }));
           setIsSyncingCalendar(false);
           return;
         }
@@ -455,8 +478,8 @@ export function MealPlanView({
       console.error("Erro na sincronização com Google Calendar:", err);
       window.dispatchEvent(new CustomEvent('app:notification', {
         detail: {
-          title: "Erro ao Agendar no Calendar",
-          message: err.message || "Tente novamente mais tarde.",
+          title: isEn ? "Google Calendar Sync Error" : "Erro ao Agendar no Calendar",
+          message: err.message || (isEn ? "Please try again later." : "Tente novamente mais tarde."),
           type: "error"
         }
       }));
@@ -485,7 +508,16 @@ export function MealPlanView({
       setIsListening(false);
     } else {
       const SpeechRecognitionAPI = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-      if (!SpeechRecognitionAPI) return alert('Speech recognition not supported');
+      if (!SpeechRecognitionAPI) {
+        window.dispatchEvent(new CustomEvent('app:notification', {
+          detail: {
+            title: isEn ? 'Voice Recognition' : 'Reconhecimento de Voz',
+            body: isEn ? 'Speech recognition is not supported in this browser.' : 'Reconhecimento de voz não suportado neste navegador.',
+            type: 'info'
+          }
+        }));
+        return;
+      }
       
       const rec = new SpeechRecognitionAPI();
       rec.lang = isEn ? 'en-US' : 'pt-BR';
@@ -501,14 +533,22 @@ export function MealPlanView({
   };
 
   const handleVoiceCommand = (command: string) => {
-    // Basic parser for: "add [recipe] to [meal] on [day]"
-    const addMatch = command.match(/adicionar\s+(.+)\s+ao\s+(café da manhã|almoço|lanche|jantar)\s+na\s+(segunda|terça|quarta|quinta|sexta|sábado|domingo)/i);
+    // Basic parser for: "add [recipe] to [meal] on [day]" or PT equivalent
+    const ptMatch = command.match(/adicionar\s+(.+)\s+ao\s+(café da manhã|almoço|lanche|jantar)\s+na\s+(segunda|terça|quarta|quinta|sexta|sábado|domingo)/i);
+    const enMatch = command.match(/add\s+(.+)\s+to\s+(breakfast|lunch|snacks?|dinner)\s+on\s+(monday|tuesday|wednesday|thursday|friday|saturday|sunday)/i);
+    const addMatch = ptMatch || enMatch;
     if (addMatch) {
         const recipeName = addMatch[1];
-        const meal = addMatch[2];
-        const day = addMatch[3];
-        const dayMap: Record<string, string> = { 'segunda': 'Segunda-feira', 'terça': 'Terça-feira', 'quarta': 'Quarta-feira', 'quinta': 'Quinta-feira', 'sexta': 'Sexta-feira', 'sábado': 'Sábado', 'domingo': 'Domingo' };
-        const mealMap: Record<string, string> = { 'café da manhã': 'breakfast', 'almoço': 'lunch', 'lanche': 'snack', 'jantar': 'dinner' };
+        const meal = addMatch[2].toLowerCase();
+        const day = addMatch[3].toLowerCase();
+        const dayMap: Record<string, string> = {
+          'segunda': 'Segunda-feira', 'terça': 'Terça-feira', 'quarta': 'Quarta-feira', 'quinta': 'Quinta-feira', 'sexta': 'Sexta-feira', 'sábado': 'Sábado', 'domingo': 'Domingo',
+          'monday': 'Segunda-feira', 'tuesday': 'Terça-feira', 'wednesday': 'Quarta-feira', 'thursday': 'Quinta-feira', 'friday': 'Sexta-feira', 'saturday': 'Sábado', 'sunday': 'Domingo',
+        };
+        const mealMap: Record<string, string> = {
+          'café da manhã': 'breakfast', 'almoço': 'lunch', 'lanche': 'snack', 'jantar': 'dinner',
+          'breakfast': 'breakfast', 'lunch': 'lunch', 'snack': 'snack', 'snacks': 'snack', 'dinner': 'dinner',
+        };
         
         const targetDay = dayMap[day];
         const targetMeal = mealMap[meal];
@@ -615,9 +655,9 @@ export function MealPlanView({
       items = [
         {
           id: 'item-demo-1',
-          name: 'Peito de Frango Resfriado',
+          name: isEn ? 'Chilled Chicken Breast' : 'Peito de Frango Resfriado',
           quantity: '600g',
-          category: 'Proteínas & Carnes',
+          category: isEn ? 'Proteins & Meats' : 'Proteínas & Carnes',
           expirationDate: new Date(Date.now() + 2 * 86400000).toISOString().split('T')[0],
           daysRemaining: 2,
           status: 'perto_vencimento',
@@ -626,9 +666,9 @@ export function MealPlanView({
         },
         {
           id: 'item-demo-2',
-          name: 'Iogurte Grego Natural',
-          quantity: '2 potes',
-          category: 'Laticínios & Ovos',
+          name: isEn ? 'Plain Greek Yogurt' : 'Iogurte Grego Natural',
+          quantity: isEn ? '2 cups' : '2 potes',
+          category: isEn ? 'Dairy & Eggs' : 'Laticínios & Ovos',
           expirationDate: new Date(Date.now() + 3 * 86400000).toISOString().split('T')[0],
           daysRemaining: 3,
           status: 'perto_vencimento',
@@ -637,9 +677,9 @@ export function MealPlanView({
         },
         {
           id: 'item-demo-3',
-          name: 'Tomates Maduros',
-          quantity: '4 unidades',
-          category: 'Vegetais & Frutas',
+          name: isEn ? 'Ripe Tomatoes' : 'Tomates Maduros',
+          quantity: isEn ? '4 units' : '4 unidades',
+          category: isEn ? 'Vegetables & Fruits' : 'Vegetais & Frutas',
           expirationDate: new Date(Date.now() + 3 * 86400000).toISOString().split('T')[0],
           daysRemaining: 3,
           status: 'perto_vencimento',
@@ -648,9 +688,9 @@ export function MealPlanView({
         },
         {
           id: 'item-demo-4',
-          name: 'Creme de Leite Leve',
-          quantity: '1 caixa',
-          category: 'Laticínios & Ovos',
+          name: isEn ? 'Light Heavy Cream' : 'Creme de Leite Leve',
+          quantity: isEn ? '1 carton' : '1 caixa',
+          category: isEn ? 'Dairy & Eggs' : 'Laticínios & Ovos',
           expirationDate: new Date(Date.now() + 30 * 86400000).toISOString().split('T')[0],
           daysRemaining: 30,
           status: 'fresco',
@@ -659,9 +699,9 @@ export function MealPlanView({
         },
         {
           id: 'item-demo-5',
-          name: 'Macarrão Integral Penne',
+          name: isEn ? 'Whole Wheat Penne Pasta' : 'Macarrão Integral Penne',
           quantity: '500g',
-          category: 'Grãos & Massas',
+          category: isEn ? 'Grains & Pasta' : 'Grãos & Massas',
           expirationDate: new Date(Date.now() + 180 * 86400000).toISOString().split('T')[0],
           daysRemaining: 180,
           status: 'fresco',
@@ -703,7 +743,7 @@ export function MealPlanView({
                   id: `sync_${dayName}_${mealKey}_${idx}`,
                   name: clean,
                   raw: rawIng,
-                  recipeName: recipe.name || recipe.title || 'Receita do Plano',
+                  recipeName: recipe.name || recipe.title || (isEn ? 'Plan Recipe' : 'Receita do Plano'),
                   day: dayName,
                   inPantry,
                   pantryMatch: match || undefined,
@@ -748,8 +788,10 @@ export function MealPlanView({
     if (missingToAdd.length === 0) {
       window.dispatchEvent(new CustomEvent('app:notification', {
         detail: {
-          title: "Nenhum item selecionado",
-          message: "Selecione ao menos um ingrediente para adicionar à lista de compras.",
+          title: isEn ? "No items selected" : "Nenhum item selecionado",
+          message: isEn
+            ? "Select at least one ingredient to add to your shopping list."
+            : "Selecione ao menos um ingrediente para adicionar à lista de compras.",
           type: "info"
         }
       }));
@@ -812,8 +854,10 @@ export function MealPlanView({
     window.dispatchEvent(new CustomEvent('nutri:shopping-list-updated'));
     window.dispatchEvent(new CustomEvent('app:notification', {
       detail: {
-        title: "Sincronizado com Sucesso! 🛒",
-        message: `${missingToAdd.length} ingredientes adicionados à Lista de Compras.`,
+        title: isEn ? "Synced Successfully! 🛒" : "Sincronizado com Sucesso! 🛒",
+        message: isEn
+          ? `${missingToAdd.length} ingredients added to your Shopping List.`
+          : `${missingToAdd.length} ingredientes adicionados à Lista de Compras.`,
         type: "success"
       }
     }));
@@ -822,7 +866,11 @@ export function MealPlanView({
     vibrate([30, 50]);
 
     setIsSyncingToShopping(false);
-    setSyncSuccessToast(`${missingToAdd.length} ingredientes faltantes foram adicionados à sua Lista de Compras!`);
+    setSyncSuccessToast(
+      isEn
+        ? `${missingToAdd.length} missing ingredients were added to your Shopping List!`
+        : `${missingToAdd.length} ingredientes faltantes foram adicionados à sua Lista de Compras!`
+    );
   };
 
   const handleNavigateToShoppingList = () => {
@@ -838,7 +886,7 @@ export function MealPlanView({
       const result = await exportElementAsImage(
         shareCardRef.current,
         fileName,
-        `Plano Alimentar - ${selectedDay}`
+        isEn ? `Meal Plan - ${t(selectedDay)}` : `Plano Alimentar - ${selectedDay}`
       );
 
       if (result.success && result.dataUrl) {
@@ -849,22 +897,24 @@ export function MealPlanView({
 
         window.dispatchEvent(new CustomEvent('app:notification', {
           detail: {
-            title: result.shared ? "Compartilhado com Sucesso! 📸" : "Imagem Pronta! 📸",
+            title: result.shared
+              ? (isEn ? "Shared Successfully! 📸" : "Compartilhado com Sucesso! 📸")
+              : (isEn ? "Image Ready! 📸" : "Imagem Pronta! 📸"),
             message: result.shared 
-              ? `Plano de ${selectedDay} compartilhado.`
-              : `Toque no botão Salvar ou mantenha pressionado para baixar.`,
+              ? (isEn ? `${t(selectedDay)}'s plan shared.` : `Plano de ${selectedDay} compartilhado.`)
+              : (isEn ? `Tap Save or press and hold to download.` : `Toque no botão Salvar ou mantenha pressionado para baixar.`),
             type: "success"
           }
         }));
       } else {
-        throw new Error(result.error || "Falha ao gerar imagem.");
+        throw new Error(result.error || (isEn ? "Failed to generate image." : "Falha ao gerar imagem."));
       }
     } catch (err: any) {
       console.warn("Erro ao gerar imagem do plano:", err);
       window.dispatchEvent(new CustomEvent('app:notification', {
         detail: {
-          title: "Aviso de Exportação",
-          message: "Você pode tirar um print ou tentar novamente.",
+          title: isEn ? "Export Notice" : "Aviso de Exportação",
+          message: isEn ? "You can take a screenshot or try again." : "Você pode tirar um print ou tentar novamente.",
           type: "info"
         }
       }));
@@ -1070,9 +1120,9 @@ export function MealPlanView({
 
   const handleLogMeal = (recipe: Recipe, mealLabel: string) => {
     const lower = mealLabel.toLowerCase();
-    const detectedType = lower.includes('almo') ? 'lunch'
-      : lower.includes('jant') ? 'dinner'
-      : lower.includes('caf') ? 'breakfast'
+    const detectedType = (lower.includes('almo') || lower.includes('lunch')) ? 'lunch'
+      : (lower.includes('jant') || lower.includes('dinner')) ? 'dinner'
+      : (lower.includes('caf') || lower.includes('breakfast')) ? 'breakfast'
       : 'snack';
 
     const log: IntakeLog = {
@@ -1106,7 +1156,11 @@ export function MealPlanView({
       }
     });
     const goals = resolveUnifiedDailyGoals(profile);
-    setAdjustedFeedbackToast(`Plano de ${selectedDay} ajustado com sucesso para a meta de ~${goals.kcal} kcal e ${goals.proteinG}g de proteína!`);
+    setAdjustedFeedbackToast(
+      isEn
+        ? `${t(selectedDay)}'s plan successfully adjusted to your ~${goals.kcal} kcal and ${goals.proteinG}g protein target!`
+        : `Plano de ${selectedDay} ajustado com sucesso para a meta de ~${goals.kcal} kcal e ${goals.proteinG}g de proteína!`
+    );
     setTimeout(() => setAdjustedFeedbackToast(null), 4500);
   };
 
@@ -1159,11 +1213,19 @@ export function MealPlanView({
         });
         playSfx('success');
       } else {
-        setPlanGenError("Não foi possível gerar sugestões suficientes no momento. Tente novamente.");
+        setPlanGenError(
+          isEn
+            ? "Could not generate enough suggestions right now. Please try again."
+            : "Não foi possível gerar sugestões suficientes no momento. Tente novamente."
+        );
       }
     } catch (err) {
       console.warn(err);
-      setPlanGenError("Não foi possível gerar o plano para hoje. Verifique a conexão e tente novamente.");
+      setPlanGenError(
+        isEn
+          ? "Could not generate today's plan. Check your connection and try again."
+          : "Não foi possível gerar o plano para hoje. Verifique a conexão e tente novamente."
+      );
     } finally {
       setIsGenerating(false);
       if (onGeneratingChange) onGeneratingChange(false);
@@ -1420,7 +1482,7 @@ export function MealPlanView({
                                 }}
                                 className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 hover:underline bg-transparent border-none cursor-pointer shrink-0"
                               >
-                                Ver
+                                {isEn ? 'View' : 'Ver'}
                               </button>
                             ) : (
                               <button
@@ -1432,7 +1494,7 @@ export function MealPlanView({
                                 }}
                                 className="text-[11px] font-bold text-slate-500 hover:text-emerald-600 bg-transparent border-none cursor-pointer shrink-0"
                               >
-                                + Adicionar
+                                {isEn ? '+ Add' : '+ Adicionar'}
                               </button>
                             )}
                           </div>
@@ -1460,14 +1522,21 @@ export function MealPlanView({
                     <div className="flex items-center gap-2">
                       <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
                       <span className="text-[11px] font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-                        Meta Única do Perfil • {t(selectedDay)}
+                        {isEn ? `Single Profile Goal • ${t(selectedDay)}` : `Meta Única do Perfil • ${t(selectedDay)}`}
                       </span>
                     </div>
                     <h3 className="font-serif text-2xl md:text-3xl font-black text-slate-800 dark:text-white">
-                      Alinhamento com sua Meta Diária
+                      {isEn ? 'Daily Goal Alignment' : 'Alinhamento com sua Meta Diária'}
                     </h3>
                     <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-                      Objetivo: <strong className="text-slate-700 dark:text-slate-200">{profile?.goals || 'Equilíbrio e Saúde'}</strong> • Nível: <strong className="text-slate-700 dark:text-slate-200">{profile?.activityLevel || 'Moderado'}</strong>
+                      {isEn ? 'Goal:' : 'Objetivo:'}{' '}
+                      <strong className="text-slate-700 dark:text-slate-200">
+                        {localizeGoal(profile?.goals, isEn)}
+                      </strong>{' '}
+                      • {isEn ? 'Level:' : 'Nível:'}{' '}
+                      <strong className="text-slate-700 dark:text-slate-200">
+                        {localizeActivityLevel(profile?.activityLevel, isEn)}
+                      </strong>
                     </p>
                   </div>
 
@@ -1481,12 +1550,12 @@ export function MealPlanView({
                       {isPlanWithinTarget ? (
                         <>
                           <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-                          <span>Dentro da meta (±5%)</span>
+                          <span>{isEn ? 'On target (±5%)' : 'Dentro da meta (±5%)'}</span>
                         </>
                       ) : (
                         <>
                           <AlertCircle className="w-4 h-4 text-amber-500" />
-                          <span>Ajuste recomendado</span>
+                          <span>{isEn ? 'Adjustment recommended' : 'Ajuste recomendado'}</span>
                         </>
                       )}
                     </div>
@@ -1495,10 +1564,10 @@ export function MealPlanView({
                       type="button"
                       onClick={handleAdjustCurrentDayToGoals}
                       className="px-5 py-3 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black text-xs sm:text-sm uppercase tracking-wider shadow-lg shadow-emerald-500/20 active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer border border-emerald-400/30 shrink-0"
-                      title="Ajustar todas as porções e macronutrientes do dia para bater exatamente a meta do perfil"
+                      title={isEn ? 'Adjust all day portions and macros to hit your exact profile target' : 'Ajustar todas as porções e macronutrientes do dia para bater exatamente a meta do perfil'}
                     >
                       <Sparkles className="w-4 h-4 text-amber-300" />
-                      <span>Ajustar para minha meta</span>
+                      <span>{isEn ? 'Adjust to My Goal' : 'Ajustar para minha meta'}</span>
                     </button>
                   </div>
                 </div>
@@ -1509,19 +1578,19 @@ export function MealPlanView({
                   <div className="p-4 rounded-2xl bg-white/70 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/60 shadow-xs space-y-2">
                     <div className="flex justify-between items-baseline">
                       <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                        Calorias Totais do Dia
+                        {isEn ? 'Total Daily Calories' : 'Calorias Totais do Dia'}
                       </span>
                       <span className="text-xs font-mono font-bold text-slate-500 dark:text-slate-400">
-                        Meta: <strong className="text-slate-800 dark:text-white font-serif text-sm">{recommendedNutrition.calories} kcal</strong>
+                        {isEn ? 'Goal:' : 'Meta:'} <strong className="text-slate-800 dark:text-white font-serif text-sm">{recommendedNutrition.calories} kcal</strong>
                       </span>
                     </div>
                     <div className="flex items-baseline justify-between">
                       <span className="text-2xl font-serif font-black text-emerald-600 dark:text-emerald-400">
-                        {plannedNutrition.calories} <span className="text-sm font-sans font-bold text-slate-500 dark:text-slate-400">kcal planejadas</span>
+                        {plannedNutrition.calories} <span className="text-sm font-sans font-bold text-slate-500 dark:text-slate-400">{isEn ? 'kcal planned' : 'kcal planejadas'}</span>
                       </span>
                       <span className={`text-xs font-bold ${isKcalWithin5Percent ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}`}>
                         {plannedNutrition.calories > 0
-                          ? `${Math.round((plannedNutrition.calories / recommendedNutrition.calories) * 100)}% da meta`
+                          ? `${Math.round((plannedNutrition.calories / recommendedNutrition.calories) * 100)}% ${isEn ? 'of goal' : 'da meta'}`
                           : '0%'}
                       </span>
                     </div>
@@ -1537,20 +1606,22 @@ export function MealPlanView({
                   <div className="p-4 rounded-2xl bg-white/70 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/60 shadow-xs space-y-2">
                     <div className="flex justify-between items-baseline">
                       <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                        Proteínas do Dia
+                        {isEn ? 'Daily Protein' : 'Proteínas do Dia'}
                       </span>
                       <span className="text-xs font-mono font-bold text-slate-500 dark:text-slate-400">
-                        Meta: <strong className="text-slate-800 dark:text-white font-serif text-sm">{recommendedNutrition.protein}g</strong>
+                        {isEn ? 'Goal:' : 'Meta:'} <strong className="text-slate-800 dark:text-white font-serif text-sm">{recommendedNutrition.protein}g</strong>
                       </span>
                     </div>
                     <div className="flex items-baseline justify-between">
                       <span className="text-2xl font-serif font-black text-blue-600 dark:text-blue-400">
-                        {plannedNutrition.protein}g <span className="text-sm font-sans font-bold text-slate-500 dark:text-slate-400">planejadas</span>
+                        {plannedNutrition.protein}g <span className="text-sm font-sans font-bold text-slate-500 dark:text-slate-400">{isEn ? 'planned' : 'planejadas'}</span>
                       </span>
                       <span className={`text-xs font-bold ${isProteinMet ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}`}>
                         {plannedNutrition.protein >= recommendedNutrition.protein
-                          ? '✓ Meta atingida'
-                          : `Faltam ${Math.max(0, recommendedNutrition.protein - plannedNutrition.protein)}g`}
+                          ? (isEn ? '✓ Goal reached' : '✓ Meta atingida')
+                          : (isEn
+                              ? `${Math.max(0, recommendedNutrition.protein - plannedNutrition.protein)}g left`
+                              : `Faltam ${Math.max(0, recommendedNutrition.protein - plannedNutrition.protein)}g`)}
                       </span>
                     </div>
                     <div className="w-full bg-slate-200/80 dark:bg-slate-700/60 h-2 rounded-full overflow-hidden">
@@ -1584,7 +1655,7 @@ export function MealPlanView({
                       className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 shrink-0 transition-all cursor-pointer"
                     >
                       <RefreshCw className={`w-3.5 h-3.5 ${isGenerating ? 'animate-spin' : ''}`} />
-                      <span>Tentar novamente</span>
+                      <span>{isEn ? 'Try again' : 'Tentar novamente'}</span>
                     </button>
                   </div>
                 )}
@@ -1598,9 +1669,11 @@ export function MealPlanView({
               <div>
                 <h4 className="font-serif text-2xl font-medium text-slate-800 dark:text-slate-100 flex items-center gap-2">
                   <PieChart className="w-6 h-6 text-emerald-500" />
-                  Acompanhamento Nutricional Diário
+                  {isEn ? 'Daily Nutrition Tracking' : 'Acompanhamento Nutricional Diário'}
                 </h4>
-                <p className="text-slate-500 dark:text-slate-400 text-sm">Acompanhe suas calorias e nutrientes contra a meta recomendada.</p>
+                <p className="text-slate-500 dark:text-slate-400 text-sm">
+                  {isEn ? 'Track your calories and nutrients against your recommended goal.' : 'Acompanhe suas calorias e nutrientes contra a meta recomendada.'}
+                </p>
               </div>
               <div className="grid grid-cols-2 p-1 bg-slate-100 dark:bg-slate-900/40 rounded-xl w-full sm:w-auto sm:flex sm:flex-row gap-0.5">
                 <button
@@ -1611,9 +1684,9 @@ export function MealPlanView({
                       ? 'bg-emerald-500 text-white shadow-sm'
                       : 'text-slate-600 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
                   }`}
-                  title={`Plano (${selectedDay})`}
+                  title={isEn ? `Plan (${t(selectedDay)})` : `Plano (${selectedDay})`}
                 >
-                  <span className="truncate block">Plano ({selectedDay})</span>
+                  <span className="truncate block">{isEn ? `Plan (${t(selectedDay)})` : `Plano (${selectedDay})`}</span>
                 </button>
                 <button
                   type="button"
@@ -1623,9 +1696,9 @@ export function MealPlanView({
                       ? 'bg-emerald-500 text-white shadow-sm'
                       : 'text-slate-600 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
                   }`}
-                  title="Consumo Real (Hoje)"
+                  title={isEn ? 'Actual Intake (Today)' : 'Consumo Real (Hoje)'}
                 >
-                  <span className="truncate block">Consumo Real</span>
+                  <span className="truncate block">{isEn ? 'Actual Intake' : 'Consumo Real'}</span>
                 </button>
               </div>
             </div>
@@ -1660,20 +1733,26 @@ export function MealPlanView({
                   </svg>
                   <div className="absolute inset-0 flex flex-col items-center justify-center">
                     <span className="text-3xl font-bold font-serif text-slate-800 dark:text-slate-100">{currentNutrition.calories}</span>
-                    <span className="text-xs font-medium text-slate-400 dark:text-slate-500">de {recommendedNutrition.calories} kcal</span>
+                    <span className="text-xs font-medium text-slate-400 dark:text-slate-500">{isEn ? 'of' : 'de'} {recommendedNutrition.calories} kcal</span>
                   </div>
                 </div>
                 <div className="mt-4 flex items-center gap-1.5 text-xs font-medium text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-3 py-1 rounded-full">
                   <Activity className="w-3.5 h-3.5 text-emerald-500" />
-                  {Math.round((currentNutrition.calories / recommendedNutrition.calories) * 100)}% da meta atingida
+                  {isEn
+                    ? `${Math.round((currentNutrition.calories / recommendedNutrition.calories) * 100)}% of goal reached`
+                    : `${Math.round((currentNutrition.calories / recommendedNutrition.calories) * 100)}% da meta atingida`}
                 </div>
               </div>
 
               {/* Macronutrient Breakdown progress bars */}
               <div className="lg:col-span-8 space-y-5">
                 <div className="flex justify-between items-center pb-2 border-b border-slate-100 dark:border-slate-700/40">
-                  <span className="text-xs uppercase tracking-wider text-slate-400 dark:text-slate-500 font-bold">Macronutrientes</span>
-                  <span className="text-xs font-medium text-slate-400 dark:text-slate-500">Consumido / Recomendado</span>
+                  <span className="text-xs uppercase tracking-wider text-slate-400 dark:text-slate-500 font-bold">
+                    {isEn ? 'Macronutrients' : 'Macronutrientes'}
+                  </span>
+                  <span className="text-xs font-medium text-slate-400 dark:text-slate-500">
+                    {isEn ? 'Consumed / Recommended' : 'Consumido / Recomendado'}
+                  </span>
                 </div>
 
                 {/* Protein macro */}
@@ -1681,7 +1760,7 @@ export function MealPlanView({
                   <div className="flex justify-between items-center text-sm font-medium">
                     <span className="text-slate-700 dark:text-slate-300 flex items-center gap-2">
                       <span className="w-2.5 h-2.5 rounded-full bg-blue-500 inline-block"></span>
-                      Proteínas
+                      {t('proteins', 'Proteínas')}
                     </span>
                     <span className="font-mono text-slate-400 dark:text-slate-500">
                       <span className="font-bold text-slate-700 dark:text-slate-200">{currentNutrition.protein}g</span> / {recommendedNutrition.protein}g
@@ -1700,7 +1779,7 @@ export function MealPlanView({
                   <div className="flex justify-between items-center text-sm font-medium">
                     <span className="text-slate-700 dark:text-slate-300 flex items-center gap-2">
                       <span className="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block"></span>
-                      Carboidratos
+                      {t('carbohydrates', 'Carboidratos')}
                     </span>
                     <span className="font-mono text-slate-400 dark:text-slate-500">
                       <span className="font-bold text-slate-700 dark:text-slate-200">{currentNutrition.carbs}g</span> / {recommendedNutrition.carbs}g
@@ -1719,7 +1798,7 @@ export function MealPlanView({
                   <div className="flex justify-between items-center text-sm font-medium">
                     <span className="text-slate-700 dark:text-slate-300 flex items-center gap-2">
                       <span className="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block"></span>
-                      Gorduras
+                      {t('fats', 'Gorduras')}
                     </span>
                     <span className="font-mono text-slate-400 dark:text-slate-500">
                       <span className="font-bold text-slate-700 dark:text-slate-200">{currentNutrition.fat}g</span> / {recommendedNutrition.fat}g
@@ -1744,10 +1823,12 @@ export function MealPlanView({
                   </div>
                   <div>
                     <p className="text-xs font-black uppercase tracking-wider text-rose-600 dark:text-rose-400">
-                      Limite Calórico Atingido ({currentNutrition.calories} / {recommendedNutrition.calories} kcal)
+                      {isEn ? 'Calorie Limit Reached' : 'Limite Calórico Atingido'} ({currentNutrition.calories} / {recommendedNutrition.calories} kcal)
                     </p>
                     <p className="text-xs text-slate-600 dark:text-slate-300">
-                      O SmartSwaps preparou pequenas trocas saudáveis automáticas para reequilibrar este dia mantendo a saciedade.
+                      {isEn
+                        ? 'SmartSwaps prepared automatic healthy swaps to rebalance this day while preserving satiety.'
+                        : 'O SmartSwaps preparou pequenas trocas saudáveis automáticas para reequilibrar este dia mantendo a saciedade.'}
                     </p>
                   </div>
                 </div>
@@ -1759,7 +1840,7 @@ export function MealPlanView({
                   className="px-4 py-2 rounded-xl bg-gradient-to-r from-rose-600 to-amber-600 hover:from-rose-700 hover:to-amber-700 text-white font-bold text-xs shadow-md transition-all flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
                 >
                   <Sparkles className="w-3.5 h-3.5" />
-                  <span>Ver Trocas no SmartSwaps</span>
+                  <span>{isEn ? 'View Swaps in SmartSwaps' : 'Ver Trocas no SmartSwaps'}</span>
                 </button>
               </div>
             )}
@@ -1769,10 +1850,16 @@ export function MealPlanView({
               <div className="p-4 rounded-2xl bg-amber-500/5 border border-amber-200 dark:border-amber-900/40 flex items-center gap-3 animate-in fade-in">
                 <AlertCircle className="w-6 h-6 text-amber-500 shrink-0" />
                 <p className="text-xs text-amber-800 dark:text-amber-200">
-                  {isProteinOff && `Proteínas ${proteinDeviation > 0 ? 'acima' : 'abaixo'} da meta (${(proteinDeviation * 100).toFixed(0)}%). `}
-                  {isCarbsOff && `Carboidratos ${carbsDeviation > 0 ? 'acima' : 'abaixo'} da meta (${(carbsDeviation * 100).toFixed(0)}%). `}
-                  {isFatOff && `Gorduras ${fatDeviation > 0 ? 'acima' : 'abaixo'} da meta (${(fatDeviation * 100).toFixed(0)}%). `}
-                  Revise seu plano para melhor alinhamento.
+                  {isProteinOff && (isEn
+                    ? `Protein ${proteinDeviation > 0 ? 'above' : 'below'} goal (${(proteinDeviation * 100).toFixed(0)}%). `
+                    : `Proteínas ${proteinDeviation > 0 ? 'acima' : 'abaixo'} da meta (${(proteinDeviation * 100).toFixed(0)}%). `)}
+                  {isCarbsOff && (isEn
+                    ? `Carbohydrates ${carbsDeviation > 0 ? 'above' : 'below'} goal (${(carbsDeviation * 100).toFixed(0)}%). `
+                    : `Carboidratos ${carbsDeviation > 0 ? 'acima' : 'abaixo'} da meta (${(carbsDeviation * 100).toFixed(0)}%). `)}
+                  {isFatOff && (isEn
+                    ? `Fats ${fatDeviation > 0 ? 'above' : 'below'} goal (${(fatDeviation * 100).toFixed(0)}%). `
+                    : `Gorduras ${fatDeviation > 0 ? 'acima' : 'abaixo'} da meta (${(fatDeviation * 100).toFixed(0)}%). `)}
+                  {isEn ? 'Review your plan for better alignment.' : 'Revise seu plano para melhor alinhamento.'}
                 </p>
               </div>
             )}
@@ -1783,7 +1870,7 @@ export function MealPlanView({
                 <h5 className="font-bold text-xs uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-3">{t('mealplan_fiber_sugar', 'Fibras e Açúcares')}</h5>
                 <div className="grid grid-cols-2 gap-4">
                   <div className="bg-slate-50 dark:bg-slate-800/30 p-3 rounded-xl border border-slate-100 dark:border-slate-700/50">
-                    <p className="text-xs text-slate-400 dark:text-slate-500">Fibras Totais</p>
+                    <p className="text-xs text-slate-400 dark:text-slate-500">{isEn ? 'Total Fiber' : 'Fibras Totais'}</p>
                     <p className="text-base font-bold text-slate-700 dark:text-slate-200 font-mono mt-0.5">{currentNutrition.fiber}g <span className="text-xs text-slate-400 font-normal">/ {recommendedNutrition.fiber}g</span></p>
                   </div>
                   <div className="bg-slate-50 dark:bg-slate-800/30 p-3 rounded-xl border border-slate-100 dark:border-slate-700/50">
@@ -1794,7 +1881,9 @@ export function MealPlanView({
               </div>
 
               <div>
-                <h5 className="font-bold text-xs uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-3">Minerais e Vitaminas Ingeridos</h5>
+                <h5 className="font-bold text-xs uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-3">
+                  {isEn ? 'Vitamins & Minerals Consumed' : 'Minerais e Vitaminas Ingeridos'}
+                </h5>
                 <div className="bg-slate-50 dark:bg-slate-800/30 p-3 rounded-xl border border-slate-100 dark:border-slate-700/50 min-h-[4.5rem] flex flex-wrap gap-1.5 items-start content-start">
                   {currentNutrition.vitamins.length === 0 && currentNutrition.minerals.length === 0 ? (
                     <p className="text-xs text-slate-400 dark:text-slate-500 italic mt-2">{t('mealplan_no_micronutrients', 'Nenhum micronutriente registrado para as refeições deste dia.')}</p>
@@ -1820,15 +1909,21 @@ export function MealPlanView({
                 className="bg-emerald-50 dark:bg-emerald-950/20 hover:bg-emerald-100/80 hover:dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 font-semibold text-xs px-4 py-2.5 rounded-xl transition-all flex items-center gap-2 border border-emerald-500/10"
               >
                 <Plus className="w-4 h-4" />
-                {showQuickLogForm ? 'Fechar Registro Rápido' : 'Registro Rápido de Alimento'}
+                {showQuickLogForm
+                  ? (isEn ? 'Close Quick Log' : 'Fechar Registro Rápido')
+                  : (isEn ? 'Quick Food Log' : 'Registro Rápido de Alimento')}
               </button>
             </div>
 
             {showQuickLogForm && (
               <form onSubmit={handleQuickLogSubmit} className="bg-slate-50 dark:bg-slate-900/30 p-5 rounded-2xl border border-slate-200/50 dark:border-slate-700/50 space-y-4 animate-in fade-in slide-in-from-top-4 duration-300">
                 <div className="flex justify-between items-center pb-2 border-b border-slate-200/50 dark:border-slate-700/50">
-                  <h5 className="font-serif text-base font-bold text-slate-800 dark:text-slate-200 font-bold">Registrar Alimento</h5>
-                  <span className="text-[10px] font-mono tracking-wider font-extrabold text-emerald-500 bg-emerald-500/10 px-2 py-0.5 rounded-md uppercase font-black">Ganhe +15 Pontos</span>
+                  <h5 className="font-serif text-base font-bold text-slate-800 dark:text-slate-200 font-bold">
+                    {isEn ? 'Log Food Item' : 'Registrar Alimento'}
+                  </h5>
+                  <span className="text-[10px] font-mono tracking-wider font-extrabold text-emerald-500 bg-emerald-500/10 px-2 py-0.5 rounded-md uppercase font-black">
+                    {isEn ? 'Earn +15 Points' : 'Ganhe +15 Pontos'}
+                  </span>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
@@ -1895,13 +1990,13 @@ export function MealPlanView({
                     onClick={() => setShowQuickLogForm(false)}
                     className="bg-transparent hover:bg-slate-100 text-slate-500 dark:hover:bg-slate-800 px-4 py-2 rounded-xl text-xs font-semibold"
                   >
-                    Cancelar
+                    {t('cancel', isEn ? 'Cancel' : 'Cancelar')}
                   </button>
                   <button
                     type="submit"
                     className="bg-emerald-500 hover:bg-emerald-600 text-white px-5 py-2 rounded-xl text-xs font-semibold shadow-md shadow-emerald-500/20 flex items-center gap-1"
                   >
-                    Salvar Alimento
+                    {isEn ? 'Save Food' : 'Salvar Alimento'}
                   </button>
                 </div>
               </form>
@@ -2002,7 +2097,7 @@ export function MealPlanView({
                       <div className="flex items-center gap-3 min-w-0 flex-1">
                         <div 
                           className="p-1.5 rounded-xl bg-slate-100 dark:bg-slate-700/60 text-slate-400 group-hover:text-emerald-500 transition-colors shrink-0 flex items-center justify-center cursor-grab active:cursor-grabbing"
-                          title="Clique e arraste para trocar esta refeição de dia ou horário"
+                          title={isEn ? 'Click and drag to move this meal to another day or time' : 'Clique e arraste para trocar esta refeição de dia ou horário'}
                         >
                           <GripVertical className="w-5 h-5" />
                         </div>
@@ -2026,13 +2121,13 @@ export function MealPlanView({
                           }`}
                         >
                           {loggingMeal === mealType.label ? (
-                            <span className="flex items-center gap-1">✓ Logado</span>
-                          ) : 'Eu comi!'}
+                            <span className="flex items-center gap-1">{isEn ? '✓ Logged' : '✓ Logado'}</span>
+                          ) : (isEn ? 'Ate It!' : 'Eu comi!')}
                         </button>
                         <button 
                           onClick={() => handleOpenCalendarModal('single', { day: selectedDay, mealType: mealType.id, recipe })}
                           className="text-sky-500 hover:text-sky-600 dark:hover:text-sky-400 p-2 rounded-xl hover:bg-sky-500/10 transition-colors"
-                          title="Agendar esta refeição no Google Calendar"
+                          title={isEn ? 'Schedule this meal in Google Calendar' : 'Agendar esta refeição no Google Calendar'}
                         >
                           <Calendar className="w-5 h-5" />
                         </button>
@@ -2042,7 +2137,7 @@ export function MealPlanView({
                             setViewRecipeContext({ day: selectedDay, mealType: mealType.id, mealLabel: mealType.label });
                           }}
                           className="text-slate-400 hover:text-emerald-500 dark:hover:text-emerald-400 p-2 transition-colors"
-                          title={t('view_recipe', 'Ver Detalhes da Refeição')}
+                          title={t('view_recipe', isEn ? 'View Meal Details' : 'Ver Detalhes da Refeição')}
                         >
                           <Info className="w-5 h-5" />
                         </button>
@@ -2064,7 +2159,7 @@ export function MealPlanView({
                               setAddingTo(null);
                             }}
                             className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1"
-                            title="Fechar"
+                            title={t('close', isEn ? 'Close' : 'Fechar')}
                           >
                             <X className="w-4 h-4" />
                           </button>
@@ -2210,14 +2305,14 @@ export function MealPlanView({
                             <Plus className="w-5 h-5" />
                             <span>
                               {dragOverTarget?.day === selectedDay && dragOverTarget?.mealType === mealType.id
-                                ? 'Solte a Refeição Aqui 📥'
+                                ? (isEn ? 'Drop Meal Here 📥' : 'Solte a Refeição Aqui 📥')
                                 : t('add_meal', 'Adicionar Refeição')}
                             </span>
                           </div>
                           <p className="text-[11px] text-slate-400 dark:text-slate-500 font-normal">
                             {dragOverTarget?.day === selectedDay && dragOverTarget?.mealType === mealType.id
-                              ? 'Sua refeição será agendada para este horário'
-                              : 'Arraste uma refeição aqui para trocar de dia ou horário'}
+                              ? (isEn ? 'Your meal will be scheduled for this time' : 'Sua refeição será agendada para este horário')
+                              : (isEn ? 'Drag a meal here to change its day or time' : 'Arraste uma refeição aqui para trocar de dia ou horário')}
                           </p>
                         </button>
                       </div>
@@ -2247,15 +2342,19 @@ export function MealPlanView({
                       className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gradient-to-r from-emerald-600 to-teal-600 text-white font-black text-xs shadow hover:scale-105 transition-all cursor-pointer"
                     >
                       <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-                      <span>Arraste Receitas na Grade 🎯</span>
+                      <span>{isEn ? 'Drag Recipes to Grid 🎯' : 'Arraste Receitas na Grade 🎯'}</span>
                     </button>
                   </div>
                   <h4 className="font-serif text-2xl font-medium text-slate-800 dark:text-slate-100">
-                    {savedRecipesViewMode === 'collections' ? 'Coleções e Pastas Personalizadas' : t('filter_by_category', 'Filtrar por Categoria')}
+                    {savedRecipesViewMode === 'collections'
+                      ? (isEn ? 'Custom Collections & Folders' : 'Coleções e Pastas Personalizadas')
+                      : t('filter_by_category', 'Filtrar por Categoria')}
                   </h4>
                   <p className="text-slate-500 dark:text-slate-400 text-xs sm:text-sm">
                     {savedRecipesViewMode === 'collections'
-                      ? 'Organize e acesse suas receitas em pastas como Weekly Meal Prep, Post-Workout e Desserts.'
+                      ? (isEn
+                          ? 'Organize and access your recipes in folders like Weekly Meal Prep, Post-Workout, and Desserts.'
+                          : 'Organize e acesse suas receitas em pastas como Weekly Meal Prep, Post-Workout e Desserts.')
                       : t('filter_recipes_desc', 'Explore suas receitas favoritas por tags como Vegano, Hiperproteico, Preparo Rápido e Low-Carb.')}
                   </p>
                 </div>
@@ -2272,7 +2371,7 @@ export function MealPlanView({
                     }`}
                   >
                     <Folder className="w-3.5 h-3.5" />
-                    <span>Pastas & Coleções</span>
+                    <span>{isEn ? 'Folders & Collections' : 'Pastas & Coleções'}</span>
                   </button>
                   <button
                     type="button"
@@ -2283,7 +2382,7 @@ export function MealPlanView({
                         : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                     }`}
                   >
-                    <span>Categorias</span>
+                    <span>{isEn ? 'Categories' : 'Categorias'}</span>
                   </button>
                 </div>
               </div>
@@ -2365,9 +2464,9 @@ export function MealPlanView({
                               onUpdatePlan(selectedDay, emptyMeal, recipe.id, recipe);
                             }}
                             className="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/50 dark:hover:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 font-bold text-[11px] transition-colors"
-                            title={`Adicionar ao plano de ${selectedDay}`}
+                            title={isEn ? `Add to ${t(selectedDay)}'s plan` : `Adicionar ao plano de ${selectedDay}`}
                           >
-                            + {selectedDay.split('-')[0]}
+                            + {t(selectedDay).split('-')[0]}
                           </button>
                         </div>
                       </motion.div>
@@ -2407,7 +2506,7 @@ export function MealPlanView({
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
                     <span className="text-[10px] font-black uppercase tracking-widest px-2.5 py-0.5 rounded-full bg-sky-500/15 text-sky-600 dark:text-sky-400 border border-sky-500/30">
-                      {DEFAULT_MEAL_LABELS[viewRecipeContext?.mealType || 'lunch'] || 'Refeição'} • {viewRecipeContext?.day || selectedDay}
+                      {(DEFAULT_MEAL_LABELS[viewRecipeContext?.mealType || 'lunch'] ? t(DEFAULT_MEAL_LABELS[viewRecipeContext?.mealType || 'lunch']) : (isEn ? 'Meal' : 'Refeição'))} • {t(viewRecipeContext?.day || selectedDay)}
                     </span>
                     <span className="text-xs font-mono text-slate-500 dark:text-slate-400">
                       ⏰ {DEFAULT_MEAL_TIMES[viewRecipeContext?.mealType || 'lunch'] || '12:30'}
@@ -2433,10 +2532,10 @@ export function MealPlanView({
                     });
                   }}
                   className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-sky-600 to-emerald-600 hover:from-sky-500 hover:to-emerald-500 text-white font-bold text-xs rounded-xl shadow-md shadow-sky-600/25 transition-all active:scale-95 cursor-pointer border border-sky-400/30"
-                  title="Criar evento no Google Calendar para o horário desta refeição com os dados da receita"
+                  title={isEn ? 'Create a Google Calendar event for this meal with recipe details' : 'Criar evento no Google Calendar para o horário desta refeição com os dados da receita'}
                 >
                   <CalendarCheck className="w-4 h-4" />
-                  <span>Agendar no Google Calendar 📅</span>
+                  <span>{isEn ? 'Schedule in Google Calendar 📅' : 'Agendar no Google Calendar 📅'}</span>
                 </button>
 
                 <button 
@@ -2445,7 +2544,7 @@ export function MealPlanView({
                     setViewRecipeContext(null);
                   }}
                   className="p-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-full transition-colors text-slate-600 dark:text-slate-300 cursor-pointer"
-                  aria-label="Fechar"
+                  aria-label={t('close', isEn ? 'Close' : 'Fechar')}
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -2475,10 +2574,10 @@ export function MealPlanView({
                     </div>
                     <div>
                       <h3 className="font-serif text-lg sm:text-xl font-bold text-white leading-tight">
-                        Compartilhar Plano
+                        {isEn ? 'Share Plan' : 'Compartilhar Plano'}
                       </h3>
                       <p className="text-xs text-slate-400">
-                        {selectedDay} • Card de Alta Resolução
+                        {t(selectedDay)} • {isEn ? 'High-Resolution Card' : 'Card de Alta Resolução'}
                       </p>
                     </div>
                   </div>
@@ -2488,7 +2587,7 @@ export function MealPlanView({
                       setExportedCardUrl(null);
                     }}
                     className="p-2 hover:bg-slate-800 rounded-full transition-all text-slate-400 hover:text-white"
-                    aria-label="Fechar"
+                    aria-label={t('close', isEn ? 'Close' : 'Fechar')}
                   >
                     <X className="w-5 h-5" />
                   </button>
@@ -2500,15 +2599,19 @@ export function MealPlanView({
                     <div className="flex flex-col items-center justify-center p-2 space-y-3 w-full">
                       <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-400 bg-emerald-950/80 px-3 py-1 rounded-full border border-emerald-500/30">
                         <Sparkles className="w-3.5 h-3.5" />
-                        Imagem Gerada com Sucesso!
+                        {isEn ? 'Image Generated Successfully!' : 'Imagem Gerada com Sucesso!'}
                       </div>
                       <img 
                         src={exportedCardUrl} 
-                        alt="Card Exportado" 
+                        alt={isEn ? 'Exported Card' : 'Card Exportado'} 
                         className="max-w-[260px] sm:max-w-[300px] rounded-2xl shadow-2xl border-2 border-emerald-500/30 object-contain" 
                       />
                       <p className="text-slate-300 text-center text-[11px] max-w-xs font-medium leading-relaxed bg-slate-900/80 p-2.5 rounded-xl border border-slate-800">
-                        💡 <strong>Dica:</strong> Toque no botão de baixar abaixo ou <strong>pressione e segure</strong> o dedo sobre a imagem para salvar direto na sua galeria.
+                        {isEn ? (
+                          <>💡 <strong>Tip:</strong> Tap the download button below or <strong>press and hold</strong> the image to save straight to your gallery.</>
+                        ) : (
+                          <>💡 <strong>Dica:</strong> Toque no botão de baixar abaixo ou <strong>pressione e segure</strong> o dedo sobre a imagem para salvar direto na sua galeria.</>
+                        )}
                       </p>
                     </div>
                   ) : (
@@ -2597,7 +2700,7 @@ export function MealPlanView({
                           className="py-3 px-4 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-2xl font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-1.5 border border-slate-700"
                         >
                           <ExternalLink className="w-4 h-4" />
-                          <span>Abrir Imagem</span>
+                          <span>{isEn ? 'Open Image' : 'Abrir Imagem'}</span>
                         </button>
                       )}
 
@@ -2605,7 +2708,7 @@ export function MealPlanView({
                         onClick={() => setExportedCardUrl(null)}
                         className="py-3 px-4 bg-slate-800/80 hover:bg-slate-700 text-slate-400 hover:text-white rounded-2xl font-bold text-xs transition-all border border-slate-700"
                       >
-                        Voltar
+                        {t('back', isEn ? 'Back' : 'Voltar')}
                       </button>
                     </>
                   ) : (
@@ -2614,7 +2717,7 @@ export function MealPlanView({
                         onClick={() => setIsShareModalOpen(false)}
                         className="flex-1 py-3 px-4 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-2xl font-bold text-xs sm:text-sm transition-all border border-slate-700"
                       >
-                        Cancelar
+                        {t('cancel', isEn ? 'Cancel' : 'Cancelar')}
                       </button>
                       <button
                         onClick={handleExportCard}
@@ -2622,9 +2725,9 @@ export function MealPlanView({
                         className="flex-1 py-3 px-4 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white rounded-2xl font-black text-xs sm:text-sm transition-all shadow-lg shadow-emerald-600/30 flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed border border-emerald-400/30"
                       >
                         {isExportingCard ? (
-                          <><Loader2 className="w-4 h-4 animate-spin" /> Gerando Imagem...</>
+                          <><Loader2 className="w-4 h-4 animate-spin" /> {isEn ? 'Generating Image...' : 'Gerando Imagem...'}</>
                         ) : (
-                          <><Download className="w-4 h-4" /> Baixar Imagem</>
+                          <><Download className="w-4 h-4" /> {isEn ? 'Download Image' : 'Baixar Imagem'}</>
                         )}
                       </button>
                     </>
@@ -2652,7 +2755,7 @@ export function MealPlanView({
                     </div>
                     <div>
                       <h3 className="font-serif text-xl font-bold text-slate-900 dark:text-white">
-                        Sincronizar com Lista de Compras
+                        {isEn ? 'Sync with Shopping List' : 'Sincronizar com Lista de Compras'}
                       </h3>
                       <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">
                         {t('sync_modal_hint', 'Automatically checks your meal plan against your Pantry / Fridge inventory.')}
@@ -2673,10 +2776,12 @@ export function MealPlanView({
                   <div className="flex flex-col sm:flex-row items-center justify-between gap-4 bg-slate-50 dark:bg-slate-800/50 p-4 rounded-2xl border border-slate-200 dark:border-slate-800">
                     <div>
                       <span className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider block mb-1">
-                        Escopo da Sincronização
+                        {isEn ? 'Sync Scope' : 'Escopo da Sincronização'}
                       </span>
                       <p className="text-xs text-slate-500 dark:text-slate-400">
-                        {syncScope === 'week' ? 'Analisando a semana inteira (7 dias)' : `Analisando apenas o dia selecionado (${selectedDay})`}
+                        {syncScope === 'week'
+                          ? (isEn ? 'Analyzing the full week (7 days)' : 'Analisando a semana inteira (7 dias)')
+                          : (isEn ? `Analyzing selected day only (${t(selectedDay)})` : `Analisando apenas o dia selecionado (${selectedDay})`)}
                       </p>
                     </div>
                     <div className="flex items-center gap-1 bg-white dark:bg-slate-900 p-1 rounded-xl border border-slate-200 dark:border-slate-700 w-full sm:w-auto">
@@ -2688,7 +2793,7 @@ export function MealPlanView({
                             : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                         }`}
                       >
-                        Semana Inteira
+                        {isEn ? 'Full Week' : 'Semana Inteira'}
                       </button>
                       <button
                         onClick={() => handleScopeChange('day')}
@@ -2698,7 +2803,7 @@ export function MealPlanView({
                             : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                         }`}
                       >
-                        Apenas {selectedDay}
+                        {isEn ? `Only ${t(selectedDay)}` : `Apenas ${selectedDay}`}
                       </button>
                     </div>
                   </div>
@@ -2713,7 +2818,7 @@ export function MealPlanView({
                         onClick={handleNavigateToShoppingList}
                         className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition-all shadow-sm shrink-0 flex items-center gap-1.5"
                       >
-                        <span>Ver Lista</span>
+                        <span>{isEn ? 'View List' : 'Ver Lista'}</span>
                         <ArrowRight className="w-3.5 h-3.5" />
                       </button>
                     </div>
@@ -2731,10 +2836,12 @@ export function MealPlanView({
                       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                         <div>
                           <h4 className="text-sm font-bold text-slate-800 dark:text-slate-200">
-                            Ingredientes Identificados ({analyzedIngredients.length})
+                            {isEn ? `Identified Ingredients (${analyzedIngredients.length})` : `Ingredientes Identificados (${analyzedIngredients.length})`}
                           </h4>
                           <p className="text-xs text-slate-500 dark:text-slate-400">
-                            Itens já presentes na despensa são marcados automaticamente. Desmarque para não adicionar.
+                            {isEn
+                              ? 'Items already in your pantry are marked automatically. Uncheck any item you do not want to add.'
+                              : 'Itens já presentes na despensa são marcados automaticamente. Desmarque para não adicionar.'}
                           </p>
                         </div>
                         <div className="flex items-center gap-2">
@@ -2742,14 +2849,14 @@ export function MealPlanView({
                             onClick={() => handleToggleSelectAll(true)}
                             className="text-xs font-semibold text-teal-600 dark:text-teal-400 hover:underline"
                           >
-                            Selecionar Faltantes
+                            {isEn ? 'Select Missing' : 'Selecionar Faltantes'}
                           </button>
                           <span className="text-slate-300 dark:text-slate-700">|</span>
                           <button
                             onClick={() => handleToggleSelectAll(false)}
                             className="text-xs font-semibold text-slate-500 hover:underline"
                           >
-                            Desmarcar Todos
+                            {isEn ? 'Uncheck All' : 'Desmarcar Todos'}
                           </button>
                         </div>
                       </div>
@@ -2757,7 +2864,9 @@ export function MealPlanView({
                       {analyzedIngredients.length === 0 ? (
                         <div className="text-center py-12 bg-slate-50 dark:bg-slate-800/30 rounded-2xl border border-slate-200 dark:border-slate-800">
                           <p className="text-sm text-slate-500 dark:text-slate-400">
-                            Nenhum ingrediente encontrado no plano alimentar selecionado. Adicione refeições ao seu plano primeiro!
+                            {isEn
+                              ? 'No ingredients found in the selected meal plan. Add meals to your plan first!'
+                              : 'Nenhum ingrediente encontrado no plano alimentar selecionado. Adicione refeições ao seu plano primeiro!'}
                           </p>
                         </div>
                       ) : (
@@ -2789,7 +2898,7 @@ export function MealPlanView({
                                       {item.name}
                                     </span>
                                     <span className="text-[10px] text-slate-400 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded font-medium">
-                                      {item.day}
+                                      {t(item.day)}
                                     </span>
                                   </div>
                                   <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
@@ -2802,12 +2911,14 @@ export function MealPlanView({
                                 {item.inPantry ? (
                                   <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
                                     <CheckCircle2 className="w-3 h-3" />
-                                    Em Estoque ({item.pantryMatch?.storageLocation || 'despensa'})
+                                    {isEn
+                                      ? `In Stock (${item.pantryMatch?.storageLocation === 'geladeira' ? 'fridge' : item.pantryMatch?.storageLocation === 'freezer' ? 'freezer' : 'pantry'})`
+                                      : `Em Estoque (${item.pantryMatch?.storageLocation || 'despensa'})`}
                                   </span>
                                 ) : (
                                   <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
                                     <AlertCircle className="w-3 h-3" />
-                                    Faltando
+                                    {isEn ? 'Missing' : 'Faltando'}
                                   </span>
                                 )}
                               </div>
@@ -2827,7 +2938,7 @@ export function MealPlanView({
                     className="px-4 py-2.5 bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-semibold text-xs rounded-xl transition-all flex items-center gap-2 cursor-pointer"
                   >
                     <RefreshCw className={`w-3.5 h-3.5 ${isAnalyzingPantry ? 'animate-spin' : ''}`} />
-                    <span>Recalcular Despensa</span>
+                    <span>{isEn ? 'Recheck Pantry' : 'Recalcular Despensa'}</span>
                   </button>
 
                   <div className="flex items-center gap-2">
@@ -2835,7 +2946,7 @@ export function MealPlanView({
                       onClick={() => setIsSyncModalOpen(false)}
                       className="px-4 py-2.5 bg-slate-200/60 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-300 font-bold text-xs rounded-xl transition-all cursor-pointer"
                     >
-                      Fechar
+                      {t('close', isEn ? 'Close' : 'Fechar')}
                     </button>
                     <button
                       onClick={handleConfirmSyncToShoppingList}
@@ -2845,12 +2956,14 @@ export function MealPlanView({
                       {isSyncingToShopping ? (
                         <>
                           <Loader2 className="w-4 h-4 animate-spin" />
-                          <span>Sincronizando...</span>
+                          <span>{isEn ? 'Syncing...' : 'Sincronizando...'}</span>
                         </>
                       ) : (
                         <>
                           <ShoppingCart className="w-4 h-4" />
-                          <span>Adicionar Faltantes ({analyzedIngredients.filter(i => !i.inPantry && i.selected).length})</span>
+                          <span>
+                            {isEn ? 'Add Missing' : 'Adicionar Faltantes'} ({analyzedIngredients.filter(i => !i.inPantry && i.selected).length})
+                          </span>
                         </>
                       )}
                     </button>
@@ -2878,13 +2991,15 @@ export function MealPlanView({
                     </div>
                     <div>
                       <h3 className="font-serif text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                        <span>Sincronizar com Google Calendar</span>
+                        <span>{isEn ? 'Sync with Google Calendar' : 'Sincronizar com Google Calendar'}</span>
                         <span className="text-[10px] font-sans uppercase font-extrabold bg-sky-500/20 text-sky-700 dark:text-sky-300 px-2 py-0.5 rounded-full">
-                          Oficial
+                          {isEn ? 'Official' : 'Oficial'}
                         </span>
                       </h3>
                       <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">
-                        Agende automaticamente suas refeições com lembretes no seu aplicativo da agenda.
+                        {isEn
+                          ? 'Automatically schedule your meals with reminders in your calendar app.'
+                          : 'Agende automaticamente suas refeições com lembretes no seu aplicativo da agenda.'}
                       </p>
                     </div>
                   </div>
@@ -2904,10 +3019,14 @@ export function MealPlanView({
                         <CheckCircle2 className="w-8 h-8" />
                       </div>
                       <h4 className="font-serif text-2xl font-bold text-slate-900 dark:text-white">
-                        {calendarSyncResult.count} {calendarSyncResult.count === 1 ? 'Refeição Agendada!' : 'Refeições Agendadas!'}
+                        {isEn
+                          ? `${calendarSyncResult.count} ${calendarSyncResult.count === 1 ? 'Meal Scheduled!' : 'Meals Scheduled!'}`
+                          : `${calendarSyncResult.count} ${calendarSyncResult.count === 1 ? 'Refeição Agendada!' : 'Refeições Agendadas!'}`}
                       </h4>
                       <p className="text-sm text-slate-500 dark:text-slate-400 max-w-md">
-                        Suas refeições foram incluídas com sucesso no seu Google Calendar com notificações e resumo dos macronutrientes.
+                        {isEn
+                          ? 'Your meals were successfully added to your Google Calendar with notifications and a macronutrient summary.'
+                          : 'Suas refeições foram incluídas com sucesso no seu Google Calendar com notificações e resumo dos macronutrientes.'}
                       </p>
 
                       <div className="flex flex-wrap justify-center gap-3 pt-2">
@@ -2919,14 +3038,14 @@ export function MealPlanView({
                             className="px-5 py-2.5 bg-sky-600 hover:bg-sky-500 text-white rounded-xl text-xs font-bold transition-all shadow-md shadow-sky-600/30 flex items-center gap-2"
                           >
                             <ExternalLink className="w-4 h-4" />
-                            <span>Abrir no Google Calendar</span>
+                            <span>{isEn ? 'Open in Google Calendar' : 'Abrir no Google Calendar'}</span>
                           </a>
                         )}
                         <button
                           onClick={() => setIsCalendarModalOpen(false)}
                           className="px-5 py-2.5 bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-bold text-xs rounded-xl transition-all"
                         >
-                          Concluir
+                          {isEn ? 'Done' : 'Concluir'}
                         </button>
                       </div>
                     </div>
@@ -2935,7 +3054,7 @@ export function MealPlanView({
                       {/* Scope Selector */}
                       <div className="space-y-2">
                         <label className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">
-                          Qual escopo você deseja sincronizar?
+                          {isEn ? 'Which scope do you want to sync?' : 'Qual escopo você deseja sincronizar?'}
                         </label>
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                           {singleMealToSync && (
@@ -2948,7 +3067,7 @@ export function MealPlanView({
                                   : 'bg-slate-50 dark:bg-slate-800/50 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400'
                               }`}
                             >
-                              <div className="text-xs font-bold truncate">Apenas esta refeição</div>
+                              <div className="text-xs font-bold truncate">{isEn ? 'Only this meal' : 'Apenas esta refeição'}</div>
                               <div className="text-[10px] opacity-75 truncate">{singleMealToSync.recipe.name}</div>
                             </button>
                           )}
@@ -2961,8 +3080,8 @@ export function MealPlanView({
                                 : 'bg-slate-50 dark:bg-slate-800/50 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400'
                             }`}
                           >
-                            <div className="text-xs font-bold">Dia Completo</div>
-                            <div className="text-[10px] opacity-75">{selectedDay}</div>
+                            <div className="text-xs font-bold">{isEn ? 'Full Day' : 'Dia Completo'}</div>
+                            <div className="text-[10px] opacity-75">{t(selectedDay)}</div>
                           </button>
                           <button
                             type="button"
@@ -2973,8 +3092,8 @@ export function MealPlanView({
                                 : 'bg-slate-50 dark:bg-slate-800/50 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400'
                             }`}
                           >
-                            <div className="text-xs font-bold">Semana Inteira</div>
-                            <div className="text-[10px] opacity-75">7 dias de plano</div>
+                            <div className="text-xs font-bold">{isEn ? 'Full Week' : 'Semana Inteira'}</div>
+                            <div className="text-[10px] opacity-75">{isEn ? '7-day plan' : '7 dias de plano'}</div>
                           </button>
                         </div>
                       </div>
@@ -2986,7 +3105,7 @@ export function MealPlanView({
                           <div className="bg-sky-50 dark:bg-sky-950/40 p-4 rounded-2xl border border-sky-500/25 space-y-2">
                             <div className="flex items-center justify-between">
                               <span className="text-xs font-bold text-sky-700 dark:text-sky-300">
-                                {DEFAULT_MEAL_LABELS[singleMealToSync.mealType] || 'Refeição'} • {singleMealToSync.day}
+                                {(DEFAULT_MEAL_LABELS[singleMealToSync.mealType] ? t(DEFAULT_MEAL_LABELS[singleMealToSync.mealType]) : (isEn ? 'Meal' : 'Refeição'))} • {t(singleMealToSync.day)}
                               </span>
                               {singleMealToSync.recipe.prepTime && (
                                 <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
@@ -3005,18 +3124,18 @@ export function MealPlanView({
                             <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-600 dark:text-slate-300 font-mono pt-1">
                               <span>🔥 {singleMealToSync.recipe.nutrition?.calories ?? singleMealToSync.recipe.calories ?? 0} kcal</span>
                               <span>•</span>
-                              <span>🥩 {singleMealToSync.recipe.nutrition?.protein ?? singleMealToSync.recipe.protein ?? 0}g prot</span>
+                              <span>🥩 {singleMealToSync.recipe.nutrition?.protein ?? singleMealToSync.recipe.protein ?? 0}g {isEn ? 'prot' : 'prot'}</span>
                               <span>•</span>
-                              <span>🌾 {singleMealToSync.recipe.nutrition?.carbs ?? singleMealToSync.recipe.carbs ?? 0}g carb</span>
+                              <span>🌾 {singleMealToSync.recipe.nutrition?.carbs ?? singleMealToSync.recipe.carbs ?? 0}g {isEn ? 'carbs' : 'carb'}</span>
                               <span>•</span>
-                              <span>💧 {singleMealToSync.recipe.nutrition?.fat ?? singleMealToSync.recipe.fat ?? 0}g gord</span>
+                              <span>💧 {singleMealToSync.recipe.nutrition?.fat ?? singleMealToSync.recipe.fat ?? 0}g {isEn ? 'fat' : 'gord'}</span>
                             </div>
                           </div>
 
                           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                             <div>
                               <label className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider block mb-1">
-                                Data da Refeição
+                                {isEn ? 'Meal Date' : 'Data da Refeição'}
                               </label>
                               <input
                                 type="date"
@@ -3113,7 +3232,9 @@ export function MealPlanView({
                             className="w-4 h-4 rounded text-sky-600 focus:ring-sky-500 cursor-pointer"
                           />
                           <span className="text-xs font-bold text-slate-800 dark:text-slate-100">
-                            Autorizo o NutriAI a criar e agendar estes eventos na minha conta do Google.
+                            {isEn
+                              ? 'I authorize NutriAI to create and schedule these events in my Google account.'
+                              : 'Autorizo o NutriAI a criar e agendar estes eventos na minha conta do Google.'}
                           </span>
                         </label>
                       </div>
@@ -3122,8 +3243,10 @@ export function MealPlanView({
                       {isSyncingCalendar && calendarProgress && (
                         <div className="space-y-2 bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-200 dark:border-slate-700">
                           <div className="flex justify-between items-center text-xs font-bold">
-                            <span className="text-sky-600 dark:text-sky-400">Criando eventos no Calendar...</span>
-                            <span>{calendarProgress.current} de {calendarProgress.total}</span>
+                            <span className="text-sky-600 dark:text-sky-400">
+                              {isEn ? 'Creating Calendar events...' : 'Criando eventos no Calendar...'}
+                            </span>
+                            <span>{calendarProgress.current} {isEn ? 'of' : 'de'} {calendarProgress.total}</span>
                           </div>
                           <div className="w-full bg-slate-200 dark:bg-slate-700 h-2 rounded-full overflow-hidden">
                             <div
@@ -3145,7 +3268,7 @@ export function MealPlanView({
                       disabled={isSyncingCalendar}
                       className="px-4 py-2.5 bg-slate-200/60 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-300 font-bold text-xs rounded-xl transition-all cursor-pointer"
                     >
-                      Cancelar
+                      {t('cancel', isEn ? 'Cancel' : 'Cancelar')}
                     </button>
                     <button
                       onClick={handleExecuteCalendarSync}
@@ -3155,12 +3278,12 @@ export function MealPlanView({
                       {isSyncingCalendar ? (
                         <>
                           <Loader2 className="w-4 h-4 animate-spin" />
-                          <span>Agendando...</span>
+                          <span>{isEn ? 'Scheduling...' : 'Agendando...'}</span>
                         </>
                       ) : (
                         <>
                           <CalendarCheck className="w-4 h-4" />
-                          <span>Sincronizar no Google Calendar</span>
+                          <span>{isEn ? 'Sync with Google Calendar' : 'Sincronizar no Google Calendar'}</span>
                         </>
                       )}
                     </button>

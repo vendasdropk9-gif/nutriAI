@@ -1,4 +1,5 @@
 import { Recipe } from '../types';
+import { resolveAutoLocale } from './speech';
 
 /**
  * Codifica com segurança uma receita em base64 com suporte completo a caracteres UTF-8 (acentos em português).
@@ -143,8 +144,11 @@ export async function copyShareUrlToClipboard(url: string): Promise<boolean> {
  * Gera o link direto de compartilhamento via WhatsApp com mensagem formatada.
  */
 export function generateWhatsAppShareUrl(url: string, recipeName: string, calories?: number): string {
+  const isEn = resolveAutoLocale().startsWith('en');
   const calText = calories ? ` (${calories} kcal)` : '';
-  const message = `🍽️ Veja esta receita que compartilhei no NutriAI: *${recipeName}*${calText}!\n\nAbra o link abaixo para importar e salvar direto no seu NutriAI com modo de preparo e macronutrientes completos:\n\n${url}`;
+  const message = isEn
+    ? `🍽️ Check out this recipe I shared on NutriAI: *${recipeName}*${calText}!\n\nOpen the link below to import and save it directly in your NutriAI with full preparation steps and macros:\n\n${url}`
+    : `🍽️ Veja esta receita que compartilhei no NutriAI: *${recipeName}*${calText}!\n\nAbra o link abaixo para importar e salvar direto no seu NutriAI com modo de preparo e macronutrientes completos:\n\n${url}`;
   return `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
 }
 
@@ -160,11 +164,14 @@ export function canUseNativeShare(): boolean {
  */
 export async function shareViaNativeShare(recipe: Recipe, shareUrl: string): Promise<boolean> {
   if (!canUseNativeShare()) return false;
+  const isEn = resolveAutoLocale().startsWith('en');
 
   try {
     await navigator.share({
       title: `NutriAI: ${recipe.name}`,
-      text: `Confira a receita "${recipe.name}" com ingredientes e modo de preparo no NutriAI!`,
+      text: isEn
+        ? `Check out the recipe "${recipe.name}" with ingredients and prep steps on NutriAI!`
+        : `Confira a receita "${recipe.name}" com ingredientes e modo de preparo no NutriAI!`,
       url: shareUrl
     });
     return true;

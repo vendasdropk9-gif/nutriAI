@@ -132,6 +132,7 @@ import { ImportRecipeModal } from './components/ImportRecipeModal';
 import { OnboardingModal } from './components/OnboardingModal';
 import { NutritionGoalsProvider } from './contexts/NutritionGoalsContext';
 import { isOnboardingCompleted } from './lib/nutritionGoals';
+import { getActiveLocale } from './lib/formatters';
 
 const TAB_ORDER = [
   "admin_library",
@@ -146,6 +147,7 @@ const TAB_ORDER = [
 function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient] = useState('');
   const { user, loading: authLoading, emailVerified, refreshUser } = useAuth();
   const { language, changeLanguage, t, renderKey } = useLanguage();
+  const isEn = String(language || 'pt-BR').toLowerCase().startsWith('en');
   const currentAppLang = language;
   const [showSplash, setShowSplash] = useState(true);
   const [isIdleMounted, setIsIdleMounted] = useState(false);
@@ -528,11 +530,12 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
 
     const handlePantryAlert = (e: any) => {
       if (e.detail?.title && e.detail?.body) {
+        const activeIsEn = getActiveLocale().startsWith('en');
         addNotification({
           title: e.detail.title,
           message: e.detail.body,
           type: 'warning',
-          actionLabel: e.detail.actionLabel || 'Ver Prato Rápido 🍳',
+          actionLabel: e.detail.actionLabel || (activeIsEn ? 'View Quick Dish 🍳' : 'Ver Prato Rápido 🍳'),
           onAction: () => {
             setActiveTab('quickdishes');
             window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -593,18 +596,23 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
           const hasTimeCome = currentHour > startHour || (currentHour === startHour && currentMinute >= startMin);
           
           if (isToday && hasTimeCome) {
+            const activeIsEn = getActiveLocale().startsWith('en');
             // Trigger notification
             addNotification({
-              title: `Hora de cozinhar! 🍳`,
-              message: `Inicie o preparo de "${reminder.recipeName}". Tempo estimado: ${reminder.prepTime}. Horário planejado para servir: ${reminder.targetTime}.`,
+              title: activeIsEn ? 'Time to cook! 🍳' : `Hora de cozinhar! 🍳`,
+              message: activeIsEn
+                ? `Start preparing "${reminder.recipeName}". Estimated time: ${reminder.prepTime}. Planned serving time: ${reminder.targetTime}.`
+                : `Inicie o preparo de "${reminder.recipeName}". Tempo estimado: ${reminder.prepTime}. Horário planejado para servir: ${reminder.targetTime}.`,
               type: 'info'
             });
             
             // Try to trigger standard browser notification
             try {
               if ('Notification' in window && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-                new Notification(`Hora de cozinhar! 🍳`, {
-                  body: `Inicie o preparo de "${reminder.recipeName}" para comer às ${reminder.targetTime}.`,
+                new Notification(activeIsEn ? 'Time to cook! 🍳' : `Hora de cozinhar! 🍳`, {
+                  body: activeIsEn
+                    ? `Start preparing "${reminder.recipeName}" to eat at ${reminder.targetTime}.`
+                    : `Inicie o preparo de "${reminder.recipeName}" para comer às ${reminder.targetTime}.`,
                   icon: '/icon.png'
                 });
               }
@@ -686,9 +694,12 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
       if (!hasSleepToday && !window.sessionStorage.getItem('habits_nudge')) {
         window.sessionStorage.setItem('habits_nudge', 'true');
         setTimeout(() => {
+          const activeIsEn = getActiveLocale().startsWith('en');
           addNotification({
-            title: 'Dica Inteligente',
-            message: 'Como você dormiu e se hidratou hoje? Registre seus hábitos para análises mais precisas da IA.',
+            title: activeIsEn ? 'Smart Tip' : 'Dica Inteligente',
+            message: activeIsEn
+              ? 'How did you sleep and hydrate today? Log your habits for more accurate AI insights.'
+              : 'Como você dormiu e se hidratou hoje? Registre seus hábitos para análises mais precisas da IA.',
             type: 'info'
           });
         }, 6000);
@@ -710,7 +721,7 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
     
     if (newProfile) {
       updateProfile(newProfile);
-      awardPoints(15, 'Refeição registrada no plano');
+      awardPoints(15, isEn ? 'Meal logged in plan' : 'Refeição registrada no plano');
     }
 
     if (user) {
@@ -746,7 +757,7 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
       if (!prev) return prev;
       const prevRecipes = prev.savedRecipes || [];
       if (prevRecipes.find(r => r.id === recipe.id)) return prev;
-      awardPoints(20, 'Nova receita gerada');
+      awardPoints(20, isEn ? 'New recipe generated' : 'Nova receita gerada');
       return { ...prev, savedRecipes: [recipe, ...prevRecipes] };
     });
   };
@@ -925,7 +936,9 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
       return (
         <div className="w-full h-[100vh] bg-[#f4f9f6] dark:bg-[#08111d] flex flex-col items-center justify-center gap-3 box-border overflow-hidden">
           <div className="animate-spin rounded-full h-9 w-9 border-b-2 border-emerald-500"></div>
-          <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">Carregando seu perfil...</p>
+          <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+            {isEn ? 'Loading your profile...' : 'Carregando seu perfil...'}
+          </p>
         </div>
       );
     }
@@ -979,8 +992,10 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
               updateProfile(mergedProfile);
               setIsOnboardingModalForced(false);
               addNotification({
-                title: 'Perfil e Metas Calculados!',
-                message: `Sua meta diária foi definida: ${mergedProfile.dailyGoals?.kcal} kcal, ${mergedProfile.dailyGoals?.proteinG} g de proteína e ${mergedProfile.dailyGoals?.waterMl} ml de água.`,
+                title: isEn ? 'Profile & Goals Calculated!' : 'Perfil e Metas Calculados!',
+                message: isEn
+                  ? `Your daily goal has been set: ${mergedProfile.dailyGoals?.kcal} kcal, ${mergedProfile.dailyGoals?.proteinG} g protein, and ${mergedProfile.dailyGoals?.waterMl} ml water.`
+                  : `Sua meta diária foi definida: ${mergedProfile.dailyGoals?.kcal} kcal, ${mergedProfile.dailyGoals?.proteinG} g de proteína e ${mergedProfile.dailyGoals?.waterMl} ml de água.`,
                 type: 'success',
               });
             }}
@@ -1608,8 +1623,10 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
         onClose={() => setIsImportModalOpen(false)}
         onRecipeImported={(imported) => {
           addNotification({
-            title: 'Receita Importada! 🍽️',
-            message: `"${imported.name}" foi importada e salva com sucesso no seu NutriAI.`,
+            title: isEn ? 'Recipe Imported! 🍽️' : 'Receita Importada! 🍽️',
+            message: isEn
+              ? `"${imported.name}" was imported and saved to your NutriAI.`
+              : `"${imported.name}" foi importada e salva com sucesso no seu NutriAI.`,
             type: 'success'
           });
           setActiveTab('generator');
