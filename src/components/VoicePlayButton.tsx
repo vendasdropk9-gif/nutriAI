@@ -20,14 +20,18 @@ export function VoicePlayButton({
   text,
   size = 'md',
   className = '',
-  title = 'Ouvir com a voz da Malu',
+  title,
   lang,
   onPlayStart,
   onPlayEnd,
 }: VoicePlayButtonProps) {
   const { language } = useLanguage();
+  const isEn = language?.startsWith('en');
   const [isPlaying, setIsPlaying] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+
+  const defaultTitle = isEn ? "Listen with Malu's voice" : 'Ouvir com a voz da Malu';
+  const effectiveTitle = title && title !== 'Ouvir com a voz da Malu' ? title : defaultTitle;
 
   const activeLang = lang || language || (typeof localStorage !== 'undefined' ? localStorage.getItem('nutriai_language') : null) || 'en-US';
 
@@ -103,7 +107,8 @@ export function VoicePlayButton({
       type="button"
       data-malu-voice-id={MALU_VOICE_ID}
       onClick={handleToggle}
-      title={isPlaying ? 'Pausar reprodução' : title}
+      title={isPlaying ? (isEn ? 'Pause playback' : 'Pausar reprodução') : effectiveTitle}
+      aria-label={effectiveTitle}
       className={`relative shrink-0 rounded-full flex items-center justify-center text-white bg-emerald-500 hover:bg-emerald-600 active:scale-95 transition-all shadow-md shadow-emerald-500/25 focus:outline-none focus:ring-2 focus:ring-emerald-400 focus:ring-offset-2 dark:focus:ring-offset-slate-900 cursor-pointer ${
         isPlaying ? 'animate-pulse ring-4 ring-emerald-500/40 bg-emerald-600' : 'hover:scale-105'
       } ${sizeClasses} ${className}`}

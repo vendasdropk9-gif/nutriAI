@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Download, Share, PlusSquare, X, Smartphone, CheckCircle2 } from 'lucide-react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface PWAInstallButtonProps {
   variant?: 'header' | 'banner' | 'floating' | 'card';
@@ -12,6 +13,8 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
   variant = 'header',
   className = '' 
 }) => {
+  const { language } = useLanguage();
+  const isEn = language.startsWith('en');
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
   const [showIOSGuide, setShowIOSGuide] = useState(false);
   const [justInstalled, setJustInstalled] = useState(false);
@@ -37,7 +40,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
     return (
       <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500/20 border border-emerald-500/30 text-emerald-400 text-xs font-semibold">
         <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-        <span>Instalado com sucesso!</span>
+        <span>{isEn ? 'Successfully installed!' : 'Instalado com sucesso!'}</span>
       </div>
     );
   }
@@ -53,10 +56,10 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
         <button
           onClick={handleInstallClick}
           className={`group flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-400 dark:text-emerald-300 text-xs font-medium cursor-pointer transition-all duration-200 active:scale-95 shadow-sm ${className}`}
-          title="Instalar NutriAI no seu dispositivo"
+          title={isEn ? "Install NutriAI on your device" : "Instalar NutriAI no seu dispositivo"}
         >
           <Download className="w-3.5 h-3.5 group-hover:translate-y-0.5 transition-transform" />
-          <span className="hidden sm:inline">Baixar App</span>
+          <span className="hidden sm:inline">{isEn ? 'Install App' : 'Baixar App'}</span>
           <span className="sm:hidden">App</span>
         </button>
       )}
@@ -72,7 +75,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
             className="flex items-center gap-2.5 px-4 py-2.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white font-medium text-xs shadow-xl shadow-emerald-500/25 border border-emerald-400/30 active:scale-95 transition-all cursor-pointer"
           >
             <Smartphone className="w-4 h-4" />
-            <span>Instalar no Celular</span>
+            <span>{isEn ? 'Install on Phone' : 'Instalar no Celular'}</span>
           </button>
         </motion.div>
       )}
@@ -84,8 +87,8 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
               <Smartphone className="w-5 h-5" />
             </div>
             <div>
-              <h4 className="text-sm font-semibold text-white">Instale o NutriAI no seu Celular</h4>
-              <p className="text-xs text-slate-400">Acesse instantaneamente sem precisar digitar o link, mesmo offline.</p>
+              <h4 className="text-sm font-semibold text-white">{isEn ? 'Install NutriAI on your Phone' : 'Instale o NutriAI no seu Celular'}</h4>
+              <p className="text-xs text-slate-400">{isEn ? 'Instant access without typing the link, even offline.' : 'Acesse instantaneamente sem precisar digitar o link, mesmo offline.'}</p>
             </div>
           </div>
           <button
@@ -93,7 +96,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
             className="w-full sm:w-auto px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold text-xs transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-lg shadow-emerald-500/20"
           >
             <Download className="w-4 h-4" />
-            <span>Instalar Agora</span>
+            <span>{isEn ? 'Install Now' : 'Instalar Agora'}</span>
           </button>
         </div>
       )}
@@ -108,12 +111,12 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
               <Download className="w-5 h-5" />
             </div>
             <div>
-              <div className="text-sm font-semibold text-white">Instalar Aplicativo (PWA)</div>
-              <div className="text-xs text-slate-400">Tenha o ícone na tela inicial do seu celular ou PC</div>
+              <div className="text-sm font-semibold text-white">{isEn ? 'Install Application (PWA)' : 'Instalar Aplicativo (PWA)'}</div>
+              <div className="text-xs text-slate-400">{isEn ? 'Get the icon on your phone or PC home screen' : 'Tenha o ícone na tela inicial do seu celular ou PC'}</div>
             </div>
           </div>
           <div className="px-3 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-xs font-semibold">
-            Instalar
+            {isEn ? 'Install' : 'Instalar'}
           </div>
         </button>
       )}
@@ -140,8 +143,8 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
                   <Smartphone className="w-6 h-6" />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold">Instalar no iPhone / iPad</h3>
-                  <p className="text-xs text-slate-400">Poucos segundos para ter o app nativo</p>
+                  <h3 className="text-base font-bold">{isEn ? 'Install on iPhone / iPad' : 'Instalar no iPhone / iPad'}</h3>
+                  <p className="text-xs text-slate-400">{isEn ? 'A few seconds to get the native app' : 'Poucos segundos para ter o app nativo'}</p>
                 </div>
               </div>
 
@@ -151,8 +154,8 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
                     <Share className="w-4 h-4" />
                   </div>
                   <div>
-                    <span className="font-semibold text-white">1. Toque no botão Compartilhar</span>
-                    <p className="text-xs text-slate-400 mt-0.5">Localizado na barra inferior do Safari (ícone de quadrado com seta para cima).</p>
+                    <span className="font-semibold text-white">{isEn ? '1. Tap the Share button' : '1. Toque no botão Compartilhar'}</span>
+                    <p className="text-xs text-slate-400 mt-0.5">{isEn ? 'Located in the bottom Safari toolbar (square with upward arrow icon).' : 'Localizado na barra inferior do Safari (ícone de quadrado com seta para cima).'}</p>
                   </div>
                 </div>
 
@@ -161,8 +164,8 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
                     <PlusSquare className="w-4 h-4" />
                   </div>
                   <div>
-                    <span className="font-semibold text-white">2. Selecione "Adicionar à Tela de Início"</span>
-                    <p className="text-xs text-slate-400 mt-0.5">Role um pouco para baixo na lista de opções e confirme.</p>
+                    <span className="font-semibold text-white">{isEn ? '2. Select "Add to Home Screen"' : '2. Selecione "Adicionar à Tela de Início"'}</span>
+                    <p className="text-xs text-slate-400 mt-0.5">{isEn ? 'Scroll down slightly in the options list and confirm.' : 'Role um pouco para baixo na lista de opções e confirme.'}</p>
                   </div>
                 </div>
               </div>
@@ -171,7 +174,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
                 onClick={() => setShowIOSGuide(false)}
                 className="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold text-sm transition-colors cursor-pointer"
               >
-                Entendi, obrigado!
+                {isEn ? 'Got it, thanks!' : 'Entendi, obrigado!'}
               </button>
             </motion.div>
           </div>
