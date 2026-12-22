@@ -940,7 +940,7 @@ export function LiveAssistant({
     try {
       // 1. Fast local classification check for instant, flawless app navigation (PT only or fallback)
       const isPt = currentLanguage.toLowerCase().startsWith('pt');
-      const localMatch = isPt ? classifyLocalIntent(cleanQuery, profile) : null;
+      const appQ = cleanQuery.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); const en = currentLanguage === 'en-US'; let appFaq: string | null = null; if (/(cancel|unsubscribe|encerrar.*assinatura)/.test(appQ)) appFaq = en ? 'To cancel, open More, then your subscription or plan settings, and confirm cancellation. You keep access until the end of the paid cycle. Support: vendasdropk9@gmail.com.' : 'Para cancelar, abra a aba Mais, entre na sua assinatura ou nos ajustes do plano e confirme o cancelamento. Você mantém o acesso até o fim do ciclo já pago.'; else if (/(quanto custa|preco|valor|price|cost|how much)/.test(appQ) || /(plano|plan|assinatura|subscription)/.test(appQ) && /(pro|essencial|elite|mensal|anual|monthly|annual|assinar|subscribe)/.test(appQ)) appFaq = en ? 'Plans: Essential R$ 19.90/month, Pro R$ 34.90/month and Elite R$ 54.90/month, first month R$ 5.90. Annual: R$ 199, R$ 349 and R$ 549. AI limits vary by plan and are shown on the plans screen.' : 'Os planos são: Essencial, 19 reais e 90 por mês; Pro, 34 reais e 90 por mês; e Elite, 54 reais e 90 por mês, com o primeiro mês por 5 reais e 90. No anual: 199, 349 e 549 reais. Os limites de IA variam por plano e aparecem na tela de planos.'; else if (/(prato|plate|foto da comida|meal photo|analis.*foto|scan.*meal)/.test(appQ)) appFaq = en ? 'Open the Plate Analyzer tab at the top, take or upload a photo of your plate, and I will estimate calories and macros.' : 'Abra a aba Analisador de prato, no topo do app, tire ou envie a foto do seu prato e eu estimo calorias e macros.'; else if (/(avatar|evolui|evolve|level up)/.test(appQ)) appFaq = en ? 'Your avatar, man or woman and customizable, evolves in Workout and Evolution as you train, log meals and keep your streak: it gains levels and changes appearance with your progress.' : 'Seu avatar, homem ou mulher e personalizável, evolui nas abas Treino e Evolução conforme você treina, registra refeições e mantém a sequência: ele ganha níveis e muda de aparência com o seu progresso.'; else if (/(garantia|reembolso|refund|guarantee|suporte|support|nao liberou|liberar|unlock)/.test(appQ)) appFaq = en ? 'You have a 7-day guarantee. Buy with the same email as your account so access unlocks automatically. Support: vendasdropk9@gmail.com.' : 'Você tem 7 dias de garantia. Compre com o mesmo e-mail da sua conta para liberar automaticamente. Suporte: vendasdropk9@gmail.com.'; else if (/(medico|nutricionista|doctor|dietitian)/.test(appQ)) appFaq = en ? 'I help with recipes and habits, but AI does not replace a doctor or registered dietitian.' : 'Eu ajudo com receitas e hábitos, mas a IA não substitui médico nem nutricionista.'; else if (/(abas|tabs|recursos|features|o que.*app|what.*app|desafios|challenges)/.test(appQ)) appFaq = en ? 'The app has Plan, Chef Malu AI, Plate Analyzer, Workout with a customizable evolving avatar, Evolution, Challenges and More. Ask me about prices, cancellation or any tab.' : 'O app tem Plano, Chef Malu IA, Analisador de prato, Treino com avatar personalizável e evolutivo, Evolução, Desafios e Mais. Pode me perguntar preços, cancelamento ou qualquer aba.'; const localMatch: any = appFaq ? { text: appFaq, action: 'NONE', actionData: undefined } : (isPt ? classifyLocalIntent(cleanQuery, profile) : null);
 
       let replyText = "";
       let actionToRun = "NONE";
@@ -978,7 +978,7 @@ export function LiveAssistant({
           language: currentLanguage
         };
 
-        geminiRes = await chatWithAssistant(effectiveProfile, conversationHistory, cleanQuery);
+        geminiRes = await chatWithAssistant(effectiveProfile, conversationHistory, 'CONTEXTO MODO VOZ: responda curto e direto, falado, no idioma escolhido (pt-BR ou inglês). Você também responde sobre o app NutriAI: abas Plano, Chef Malu IA, Analisador de prato, Treino com avatar Homem/Mulher personalizável e evolutivo, Evolução, Desafios e Mais. Planos: Essencial R$ 19,90/mês, Pro R$ 34,90/mês, Elite R$ 54,90/mês, primeiro mês R$ 5,90, anual R$ 199/349/549, limites de IA variam por plano e aparecem na tela de planos. Comprar com o mesmo e-mail da conta libera automático. Cancelar mantém acesso até o fim do ciclo pago. Garantia de 7 dias. Suporte vendasdropk9@gmail.com. IA não substitui médico/nutricionista. Pergunta do usuário: ' + cleanQuery);
         console.log(`[NutriAI Query] Received response from Gemini backend:`, geminiRes);
         replyText = geminiRes?.text || (isPt 
           ? "Estou aqui com você! Como posso te ajudar na sua alimentação hoje?" 
@@ -1035,7 +1035,7 @@ export function LiveAssistant({
             }
           }, 150);
         },
-        onError: (err) => {
+        onError: (err) => { setIsSpeaking(false); setIsSessionActive(false); isSessionActiveRef.current = false; setTimeout(() => showStatus(currentLanguage === 'en-US' ? 'Natural voice failed. Tap the microphone to try again.' : 'A voz natural falhou. Toque no microfone para tentar novamente.', 'error', 7000), 900); return;
           console.warn('[NutriAI Query] Malu voice playback error:', err);
           setIsSpeaking(false);
           setIsSessionActive(true);
@@ -1308,7 +1308,7 @@ export function LiveAssistant({
     playSfx('crystal');
     vibrate([20, 40, 20]);
 
-    await speak(spoken, { instant: true,
+    await speak(spoken, { 
       lang: currentLanguage,
       voice: 'Aoede',
       onEnded: () => {
@@ -1323,7 +1323,7 @@ export function LiveAssistant({
           }
         }, 150);
       },
-      onError: (err) => {
+      onError: (err) => { setIsSpeaking(false); setIsSessionActive(false); isSessionActiveRef.current = false; setTimeout(() => showStatus(currentLanguage === 'en-US' ? 'Natural voice failed. Tap the microphone to try again.' : 'A voz natural falhou. Toque no microfone para tentar novamente.', 'error', 7000), 900); return;
         console.warn('[NutriAI LiveAssistant] Greeting speech error:', err);
         setIsSpeaking(false);
         setIsSessionActive(true);

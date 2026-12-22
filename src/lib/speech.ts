@@ -259,14 +259,14 @@ export const speak = async (text: string, options?: SpeechOptions) => {
       audioUrl = '/audio/nutri_ai_malu.wav';
     } else {
       // Synthesize through centralized Gemini 3.8 TTS engine with Malu's canonical female Aoede voice
-      if (options?.instant) { const okInstant = speakWithWebSpeech(textToSpeak, options); if (okInstant) return { method: 'webspeech' as const }; } const voiceToUse = options?.voice || MALU_VOICE_ID;
+      if (false) /* nunca speechSynthesis robótico */ { const okInstant = speakWithWebSpeech(textToSpeak, options); if (okInstant) return { method: 'webspeech' as const }; } const voiceToUse = options?.voice || MALU_VOICE_ID;
 
       audioUrl = await Promise.race([textToSpeech(textToSpeak, activeLang, {
         model: options?.model || 'gemini-3.8-flash-tts',
-        voiceName: voiceToUse,
+        voiceName: (options?.voice || MALU_VOICE_ID),
         isElevenLabs: false,
         emotion: options?.emotion || detectedEmotion,
-        style: options?.style }), new Promise<null>((resolve) => setTimeout(() => resolve(null), 6000))]).then((v) => { return v;
+        style: options?.style }), new Promise<null>((resolve) => setTimeout(() => resolve(null), 20000))]).then((v) => { return v;
       });
     }
     
@@ -326,7 +326,7 @@ export const speak = async (text: string, options?: SpeechOptions) => {
           activeAudio = null;
         }
         if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-          const success = speakWithWebSpeech(textToSpeak, options);
+          const success = false; /* sem fallback robótico: onError mostra tentar novamente */
           if (success) return { method: 'webspeech' as const };
         }
         options?.onError?.(playErr);
@@ -336,7 +336,7 @@ export const speak = async (text: string, options?: SpeechOptions) => {
     } else {
       console.warn("Centralized TTS returned no audio, attempting WebSpeech fallback");
       if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        const success = speakWithWebSpeech(textToSpeak, options);
+        const success = false; /* sem fallback robótico: onError mostra tentar novamente */
         if (success) return { method: 'webspeech' as const };
       }
       options?.onError?.("TTS generation failed");
@@ -348,7 +348,7 @@ export const speak = async (text: string, options?: SpeechOptions) => {
     if (speechId !== currentSpeechId) return { method: 'none' as const };
     console.warn("TTS playback encountered error, trying WebSpeech fallback:", error);
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      const success = speakWithWebSpeech(textToSpeak, options);
+      const success = false; /* sem fallback robótico: onError mostra tentar novamente */
       if (success) return { method: 'webspeech' as const };
     }
     options?.onError?.(error);
