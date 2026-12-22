@@ -40,6 +40,30 @@ const GOAL_MAP: Record<string, string> = {
   'mais energia': 'More Energy',
   'controle glicêmico': 'Glycemic Control',
   'controle glicemico': 'Glycemic Control',
+  'queima calórica e definição': 'Calorie Burn & Definition',
+  'queima calorica e definicao': 'Calorie Burn & Definition',
+  'alimentação equilibrada': 'Balanced Eating',
+  'alimentacao equilibrada': 'Balanced Eating',
+};
+
+const BODY_TYPE_MAP: Record<string, string> = {
+  'ectomorfo': 'Ectomorph',
+  'mesomorfo': 'Mesomorph',
+  'endomorfo': 'Endomorph',
+  'ectomorph': 'Ectomorph',
+  'mesomorph': 'Mesomorph',
+  'endomorph': 'Endomorph',
+};
+
+const METABOLISM_MAP: Record<string, string> = {
+  'lento': 'Slow',
+  'moderado': 'Moderate',
+  'acelerado': 'Fast',
+  'rápido': 'Fast',
+  'rapido': 'Fast',
+  'slow': 'Slow',
+  'moderate': 'Moderate',
+  'fast': 'Fast',
 };
 
 const ACTIVITY_MAP: Record<string, string> = {
@@ -274,6 +298,20 @@ export function localizeActivityLevel(level: string | undefined | null, isEn: bo
   if (!isEn) return level;
   const mapped = ACTIVITY_MAP[level.trim().toLowerCase()];
   return mapped || level;
+}
+
+export function localizeBodyType(bodyType: string | undefined | null, isEn: boolean): string {
+  if (!bodyType) return isEn ? 'Not analyzed' : 'Não analisado';
+  if (!isEn) return bodyType;
+  const mapped = BODY_TYPE_MAP[bodyType.trim().toLowerCase()];
+  return mapped || bodyType;
+}
+
+export function localizeMetabolism(metabolism: string | undefined | null, isEn: boolean): string {
+  if (!metabolism) return isEn ? 'Moderate' : 'Moderado';
+  if (!isEn) return metabolism;
+  const mapped = METABOLISM_MAP[metabolism.trim().toLowerCase()];
+  return mapped || metabolism;
 }
 
 export function localizeIntensity(intensity: string | undefined | null, isEn: boolean): string {

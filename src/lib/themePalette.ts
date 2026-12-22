@@ -1,7 +1,9 @@
 export interface ThemePalette {
   id: string;
   name: string;
+  nameEn?: string;
   tagline: string;
+  taglineEn?: string;
   primaryHex: string;
   hoverHex: string;
   lightHex: string;
@@ -18,7 +20,9 @@ export const COLOR_PALETTES: ThemePalette[] = [
   {
     id: 'emerald',
     name: 'Esmeralda NutriAI',
+    nameEn: 'NutriAI Emerald',
     tagline: 'Verde vitalidade, saúde e nutrição (Padrão)',
+    taglineEn: 'Vitality green for health & nutrition (Default)',
     primaryHex: '#10B981',
     hoverHex: '#059669',
     lightHex: '#34D399',
@@ -33,7 +37,9 @@ export const COLOR_PALETTES: ThemePalette[] = [
   {
     id: 'sapphire',
     name: 'Safira Elétrica',
+    nameEn: 'Electric Sapphire',
     tagline: 'Azul vibrante, tecnologia e foco mentais',
+    taglineEn: 'Vibrant blue for technology & mental focus',
     primaryHex: '#2563EB',
     hoverHex: '#1D4ED8',
     lightHex: '#60A5FA',
@@ -48,7 +54,9 @@ export const COLOR_PALETTES: ThemePalette[] = [
   {
     id: 'amethyst',
     name: 'Ametista Neon',
+    nameEn: 'Neon Amethyst',
     tagline: 'Roxo futurista, intuição e alta performance',
+    taglineEn: 'Futuristic purple for intuition & high performance',
     primaryHex: '#8B5CF6',
     hoverHex: '#7C3AED',
     lightHex: '#A78BFA',
@@ -63,7 +71,9 @@ export const COLOR_PALETTES: ThemePalette[] = [
   {
     id: 'amber',
     name: 'Âmbar Cozinha',
+    nameEn: 'Kitchen Amber',
     tagline: 'Laranja energia, apetite e fogo criativo',
+    taglineEn: 'Energetic orange for appetite & creative fire',
     primaryHex: '#F59E0B',
     hoverHex: '#D97706',
     lightHex: '#FBBF24',
@@ -78,7 +88,9 @@ export const COLOR_PALETTES: ThemePalette[] = [
   {
     id: 'ruby',
     name: 'Rubi Magenta',
+    nameEn: 'Magenta Ruby',
     tagline: 'Rosa choque, paixão, força e motivação',
+    taglineEn: 'Bold pink for passion, strength & motivation',
     primaryHex: '#EC4899',
     hoverHex: '#DB2777',
     lightHex: '#F472B6',
@@ -93,7 +105,9 @@ export const COLOR_PALETTES: ThemePalette[] = [
   {
     id: 'cyan',
     name: 'Ciano Mente Zen',
+    nameEn: 'Zen Mind Cyan',
     tagline: 'Turquesa suave, hidratação e equilíbrio',
+    taglineEn: 'Calm turquoise for hydration & balance',
     primaryHex: '#06B6D4',
     hoverHex: '#0891B2',
     lightHex: '#22D3EE',
@@ -108,7 +122,9 @@ export const COLOR_PALETTES: ThemePalette[] = [
   {
     id: 'gold',
     name: 'Dourado Imperial',
+    nameEn: 'Imperial Gold',
     tagline: 'Ouro luxuoso, conquista e hábitos elite',
+    taglineEn: 'Refined gold for achievement & elite habits',
     primaryHex: '#D4AF37',
     hoverHex: '#B59227',
     lightHex: '#E5C258',
@@ -123,7 +139,9 @@ export const COLOR_PALETTES: ThemePalette[] = [
   {
     id: 'crimson',
     name: 'Carmim Ativo',
+    nameEn: 'Active Crimson',
     tagline: 'Vermelho intenso, intensidade e treino forte',
+    taglineEn: 'Bold red for intensity & powerful workouts',
     primaryHex: '#EF4444',
     hoverHex: '#DC2626',
     lightHex: '#F87171',

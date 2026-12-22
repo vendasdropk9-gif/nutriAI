@@ -15,6 +15,8 @@ import {
   RefreshCw,
   ArrowRight,
 } from "lucide-react";
+import { useLanguage } from "../contexts/LanguageContext";
+import { localizeBodyType, localizeMetabolism } from "../lib/i18nHelpers";
 
 interface PersonalizationWizardProps {
   profile: UserProfile | null;
@@ -22,6 +24,8 @@ interface PersonalizationWizardProps {
 }
 
 export function PersonalizationWizard({ profile, onComplete }: PersonalizationWizardProps) {
+  const { language } = useLanguage();
+  const isEn = Boolean(language?.toLowerCase().startsWith("en"));
   const [step, setStep] = useState(1);
   const [formData, setFormData] = useState({
     bodyType: profile?.bodyType || "",
@@ -42,11 +46,11 @@ export function PersonalizationWizard({ profile, onComplete }: PersonalizationWi
   const handleNext = () => {
     setValidationError(null);
     if (step === 1 && !formData.bodyType) {
-      setValidationError("Selecione seu tipo de corpo para continuar.");
+      setValidationError(isEn ? "Select your body type to continue." : "Selecione seu tipo de corpo para continuar.");
       return;
     }
     if (step === 2 && !formData.metabolism) {
-      setValidationError("Selecione como funciona o seu metabolismo para continuar.");
+      setValidationError(isEn ? "Select how your metabolism works to continue." : "Selecione como funciona o seu metabolismo para continuar.");
       return;
     }
     setStep((s) => Math.min(4, s + 1));
@@ -82,14 +86,19 @@ export function PersonalizationWizard({ profile, onComplete }: PersonalizationWi
       await Promise.race([
         Promise.resolve(onComplete(payload, { skipAi })),
         new Promise<never>((_, reject) =>
-          setTimeout(() => reject(new Error("A geração demorou mais que o esperado.")), timeoutMs)
+          setTimeout(
+            () => reject(new Error(isEn ? "Generation took longer than expected." : "A geração demorou mais que o esperado.")),
+            timeoutMs
+          )
         ),
       ]);
       setStep(5);
     } catch (err: any) {
       setSubmitError(
         err?.message ||
-          "Não foi possível gerar o plano com a IA agora. Você pode tentar de novo ou continuar sem gerar agora."
+          (isEn
+            ? "Could not generate the plan with AI right now. You can try again or continue without generating now."
+            : "Não foi possível gerar o plano com a IA agora. Você pode tentar de novo ou continuar sem gerar agora.")
       );
     } finally {
       setIsSubmitting(false);
@@ -103,10 +112,12 @@ export function PersonalizationWizard({ profile, onComplete }: PersonalizationWi
           <Brain className="w-8 h-8 sm:w-10 sm:h-10" />
         </div>
         <h1 className="text-2xl sm:text-3xl md:text-4xl font-black text-slate-900 dark:text-white tracking-tight">
-          Seu plano personalizado
+          {isEn ? "Your personalized plan" : "Seu plano personalizado"}
         </h1>
         <p className="text-sm sm:text-base text-slate-500 dark:text-slate-400 font-medium max-w-md mx-auto leading-relaxed">
-          Configure em poucos passos para calibrar sua nutrição e treino. Você pode pular textos opcionais a qualquer momento.
+          {isEn
+            ? "Set up in a few steps to calibrate your nutrition and workouts. You can skip optional fields anytime."
+            : "Configure em poucos passos para calibrar sua nutrição e treino. Você pode pular textos opcionais a qualquer momento."}
         </p>
       </div>
 
@@ -124,7 +135,9 @@ export function PersonalizationWizard({ profile, onComplete }: PersonalizationWi
                 <div className="p-2.5 bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 rounded-2xl">
                   <Activity className="w-6 h-6" />
                 </div>
-                <h2 className="text-lg font-bold text-slate-900 dark:text-white">Qual seu tipo de corpo?</h2>
+                <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+                  {isEn ? "What is your body type?" : "Qual seu tipo de corpo?"}
+                </h2>
               </div>
 
               <div className="grid gap-3 mb-4">
@@ -142,11 +155,11 @@ export function PersonalizationWizard({ profile, onComplete }: PersonalizationWi
                         : "border-slate-100 dark:border-slate-800 hover:border-emerald-200 dark:hover:border-emerald-800 text-slate-600 dark:text-slate-300 bg-slate-50/50 dark:bg-slate-900/50"
                     }`}
                   >
-                    <div className="font-bold text-base">{type}</div>
+                    <div className="font-bold text-base">{localizeBodyType(type, isEn)}</div>
                     <div className="text-xs mt-1 opacity-75 leading-relaxed">
-                      {type === "Ectomorfo" && "Magro, dificuldade em ganhar peso muscular."}
-                      {type === "Mesomorfo" && "Atlético, facilidade em ganhar massa e perder gordura."}
-                      {type === "Endomorfo" && "Estrutura mais larga, tendência a acumular gordura."}
+                      {type === "Ectomorfo" && (isEn ? "Lean build, difficulty gaining muscle weight." : "Magro, dificuldade em ganhar peso muscular.")}
+                      {type === "Mesomorfo" && (isEn ? "Athletic build, gains muscle and loses fat easily." : "Atlético, facilidade em ganhar massa e perder gordura.")}
+                      {type === "Endomorfo" && (isEn ? "Broader frame, tends to store fat more easily." : "Estrutura mais larga, tendência a acumular gordura.")}
                     </div>
                   </button>
                 ))}
@@ -166,7 +179,9 @@ export function PersonalizationWizard({ profile, onComplete }: PersonalizationWi
                 <div className="p-2.5 bg-amber-50 dark:bg-amber-900/30 text-amber-600 rounded-2xl">
                   <Zap className="w-6 h-6" />
                 </div>
-                <h2 className="text-lg font-bold text-slate-900 dark:text-white">Como é o seu metabolismo?</h2>
+                <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+                  {isEn ? "How is your metabolism?" : "Como é o seu metabolismo?"}
+                </h2>
               </div>
 
               <div className="grid gap-3 mb-4">
@@ -184,7 +199,7 @@ export function PersonalizationWizard({ profile, onComplete }: PersonalizationWi
                         : "border-slate-100 dark:border-slate-800 hover:border-emerald-200 dark:hover:border-emerald-800 text-slate-600 dark:text-slate-300 bg-slate-50/50 dark:bg-slate-900/50"
                     }`}
                   >
-                    <div className="font-bold text-base">{type}</div>
+                    <div className="font-bold text-base">{localizeMetabolism(type, isEn)}</div>
                   </button>
                 ))}
               </div>
@@ -204,7 +219,8 @@ export function PersonalizationWizard({ profile, onComplete }: PersonalizationWi
                   <Clock className="w-6 h-6" />
                 </div>
                 <h2 className="text-lg font-bold text-slate-900 dark:text-white">
-                  Qual a sua rotina real? <span className="text-xs font-semibold text-slate-400">(opcional)</span>
+                  {isEn ? "What is your real daily routine?" : "Qual a sua rotina real?"}{" "}
+                  <span className="text-xs font-semibold text-slate-400">{isEn ? "(optional)" : "(opcional)"}</span>
                 </h2>
               </div>
 
@@ -212,11 +228,15 @@ export function PersonalizationWizard({ profile, onComplete }: PersonalizationWi
                 <textarea
                   value={formData.routine}
                   onChange={(e) => updateForm("routine", e.target.value)}
-                  placeholder="Ex: Trabalho das 8h às 18h, treino musculação às 6h, almoço em 30 min."
+                  placeholder={isEn ? "E.g., Work 8 AM to 6 PM, lift weights at 6 AM, 30-min lunch break." : "Ex: Trabalho das 8h às 18h, treino musculação às 6h, almoço em 30 min."}
                   className="w-full p-4 rounded-2xl border-2 border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 focus:border-emerald-500 outline-none transition-colors min-h-[120px] resize-none text-slate-700 dark:text-slate-200 text-sm"
                 />
                 <p className="text-xs text-slate-500 dark:text-slate-400 text-center">
-                  Se preferir, toque em <strong>Pular</strong> ou <strong>Próximo</strong> sem preencher agora.
+                  {isEn ? (
+                    <>If you prefer, tap <strong>Skip</strong> or <strong>Next</strong> without filling it in now.</>
+                  ) : (
+                    <>Se preferir, toque em <strong>Pular</strong> ou <strong>Próximo</strong> sem preencher agora.</>
+                  )}
                 </p>
               </div>
             </motion.div>
@@ -235,7 +255,8 @@ export function PersonalizationWizard({ profile, onComplete }: PersonalizationWi
                   <Heart className="w-6 h-6" />
                 </div>
                 <h2 className="text-lg font-bold text-slate-900 dark:text-white">
-                  Preferências e Restrições <span className="text-xs font-semibold text-slate-400">(opcional)</span>
+                  {isEn ? "Preferences & Restrictions" : "Preferências e Restrições"}{" "}
+                  <span className="text-xs font-semibold text-slate-400">{isEn ? "(optional)" : "(opcional)"}</span>
                 </h2>
               </div>
 
@@ -243,7 +264,7 @@ export function PersonalizationWizard({ profile, onComplete }: PersonalizationWi
                 <textarea
                   value={formData.restrictions}
                   onChange={(e) => updateForm("restrictions", e.target.value)}
-                  placeholder="Ex: Intolerante a lactose, não gosto de peixe, prefiro frango."
+                  placeholder={isEn ? "E.g., Lactose intolerant, dislike fish, prefer chicken." : "Ex: Intolerante a lactose, não gosto de peixe, prefiro frango."}
                   className="w-full p-4 rounded-2xl border-2 border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 focus:border-emerald-500 outline-none transition-colors min-h-[120px] resize-none text-slate-700 dark:text-slate-200 text-sm"
                 />
 
@@ -264,7 +285,7 @@ export function PersonalizationWizard({ profile, onComplete }: PersonalizationWi
                         className="flex-1 py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
                       >
                         <RefreshCw className="w-3.5 h-3.5" />
-                        <span>Tentar de novo</span>
+                        <span>{isEn ? "Try again" : "Tentar de novo"}</span>
                       </button>
                       <button
                         type="button"
@@ -272,7 +293,7 @@ export function PersonalizationWizard({ profile, onComplete }: PersonalizationWi
                         disabled={isSubmitting}
                         className="flex-1 py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs cursor-pointer"
                       >
-                        Continuar sem gerar agora
+                        {isEn ? "Continue without generating now" : "Continuar sem gerar agora"}
                       </button>
                     </div>
                   </div>
@@ -292,9 +313,13 @@ export function PersonalizationWizard({ profile, onComplete }: PersonalizationWi
                 <CheckCircle2 className="w-10 h-10 text-white" />
               </div>
               <div className="space-y-2">
-                <h2 className="text-2xl font-black mb-2">Plano criado com sucesso 💚</h2>
+                <h2 className="text-2xl font-black mb-2">
+                  {isEn ? "Plan created successfully 💚" : "Plano criado com sucesso 💚"}
+                </h2>
                 <p className="text-emerald-50 font-medium text-sm sm:text-base leading-relaxed">
-                  Seu perfil foi calibrado e suas metas já estão prontas para uso no NutriAI.
+                  {isEn
+                    ? "Your profile has been calibrated and your goals are ready to use on NutriAI."
+                    : "Seu perfil foi calibrado e suas metas já estão prontas para uso no NutriAI."}
                 </p>
               </div>
               <button
@@ -302,7 +327,7 @@ export function PersonalizationWizard({ profile, onComplete }: PersonalizationWi
                 onClick={() => handleFinish(true)}
                 className="w-full py-4 rounded-2xl bg-white text-emerald-700 font-black uppercase tracking-wider text-xs sm:text-sm shadow-lg hover:bg-emerald-50 transition-all cursor-pointer flex items-center justify-center gap-2"
               >
-                <span>Ir para o aplicativo</span>
+                <span>{isEn ? "Go to app" : "Ir para o aplicativo"}</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             </motion.div>
@@ -344,7 +369,7 @@ export function PersonalizationWizard({ profile, onComplete }: PersonalizationWi
               className="px-4 py-3 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-1.5 text-xs sm:text-sm font-bold cursor-pointer"
             >
               <ChevronLeft className="w-4 h-4" />
-              <span>Voltar</span>
+              <span>{isEn ? "Back" : "Voltar"}</span>
             </button>
           ) : (
             <div />
@@ -364,7 +389,9 @@ export function PersonalizationWizard({ profile, onComplete }: PersonalizationWi
                 disabled={isSubmitting}
                 className="px-4 py-3 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs sm:text-sm font-bold cursor-pointer"
               >
-                {step === 4 ? "Continuar sem gerar agora" : "Pular"}
+                {step === 4
+                  ? (isEn ? "Continue without generating now" : "Continuar sem gerar agora")
+                  : (isEn ? "Skip" : "Pular")}
               </button>
             )}
 
@@ -374,7 +401,7 @@ export function PersonalizationWizard({ profile, onComplete }: PersonalizationWi
                 onClick={handleNext}
                 className="px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs sm:text-sm uppercase tracking-wider shadow-lg shadow-emerald-600/20 active:scale-95 transition-all cursor-pointer flex items-center gap-1.5"
               >
-                <span>Próximo</span>
+                <span>{isEn ? "Next" : "Próximo"}</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             ) : (
@@ -387,12 +414,12 @@ export function PersonalizationWizard({ profile, onComplete }: PersonalizationWi
                 {isSubmitting ? (
                   <>
                     <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>Gerando...</span>
+                    <span>{isEn ? "Generating..." : "Gerando..."}</span>
                   </>
                 ) : (
                   <>
                     <Sparkles className="w-4 h-4" />
-                    <span>Gerar Meu Plano</span>
+                    <span>{isEn ? "Generate My Plan" : "Gerar Meu Plano"}</span>
                   </>
                 )}
               </button>

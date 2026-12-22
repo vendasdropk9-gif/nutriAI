@@ -2,11 +2,16 @@ import React from 'react';
 import { motion } from 'motion/react';
 import { Sparkles, Activity } from 'lucide-react';
 
+import { useLanguage } from '../contexts/LanguageContext';
+
 interface LazyTabLoaderProps {
   label?: string;
 }
 
-export function LazyTabLoader({ label = 'Carregando módulo inteligente...' }: LazyTabLoaderProps) {
+export function LazyTabLoader({ label }: LazyTabLoaderProps) {
+  const { language } = useLanguage();
+  const isEn = Boolean(language?.toLowerCase().startsWith('en'));
+  const resolvedLabel = label || (isEn ? 'Loading smart module...' : 'Carregando módulo inteligente...');
   return (
     <motion.div
       initial={{ opacity: 0, y: 10 }}
@@ -26,10 +31,10 @@ export function LazyTabLoader({ label = 'Carregando módulo inteligente...' }: L
       <div className="text-center space-y-2">
         <p className="text-sm font-semibold text-slate-800 dark:text-slate-100 flex items-center justify-center gap-2">
           <Activity className="w-4 h-4 text-emerald-500 animate-spin" />
-          <span>{label}</span>
+          <span>{resolvedLabel}</span>
         </p>
         <p className="text-xs text-slate-400 dark:text-slate-500">
-          Sincronizando modelos e interface...
+          {isEn ? 'Syncing models and interface...' : 'Sincronizando modelos e interface...'}
         </p>
       </div>
 

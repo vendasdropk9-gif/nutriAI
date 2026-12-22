@@ -124,7 +124,11 @@ export const HealthIntegrationSettings: React.FC<HealthIntegrationSettingsProps>
           }
         };
       });
-      showToast('Google Fit Desconectado', 'A sincronização com o Google Fit foi interrompida.', 'info');
+      showToast(
+        isEn ? 'Google Fit Disconnected' : 'Google Fit Desconectado',
+        isEn ? 'Sync with Google Fit has been stopped.' : 'A sincronização com o Google Fit foi interrompida.',
+        'info'
+      );
     } else {
       setActiveModal('google');
     }
@@ -209,7 +213,11 @@ export const HealthIntegrationSettings: React.FC<HealthIntegrationSettingsProps>
           }
         };
       });
-      showToast('Apple Health Desconectado', 'A sincronização com o Apple Health foi desativada.', 'info');
+      showToast(
+        isEn ? 'Apple Health Disconnected' : 'Apple Health Desconectado',
+        isEn ? 'Sync with Apple Health has been disabled.' : 'A sincronização com o Apple Health foi desativada.',
+        'info'
+      );
     } else {
       setActiveModal('apple');
     }
@@ -280,7 +288,11 @@ export const HealthIntegrationSettings: React.FC<HealthIntegrationSettingsProps>
   // Perform Manual Sync
   const handleManualSync = () => {
     if (!isAnyConnected) {
-      showToast('Nenhuma conta conectada', 'Conecte o Google Fit ou Apple Health para sincronizar dados reais.', 'warn');
+      showToast(
+        isEn ? 'No account connected' : 'Nenhuma conta conectada',
+        isEn ? 'Connect Google Fit or Apple Health to sync real data.' : 'Conecte o Google Fit ou Apple Health para sincronizar dados reais.',
+        'warn'
+      );
       return;
     }
 
@@ -341,10 +353,16 @@ export const HealthIntegrationSettings: React.FC<HealthIntegrationSettingsProps>
       };
     });
     showToast(
-      enabled ? 'Ajuste Dinâmico Ativado' : 'Ajuste Dinâmico Pausado',
-      enabled 
-        ? 'As calorias diárias serão adaptadas automaticamente ao seu gasto real de passos.'
-        : 'O plano manterá as calorias fixas estabelecidas no perfil.',
+      enabled
+        ? (isEn ? 'Dynamic Adjustment Enabled' : 'Ajuste Dinâmico Ativado')
+        : (isEn ? 'Dynamic Adjustment Paused' : 'Ajuste Dinâmico Pausado'),
+      enabled
+        ? (isEn
+          ? 'Daily calories will automatically adapt to your real step burn.'
+          : 'As calorias diárias serão adaptadas automaticamente ao seu gasto real de passos.')
+        : (isEn
+          ? 'Your plan will keep the fixed calories defined in your profile.'
+          : 'O plano manterá as calorias fixas estabelecidas no perfil.'),
       'info'
     );
   };
@@ -426,14 +444,16 @@ export const HealthIntegrationSettings: React.FC<HealthIntegrationSettingsProps>
           <div>
             <div className="flex items-center gap-2">
               <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
-                Integração Google Fit & Apple Health
+                {isEn ? 'Google Fit & Apple Health Integration' : 'Integração Google Fit & Apple Health'}
               </h3>
               <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
                 OAuth2 & Sync
               </span>
             </div>
             <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-              Leitura automática de passos e gasto calórico para calibrar sua nutrição diária.
+              {isEn
+                ? 'Automatic reading of steps and calorie burn to calibrate your daily nutrition.'
+                : 'Leitura automática de passos e gasto calórico para calibrar sua nutrição diária.'}
             </p>
           </div>
         </div>
@@ -447,7 +467,7 @@ export const HealthIntegrationSettings: React.FC<HealthIntegrationSettingsProps>
             className="inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors border border-slate-200 dark:border-slate-700 disabled:opacity-50 shadow-sm w-full sm:w-auto text-center"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin text-emerald-500' : ''}`} />
-            <span>{isSyncing ? 'Sincronizando...' : 'Sincronizar'}</span>
+            <span>{isSyncing ? (isEn ? 'Syncing...' : 'Sincronizando...') : (isEn ? 'Sync' : 'Sincronizar')}</span>
           </button>
         </div>
       </div>
@@ -475,14 +495,14 @@ export const HealthIntegrationSettings: React.FC<HealthIntegrationSettingsProps>
                   <h4 className="font-bold text-sm text-slate-800 dark:text-slate-100">Google Fit</h4>
                   {config.googleFit?.connected && (
                     <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-100 dark:bg-emerald-950/60 px-2 py-0.5 rounded-full shrink-0">
-                      <CheckCircle2 className="w-3 h-3" /> Conectado
+                      <CheckCircle2 className="w-3 h-3" /> {isEn ? 'Connected' : 'Conectado'}
                     </span>
                   )}
                 </div>
                 <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                  {config.googleFit?.connected 
-                    ? (config.googleFit.accountEmail || 'Conta vinculada')
-                    : 'Sincronizar passos e calorias via Google Account'}
+                  {config.googleFit?.connected
+                    ? (config.googleFit.accountEmail || (isEn ? 'Linked account' : 'Conta vinculada'))
+                    : (isEn ? 'Sync steps and calories via Google Account' : 'Sincronizar passos e calorias via Google Account')}
                 </p>
               </div>
             </div>
@@ -496,20 +516,20 @@ export const HealthIntegrationSettings: React.FC<HealthIntegrationSettingsProps>
                   : 'bg-blue-600 hover:bg-blue-700 text-white border border-blue-700'
               }`}
             >
-              {config.googleFit?.connected ? 'Desconectar' : 'Conectar'}
+              {config.googleFit?.connected ? (isEn ? 'Disconnect' : 'Desconectar') : (isEn ? 'Connect' : 'Conectar')}
             </button>
           </div>
 
           {config.googleFit?.connected && (
             <div className="mt-3 pt-3 border-t border-slate-200/60 dark:border-slate-700/60 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
               <span className="flex items-center gap-1">
-                <Footprints className="w-3 h-3 text-blue-500" /> Passos
+                <Footprints className="w-3 h-3 text-blue-500" /> {isEn ? 'Steps' : 'Passos'}
               </span>
               <span className="flex items-center gap-1">
-                <Flame className="w-3 h-3 text-orange-500" /> Calorias Ativas
+                <Flame className="w-3 h-3 text-orange-500" /> {isEn ? 'Active Calories' : 'Calorias Ativas'}
               </span>
               <span className="flex items-center gap-1">
-                <Heart className="w-3 h-3 text-rose-500" /> Freq. Cardíaca
+                <Heart className="w-3 h-3 text-rose-500" /> {isEn ? 'Heart Rate' : 'Freq. Cardíaca'}
               </span>
             </div>
           )}
@@ -531,14 +551,14 @@ export const HealthIntegrationSettings: React.FC<HealthIntegrationSettingsProps>
                   <h4 className="font-bold text-sm text-slate-800 dark:text-slate-100">Apple Health</h4>
                   {config.appleHealth?.connected && (
                     <span className="inline-flex items-center gap-1 text-[10px] font-bold text-rose-600 dark:text-rose-400 bg-rose-100 dark:bg-rose-950/60 px-2 py-0.5 rounded-full shrink-0">
-                      <CheckCircle2 className="w-3 h-3" /> Conectado
+                      <CheckCircle2 className="w-3 h-3" /> {isEn ? 'Connected' : 'Conectado'}
                     </span>
                   )}
                 </div>
                 <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                  {config.appleHealth?.connected 
-                    ? (config.appleHealth.deviceId || 'HealthKit Conectado')
-                    : 'Sincronizar passos e anéis de atividade do Apple Watch / iPhone'}
+                  {config.appleHealth?.connected
+                    ? (config.appleHealth.deviceId || (isEn ? 'HealthKit Connected' : 'HealthKit Conectado'))
+                    : (isEn ? 'Sync steps and activity rings from Apple Watch / iPhone' : 'Sincronizar passos e anéis de atividade do Apple Watch / iPhone')}
                 </p>
               </div>
             </div>
@@ -552,17 +572,17 @@ export const HealthIntegrationSettings: React.FC<HealthIntegrationSettingsProps>
                   : 'bg-slate-900 hover:bg-black dark:bg-slate-100 dark:hover:bg-white text-white dark:text-slate-900 border border-slate-800 dark:border-slate-200'
               }`}
             >
-              {config.appleHealth?.connected ? 'Desconectar' : 'Conectar'}
+              {config.appleHealth?.connected ? (isEn ? 'Disconnect' : 'Desconectar') : (isEn ? 'Connect' : 'Conectar')}
             </button>
           </div>
 
           {config.appleHealth?.connected && (
             <div className="mt-3 pt-3 border-t border-slate-200/60 dark:border-slate-700/60 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
               <span className="flex items-center gap-1">
-                <Footprints className="w-3 h-3 text-rose-500" /> Passos
+                <Footprints className="w-3 h-3 text-rose-500" /> {isEn ? 'Steps' : 'Passos'}
               </span>
               <span className="flex items-center gap-1">
-                <Flame className="w-3 h-3 text-orange-500" /> Anel de Movimento
+                <Flame className="w-3 h-3 text-orange-500" /> {isEn ? 'Move Ring' : 'Anel de Movimento'}
               </span>
               <span className="flex items-center gap-1">
                 <Smartphone className="w-3 h-3 text-indigo-500" /> HealthKit API
@@ -578,11 +598,12 @@ export const HealthIntegrationSettings: React.FC<HealthIntegrationSettingsProps>
           <div className="flex items-center gap-2">
             <TrendingUp className="w-4 h-4 text-emerald-500" />
             <span className="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wider">
-              Atividade Registrada Hoje
+              {isEn ? 'Activity Logged Today' : 'Atividade Registrada Hoje'}
             </span>
           </div>
           <span className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1">
-            <RefreshCw className="w-3 h-3" /> {isEn ? 'Updated' : 'Atualizado'}: {dailyMetrics.lastUpdated}
+            <RefreshCw className="w-3 h-3" /> {isEn ? 'Updated' : 'Atualizado'}:{' '}
+            {isEn && dailyMetrics.lastUpdated === 'Não sincronizado' ? 'Not synced' : dailyMetrics.lastUpdated}
           </span>
         </div>
 
@@ -609,13 +630,13 @@ export const HealthIntegrationSettings: React.FC<HealthIntegrationSettingsProps>
           <div className="bg-white dark:bg-slate-900/80 p-3 rounded-xl border border-slate-200/70 dark:border-slate-800">
             <div className="flex items-center gap-1.5 text-orange-600 dark:text-orange-400 mb-1">
               <Flame className="w-4 h-4" />
-              <span className="text-[11px] font-semibold">Gasto Ativo</span>
+              <span className="text-[11px] font-semibold">{isEn ? 'Active Burn' : 'Gasto Ativo'}</span>
             </div>
             <p className="text-lg sm:text-xl font-black text-slate-900 dark:text-white">
               {dailyMetrics.activeCalories} <span className="text-xs font-normal text-slate-500">kcal</span>
             </p>
             <span className="text-[10px] text-emerald-600 dark:text-emerald-400 mt-2 block font-medium">
-              +{extraCaloriesAllowed} kcal sugeridas
+              {isEn ? `+${extraCaloriesAllowed} kcal suggested` : `+${extraCaloriesAllowed} kcal sugeridas`}
             </span>
           </div>
 
@@ -623,24 +644,24 @@ export const HealthIntegrationSettings: React.FC<HealthIntegrationSettingsProps>
           <div className="bg-white dark:bg-slate-900/80 p-3 rounded-xl border border-slate-200/70 dark:border-slate-800">
             <div className="flex items-center gap-1.5 text-teal-600 dark:text-teal-400 mb-1">
               <Activity className="w-4 h-4" />
-              <span className="text-[11px] font-semibold">Distância</span>
+              <span className="text-[11px] font-semibold">{isEn ? 'Distance' : 'Distância'}</span>
             </div>
             <p className="text-lg sm:text-xl font-black text-slate-900 dark:text-white">
               {dailyMetrics.distanceKm} <span className="text-xs font-normal text-slate-500">km</span>
             </p>
-            <span className="text-[10px] text-slate-400 mt-2 block">Caminhada & corrida</span>
+            <span className="text-[10px] text-slate-400 mt-2 block">{isEn ? 'Walking & running' : 'Caminhada & corrida'}</span>
           </div>
 
           {/* Heart Rate */}
           <div className="bg-white dark:bg-slate-900/80 p-3 rounded-xl border border-slate-200/70 dark:border-slate-800">
             <div className="flex items-center gap-1.5 text-rose-600 dark:text-rose-400 mb-1">
               <Heart className="w-4 h-4" />
-              <span className="text-[11px] font-semibold">Freq. Média</span>
+              <span className="text-[11px] font-semibold">{isEn ? 'Avg. HR' : 'Freq. Média'}</span>
             </div>
             <p className="text-lg sm:text-xl font-black text-slate-900 dark:text-white">
               {dailyMetrics.avgHeartRate || 72} <span className="text-xs font-normal text-slate-500">bpm</span>
             </p>
-            <span className="text-[10px] text-slate-400 mt-2 block">Zona 1 / Aeróbica</span>
+            <span className="text-[10px] text-slate-400 mt-2 block">{isEn ? 'Zone 1 / Aerobic' : 'Zona 1 / Aeróbica'}</span>
           </div>
         </div>
       </div>
@@ -654,10 +675,12 @@ export const HealthIntegrationSettings: React.FC<HealthIntegrationSettingsProps>
             </div>
             <div>
               <h4 className="text-sm font-bold text-slate-900 dark:text-white">
-                Ajuste Automático do Plano Alimentar
+                {isEn ? 'Automatic Meal Plan Adjustment' : 'Ajuste Automático do Plano Alimentar'}
               </h4>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Recalcula calorias e macronutrientes do dia de acordo com sua queima ativa.
+                {isEn
+                  ? 'Recalculates daily calories and macros based on your active burn.'
+                  : 'Recalcula calorias e macronutrientes do dia de acordo com sua queima ativa.'}
               </p>
             </div>
           </div>
@@ -688,13 +711,13 @@ export const HealthIntegrationSettings: React.FC<HealthIntegrationSettingsProps>
             <div>
               <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2 flex items-center gap-1.5">
                 <Sliders className="w-3.5 h-3.5 text-emerald-500" />
-                {t('caloric_compensation_factor', 'Fator de Compensação Calórica:')}
+                {t('caloric_compensation_factor', isEn ? 'Caloric Compensation Factor:' : 'Fator de Compensação Calórica:')}
               </label>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
                 {[
-                  { value: 0.25, label: '25% Agressivo', desc: 'Déficit calórico máximo' },
-                  { value: 0.5, label: '50% Balanceado', desc: 'Recomendado para emagrecimento' },
-                  { value: 1.0, label: '100% Manutenção', desc: 'Performance / Manter peso' }
+                  { value: 0.25, label: isEn ? '25% Aggressive' : '25% Agressivo', desc: isEn ? 'Maximum calorie deficit' : 'Déficit calórico máximo' },
+                  { value: 0.5, label: isEn ? '50% Balanced' : '50% Balanceado', desc: isEn ? 'Recommended for weight loss' : 'Recomendado para emagrecimento' },
+                  { value: 1.0, label: isEn ? '100% Maintenance' : '100% Manutenção', desc: isEn ? 'Performance / Maintain weight' : 'Performance / Manter peso' }
                 ].map((item) => (
                   <button
                     key={item.value}
@@ -706,9 +729,9 @@ export const HealthIntegrationSettings: React.FC<HealthIntegrationSettingsProps>
                         : 'bg-white dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-emerald-300'
                     }`}
                   >
-                    <p className="text-xs font-bold text-center">{t(item.label)}</p>
+                    <p className="text-xs font-bold text-center">{item.label}</p>
                     <p className={`text-[10px] leading-snug mt-0.5 text-center ${factor === item.value ? 'text-emerald-100' : 'text-slate-400 dark:text-slate-400'}`}>
-                      {t(item.desc)}
+                      {item.desc}
                     </p>
                   </button>
                 ))}
@@ -718,8 +741,8 @@ export const HealthIntegrationSettings: React.FC<HealthIntegrationSettingsProps>
             {/* Impact Calculation Preview */}
             <div className="p-3.5 rounded-xl bg-white/80 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
               <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <span className="text-slate-500">Calorias Base:</span>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-slate-500">{isEn ? 'Base Calories:' : 'Calorias Base:'}</span>
                   <span className="font-bold text-slate-800 dark:text-slate-200">{baseDailyCalories} kcal</span>
                   <span className="text-slate-400">+</span>
                   <span className="text-emerald-600 dark:text-emerald-400 font-bold">
@@ -727,7 +750,11 @@ export const HealthIntegrationSettings: React.FC<HealthIntegrationSettingsProps>
                   </span>
                 </div>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Novo Alvo Nutricional Hoje: <strong className="text-emerald-600 dark:text-emerald-400">{adjustedTargetCalories} kcal</strong> (ex: porções ligeiramente maiores no jantar ou lanche pós-treino).
+                  {isEn ? (
+                    <>New Daily Target Today: <strong className="text-emerald-600 dark:text-emerald-400">{adjustedTargetCalories} kcal</strong> (e.g., slightly larger portions at dinner or post-workout snack).</>
+                  ) : (
+                    <>Novo Alvo Nutricional Hoje: <strong className="text-emerald-600 dark:text-emerald-400">{adjustedTargetCalories} kcal</strong> (ex: porções ligeiramente maiores no jantar ou lanche pós-treino).</>
+                  )}
                 </p>
               </div>
 
@@ -740,7 +767,7 @@ export const HealthIntegrationSettings: React.FC<HealthIntegrationSettingsProps>
                 className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 hover:bg-emerald-200 transition-colors w-full sm:w-auto text-center shrink-0"
               >
                 <Volume2 className={`w-3.5 h-3.5 ${isSpeaking ? 'animate-pulse text-emerald-600' : ''}`} />
-                <span>Ouvir Chef Malu</span>
+                <span>{isEn ? 'Listen to Chef Malu' : 'Ouvir Chef Malu'}</span>
               </button>
             </div>
           </motion.div>
@@ -773,40 +800,44 @@ export const HealthIntegrationSettings: React.FC<HealthIntegrationSettingsProps>
                 </div>
                 <div>
                   <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                    Conectar com Google Fit
+                    {isEn ? 'Connect with Google Fit' : 'Conectar com Google Fit'}
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Autorize o NutriAI a ler seus passos e atividade física diária.
+                    {isEn
+                      ? 'Authorize NutriAI to read your daily steps and physical activity.'
+                      : 'Autorize o NutriAI a ler seus passos e atividade física diária.'}
                   </p>
                 </div>
               </div>
 
               <div className="space-y-3 my-4 text-xs text-slate-600 dark:text-slate-300">
                 <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200/80 dark:border-slate-700/80 space-y-2">
-                  <p className="font-semibold text-slate-800 dark:text-slate-200">Permissões Solicitadas (OAuth2):</p>
+                  <p className="font-semibold text-slate-800 dark:text-slate-200">
+                    {isEn ? 'Requested Permissions (OAuth2):' : 'Permissões Solicitadas (OAuth2):'}
+                  </p>
                   <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400">
                     <CheckCircle2 className="w-4 h-4 shrink-0" />
-                    <span>Leitura de passos diários (fitness.activity.read)</span>
+                    <span>{isEn ? 'Daily step count (fitness.activity.read)' : 'Leitura de passos diários (fitness.activity.read)'}</span>
                   </div>
                   <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400">
                     <CheckCircle2 className="w-4 h-4 shrink-0" />
-                    <span>Leitura de calorias ativas queimadas</span>
+                    <span>{isEn ? 'Active calories burned' : 'Leitura de calorias ativas queimadas'}</span>
                   </div>
                   <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400">
                     <CheckCircle2 className="w-4 h-4 shrink-0" />
-                    <span>Frequência cardíaca média de repouso</span>
+                    <span>{isEn ? 'Average resting heart rate' : 'Frequência cardíaca média de repouso'}</span>
                   </div>
                 </div>
 
                 <div>
                   <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    {t('connected_google_account', 'Conta Google Conectada:')}
+                    {t('connected_google_account', isEn ? 'Connected Google Account:' : 'Conta Google Conectada:')}
                   </label>
                   <input
                     type="email"
                     value={googleEmail}
                     onChange={(e) => setGoogleEmail(e.target.value)}
-                    placeholder={t('placeholder_google_email', 'seu.email@gmail.com')}
+                    placeholder={t('placeholder_google_email', isEn ? 'your.email@gmail.com' : 'seu.email@gmail.com')}
                     className="w-full px-3 py-2 rounded-xl text-xs border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
                   />
                 </div>
@@ -818,7 +849,7 @@ export const HealthIntegrationSettings: React.FC<HealthIntegrationSettingsProps>
                   onClick={() => setActiveModal(null)}
                   className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                 >
-                  Cancelar
+                  {isEn ? 'Cancel' : 'Cancelar'}
                 </button>
                 <button
                   type="button"
@@ -829,10 +860,10 @@ export const HealthIntegrationSettings: React.FC<HealthIntegrationSettingsProps>
                   {isSyncing ? (
                     <>
                       <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                      <span>Autorizando...</span>
+                      <span>{isEn ? 'Authorizing...' : 'Autorizando...'}</span>
                     </>
                   ) : (
-                    <span>Autorizar & Sincronizar</span>
+                    <span>{isEn ? 'Authorize & Sync' : 'Autorizar & Sincronizar'}</span>
                   )}
                 </button>
               </div>
@@ -860,33 +891,39 @@ export const HealthIntegrationSettings: React.FC<HealthIntegrationSettingsProps>
                 </div>
                 <div>
                   <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                    Conectar Apple Health (HealthKit)
+                    {isEn ? 'Connect Apple Health (HealthKit)' : 'Conectar Apple Health (HealthKit)'}
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Sincronização segura direto do seu iPhone ou Apple Watch.
+                    {isEn
+                      ? 'Secure sync directly from your iPhone or Apple Watch.'
+                      : 'Sincronização segura direto do seu iPhone ou Apple Watch.'}
                   </p>
                 </div>
               </div>
 
               <div className="space-y-3 my-4 text-xs text-slate-600 dark:text-slate-300">
                 <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200/80 dark:border-slate-700/80 space-y-2">
-                  <p className="font-semibold text-slate-800 dark:text-slate-200">Tipos de Dados HealthKit:</p>
+                  <p className="font-semibold text-slate-800 dark:text-slate-200">
+                    {isEn ? 'HealthKit Data Types:' : 'Tipos de Dados HealthKit:'}
+                  </p>
                   <div className="flex items-center gap-2 text-rose-600 dark:text-rose-400">
                     <CheckCircle2 className="w-4 h-4 shrink-0" />
-                    <span>Contagem de Passos (HKQuantityTypeIdentifierStepCount)</span>
+                    <span>{isEn ? 'Step Count (HKQuantityTypeIdentifierStepCount)' : 'Contagem de Passos (HKQuantityTypeIdentifierStepCount)'}</span>
                   </div>
                   <div className="flex items-center gap-2 text-rose-600 dark:text-rose-400">
                     <CheckCircle2 className="w-4 h-4 shrink-0" />
-                    <span>Energia Ativa Queimada (HKQuantityTypeIdentifierActiveEnergyBurned)</span>
+                    <span>{isEn ? 'Active Energy Burned (HKQuantityTypeIdentifierActiveEnergyBurned)' : 'Energia Ativa Queimada (HKQuantityTypeIdentifierActiveEnergyBurned)'}</span>
                   </div>
                   <div className="flex items-center gap-2 text-rose-600 dark:text-rose-400">
                     <CheckCircle2 className="w-4 h-4 shrink-0" />
-                    <span>Distância Percorrida a Pé</span>
+                    <span>{isEn ? 'Walking & Running Distance' : 'Distância Percorrida a Pé'}</span>
                   </div>
                 </div>
 
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Os dados de saúde são criptografados de ponta a ponta e usados unicamente para ajustar seu plano alimentar diário.
+                  {isEn
+                    ? 'Health data is end-to-end encrypted and used solely to adjust your daily meal plan.'
+                    : 'Os dados de saúde são criptografados de ponta a ponta e usados unicamente para ajustar seu plano alimentar diário.'}
                 </p>
               </div>
 
@@ -896,7 +933,7 @@ export const HealthIntegrationSettings: React.FC<HealthIntegrationSettingsProps>
                   onClick={() => setActiveModal(null)}
                   className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                 >
-                  Cancelar
+                  {isEn ? 'Cancel' : 'Cancelar'}
                 </button>
                 <button
                   type="button"
@@ -907,10 +944,10 @@ export const HealthIntegrationSettings: React.FC<HealthIntegrationSettingsProps>
                   {isSyncing ? (
                     <>
                       <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                      <span>Conectando...</span>
+                      <span>{isEn ? 'Connecting...' : 'Conectando...'}</span>
                     </>
                   ) : (
-                    <span>Permitir Acesso HealthKit</span>
+                    <span>{isEn ? 'Allow HealthKit Access' : 'Permitir Acesso HealthKit'}</span>
                   )}
                 </button>
               </div>

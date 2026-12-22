@@ -87,7 +87,193 @@ export function startIntroJsTour(options: TourOptions = {}) {
     return undefined;
   };
 
-  const stepsConfig: StepConfig[] = [
+  const isEn = (() => {
+    try {
+      const lang = typeof window !== 'undefined' ? window.localStorage.getItem('nutriai_language') : null;
+      return Boolean(lang && lang.toLowerCase().startsWith('en'));
+    } catch {
+      return false;
+    }
+  })();
+
+  const stepsConfig: StepConfig[] = isEn
+    ? [
+        {
+          title: '✨ Welcome to NutriAI!',
+          intro: `
+            <div class="space-y-2 py-1">
+              <p class="text-sm font-medium leading-relaxed text-slate-700 dark:text-slate-200">
+                Your complete ecosystem for <strong>smart nutrition, practical cooking, savings, and health</strong> powered by Artificial Intelligence.
+              </p>
+              <div class="p-3 rounded-xl bg-gradient-to-r from-emerald-500/15 to-teal-500/15 border border-emerald-500/25 text-xs text-emerald-800 dark:text-emerald-300">
+                💡 <strong>Quick 1-Minute Tour:</strong> We will walk you through the essential tools, including the <em>Smart Shopping List</em> and the <em>Price Monitor</em> to help you save money and eat better!
+              </div>
+            </div>
+          `,
+          tabKey: undefined
+        },
+        {
+          element: () => getEl('#nav-item-shopping'),
+          title: '🛒 Smart Shopping List',
+          intro: `
+            <div class="space-y-2 py-1">
+              <p class="text-sm leading-relaxed text-slate-700 dark:text-slate-200">
+                Organize your grocery trips with ease and <strong>never forget an item</strong>:
+              </p>
+              <ul class="text-xs space-y-1.5 text-slate-600 dark:text-slate-300">
+                <li>✅ <strong>Direct Sync:</strong> add missing items from recipes and your pantry in 1 tap.</li>
+                <li>📂 <strong>Aisle Categorization:</strong> items grouped by Produce, Meats, Dairy, and Pantry.</li>
+                <li>💰 <strong>Budget Estimate:</strong> calculate your estimated cart total before leaving home.</li>
+                <li>🛍️ <strong>Interactive Market Mode:</strong> check off items in real time with tactile checklists.</li>
+              </ul>
+            </div>
+          `,
+          position: 'auto',
+          tabKey: 'shopping'
+        },
+        {
+          element: () => getEl('#nav-item-market', '#nav-item-comparer'),
+          title: '🏷️ Price Monitor & Local Markets',
+          intro: `
+            <div class="space-y-2 py-1">
+              <p class="text-sm leading-relaxed text-slate-700 dark:text-slate-200">
+                Save on every grocery run with the <strong>Savings Meter & Comparator</strong>:
+              </p>
+              <ul class="text-xs space-y-1.5 text-slate-600 dark:text-slate-300">
+                <li>📈 <strong>Price History:</strong> track price trends for staples and fresh produce.</li>
+                <li>🏪 <strong>Local Markets & Produce Stands:</strong> discover nearby markets with the best deals.</li>
+                <li>🔄 <strong>Smart Swaps:</strong> equivalent ingredient suggestions with a lower cost per serving.</li>
+                <li>⚖️ <strong>Nutri-Economic Comparator:</strong> see which product delivers the best cost per gram of protein.</li>
+              </ul>
+            </div>
+          `,
+          position: 'auto',
+          tabKey: 'market'
+        },
+        {
+          element: () => getEl('#chef-magic-fab-btn', '#nav-item-generator'),
+          title: '👨‍🍳 Recipe Generator & AI Magic Chef',
+          intro: `
+            <div class="space-y-2 py-1">
+              <p class="text-sm leading-relaxed text-slate-700 dark:text-slate-200">
+                Create personalized meals in seconds using what you already have in your kitchen:
+              </p>
+              <ul class="text-xs space-y-1.5 text-slate-600 dark:text-slate-300">
+                <li>🎯 <strong>Goal Filters:</strong> weight loss, muscle gain, low carb, diabetic-friendly, or detox.</li>
+                <li>🔥 <strong>Exact Nutrition Facts:</strong> calories, protein, carbs, and fiber calculated instantly.</li>
+                <li>⏱️ <strong>Built-in Timers:</strong> cooking timers on every step so you never burn a dish.</li>
+              </ul>
+            </div>
+          `,
+          position: 'auto',
+          tabKey: 'generator'
+        },
+        {
+          element: () => getEl('#nav-item-pantry'),
+          title: '📦 Pantry Scanner & Expiration Alerts',
+          intro: `
+            <div class="space-y-2 py-1">
+              <p class="text-sm leading-relaxed text-slate-700 dark:text-slate-200">
+                Smart inventory control and <strong>zero food waste</strong>:
+              </p>
+              <ul class="text-xs space-y-1.5 text-slate-600 dark:text-slate-300">
+                <li>📷 <strong>Barcode Scanner:</strong> point your camera at packaging to log items without typing.</li>
+                <li>⏳ <strong>Expiration Alerts:</strong> know which items expire first so you can use them in time.</li>
+                <li>✨ <strong>Rescue Recipes:</strong> AI suggests dishes focused on ingredients close to expiring.</li>
+              </ul>
+            </div>
+          `,
+          position: 'auto',
+          tabKey: 'pantry'
+        },
+        {
+          element: () => getEl('#nav-item-fridge', '#nav-item-analyzer'),
+          title: '🧊 Smart Fridge with AI Camera',
+          intro: `
+            <div class="space-y-2 py-1">
+              <p class="text-sm leading-relaxed text-slate-700 dark:text-slate-200">
+                Snap a photo of your shelves or your <strong>ready plate</strong>:
+              </p>
+              <ul class="text-xs space-y-1.5 text-slate-600 dark:text-slate-300">
+                <li>🥗 <strong>Instant Visual Recognition:</strong> identifies foods and portions in seconds.</li>
+                <li>🍽️ <strong>Plate Analysis:</strong> macro breakdown of your meal straight from the photo.</li>
+                <li>🌿 <strong>Freshness Tracking:</strong> keep an eye on the condition of stored veggies and meats.</li>
+              </ul>
+            </div>
+          `,
+          position: 'auto',
+          tabKey: 'fridge'
+        },
+        {
+          element: () => getEl('#nav-item-habits'),
+          title: '📊 Habit Tracker & Daily Goals',
+          intro: `
+            <div class="space-y-2 py-1">
+              <p class="text-sm leading-relaxed text-slate-700 dark:text-slate-200">
+                Stay consistent with smart reminders and interactive charts:
+              </p>
+              <ul class="text-xs space-y-1.5 text-slate-600 dark:text-slate-300">
+                <li>💧 <strong>Hydration:</strong> log every glass of water and hit your daily goal with reminders.</li>
+                <li>⚡ <strong>Fasting & Activity:</strong> intermittent fasting timer, sleep hours, and calories burned.</li>
+                <li>🔥 <strong>Streaks & Achievements:</strong> build consecutive discipline days and earn badges.</li>
+              </ul>
+            </div>
+          `,
+          position: 'auto',
+          tabKey: 'habits'
+        },
+        {
+          element: () => getEl('#header-feedback-trigger-btn', '#nav-item-assistant360'),
+          title: '🎙️ Chef Malu Assistant & Natural Aoede Voice',
+          intro: `
+            <div class="space-y-2 py-1">
+              <p class="text-sm leading-relaxed text-slate-700 dark:text-slate-200">
+                Chat using natural, expressive voice guidance:
+              </p>
+              <ul class="text-xs space-y-1.5 text-slate-600 dark:text-slate-300">
+                <li>🗣️ <strong>Hands-Free Instructions:</strong> Malu reads recipe steps aloud while you cook.</li>
+                <li>🔊 <strong>Independent Volume Control:</strong> adjust AI voice volume without affecting other media.</li>
+                <li>💬 <strong>24/7 Nutrition Coaching:</strong> ask about calories, seasoning swaps, and meal prep.</li>
+              </ul>
+            </div>
+          `,
+          position: 'bottom',
+          tabKey: 'assistant360'
+        },
+        {
+          element: () => getEl('#header-reading-mode-toggle-btn'),
+          title: '📖 Reading Mode & Accessibility',
+          intro: `
+            <div class="space-y-2 py-1">
+              <p class="text-sm leading-relaxed text-slate-700 dark:text-slate-200">
+                Cook with maximum visual comfort:
+              </p>
+              <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                Enable enlarged fonts (up to 30px), high contrast, and oversized checklists to read recipes across the kitchen counter without straining your eyes.
+              </p>
+            </div>
+          `,
+          position: 'bottom',
+          tabKey: undefined
+        },
+        {
+          element: () => getEl('#header-user-avatar-btn', '#nav-item-profile'),
+          title: '👤 Your Profile, Goals & Finish',
+          intro: `
+            <div class="space-y-2 py-1">
+              <p class="text-sm leading-relaxed text-slate-700 dark:text-slate-200">
+                In your profile you can set your weight goal, dietary restrictions, and <strong>reopen this tour anytime</strong>!
+              </p>
+              <div class="p-3 rounded-xl bg-gradient-to-r from-emerald-500/20 to-teal-500/20 border border-emerald-500/30 text-emerald-800 dark:text-emerald-300 text-xs font-bold text-center">
+                🎉 All set! Enjoy everything NutriAI has to offer!
+              </div>
+            </div>
+          `,
+          position: 'bottom',
+          tabKey: 'profile'
+        }
+      ]
+    : [
     {
       title: '✨ Bem-vindo ao NutriAI!',
       intro: `
@@ -279,10 +465,10 @@ export function startIntroJsTour(options: TourOptions = {}) {
     .filter(step => !step.element || step.element !== undefined);
 
   intro.setOptions({
-    nextLabel: 'Próximo →',
-    prevLabel: '← Voltar',
-    skipLabel: 'Pular Tour',
-    doneLabel: 'Concluir & Começar! 🚀',
+    nextLabel: isEn ? 'Next →' : 'Próximo →',
+    prevLabel: isEn ? '← Back' : '← Voltar',
+    skipLabel: isEn ? 'Skip Tour' : 'Pular Tour',
+    doneLabel: isEn ? 'Finish & Start! 🚀' : 'Concluir & Começar! 🚀',
     hidePrev: false,
     hideNext: false,
     showProgress: true,

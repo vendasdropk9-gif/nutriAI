@@ -444,30 +444,565 @@ export const DEFAULT_CULINARY_CHALLENGES: CulinaryChallenge[] = [
   }
 ];
 
-export function getFilteredCulinaryChallenges(profile: UserProfile | null): CulinaryChallenge[] {
-  if (!profile) return DEFAULT_CULINARY_CHALLENGES;
+const EN_TAG_MAP: Record<string, string> = {
+  'Geral': 'General',
+  'Sem glúten': 'Gluten-free',
+  'Sem lactose': 'Lactose-free',
+  'Low carb': 'Low carb',
+  'Hipertensão': 'Hypertension',
+  'Vegetariano': 'Vegetarian',
+  'Vegano': 'Vegan',
+  'Ganho de massa': 'Muscle gain',
+  'Emagrecimento': 'Weight loss',
+  'Diabetes': 'Diabetes',
+  'Snack saudável': 'Healthy snack',
+};
+
+const EN_DIFFICULTY_MAP: Record<string, string> = {
+  'Fácil': 'Easy',
+  'Médio': 'Medium',
+  'Difícil': 'Hard',
+};
+
+const EN_TIP_CATEGORY_MAP: Record<string, string> = {
+  'substituição': 'swap',
+  'técnica': 'technique',
+  'organização': 'prep',
+  'nutrição': 'nutrition',
+};
+
+interface EnChallengeTranslation {
+  title: string;
+  category: string;
+  tagline: string;
+  description: string;
+  goal: string;
+  badgeName: string;
+  recipes: Record<
+    string,
+    {
+      name: string;
+      description: string;
+      ingredients: string[];
+      instructions: string[];
+      tips: string;
+    }
+  >;
+  tips: Array<{ title: string; content: string }>;
+  dailyMissions: Record<
+    number,
+    { title: string; description: string; targetRecipeName?: string }
+  >;
+}
+
+const EN_CULINARY_CHALLENGES: Record<string, EnChallengeTranslation> = {
+  'desafio-sem-carne-processada': {
+    title: 'Processed-Meat-Free Week',
+    category: 'Zero Processed',
+    tagline: 'Skip ham, sausages, and deli meats; discover clean, tasty, natural proteins.',
+    description: 'A 7-day challenge designed to give your body a break from chemical preservatives, nitrites, and excess sodium in cured meats. Learn practical, high-protein, delicious swaps with mushrooms, farm eggs, legumes, and marinated lean poultry.',
+    goal: 'Go 7 days without consuming any cured or ultra-processed meat.',
+    badgeName: 'Clean Protein Master',
+    recipes: {
+      'rec-clean-1': {
+        name: 'Creamy Button Mushroom & Spinach Omelette',
+        description: 'The perfect swap for morning ham: fresh eggs with olive-oil sautéed mushrooms, garlic, and tender spinach leaves.',
+        ingredients: [
+          '3 pasture-raised eggs',
+          '1 cup sliced fresh button mushrooms',
+          '1 cup chopped fresh spinach',
+          '1 clove minced garlic',
+          '1 tsp extra-virgin olive oil',
+          'Smoked paprika, sea salt, and black pepper to taste',
+        ],
+        instructions: [
+          'Heat the olive oil in a non-stick skillet and lightly sauté the garlic.',
+          'Add the mushrooms and sauté for 3 minutes until golden; add spinach until wilted.',
+          'Whisk the eggs with a pinch of salt, smoked paprika, and black pepper.',
+          'Pour over the mushrooms on low heat, cover, and cook until set with a creamy center.',
+        ],
+        tips: 'Smoked paprika delivers that savory, smoky flavor that replaces bacon without any additives.',
+      },
+      'rec-clean-2': {
+        name: 'Artisan Chickpea & Herb Burger',
+        description: 'Juicy, golden homemade patty made with chickpeas, oats, and fresh herbs.',
+        ingredients: [
+          '2 cups cooked and drained chickpeas',
+          '1/2 red onion, finely diced',
+          '2 cloves minced garlic',
+          '3 tbsp oat bran (or chickpea flour)',
+          '1 tsp ground cumin',
+          '1 tbsp chopped parsley and chives',
+          '1 tbsp olive oil',
+        ],
+        instructions: [
+          'Mash the chickpeas in a bowl with a fork until a rustic paste forms.',
+          'Mix in the onion, garlic, cumin, salt, olive oil, and fresh herbs.',
+          'Add oat bran gradually until the mixture holds its shape.',
+          'Form 4 patties and sear in a hot greased skillet for 4 minutes per side.',
+        ],
+        tips: 'Rich in soluble fiber to promote lasting fullness and support blood sugar balance.',
+      },
+      'rec-clean-3': {
+        name: 'Turmeric Shredded Chicken & Avocado Quinoa Bowl',
+        description: 'Nourishing lunch with shredded chicken breast seasoned with turmeric, served over quinoa and avocado slices.',
+        ingredients: [
+          '150g cooked, shredded chicken breast',
+          '1 cup cooked quinoa',
+          '1/2 ripe avocado, sliced',
+          '1 cup cherry tomatoes, halved',
+          '1/2 tsp ground turmeric',
+          'Juice of 1/2 lemon and 1 tbsp olive oil',
+        ],
+        instructions: [
+          'Warm a skillet with a drizzle of olive oil and sauté the shredded chicken with turmeric and sea salt.',
+          'Build your bowl with the cooked quinoa as the base.',
+          'Top with the seasoned chicken, avocado slices, and cherry tomatoes.',
+          'Finish with lemon juice and extra-virgin olive oil.',
+        ],
+        tips: 'Turmeric has strong anti-inflammatory properties boosted by the healthy fats in avocado.',
+      },
+      'rec-clean-4': {
+        name: 'Collard Leaf Wrap with Lemon Pepper Grilled Tofu',
+        description: '100% natural wrap using fresh collard greens stuffed with crispy tofu and grated carrot.',
+        ingredients: [
+          '2 large washed collard green leaves',
+          '150g firm tofu, cut into strips',
+          '1 tsp salt-free lemon pepper',
+          '1 medium carrot, grated',
+          '1/2 Japanese cucumber, julienned',
+          '1 tbsp tahini sauce with a squeeze of lemon',
+        ],
+        instructions: [
+          'Season the tofu strips with lemon pepper, olive oil, and a pinch of salt.',
+          'Grill the tofu in a hot skillet until golden on all sides.',
+          'Blanch the collard leaves for 15 seconds in boiling water to soften the stem (or trim the thick rib).',
+          'Layer tofu, carrot, and cucumber on the leaf, drizzle with tahini, and roll tightly like a burrito.',
+        ],
+        tips: 'A great afternoon snack or light dinner packed with calcium and magnesium.',
+      },
+    },
+    tips: [
+      {
+        title: 'Smart breakfast swap',
+        content: 'Replace deli turkey or ham with scrambled eggs, chickpea hummus, or paprika-marinated tofu.',
+      },
+      {
+        title: 'Smoky flavor without nitrites',
+        content: 'Use smoked paprika, dry-toasted cumin, and a few drops of pure liquid smoke on mushrooms and beans.',
+      },
+      {
+        title: 'Clean protein ready in the fridge',
+        content: 'Cook 500g of herb chicken breast or 2 cups of lentils on Sunday and store in glass jars for the week.',
+      },
+      {
+        title: 'Why cut out cured meats?',
+        content: 'Ultra-processed meats contain nitrates and excess sodium linked to blood pressure spikes and cellular inflammation.',
+      },
+    ],
+    dailyMissions: {
+      1: {
+        title: 'Fridge Check-in',
+        description: 'Spot any deli meats in your fridge and set aside natural alternatives (eggs, white cheese, seeds).',
+      },
+      2: {
+        title: 'Deli-Free Breakfast',
+        description: 'Make a morning meal rich in clean protein (e.g., Mushroom Omelette).',
+        targetRecipeName: 'Creamy Button Mushroom & Spinach Omelette',
+      },
+      3: {
+        title: 'Plant or Lean Poultry Lunch',
+        description: 'Try the Artisan Chickpea Burger or Turmeric Chicken for lunch.',
+        targetRecipeName: 'Artisan Chickpea & Herb Burger',
+      },
+      4: {
+        title: 'Deli-Free Quick Snack',
+        description: 'Swap ham sandwiches for a green wrap or fruit with pumpkin seeds.',
+      },
+      5: {
+        title: 'Light, Revitalizing Dinner',
+        description: 'Prepare the Collard & Tofu Wrap or Quinoa Bowl.',
+        targetRecipeName: 'Collard Leaf Wrap with Lemon Pepper Grilled Tofu',
+      },
+      6: {
+        title: 'Explore New Seasonings',
+        description: 'Use smoked paprika, fresh oregano, and olive oil to build bold, natural flavor.',
+      },
+      7: {
+        title: 'Processed-Free Victory!',
+        description: 'Complete 7 full days without cured meats and notice less bloating and water retention.',
+      },
+    },
+  },
+  'desafio-vegetais-de-raiz': {
+    title: 'Discover Root Vegetables & Tubers',
+    category: 'Veggies & Fiber',
+    tagline: 'Explore the earthy flavors and phytochemicals of arracacha, beets, yam, carrot, and sweet potato.',
+    description: 'A vibrant challenge to transform how you eat roots and tubers. Rich in prebiotic resistant starch, minerals, and beta-carotene, roots deliver steady energy, balanced digestion, and colorful plates.',
+    goal: 'Eat at least 4 different varieties of roots or tubers across the week.',
+    badgeName: 'Earth Explorer',
+    recipes: {
+      'rec-raiz-1': {
+        name: 'Velvety Arracacha Soup with Ginger & Brazil Nuts',
+        description: 'Comforting, silky yellow root soup infused with fresh grated ginger and toasted Brazil nut flakes.',
+        ingredients: [
+          '400g peeled and diced arracacha (or parsnip)',
+          '1 tsp freshly grated ginger',
+          '1/2 medium onion, diced',
+          '1 tbsp olive oil',
+          '500ml homemade vegetable broth or water',
+          '3 sliced Brazil nuts for garnish',
+          'Fresh chives and salt to taste',
+        ],
+        instructions: [
+          'Sauté onion and ginger in olive oil until gently softened.',
+          'Add diced arracacha and hot broth. Simmer for 12 minutes until tender.',
+          'Blend until completely smooth and silky.',
+          'Adjust salt and serve topped with sliced Brazil nuts and chives.',
+        ],
+        tips: 'Ginger balances the natural sweetness of arracacha and supports smooth digestion.',
+      },
+      'rec-raiz-2': {
+        name: 'Crispy Rosemary Beet & Sweet Potato Chips',
+        description: 'Crunchy oven-baked snack tossed with olive oil, flaky sea salt, and fresh garden rosemary.',
+        ingredients: [
+          '1 large beet, thinly sliced on a mandoline',
+          '1 medium sweet potato, thinly sliced',
+          '1 tbsp extra-virgin olive oil',
+          '1 tsp chopped fresh rosemary',
+          'Flaky sea salt and cracked black pepper to taste',
+        ],
+        instructions: [
+          'Pat the beet and sweet potato slices completely dry with paper towels.',
+          'Toss gently in a bowl with olive oil and rosemary.',
+          'Arrange in a single layer on a parchment-lined baking sheet.',
+          'Bake at 180°C (350°F) for 18–22 minutes until crisp. Finish with flaky salt.',
+        ],
+        tips: 'Beets are rich in natural nitric oxide, supporting circulation and muscle oxygenation.',
+      },
+      'rec-raiz-3': {
+        name: 'Golden Roasted Yam with Herbs & Garlic Confit',
+        description: 'Yam cubes tender inside and crisp outside, scented with thyme and whole unpeeled roasted garlic.',
+        ingredients: [
+          '500g peeled yam, cut into medium cubes',
+          '4 whole garlic cloves, unpeeled',
+          '1 sprig thyme and 1 sprig fresh oregano',
+          '1 tbsp olive oil',
+          'Sea salt and ground turmeric to taste',
+        ],
+        instructions: [
+          'Parboil the yam cubes in salted boiling water for 6 minutes, then drain well.',
+          'Transfer to a baking pan with garlic cloves, herbs, turmeric, and olive oil.',
+          'Roast at 200°C (400°F) for 20 minutes, tossing halfway until golden.',
+        ],
+        tips: 'Yam is a powerhouse tuber known for supporting immunity and hormonal balance.',
+      },
+      'rec-raiz-4': {
+        name: 'Warm Roasted Carrot Salad with Orange & Walnuts',
+        description: 'Carrots roasted until caramelized, served over arugula with orange zest and toasted walnuts.',
+        ingredients: [
+          '4 medium carrots, halved lengthwise',
+          'Juice and zest of 1/2 orange',
+          '2 tbsp chopped toasted walnuts',
+          '1 cup fresh arugula',
+          '1/2 tbsp olive oil and salt to taste',
+        ],
+        instructions: [
+          'Place carrots on a baking sheet and drizzle with olive oil, orange juice, and salt.',
+          'Roast at 200°C (400°F) for 20 minutes until tender with golden edges.',
+          'Serve over fresh arugula and top with walnuts and orange zest.',
+        ],
+        tips: 'Oven heat breaks down carrot cell walls, tripling beta-carotene absorption.',
+      },
+    },
+    tips: [
+      {
+        title: 'Cook & cool for maximum digestion',
+        content: 'Cooking roots and chilling them before reheating builds resistant starch that acts as pure prebiotic fiber.',
+      },
+      {
+        title: 'Yam as a magic thickener',
+        content: 'Blend 1 cooked yam to make sauces, soups, and creams velvety without gluten or dairy.',
+      },
+      {
+        title: 'Zero-waste cooking',
+        content: 'Beet and carrot tops can be sautéed like greens or added to iron-rich green smoothies.',
+      },
+    ],
+    dailyMissions: {
+      1: {
+        title: 'Arracacha Day',
+        description: 'Prepare a dish with arracacha or parsnip (e.g., Velvety Soup).',
+        targetRecipeName: 'Velvety Arracacha Soup with Ginger & Brazil Nuts',
+      },
+      2: {
+        title: 'Beet Day',
+        description: 'Try roasted beets or crispy oven-baked beet chips.',
+        targetRecipeName: 'Crispy Rosemary Beet & Sweet Potato Chips',
+      },
+      3: {
+        title: 'Sweet Potato Day',
+        description: 'Include orange or purple sweet potato at lunch as a low-glycemic carb.',
+      },
+      4: {
+        title: 'Power Yam Day',
+        description: 'Roast yam with herbs or blend it into a creamy base for lunch.',
+        targetRecipeName: 'Golden Roasted Yam with Herbs & Garlic Confit',
+      },
+      5: {
+        title: 'Caramelized Carrot Day',
+        description: 'Make roasted carrots with orange and walnuts for dinner.',
+        targetRecipeName: 'Warm Roasted Carrot Salad with Orange & Walnuts',
+      },
+      6: {
+        title: 'Two-Root Combo',
+        description: 'Make a mash or roast combining two different root veggies on one plate.',
+      },
+      7: {
+        title: 'Tuber Feast',
+        description: 'Celebrate 7 days of variety and note your favorite root vegetable.',
+      },
+    },
+  },
+  'desafio-mes-das-fibras': {
+    title: 'Fiber & Super Legumes Month',
+    category: 'Gut Health',
+    tagline: '30 days boosting daily fiber with colorful beans, lentils, chickpeas, seeds, and oats.',
+    description: 'A complete monthly challenge to restore metabolic and gut health. Learn proper soaking methods to cook legumes without bloating and hit 30g+ of daily fiber effortlessly.',
+    goal: 'Hit your daily fiber target on 25 out of 30 days using legumes and whole grains.',
+    badgeName: 'Microbiome Guardian',
+    recipes: {
+      'rec-fibras-1': {
+        name: 'Creamy Red Lentil Dal with Coconut Milk',
+        description: 'Aromatic Indian-style dish with red lentils that cook in 15 minutes, scented with ginger, cumin, and cilantro.',
+        ingredients: [
+          '1 cup rinsed red lentils',
+          '1/2 cup light coconut milk',
+          '1/2 tbsp curry powder or garam masala',
+          '1 grated garlic clove and small piece of ginger',
+          '1 diced tomato, deseeded',
+          'Fresh cilantro leaves and salt to taste',
+        ],
+        instructions: [
+          'Sauté garlic, ginger, and curry in 1 tbsp olive oil until fragrant.',
+          'Add tomato, red lentils, and 2 cups water.',
+          'Simmer over medium heat for 12 minutes until lentils break down.',
+          'Stir in coconut milk, season with salt, and garnish with fresh cilantro.',
+        ],
+        tips: 'Red lentils are very easy to digest and do not require long soaking.',
+      },
+      'rec-fibras-2': {
+        name: 'Refreshing Black-Eyed Pea Salad with Mango Vinaigrette',
+        description: 'Tropical pairing of tender black-eyed peas with diced mango, yellow bell pepper, and red onion.',
+        ingredients: [
+          '1 1/2 cups cooked, chilled black-eyed peas',
+          '1/2 ripe firm mango, diced',
+          '1/2 red onion, finely diced',
+          '1/2 yellow bell pepper, diced',
+          'Juice of 1 lime and 1 tbsp olive oil',
+          'Chopped herbs and salt to taste',
+        ],
+        instructions: [
+          'Combine drained, chilled black-eyed peas with mango, onion, and bell pepper.',
+          'Whisk lime juice, olive oil, and salt in a small jar.',
+          'Pour over the salad, toss well, and chill 10 minutes before serving.',
+        ],
+        tips: 'Great source of resistant starch, zinc, and magnesium for warm days.',
+      },
+    },
+    tips: [
+      {
+        title: 'Gas-free soaking secret',
+        content: 'Soak beans and chickpeas for 12–24 hours in water with a squeeze of lemon, changing the water 2–3 times before cooking.',
+      },
+      {
+        title: 'Bay leaf & cumin in the pressure cooker',
+        content: 'Always cook legumes with bay leaves and a pinch of cumin to help neutralize fermentable oligosaccharides.',
+      },
+    ],
+    dailyMissions: {
+      1: {
+        title: 'Start of the Fiber Journey',
+        description: 'Add 1 tablespoon of chia or flaxseed to your breakfast.',
+      },
+      7: {
+        title: 'Week 1 Complete',
+        description: 'Eat legumes on 5 of your first 7 days.',
+      },
+      15: {
+        title: 'Halfway There: Stronger Microbiome',
+        description: 'Prepare Creamy Red Lentil Dal for dinner.',
+        targetRecipeName: 'Creamy Red Lentil Dal with Coconut Milk',
+      },
+      21: {
+        title: 'Week 3: Peak Variety',
+        description: 'Try a legume you have not eaten in over a month.',
+      },
+      30: {
+        title: 'Fiber Master Celebration!',
+        description: 'Celebrate 30 days of gut health and claim your gold badge!',
+      },
+    },
+  },
+  'desafio-zero-acucar-refinado': {
+    title: 'Zero Refined Sugar Week',
+    category: 'Detox & Glycemia',
+    tagline: '7 days resetting sugar cravings and rediscovering the sweetness of fruit, cinnamon, and 100% cacao.',
+    description: 'Focused on stabilizing insulin levels and restoring your taste buds. Skip white sugar, syrups, and sodas using functional desserts made with ripe fruit and spices.',
+    goal: '7 consecutive days without any refined sugar or artificial sweeteners.',
+    badgeName: 'Natural Sweetness',
+    recipes: {
+      'rec-doce-1': {
+        name: 'Velvety 100% Cacao & Avocado Mousse with Cinnamon',
+        description: 'Creamy dessert packed with healthy fats that satisfies sweet cravings with zero grams of refined sugar.',
+        ingredients: [
+          '1 small ripe avocado',
+          '3 tbsp 100% cacao powder',
+          '2 pitted dates soaked in warm water (or 1 very ripe banana)',
+          '1/2 tsp ground cinnamon',
+          '1 tiny pinch of sea salt to elevate the chocolate',
+        ],
+        instructions: [
+          'Place avocado flesh, cacao, dates, and cinnamon in a food processor or blender.',
+          'Blend on high until thick and silky smooth.',
+          'Chill for 30 minutes and serve with cacao nibs or fresh strawberries.',
+        ],
+        tips: 'Magnesium in pure cacao helps ease anxiety and stabilize mood.',
+      },
+    },
+    tips: [
+      {
+        title: 'Cinnamon as an insulin ally',
+        content: 'Ceylon cinnamon helps support insulin sensitivity and smooths post-meal glucose spikes.',
+      },
+      {
+        title: 'Curbing sudden sweet cravings',
+        content: 'Drink a glass of warm lemon water or enjoy 2 squares of 85% dark chocolate with a few nuts.',
+      },
+    ],
+    dailyMissions: {
+      1: {
+        title: 'Ban Sugar from Coffee',
+        description: 'Enjoy coffee black or dusted with cinnamon.',
+      },
+      2: {
+        title: 'Fruit Instead of Dessert',
+        description: 'Have strawberries, apple with cinnamon, or pineapple with mint after lunch.',
+      },
+      3: {
+        title: 'Magic Cacao Dessert',
+        description: 'Make the Cacao & Avocado Mousse.',
+        targetRecipeName: 'Velvety 100% Cacao & Avocado Mousse with Cinnamon',
+      },
+      4: {
+        title: 'Label Reading',
+        description: 'Check your pantry for hidden maltodextrin, corn syrup, or sucrose.',
+      },
+      5: {
+        title: 'Nut & Seed Snack',
+        description: 'Swap cookies for a mix of nuts and seeds.',
+      },
+      6: {
+        title: 'Reset Taste Buds',
+        description: 'Notice how simple fruits now taste naturally much sweeter.',
+      },
+      7: {
+        title: 'Sugar-Free Victory!',
+        description: 'Finish the week with steady energy and zero afternoon crashes.',
+      },
+    },
+  },
+};
+
+export function localizeCulinaryChallenge(challenge: CulinaryChallenge, isEn: boolean): CulinaryChallenge {
+  if (!isEn) return challenge;
+  const en = EN_CULINARY_CHALLENGES[challenge.id];
+  if (!en) {
+    return {
+      ...challenge,
+      dietarySuitability: challenge.dietarySuitability.map(t => EN_TAG_MAP[t] || t),
+      recipes: challenge.recipes.map(r => ({
+        ...r,
+        dietTags: r.dietTags.map(t => EN_TAG_MAP[t] || t),
+        difficulty: (EN_DIFFICULTY_MAP[r.difficulty] || r.difficulty) as any,
+      })),
+    };
+  }
+
+  return {
+    ...challenge,
+    title: en.title,
+    category: en.category,
+    tagline: en.tagline,
+    description: en.description,
+    goal: en.goal,
+    badgeName: en.badgeName,
+    dietarySuitability: challenge.dietarySuitability.map(t => EN_TAG_MAP[t] || t),
+    recipes: challenge.recipes.map(recipe => {
+      const enRec = en.recipes[recipe.id];
+      return {
+        ...recipe,
+        name: enRec?.name || recipe.name,
+        description: enRec?.description || recipe.description,
+        ingredients: enRec?.ingredients || recipe.ingredients,
+        instructions: enRec?.instructions || recipe.instructions,
+        tips: enRec?.tips || recipe.tips,
+        dietTags: recipe.dietTags.map(t => EN_TAG_MAP[t] || t),
+        difficulty: (EN_DIFFICULTY_MAP[recipe.difficulty] || recipe.difficulty) as any,
+      };
+    }),
+    tips: challenge.tips.map((tip, idx) => ({
+      ...tip,
+      title: en.tips[idx]?.title || tip.title,
+      content: en.tips[idx]?.content || tip.content,
+      category: (EN_TIP_CATEGORY_MAP[tip.category] || tip.category) as any,
+    })),
+    dailyMissions: challenge.dailyMissions.map(mission => {
+      const enMission = en.dailyMissions[mission.day];
+      return {
+        ...mission,
+        title: enMission?.title || mission.title,
+        description: enMission?.description || mission.description,
+        targetRecipeName: enMission?.targetRecipeName || mission.targetRecipeName,
+      };
+    }),
+  };
+}
+
+export function getFilteredCulinaryChallenges(profile: UserProfile | null, isEn: boolean = false): CulinaryChallenge[] {
+  const baseList = isEn
+    ? DEFAULT_CULINARY_CHALLENGES.map(c => localizeCulinaryChallenge(c, true))
+    : DEFAULT_CULINARY_CHALLENGES;
+
+  if (!profile) return baseList;
 
   const restrictions = profile.restrictions || [];
   const allergies = profile.allergies || [];
   const allUserConstraints = [...restrictions, ...allergies].map(s => s.toLowerCase());
 
-  return DEFAULT_CULINARY_CHALLENGES.map(challenge => {
+  return baseList.map(challenge => {
     // Adapt recipes based on restrictions
     const adaptedRecipes = challenge.recipes.map(recipe => {
       // If user is vegan, warn or swap if recipe is not vegan
       const isVegan = allUserConstraints.some(c => c.includes('vegan'));
       const isGlutenFree = allUserConstraints.some(c => c.includes('glúten') || c.includes('gluten'));
-      const isLactoseFree = allUserConstraints.some(c => c.includes('lactose') || c.includes('leite'));
+      const isLactoseFree = allUserConstraints.some(c => c.includes('lactose') || c.includes('leite') || c.includes('dairy') || c.includes('milk'));
 
       let adaptedTips = recipe.tips;
-      if (isVegan && !recipe.dietTags.includes('Vegano')) {
-        adaptedTips += ' (Dica Vegana: substitua ovos por aquafaba ou tofu amassado).';
+      if (isVegan && !recipe.dietTags.includes('Vegano') && !recipe.dietTags.includes('Vegan')) {
+        adaptedTips += isEn
+          ? ' (Vegan Tip: swap eggs for aquafaba or mashed tofu).'
+          : ' (Dica Vegana: substitua ovos por aquafaba ou tofu amassado).';
       }
-      if (isGlutenFree && !recipe.dietTags.includes('Sem glúten')) {
-        adaptedTips += ' (Dica Sem Glúten: utilize farinha de aveia certificada sem glúten).';
+      if (isGlutenFree && !recipe.dietTags.includes('Sem glúten') && !recipe.dietTags.includes('Gluten-free')) {
+        adaptedTips += isEn
+          ? ' (Gluten-Free Tip: use certified gluten-free oat flour).'
+          : ' (Dica Sem Glúten: utilize farinha de aveia certificada sem glúten).';
       }
-      if (isLactoseFree && !recipe.dietTags.includes('Sem lactose')) {
-        adaptedTips += ' (Dica Sem Lactose: use bebida vegetal de amêndoas ou coco).';
+      if (isLactoseFree && !recipe.dietTags.includes('Sem lactose') && !recipe.dietTags.includes('Lactose-free')) {
+        adaptedTips += isEn
+          ? ' (Lactose-Free Tip: use almond or coconut plant milk).'
+          : ' (Dica Sem Lactose: use bebida vegetal de amêndoas ou coco).';
       }
 
       return {

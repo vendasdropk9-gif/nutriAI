@@ -19,6 +19,7 @@ import {
   recordHiddenAdCategoryEvent
 } from '../lib/healthFocusEngine';
 import { playSfx, vibrate } from '../lib/sensory';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface HealthFocusSettingsSectionProps {
   profile: UserProfile | null;
@@ -31,6 +32,8 @@ export const HealthFocusSettingsSection: React.FC<HealthFocusSettingsSectionProp
   onSaveProfile,
   onShowToast
 }) => {
+  const { language } = useLanguage();
+  const isEn = Boolean(language?.toLowerCase().startsWith('en'));
   const {
     mutedCategories,
     toggleMuteCategory,
@@ -103,10 +106,16 @@ export const HealthFocusSettingsSection: React.FC<HealthFocusSettingsSectionProp
     persistProfileChanges(updatedFocus, nextMuted);
 
     onShowToast?.(
-      currentlyMuted ? 'Categoria Reativada' : 'Categoria Silenciada',
       currentlyMuted
-        ? `${getCategoryLabel(categoryKey)} voltará a aparecer com prioridade normal.`
-        : `${getCategoryLabel(categoryKey)} foi silenciada para proteger seu Foco em Saúde.`,
+        ? (isEn ? 'Category Re-enabled' : 'Categoria Reativada')
+        : (isEn ? 'Category Muted' : 'Categoria Silenciada'),
+      currentlyMuted
+        ? (isEn
+            ? `${getCategoryLabel(categoryKey, true)} will appear with normal priority again.`
+            : `${getCategoryLabel(categoryKey)} voltará a aparecer com prioridade normal.`)
+        : (isEn
+            ? `${getCategoryLabel(categoryKey, true)} has been muted to protect your Health Focus.`
+            : `${getCategoryLabel(categoryKey)} foi silenciada para proteger seu Foco em Saúde.`),
       'check'
     );
   };
@@ -122,8 +131,10 @@ export const HealthFocusSettingsSection: React.FC<HealthFocusSettingsSectionProp
     setCustomFocusLabel(relaxedFocus.focusLabel || profile?.goals || '');
     persistProfileChanges(relaxedFocus, []);
     onShowToast?.(
-      'Todas as Categorias Reativadas',
-      'As restrições de anúncios e o histórico de bloqueios da IA foram limpos.',
+      isEn ? 'All Categories Re-enabled' : 'Todas as Categorias Reativadas',
+      isEn
+        ? 'Ad restrictions and AI block history have been cleared.'
+        : 'As restrições de anúncios e o histórico de bloqueios da IA foram limpos.',
       'check'
     );
   };
@@ -137,12 +148,18 @@ export const HealthFocusSettingsSection: React.FC<HealthFocusSettingsSectionProp
     setHealthFocus(updatedFocus);
     persistProfileChanges(updatedFocus, mutedCategories);
     onShowToast?.(
-      'Sensibilidade da IA Ajustada',
+      isEn ? 'AI Sensitivity Updated' : 'Sensibilidade da IA Ajustada',
       mode === 'flexible'
-        ? 'Modo Flexível ativado: a IA evitará apenas categorias explicitamente silenciadas.'
+        ? (isEn
+            ? 'Flexible mode enabled: AI will only avoid explicitly muted categories.'
+            : 'Modo Flexível ativado: a IA evitará apenas categorias explicitamente silenciadas.')
         : mode === 'strict'
-          ? 'Modo Estrito ativado: filtragem rigorosa de categorias e termos semelhantes.'
-          : 'Modo Equilibrado ativado para suas recomendações.',
+          ? (isEn
+              ? 'Strict mode enabled: tighter filtering of similar categories and terms.'
+              : 'Modo Estrito ativado: filtragem rigorosa de categorias e termos semelhantes.')
+          : (isEn
+              ? 'Balanced mode enabled for your recommendations.'
+              : 'Modo Equilibrado ativado para suas recomendações.'),
       'check'
     );
   };
@@ -158,8 +175,10 @@ export const HealthFocusSettingsSection: React.FC<HealthFocusSettingsSectionProp
     setHealthFocus(updatedFocus);
     persistProfileChanges(updatedFocus, mutedCategories);
     onShowToast?.(
-      'Foco em Saúde Atualizado',
-      'Seu foco personalizado foi salvo para orientar as próximas recomendações da IA.',
+      isEn ? 'Health Focus Updated' : 'Foco em Saúde Atualizado',
+      isEn
+        ? 'Your custom focus has been saved to guide future AI recommendations.'
+        : 'Seu foco personalizado foi salvo para orientar as próximas recomendações da IA.',
       'check'
     );
   };
@@ -199,8 +218,10 @@ export const HealthFocusSettingsSection: React.FC<HealthFocusSettingsSectionProp
     setHealthFocus(updatedFocus);
     persistProfileChanges(updatedFocus, nextMuted);
     onShowToast?.(
-      'Prioridade Restaurada',
-      `${getCategoryLabel(categoryKey)} retornou para 100% de prioridade no seu perfil.`,
+      isEn ? 'Priority Restored' : 'Prioridade Restaurada',
+      isEn
+        ? `${getCategoryLabel(categoryKey, true)} is back to 100% priority in your profile.`
+        : `${getCategoryLabel(categoryKey)} retornou para 100% de prioridade no seu perfil.`,
       'check'
     );
   };
@@ -213,8 +234,10 @@ export const HealthFocusSettingsSection: React.FC<HealthFocusSettingsSectionProp
     setHealthFocus(relaxedFocus);
     persistProfileChanges(relaxedFocus, nextMuted);
     onShowToast?.(
-      'Restrições Automáticas Suavizadas',
-      'Sinais ocultos de anúncios dispensados foram limpos e a IA voltou ao modo flexível.',
+      isEn ? 'Automatic Restrictions Softened' : 'Restrições Automáticas Suavizadas',
+      isEn
+        ? 'Dismissed ad signals were cleared and AI returned to flexible mode.'
+        : 'Sinais ocultos de anúncios dispensados foram limpos e a IA voltou ao modo flexível.',
       'check'
     );
   };
@@ -242,14 +265,17 @@ export const HealthFocusSettingsSection: React.FC<HealthFocusSettingsSectionProp
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <label className="block font-sans text-xs font-bold tracking-wide uppercase text-slate-500 dark:text-slate-400">
-          Foco em Saúde & Categorias de Anúncios Silenciadas
+          {isEn ? 'Health Focus & Muted Ad Categories' : 'Foco em Saúde & Categorias de Anúncios Silenciadas'}
         </label>
         {hasAnyRestriction && (
           <span
             data-testid="profile-health-focus-active-badge"
             className="px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 font-bold text-[10px] uppercase tracking-wider border border-amber-500/30"
           >
-            {mutedCategories.length} {mutedCategories.length === 1 ? 'categoria silenciada' : 'categorias silenciadas'}
+            {mutedCategories.length}{' '}
+            {isEn
+              ? (mutedCategories.length === 1 ? 'muted category' : 'muted categories')
+              : (mutedCategories.length === 1 ? 'categoria silenciada' : 'categorias silenciadas')}
           </span>
         )}
       </div>
@@ -263,11 +289,14 @@ export const HealthFocusSettingsSection: React.FC<HealthFocusSettingsSectionProp
             </div>
             <div>
               <h4 className="font-bold text-slate-800 dark:text-slate-200 text-sm sm:text-base">
-                Controle Manual de Foco em Saúde & IA
+                {isEn ? 'Manual Health Focus & AI Controls' : 'Controle Manual de Foco em Saúde & IA'}
               </h4>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-xl leading-relaxed">
-                Revise categorias de anúncios que você silenciou ou ocultou e ajuste manualmente seu{' '}
-                <strong>Foco em Saúde</strong> caso sinta que a IA está restringindo demais suas recomendações.
+                {isEn ? (
+                  <>Review ad categories you muted or hidden and manually fine-tune your <strong>Health Focus</strong> if you feel the AI is restricting recommendations too much.</>
+                ) : (
+                  <>Revise categorias de anúncios que você silenciou ou ocultou e ajuste manualmente seu{' '}<strong>Foco em Saúde</strong> caso sinta que a IA está restringindo demais suas recomendações.</>
+                )}
               </p>
             </div>
           </div>
@@ -278,10 +307,10 @@ export const HealthFocusSettingsSection: React.FC<HealthFocusSettingsSectionProp
               data-testid="profile-relax-ai-btn"
               onClick={handleRelaxAIRestrictions}
               className="px-3.5 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 border border-amber-500/30 font-bold text-xs flex items-center gap-1.5 transition cursor-pointer"
-              title="Suavizar restrições inferidas automaticamente pela IA"
+              title={isEn ? 'Soften automatically inferred AI restrictions' : 'Suavizar restrições inferidas automaticamente pela IA'}
             >
               <RefreshCw className="w-3.5 h-3.5" />
-              <span>Suavizar IA</span>
+              <span>{isEn ? 'Relax AI' : 'Suavizar IA'}</span>
             </button>
             {mutedCategories.length > 0 && (
               <button
@@ -291,7 +320,7 @@ export const HealthFocusSettingsSection: React.FC<HealthFocusSettingsSectionProp
                 className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm transition cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
-                <span>Reativar Todas</span>
+                <span>{isEn ? 'Re-enable All' : 'Reativar Todas'}</span>
               </button>
             )}
           </div>
@@ -307,7 +336,7 @@ export const HealthFocusSettingsSection: React.FC<HealthFocusSettingsSectionProp
                 className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5"
               >
                 <Sparkles className="w-3.5 h-3.5 text-emerald-500" />
-                <span>Diretriz Atual de Foco em Saúde</span>
+                <span>{isEn ? 'Current Health Focus Guideline' : 'Diretriz Atual de Foco em Saúde'}</span>
               </label>
               <div className="flex items-center gap-2">
                 <input
@@ -316,7 +345,7 @@ export const HealthFocusSettingsSection: React.FC<HealthFocusSettingsSectionProp
                   type="text"
                   value={customFocusLabel}
                   onChange={(e) => setCustomFocusLabel(e.target.value)}
-                  placeholder="Ex: Alimentação equilibrada com variedade..."
+                  placeholder={isEn ? 'E.g., Balanced eating with variety...' : 'Ex: Alimentação equilibrada com variedade...'}
                   className="flex-1 min-w-0 px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-emerald-500"
                 />
                 <button
@@ -325,7 +354,7 @@ export const HealthFocusSettingsSection: React.FC<HealthFocusSettingsSectionProp
                   onClick={handleSaveCustomFocusLabel}
                   className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition cursor-pointer shrink-0"
                 >
-                  Aplicar Foco
+                  {isEn ? 'Apply Focus' : 'Aplicar Foco'}
                 </button>
               </div>
             </div>
@@ -334,24 +363,24 @@ export const HealthFocusSettingsSection: React.FC<HealthFocusSettingsSectionProp
             <div className="space-y-2">
               <span className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
                 <Sliders className="w-3.5 h-3.5 text-indigo-500" />
-                <span>Nível de Restrição das Recomendações da IA</span>
+                <span>{isEn ? 'AI Recommendation Strictness' : 'Nível de Restrição das Recomendações da IA'}</span>
               </span>
               <div className="grid grid-cols-3 gap-2">
                 {[
                   {
                     id: 'flexible' as const,
-                    label: 'Flexível',
-                    desc: 'Menos restritivo'
+                    label: isEn ? 'Flexible' : 'Flexível',
+                    desc: isEn ? 'Less restrictive' : 'Menos restritivo'
                   },
                   {
                     id: 'balanced' as const,
-                    label: 'Equilibrado',
-                    desc: 'Padrão'
+                    label: isEn ? 'Balanced' : 'Equilibrado',
+                    desc: isEn ? 'Default' : 'Padrão'
                   },
                   {
                     id: 'strict' as const,
-                    label: 'Estrito',
-                    desc: 'Filtro máximo'
+                    label: isEn ? 'Strict' : 'Estrito',
+                    desc: isEn ? 'Max filter' : 'Filtro máximo'
                   }
                 ].map((opt) => {
                   const active = strictnessMode === opt.id;
@@ -384,10 +413,10 @@ export const HealthFocusSettingsSection: React.FC<HealthFocusSettingsSectionProp
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
                 <ShieldAlert className="w-3.5 h-3.5 text-amber-500" />
-                <span>Categorias de Anúncios (Silenciar ou Reativar)</span>
+                <span>{isEn ? 'Ad Categories (Mute or Re-enable)' : 'Categorias de Anúncios (Silenciar ou Reativar)'}</span>
               </span>
               <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                Sincronizado automaticamente com os cards de anúncio
+                {isEn ? 'Automatically synced with ad cards' : 'Sincronizado automaticamente com os cards de anúncio'}
               </span>
             </div>
 
@@ -416,16 +445,16 @@ export const HealthFocusSettingsSection: React.FC<HealthFocusSettingsSectionProp
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className="text-base">{cat.emoji}</span>
                         <span className="font-bold text-xs sm:text-sm text-slate-900 dark:text-white">
-                          {cat.name}
+                          {isEn && cat.nameEn ? cat.nameEn : cat.name}
                         </span>
                         {isSoftReduced && (
                           <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-700 dark:text-amber-300 text-[10px] font-bold">
-                            Prioridade reduzida ({Math.round(weight * 100)}%)
+                            {isEn ? `Reduced priority (${Math.round(weight * 100)}%)` : `Prioridade reduzida (${Math.round(weight * 100)}%)`}
                           </span>
                         )}
                       </div>
                       <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 leading-snug">
-                        {cat.description}
+                        {isEn && cat.descriptionEn ? cat.descriptionEn : cat.description}
                       </p>
                     </div>
 
@@ -436,7 +465,7 @@ export const HealthFocusSettingsSection: React.FC<HealthFocusSettingsSectionProp
                           data-testid={`profile-restore-weight-${cat.key}`}
                           onClick={() => handleRestoreCategoryPriority(cat.key)}
                           className="px-2.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-[10px] font-bold transition cursor-pointer"
-                          title="Restaurar prioridade para 100%"
+                          title={isEn ? 'Restore priority to 100%' : 'Restaurar prioridade para 100%'}
                         >
                           100%
                         </button>
@@ -454,12 +483,12 @@ export const HealthFocusSettingsSection: React.FC<HealthFocusSettingsSectionProp
                         {muted ? (
                           <>
                             <EyeOff className="w-3.5 h-3.5" />
-                            <span>Silenciado • Reativar</span>
+                            <span>{isEn ? 'Muted • Re-enable' : 'Silenciado • Reativar'}</span>
                           </>
                         ) : (
                           <>
                             <Check className="w-3.5 h-3.5 text-emerald-500" />
-                            <span>Ativo</span>
+                            <span>{isEn ? 'Active' : 'Ativo'}</span>
                           </>
                         )}
                       </button>
@@ -478,7 +507,9 @@ export const HealthFocusSettingsSection: React.FC<HealthFocusSettingsSectionProp
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-bold text-amber-800 dark:text-amber-300">
-                  Categorias com prioridade reduzida por anúncios ocultados anteriormente
+                  {isEn
+                    ? 'Categories with reduced priority from previously hidden ads'
+                    : 'Categorias com prioridade reduzida por anúncios ocultados anteriormente'}
                 </span>
               </div>
               <div className="flex flex-wrap gap-2">
@@ -491,9 +522,9 @@ export const HealthFocusSettingsSection: React.FC<HealthFocusSettingsSectionProp
                   >
                     <span>{getCategoryEmoji(catKey)}</span>
                     <span>
-                      {getCategoryLabel(catKey)} ({Math.round(Number(weight) * 100)}%)
+                      {getCategoryLabel(catKey, isEn)} ({Math.round(Number(weight) * 100)}%)
                     </span>
-                    <span className="text-emerald-600 dark:text-emerald-400 ml-1">Restaurar</span>
+                    <span className="text-emerald-600 dark:text-emerald-400 ml-1">{isEn ? 'Restore' : 'Restaurar'}</span>
                   </button>
                 ))}
               </div>
@@ -507,7 +538,9 @@ export const HealthFocusSettingsSection: React.FC<HealthFocusSettingsSectionProp
               className="pt-2 space-y-2"
             >
               <span className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
-                Termos evitados pela IA (clique no X para liberar um termo manualmente):
+                {isEn
+                  ? 'Terms avoided by AI (click X to allow a term manually):'
+                  : 'Termos evitados pela IA (clique no X para liberar um termo manualmente):'}
               </span>
               <div className="flex flex-wrap gap-1.5">
                 {deprioritizedKeywords.map((kw) => (
@@ -521,7 +554,7 @@ export const HealthFocusSettingsSection: React.FC<HealthFocusSettingsSectionProp
                       type="button"
                       data-testid={`profile-remove-kw-${kw}`}
                       onClick={() => handleRemoveKeyword(kw)}
-                      aria-label={`Remover restrição do termo ${kw}`}
+                      aria-label={isEn ? `Remove restriction for term ${kw}` : `Remover restrição do termo ${kw}`}
                       className="text-slate-400 hover:text-rose-500 transition cursor-pointer"
                     >
                       <X className="w-3 h-3" />

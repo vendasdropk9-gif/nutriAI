@@ -27,6 +27,7 @@ import {
   UserCheck
 } from 'lucide-react';
 import { playSfx, vibrate } from '../lib/sensory';
+import { useLanguage } from '../contexts/LanguageContext';
 import { getAvatarById } from '../data/avatarCatalog';
 import avatarGlobalStore, { useAvatarGlobalState } from '../lib/avatarGlobalState';
 import {
@@ -77,6 +78,18 @@ export const SKIN_TONE_PALETTE = [
   { id: 'ebonyDeep', name: 'Ébano Profundo', hex: '#3b1e14', subHex: '#300c06', desc: 'Fototipo VI+ - Ébano escuro de alta pigmentação com reflexos vítreos' },
   { id: 'matteGray', name: 'Cinza Minimalista Fosco', hex: '#8e98a3', subHex: '#64748b', desc: 'Avatar minimalista sem rosto, músculos sólidos e estética de estúdio neutra' },
 ];
+
+const SKIN_TONE_EN: Record<string, { name: string; desc: string }> = {
+  tanAthletic: { name: 'Athletic Tan', desc: 'Phototype IV - Sporty tanned tone with vascular definition and dermal vigor' },
+  peachBeige: { name: 'Natural Peach Beige', desc: 'Phototype II - Translucent peach complexion with rich epidermal diffusion' },
+  fairNordic: { name: 'Nordic Porcelain', desc: 'Phototype I - Fair complexion with rosy microcirculation undertones' },
+  mediterranean: { name: 'Mediterranean Gold', desc: 'Phototype III - Warm sunlit golden tone' },
+  warmBronze: { name: 'Tropical Bronze', desc: 'Phototype V - Warm, even bronze tone with deep scattering' },
+  cinnamon: { name: 'Cinnamon Brown', desc: 'Phototype V+ - Velvety brown tone rich in melanin' },
+  mahogany: { name: 'Sublime Coffee', desc: 'Phototype VI - Deep coffee tone with satin specular sheen' },
+  ebonyDeep: { name: 'Deep Ebony', desc: 'Phototype VI+ - High-pigmentation dark ebony with glass-like highlights' },
+  matteGray: { name: 'Matte Minimalist Gray', desc: 'Faceless minimalist avatar, solid muscles, and neutral studio aesthetic' },
+};
 
 /**
  * High-Resolution Multi-Octave Procedural Skin Texture Generator
@@ -1158,6 +1171,8 @@ export function Profile3DAvatar({
   onAwardPoints,
   onOpenGallery
 }: Profile3DAvatarProps) {
+  const { language } = useLanguage();
+  const isEn = Boolean(language?.toLowerCase().startsWith('en'));
   const [animState, setAnimState] = useState<PoseType>('idle');
   const [lighting, setLighting] = useState<LightingPreset>('studio');
   const [isParticleActive, setIsParticleActive] = useState(false);
@@ -1206,7 +1221,7 @@ export function Profile3DAvatar({
 
   useEffect(() => {
     if (points > localPoints) {
-      triggerCelebration(`+${points - localPoints} Pontos!`);
+      triggerCelebration(`+${points - localPoints} ${isEn ? 'Points!' : 'Pontos!'}`);
       setLocalPoints(points);
     } else if (points !== localPoints) {
       setLocalPoints(points);
@@ -1231,14 +1246,14 @@ export function Profile3DAvatar({
     const earned = 50;
     setLocalPoints((prev) => prev + earned);
     if (onAwardPoints) onAwardPoints(earned);
-    triggerCelebration('+50 Pontos Conquistados!');
+    triggerCelebration(isEn ? '+50 Points Earned!' : '+50 Pontos Conquistados!');
   };
 
   const handleFlex = () => {
     playSfx('crystal');
     vibrate([50, 80]);
     setAnimState('flex');
-    setShowToast('💪 Pose Duplo Bíceps: Contração Muscular!');
+    setShowToast(isEn ? '💪 Double Biceps Pose: Muscle Contraction!' : '💪 Pose Duplo Bíceps: Contração Muscular!');
     setTimeout(() => {
       setAnimState('idle');
       setShowToast(null);
@@ -1267,12 +1282,12 @@ export function Profile3DAvatar({
       setSkinToneIndex(grayIdx >= 0 ? grayIdx : 8);
       playSfx('crystal');
       vibrate([25, 40]);
-      setShowToast('🩶 Modo Cinza Minimalista sem Rosto Ativado.');
+      setShowToast(isEn ? '🩶 Faceless Minimalist Gray Mode Enabled.' : '🩶 Modo Cinza Minimalista sem Rosto Ativado.');
     } else {
       setSkinToneIndex(0); // Bronzeado Atlético
       playSfx('pop');
       vibrate(20);
-      setShowToast('✨ Pele Realista PBR Ativada (Hiper-Realismo Dérmico).');
+      setShowToast(isEn ? '✨ Realistic PBR Skin Enabled (Dermal Hyper-Realism).' : '✨ Pele Realista PBR Ativada (Hiper-Realismo Dérmico).');
     }
     setTimeout(() => setShowToast(null), 2500);
   };
@@ -1291,13 +1306,17 @@ export function Profile3DAvatar({
           </div>
           <div>
             <h3 className="font-serif text-base sm:text-lg font-bold text-white flex items-center gap-2">
-              {isFacelessMinimalist ? 'Avatar 3D Cinza Minimalista (Sem Rosto)' : 'Avatar 3D Anatomia & Pele'}
+              {isFacelessMinimalist
+                ? (isEn ? '3D Minimalist Gray Avatar (Faceless)' : 'Avatar 3D Cinza Minimalista (Sem Rosto)')
+                : (isEn ? '3D Avatar Anatomy & Skin' : 'Avatar 3D Anatomia & Pele')}
               <span className="text-[10px] font-sans font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 px-2.5 py-0.5 rounded-full border border-emerald-500/30">
                 Level {level}
               </span>
             </h3>
             <p className="text-xs text-slate-400">
-              {isFacelessMinimalist ? 'Textura fosca cinza • Músculos sólidos e limpos • Renderização ultra-rápida' : 'Anatomia PBR • Dispersão Fisiológica SSS & Poros'}
+              {isFacelessMinimalist
+                ? (isEn ? 'Matte gray texture • Solid clean muscles • Ultra-fast rendering' : 'Textura fosca cinza • Músculos sólidos e limpos • Renderização ultra-rápida')
+                : (isEn ? 'PBR Anatomy • Physiological SSS Dispersion & Pores' : 'Anatomia PBR • Dispersão Fisiológica SSS & Poros')}
             </p>
           </div>
         </div>
@@ -1305,7 +1324,7 @@ export function Profile3DAvatar({
         {/* Stats Pill */}
         <div className="flex items-center gap-2 bg-slate-800/80 px-3 py-1.5 rounded-full border border-slate-700/80 shadow-inner">
           <Flame className="w-4 h-4 text-amber-400 fill-amber-400" />
-          <span className="text-xs font-bold text-amber-300">{streak} dias</span>
+          <span className="text-xs font-bold text-amber-300">{streak} {isEn ? 'days' : 'dias'}</span>
           <div className="w-px h-3 bg-slate-700 mx-1" />
           <Star className="w-4 h-4 text-emerald-400 fill-emerald-400" />
           <span className="text-xs font-bold text-emerald-300">{localPoints} pts</span>
@@ -1329,7 +1348,7 @@ export function Profile3DAvatar({
             }`}
           >
             <Circle className="w-3.5 h-3.5 fill-slate-400 text-slate-400" />
-            <span>🩶 Cinza Minimalista (Sem Rosto)</span>
+            <span>{isEn ? '🩶 Minimalist Gray (Faceless)' : '🩶 Cinza Minimalista (Sem Rosto)'}</span>
           </button>
 
           <button
@@ -1346,12 +1365,14 @@ export function Profile3DAvatar({
             }`}
           >
             <Sparkles className="w-3.5 h-3.5" />
-            <span>✨ Estúdio PBR Fotorrealista</span>
+            <span>{isEn ? '✨ Photorealistic PBR Studio' : '✨ Estúdio PBR Fotorrealista'}</span>
           </button>
         </div>
 
         <span className="text-[10px] text-slate-400 font-mono hidden lg:inline-block">
-          {isFacelessMinimalist ? 'Visual limpo • Músculos bem definidos' : 'Biomodelagem com microporos'}
+          {isFacelessMinimalist
+            ? (isEn ? 'Clean look • Defined muscles' : 'Visual limpo • Músculos bem definidos')
+            : (isEn ? 'Micropore biomodeling' : 'Biomodelagem com microporos')}
         </span>
       </div>
 
@@ -1360,7 +1381,7 @@ export function Profile3DAvatar({
         <div className="flex justify-between items-center text-[11px] mb-1.5">
           <span className="font-bold text-slate-300 flex items-center gap-1.5">
             <Zap className="w-3.5 h-3.5 text-amber-400" />
-            Progresso para Level {level + 1}
+            {isEn ? `Progress to Level ${level + 1}` : `Progresso para Level ${level + 1}`}
           </span>
           <span className="font-mono text-emerald-400 font-bold">
             {xpInCurrentLevel} / {xpNeeded} XP ({levelProgressPct}%)
@@ -1382,11 +1403,13 @@ export function Profile3DAvatar({
           <div className="flex items-center gap-2 flex-wrap">
             <span className="text-[11px] font-bold text-slate-300 flex items-center gap-1">
               <Palette className="w-3.5 h-3.5 text-amber-400" />
-              Acabamento:
+              {isEn ? 'Finish:' : 'Acabamento:'}
             </span>
             <div className="flex items-center gap-1.5">
               {SKIN_TONE_PALETTE.map((tone, idx) => {
                 const isSelected = skinToneIndex === idx;
+                const toneName = isEn ? (SKIN_TONE_EN[tone.id]?.name || tone.name) : tone.name;
+                const toneDesc = isEn ? (SKIN_TONE_EN[tone.id]?.desc || tone.desc) : tone.desc;
                 return (
                   <button
                     key={tone.id}
@@ -1400,10 +1423,10 @@ export function Profile3DAvatar({
                       }
                       playSfx('tap');
                       vibrate(15);
-                      setShowToast(`Estilo: ${tone.name}`);
+                      setShowToast(`${isEn ? 'Style' : 'Estilo'}: ${toneName}`);
                       setTimeout(() => setShowToast(null), 2000);
                     }}
-                    title={`${tone.name} - ${tone.desc}`}
+                    title={`${toneName} - ${toneDesc}`}
                     className={`w-6 h-6 rounded-full cursor-pointer transition-all border-2 relative flex items-center justify-center ${
                       isSelected
                         ? 'border-emerald-400 scale-110 shadow-md shadow-emerald-500/50 ring-2 ring-emerald-400/40'
@@ -1417,7 +1440,7 @@ export function Profile3DAvatar({
               })}
             </div>
             <span className="text-[10px] text-slate-300 font-bold hidden md:inline-block">
-              {activeSkin.name}
+              {isEn ? (SKIN_TONE_EN[activeSkin.id]?.name || activeSkin.name) : activeSkin.name}
             </span>
           </div>
 
@@ -1425,7 +1448,7 @@ export function Profile3DAvatar({
           <div className="flex items-center gap-1.5">
             <span className="text-[11px] font-bold text-slate-300 flex items-center gap-1">
               <Dumbbell className="w-3.5 h-3.5 text-emerald-400" />
-              Músculos:
+              {isEn ? 'Muscles:' : 'Músculos:'}
             </span>
             <div className="flex items-center bg-slate-900 p-0.5 rounded-xl border border-slate-800">
               <button
@@ -1471,7 +1494,7 @@ export function Profile3DAvatar({
                     : 'text-slate-400 hover:text-white'
                 }`}
               >
-                💥 Hipertrofia
+                {isEn ? '💥 Hypertrophy' : '💥 Hipertrofia'}
               </button>
             </div>
           </div>
@@ -1482,7 +1505,7 @@ export function Profile3DAvatar({
           {/* Lighting Presets */}
           <div className="flex items-center gap-1">
             <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1 mr-1">
-              <Sun className="w-3 h-3 text-amber-400" /> Luz:
+              <Sun className="w-3 h-3 text-amber-400" /> {isEn ? 'Light:' : 'Luz:'}
             </span>
             <button
               type="button"
@@ -1496,7 +1519,7 @@ export function Profile3DAvatar({
                   : 'bg-slate-900 text-slate-400 hover:text-white'
               }`}
             >
-              🌟 Limpa Estúdio
+              {isEn ? '🌟 Clean Studio' : '🌟 Limpa Estúdio'}
             </button>
             <button
               type="button"
@@ -1554,7 +1577,7 @@ export function Profile3DAvatar({
               }`}
             >
               <UserCheck className="w-3 h-3 text-slate-300" />
-              <span>Sem Rosto (Fosco)</span>
+              <span>{isEn ? 'Faceless (Matte)' : 'Sem Rosto (Fosco)'}</span>
             </button>
 
             {!isFacelessMinimalist && (
@@ -1571,7 +1594,7 @@ export function Profile3DAvatar({
                 }`}
               >
                 <SlidersHorizontal className="w-3 h-3" />
-                <span>Ajuste Pele PBR</span>
+                <span>{isEn ? 'PBR Skin Tuning' : 'Ajuste Pele PBR'}</span>
               </button>
             )}
           </div>
@@ -1583,7 +1606,7 @@ export function Profile3DAvatar({
             <div className="flex items-center justify-between pb-2 border-b border-slate-800">
               <span className="text-xs font-bold text-emerald-400 flex items-center gap-1.5">
                 <ShieldCheck className="w-4 h-4 text-emerald-400" />
-                Parâmetros de Textura e Fisiologia Dérmica
+                {isEn ? 'Texture & Dermal Physiology Parameters' : 'Parâmetros de Textura e Fisiologia Dérmica'}
               </span>
               <span className="text-[10px] text-slate-400 font-mono">Shader PBR SSS</span>
             </div>
@@ -1591,7 +1614,7 @@ export function Profile3DAvatar({
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
               <div className="space-y-1">
                 <div className="flex justify-between items-center text-[11px] font-bold text-slate-300">
-                  <span>💧 Brilho & Suor (Clearcoat)</span>
+                  <span>{isEn ? '💧 Sheen & Sweat (Clearcoat)' : '💧 Brilho & Suor (Clearcoat)'}</span>
                   <span className="font-mono text-emerald-400">{sweatIntensity}%</span>
                 </div>
                 <input
@@ -1606,7 +1629,7 @@ export function Profile3DAvatar({
 
               <div className="space-y-1">
                 <div className="flex justify-between items-center text-[11px] font-bold text-slate-300">
-                  <span>🔬 Poros & Textura Dérmica</span>
+                  <span>{isEn ? '🔬 Pores & Dermal Texture' : '🔬 Poros & Textura Dérmica'}</span>
                   <span className="font-mono text-emerald-400">{poreDetailLevel}%</span>
                 </div>
                 <input
@@ -1621,7 +1644,7 @@ export function Profile3DAvatar({
 
               <div className="space-y-1">
                 <div className="flex justify-between items-center text-[11px] font-bold text-slate-300">
-                  <span>🩸 Dispersão SSS / Hemoglobina</span>
+                  <span>{isEn ? '🩸 SSS Scattering / Hemoglobin' : '🩸 Dispersão SSS / Hemoglobina'}</span>
                   <span className="font-mono text-emerald-400">{subsurfaceWarmth}%</span>
                 </div>
                 <input
@@ -1682,7 +1705,9 @@ export function Profile3DAvatar({
         {/* Floating Hint */}
         <div className="absolute bottom-2 left-2 right-2 text-center pointer-events-none">
           <span className="text-[10px] bg-slate-900/90 text-slate-300 px-3 py-1 rounded-full border border-slate-800 backdrop-blur-xs shadow-xs font-medium">
-            ✨ Giro 360° • PBR SSS Fisiológico & Micro-Expressões Dinâmicas (Sorrisos & Piscadelas)
+            {isEn
+              ? '✨ 360° Spin • Physiological PBR SSS & Dynamic Micro-Expressions (Smiles & Winks)'
+              : '✨ Giro 360° • PBR SSS Fisiológico & Micro-Expressões Dinâmicas (Sorrisos & Piscadelas)'}
           </span>
         </div>
       </div>
@@ -1695,7 +1720,7 @@ export function Profile3DAvatar({
           className="py-2.5 px-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-slate-950 font-bold text-xs flex items-center justify-center gap-1.5 shadow-md shadow-emerald-500/20 active:scale-95 transition-all cursor-pointer"
         >
           <Dumbbell className="w-4 h-4" />
-          <span>Flexionar 💪</span>
+          <span>{isEn ? 'Flex 💪' : 'Flexionar 💪'}</span>
         </button>
 
         <button
@@ -1704,7 +1729,7 @@ export function Profile3DAvatar({
           className="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-semibold text-xs flex items-center justify-center gap-1.5 active:scale-95 transition-all cursor-pointer"
         >
           <RefreshCw className="w-3.5 h-3.5 text-sky-400" />
-          <span>Girar 360°</span>
+          <span>{isEn ? 'Spin 360°' : 'Girar 360°'}</span>
         </button>
 
         <button
@@ -1713,14 +1738,14 @@ export function Profile3DAvatar({
           className="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-semibold text-xs flex items-center justify-center gap-1.5 active:scale-95 transition-all cursor-pointer"
         >
           <Zap className="w-3.5 h-3.5 text-amber-400" />
-          <span>Salto Turbo</span>
+          <span>{isEn ? 'Turbo Jump' : 'Salto Turbo'}</span>
         </button>
 
         <button
           type="button"
           onClick={handleManualAwardPoints}
           className="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/30 font-bold text-xs flex items-center justify-center gap-1.5 active:scale-95 transition-all cursor-pointer"
-          title="Ganhar XP e ver reações de micro-expressões (sorriso & piscadela)"
+          title={isEn ? 'Earn XP and see micro-expression reactions (smile & wink)' : 'Ganhar XP e ver reações de micro-expressões (sorriso & piscadela)'}
         >
           <Award className="w-4 h-4 text-amber-400" />
           <span>+50 XP 😉</span>
@@ -1739,7 +1764,7 @@ export function Profile3DAvatar({
           className="w-full mt-2.5 py-2 px-3 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-98"
         >
           <Palette className="w-3.5 h-3.5" />
-          <span>Abrir Galeria & Estúdio 3D Completo</span>
+          <span>{isEn ? 'Open Full Gallery & 3D Studio' : 'Abrir Galeria & Estúdio 3D Completo'}</span>
         </button>
       )}
     </div>

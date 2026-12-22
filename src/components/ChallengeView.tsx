@@ -10,7 +10,7 @@ import {
   CulinaryChallengeTip, CulinaryChallengeDailyMission, Recipe 
 } from '../types';
 import { generateChallengeFeedback, generatePersonalizedCulinaryChallenge } from '../lib/gemini';
-import { getFilteredCulinaryChallenges, DEFAULT_CULINARY_CHALLENGES } from '../data/culinaryChallengesData';
+import { getFilteredCulinaryChallenges, localizeCulinaryChallenge, DEFAULT_CULINARY_CHALLENGES } from '../data/culinaryChallengesData';
 import { ConfettiCelebration } from './ConfettiCelebration';
 import { VoicePlayButton } from './VoicePlayButton';
 import { speak, resolveAutoLocale } from '../lib/speech';
@@ -46,15 +46,16 @@ export function ChallengeView({
   // Active culinary challenge
   const [activeCulinaryChallenge, setActiveCulinaryChallenge] = useState<CulinaryChallenge | null>(() => {
     if (profile?.culinaryChallenges && profile.activeCulinaryChallengeId) {
-      return profile.culinaryChallenges.find(c => c.id === profile.activeCulinaryChallengeId) || null;
+      const found = profile.culinaryChallenges.find(c => c.id === profile.activeCulinaryChallengeId);
+      return found ? localizeCulinaryChallenge(found, isEn) : null;
     }
     return null;
   });
 
   // Available challenges list (merging default + user generated)
   const [challengesList, setChallengesList] = useState<CulinaryChallenge[]>(() => {
-    const curated = getFilteredCulinaryChallenges(profile);
-    const userSaved = profile?.culinaryChallenges || [];
+    const curated = getFilteredCulinaryChallenges(profile, isEn);
+    const userSaved = (profile?.culinaryChallenges || []).map(c => localizeCulinaryChallenge(c, isEn));
     const combined = [...userSaved];
     for (const c of curated) {
       if (!combined.some(existing => existing.id === c.id)) {
@@ -63,6 +64,23 @@ export function ChallengeView({
     }
     return combined;
   });
+
+  // Refresh localized catalog when language switches without losing progress
+  useEffect(() => {
+    const curated = getFilteredCulinaryChallenges(profile, isEn);
+    const userSaved = (profile?.culinaryChallenges || []).map(c => localizeCulinaryChallenge(c, isEn));
+    const combined = [...userSaved];
+    for (const c of curated) {
+      if (!combined.some(existing => existing.id === c.id)) {
+        combined.push(c);
+      }
+    }
+    setChallengesList(combined);
+    if (profile?.culinaryChallenges && profile.activeCulinaryChallengeId) {
+      const active = profile.culinaryChallenges.find(c => c.id === profile.activeCulinaryChallengeId);
+      if (active) setActiveCulinaryChallenge(localizeCulinaryChallenge(active, isEn));
+    }
+  }, [isEn]);
 
   // Modal states
   const [showGenerateModal, setShowGenerateModal] = useState(false);
@@ -105,10 +123,10 @@ export function ChallengeView({
       setIsTimerRunning(false);
       playSfx('confetti');
       vibrate(100);
-      alert('⏰ O tempo do preparo da sua receita terminou!');
+      alert(isEn ? '⏰ Your recipe prep timer is done!' : '⏰ O tempo do preparo da sua receita terminou!');
     }
     return () => clearInterval(interval);
-  }, [isTimerRunning, recipeTimerSeconds]);
+  }, [isTimerRunning, recipeTimerSeconds, isEn]);
 
   // Save changes to profile
   const saveCulinaryChallengeToProfile = (updatedChallenge: CulinaryChallenge, makeActive: boolean = true) => {
@@ -153,9 +171,11 @@ export function ChallengeView({
 
     saveCulinaryChallengeToProfile(started, true);
     setShowConfetti(true);
-    setCelebrationTitle(`Desafio "${challenge.title}" Iniciado!`);
+    setCelebrationTitle(isEn ? `Challenge "${challenge.title}" Started!` : `Desafio "${challenge.title}" Iniciado!`);
 
-    const welcomeSpeech = `Maravilha! Você iniciou o desafio culinário ${challenge.title}. Vamos preparar pratos deliciosos e transformadores!`;
+    const welcomeSpeech = isEn
+      ? `Awesome! You started the ${challenge.title} culinary challenge. Let's cook delicious, nourishing meals!`
+      : `Maravilha! Você iniciou o desafio culinário ${challenge.title}. Vamos preparar pratos deliciosos e transformadores!`;
     speak(welcomeSpeech, { voice: 'Aoede', lang: resolveAutoLocale() }).catch(console.warn);
   };
 
@@ -196,13 +216,22 @@ export function ChallengeView({
 
     if (isFinished) {
       setShowConfetti(true);
-      setCelebrationTitle(`🏆 Desafio ${activeCulinaryChallenge.title} Concluído!`);
+      setCelebrationTitle(
+        isEn
+          ? `🏆 ${activeCulinaryChallenge.title} Challenge Completed!`
+          : `🏆 Desafio ${activeCulinaryChallenge.title} Concluído!`
+      );
       playSfx('confetti');
       vibrate(100);
       if (onAwardPoints) {
-        onAwardPoints(activeCulinaryChallenge.rewardPoints, `Conquista do Selo: ${activeCulinaryChallenge.badgeName}`);
+        onAwardPoints(
+          activeCulinaryChallenge.rewardPoints,
+          isEn ? `Badge unlocked: ${activeCulinaryChallenge.badgeName}` : `Conquista do Selo: ${activeCulinaryChallenge.badgeName}`
+        );
       }
-      const finishSpeech = `Parabéns espetacular! Você concluiu todos os dias do desafio ${activeCulinaryChallenge.title} e desbloqueou o selo ${activeCulinaryChallenge.badgeName}!`;
+      const finishSpeech = isEn
+        ? `Amazing congratulations! You completed every day of the ${activeCulinaryChallenge.title} challenge and unlocked the ${activeCulinaryChallenge.badgeName} badge!`
+        : `Parabéns espetacular! Você concluiu todos os dias do desafio ${activeCulinaryChallenge.title} e desbloqueou o selo ${activeCulinaryChallenge.badgeName}!`;
       speak(finishSpeech, { voice: 'Aoede', lang: resolveAutoLocale() }).catch(console.warn);
     } else {
       // Short feedback for the day
@@ -222,7 +251,7 @@ export function ChallengeView({
       handleStartCulinaryChallenge(newChallenge);
     } catch (e) {
       console.error("Erro ao gerar desafio:", e);
-      alert("Não foi possível gerar no momento. Usando um dos nossos desafios curados!");
+      alert(isEn ? 'Could not generate right now. Using one of our curated challenges!' : 'Não foi possível gerar no momento. Usando um dos nossos desafios curados!');
     } finally {
       setIsGenerating(false);
     }
@@ -276,7 +305,7 @@ export function ChallengeView({
       const text = `Ingredientes para ${cr.name}:\n` + cr.ingredients.map(i => `• ${i}`).join('\n');
       navigator.clipboard.writeText(text).catch(() => {});
     }
-    alert(`🛒 ${cr.ingredients.length} ingredientes adicionados à sua lista de compras!`);
+    alert(isEn ? `🛒 ${cr.ingredients.length} ingredients added to your shopping list!` : `🛒 ${cr.ingredients.length} ingredientes adicionados à sua lista de compras!`);
     if (onNavigate) {
       onNavigate('shopping');
     }
@@ -286,7 +315,9 @@ export function ChallengeView({
   const challenge = profile?.currentChallenge;
   const startHabitChallenge = () => {
     if (!habitGoal.trim()) {
-      alert("Por favor, defina uma meta diária (ex: 2L de água, zero açúcar refinado, salada em todo almoço).");
+      alert(isEn
+        ? "Please define a daily goal (e.g., 2L of water, zero refined sugar, salad at every lunch)."
+        : "Por favor, defina uma meta diária (ex: 2L de água, zero açúcar refinado, salada em todo almoço).");
       return;
     }
 
@@ -300,7 +331,7 @@ export function ChallengeView({
 
     onUpdateChallenge(newChallenge);
     setShowConfetti(true);
-    setCelebrationTitle('Desafio de Foco Iniciado!');
+    setCelebrationTitle(isEn ? 'Focus Challenge Started!' : 'Desafio de Foco Iniciado!');
   };
 
   const completeHabitDay = async () => {
@@ -1128,16 +1159,28 @@ export function ChallengeView({
                 {t('choose_suggested_theme', 'Ou Escolha um Tema Sugerido')}
               </label>
               <div className="flex flex-wrap gap-2">
-                {[
-                  'Sem carne processada',
-                  'Descubra vegetais de raiz',
-                  'Mês das super fibras e grãos',
-                  'Zero açúcar refinado',
-                  'Semana anti-inflamatória da horta',
-                  '5 Cores no prato todo dia',
-                  'Desafio culinária mediterrânea',
-                  'Low carb com vegetais frescos'
-                ].map((sugg) => (
+                {(isEn
+                  ? [
+                      'No processed meat',
+                      'Discover root vegetables',
+                      'Super fiber & grains month',
+                      'Zero refined sugar',
+                      'Anti-inflammatory garden week',
+                      '5 Colors on your plate daily',
+                      'Mediterranean cooking challenge',
+                      'Low carb with fresh veggies',
+                    ]
+                  : [
+                      'Sem carne processada',
+                      'Descubra vegetais de raiz',
+                      'Mês das super fibras e grãos',
+                      'Zero açúcar refinado',
+                      'Semana anti-inflamatória da horta',
+                      '5 Cores no prato todo dia',
+                      'Desafio culinária mediterrânea',
+                      'Low carb com vegetais frescos',
+                    ]
+                ).map((sugg) => (
                   <button
                     key={sugg}
                     type="button"
@@ -1148,7 +1191,7 @@ export function ChallengeView({
                         : 'bg-slate-100 dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'
                     }`}
                   >
-                    {t(sugg)}
+                    {sugg}
                   </button>
                 ))}
               </div>

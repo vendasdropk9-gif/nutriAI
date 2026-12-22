@@ -8,6 +8,8 @@ import { useHealthDataSync } from '../hooks/useHealthDataSync';
 import { playSfx, vibrate } from '../lib/sensory';
 import { resolveAutoLocale } from '../lib/speech';
 
+import { useLanguage } from '../contexts/LanguageContext';
+
 interface WearableDevice {
   id: string;
   name: string;
@@ -27,6 +29,8 @@ const INITIAL_DEVICES: WearableDevice[] = [
 ];
 
 export function WearablesSync() {
+  const { language } = useLanguage();
+  const isEn = Boolean(language?.toLowerCase().startsWith('en'));
   const [devices, setDevices] = useLocalStorage<WearableDevice[]>('nutri-wearables-devices-v2', INITIAL_DEVICES);
   
   // Device Hardware Sensor & Pedometer Auto Sync Hook
@@ -48,6 +52,14 @@ export function WearablesSync() {
   const [heartRate] = useLocalStorage<number>('nutri-wearable-hr-v2', 0);
   const [sleepHours] = useLocalStorage<number>('nutri-wearable-sleep-v2', 0);
   const [isManualSyncing, setIsManualSyncing] = useState(false);
+
+  const formatLastSync = (val: string) => {
+    if (!isEn) return val;
+    if (val === 'Nunca') return 'Never';
+    if (val === 'Sincronizado agora') return 'Synced just now';
+    if (val === 'Desconectado') return 'Disconnected';
+    return val;
+  };
 
   const toggleDevice = (id: string) => {
     playSfx('tap');
@@ -98,14 +110,16 @@ export function WearablesSync() {
           </div>
           <div className="w-full min-w-0">
             <h2 className="text-lg sm:text-xl font-extrabold text-slate-800 dark:text-slate-100 flex flex-wrap items-center gap-2">
-              Sincronização com Wearables & Sensores
+              {isEn ? 'Wearables & Sensors Sync' : 'Sincronização com Wearables & Sensores'}
               <span className="px-2.5 py-0.5 rounded-full bg-sky-500/15 text-sky-600 dark:text-sky-400 text-xs font-bold flex items-center gap-1 shrink-0">
                 <span className="w-2 h-2 rounded-full bg-sky-400 animate-ping" />
                 Live Telemetry
               </span>
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Conecte o Apple Watch, Galaxy Watch, Garmin, Google Fit e receba passos, batimentos e calorias automaticamente.
+              {isEn
+                ? 'Connect Apple Watch, Galaxy Watch, Garmin, or Google Fit to receive steps, heart rate, and calories automatically.'
+                : 'Conecte o Apple Watch, Galaxy Watch, Garmin, Google Fit e receba passos, batimentos e calorias automaticamente.'}
             </p>
           </div>
         </div>
@@ -120,7 +134,11 @@ export function WearablesSync() {
             }`}
           >
             {isSensorActive ? <Square className="w-3.5 h-3.5 fill-current" /> : <Play className="w-3.5 h-3.5 fill-current" />}
-            <span>{isSensorActive ? 'Sensores Ativos (Passeando)' : 'Ativar Sensores (Passeando)'}</span>
+            <span>
+              {isSensorActive
+                ? (isEn ? 'Sensors Active (Walking)' : 'Sensores Ativos (Passeando)')
+                : (isEn ? 'Enable Sensors (Walking)' : 'Ativar Sensores (Passeando)')}
+            </span>
           </button>
 
           <button
@@ -129,7 +147,11 @@ export function WearablesSync() {
             className="px-5 py-2.5 rounded-full bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-600 hover:to-blue-700 active:scale-95 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-lg shadow-sky-500/25 transition-all cursor-pointer disabled:opacity-60 w-full sm:w-auto text-center"
           >
             <RefreshCw className={`w-4 h-4 ${isManualSyncing || isHealthSyncing ? 'animate-spin' : ''}`} />
-            <span>{isManualSyncing || isHealthSyncing ? 'Sincronizando Perfil...' : 'Sincronizar Saúde'}</span>
+            <span>
+              {isManualSyncing || isHealthSyncing
+                ? (isEn ? 'Syncing Profile...' : 'Sincronizando Perfil...')
+                : (isEn ? 'Sync Health' : 'Sincronizar Saúde')}
+            </span>
           </button>
         </div>
       </div>
@@ -139,13 +161,20 @@ export function WearablesSync() {
         <div className="flex items-center gap-2.5">
           <Footprints className="w-4 h-4 text-sky-500 shrink-0" />
           <span className="font-semibold text-slate-700 dark:text-slate-200">
-            Sensor de Movimento: <strong className="text-sky-600 dark:text-sky-400 capitalize">{sensorType === 'accelerometer' ? 'Acelerômetro Hardware' : sensorType === 'simulated' ? 'Simulação de Passos' : 'Inativo'}</strong>
+            {isEn ? 'Motion Sensor: ' : 'Sensor de Movimento: '}
+            <strong className="text-sky-600 dark:text-sky-400 capitalize">
+              {sensorType === 'accelerometer'
+                ? (isEn ? 'Hardware Accelerometer' : 'Acelerômetro Hardware')
+                : sensorType === 'simulated'
+                ? (isEn ? 'Step Simulation' : 'Simulação de Passos')
+                : (isEn ? 'Inactive' : 'Inativo')}
+            </strong>
           </span>
         </div>
         <div className="flex items-center gap-3 font-medium text-slate-500 dark:text-slate-400">
-          <span>Distância: <strong className="text-slate-800 dark:text-slate-100">{distanceKm} km</strong></span>
+          <span>{isEn ? 'Distance: ' : 'Distância: '}<strong className="text-slate-800 dark:text-slate-100">{distanceKm} km</strong></span>
           <span>•</span>
-          <span>Auto-Sync: <strong className="text-emerald-600 dark:text-emerald-400">{autoSync ? 'Ativado' : 'Desativado'}</strong></span>
+          <span>Auto-Sync: <strong className="text-emerald-600 dark:text-emerald-400">{autoSync ? (isEn ? 'Enabled' : 'Ativado') : (isEn ? 'Disabled' : 'Desativado')}</strong></span>
         </div>
       </div>
 
@@ -153,33 +182,33 @@ export function WearablesSync() {
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         <div className="p-4 rounded-2xl bg-sky-50/80 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800/40 space-y-1">
           <div className="flex items-center justify-between text-sky-600 dark:text-sky-400">
-            <span className="text-[11px] font-bold uppercase tracking-wider">Passos Diários</span>
+            <span className="text-[11px] font-bold uppercase tracking-wider">{isEn ? 'Daily Steps' : 'Passos Diários'}</span>
             <Activity className="w-4 h-4" />
           </div>
           <div className="text-2xl font-black text-slate-800 dark:text-slate-100">
             {steps.toLocaleString(resolveAutoLocale())}
           </div>
           <p className="text-[10px] text-slate-500 dark:text-slate-400">
-            Meta: 10.000 passos ({Math.min(100, Math.round((steps / 10000) * 100))}%)
+            {isEn ? 'Goal: 10,000 steps' : 'Meta: 10.000 passos'} ({Math.min(100, Math.round((steps / 10000) * 100))}%)
           </p>
         </div>
 
         <div className="p-4 rounded-2xl bg-rose-50/80 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/40 space-y-1">
           <div className="flex items-center justify-between text-rose-600 dark:text-rose-400">
-            <span className="text-[11px] font-bold uppercase tracking-wider">Gasto Ativo</span>
+            <span className="text-[11px] font-bold uppercase tracking-wider">{isEn ? 'Active Burn' : 'Gasto Ativo'}</span>
             <Flame className="w-4 h-4" />
           </div>
           <div className="text-2xl font-black text-slate-800 dark:text-slate-100">
             {activeCalories} <span className="text-xs font-bold text-slate-400">kcal</span>
           </div>
           <p className="text-[10px] text-slate-500 dark:text-slate-400">
-            Calculado via aceleração do hardware
+            {isEn ? 'Calculated via hardware accelerometer' : 'Calculado via aceleração do hardware'}
           </p>
         </div>
 
         <div className="p-4 rounded-2xl bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/40 space-y-1">
           <div className="flex items-center justify-between text-emerald-600 dark:text-emerald-400">
-            <span className="text-[11px] font-bold uppercase tracking-wider">Frequência Repouso</span>
+            <span className="text-[11px] font-bold uppercase tracking-wider">{isEn ? 'Resting HR' : 'Frequência Repouso'}</span>
             <Heart className="w-4 h-4 text-rose-500" />
           </div>
           <div className="text-2xl font-black text-slate-800 dark:text-slate-100">
@@ -192,26 +221,30 @@ export function WearablesSync() {
             )}
           </div>
           <p className="text-[10px] text-slate-500 dark:text-slate-400 font-semibold">
-            {heartRate > 0 ? 'Última medição sincronizada' : 'Sem medição ainda'}
+            {heartRate > 0
+              ? (isEn ? 'Latest synced reading' : 'Última medição sincronizada')
+              : (isEn ? 'No reading yet' : 'Sem medição ainda')}
           </p>
         </div>
 
         <div className="p-4 rounded-2xl bg-indigo-50/80 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800/40 space-y-1">
           <div className="flex items-center justify-between text-indigo-600 dark:text-indigo-400">
-            <span className="text-[11px] font-bold uppercase tracking-wider">Sono Restaurador</span>
+            <span className="text-[11px] font-bold uppercase tracking-wider">{isEn ? 'Restorative Sleep' : 'Sono Restaurador'}</span>
             <Moon className="w-4 h-4" />
           </div>
           <div className="text-2xl font-black text-slate-800 dark:text-slate-100">
             {sleepHours > 0 ? (
               <>
-                {sleepHours} <span className="text-xs font-bold text-slate-400">Horas</span>
+                {sleepHours} <span className="text-xs font-bold text-slate-400">{isEn ? 'Hours' : 'Horas'}</span>
               </>
             ) : (
               '—'
             )}
           </div>
           <p className="text-[10px] text-slate-500 dark:text-slate-400 font-semibold">
-            {sleepHours > 0 ? 'Último sono registrado' : 'Sem registro ainda'}
+            {sleepHours > 0
+              ? (isEn ? 'Latest logged sleep' : 'Último sono registrado')
+              : (isEn ? 'No entry yet' : 'Sem registro ainda')}
           </p>
         </div>
       </div>
@@ -219,7 +252,7 @@ export function WearablesSync() {
       {/* Wearable Platforms Connection List */}
       <div className="space-y-3">
         <h3 className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-          Plataformas & Dispositivos Configurados
+          {isEn ? 'Configured Platforms & Devices' : 'Plataformas & Dispositivos Configurados'}
         </h3>
 
         <div className="space-y-2.5">
@@ -237,11 +270,11 @@ export function WearablesSync() {
                     {device.name}
                   </h4>
                   <span className="text-[11px] text-slate-400 flex flex-wrap items-center gap-1.5 mt-0.5">
-                    <span className="truncate">Última sincronização: {device.lastSync}</span>
+                    <span className="truncate">{isEn ? 'Last sync: ' : 'Última sincronização: '}{formatLastSync(device.lastSync)}</span>
                     {device.batteryLevel && (
                       <>
                         <span>•</span>
-                        <span>Bateria: {device.batteryLevel}%</span>
+                        <span>{isEn ? 'Battery: ' : 'Bateria: '}{device.batteryLevel}%</span>
                       </>
                     )}
                   </span>
@@ -256,7 +289,7 @@ export function WearablesSync() {
                     : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-300'
                 }`}
               >
-                {device.connected ? 'Conectado' : 'Conectar'}
+                {device.connected ? (isEn ? 'Connected' : 'Conectado') : (isEn ? 'Connect' : 'Conectar')}
               </button>
             </div>
           ))}

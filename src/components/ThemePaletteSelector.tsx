@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Palette, Check, Sparkles, Sun, Moon, Contrast, ShieldCheck, Eye, RefreshCw, Layers } from 'lucide-react';
 import { COLOR_PALETTES, ThemePalette, getSavedThemePalette, applyThemePalette } from '../lib/themePalette';
 import { playSfx, vibrate } from '../lib/sensory';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface ThemePaletteSelectorProps {
   onPaletteChange?: (palette: ThemePalette) => void;
@@ -12,6 +13,8 @@ export const ThemePaletteSelector: React.FC<ThemePaletteSelectorProps> = ({
   onPaletteChange,
   className = ''
 }) => {
+  const { language } = useLanguage();
+  const isEn = Boolean(language?.toLowerCase().startsWith('en'));
   const [activePalette, setActivePalette] = useState<ThemePalette>(() => getSavedThemePalette());
   const [isDarkMode, setIsDarkMode] = useState<boolean>(() => {
     if (typeof document === 'undefined') return true;
@@ -52,6 +55,8 @@ export const ThemePaletteSelector: React.FC<ThemePaletteSelectorProps> = ({
     vibrate(15);
   };
 
+  const activeName = isEn && activePalette.nameEn ? activePalette.nameEn : activePalette.name;
+
   return (
     <div
       className={`bg-white/70 dark:bg-slate-800/70 backdrop-blur-xl border border-slate-200 dark:border-slate-700/80 p-5 sm:p-7 rounded-3xl shadow-lg transition-all duration-300 relative overflow-hidden ${className}`}
@@ -79,7 +84,7 @@ export const ThemePaletteSelector: React.FC<ThemePaletteSelectorProps> = ({
           <div>
             <div className="flex items-center gap-2">
               <h3 className="font-bold text-slate-900 dark:text-white text-base sm:text-lg tracking-tight">
-                Personalização de Cores e Tema
+                {isEn ? 'Color & Theme Customization' : 'Personalização de Cores e Tema'}
               </h3>
               <span
                 className="text-[10px] font-mono font-extrabold uppercase px-2.5 py-0.5 rounded-full border shadow-sm flex items-center gap-1 transition-all"
@@ -90,11 +95,13 @@ export const ThemePaletteSelector: React.FC<ThemePaletteSelectorProps> = ({
                 }}
               >
                 <Sparkles className="w-2.5 h-2.5" />
-                {activePalette.name}
+                {activeName}
               </span>
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 font-medium">
-              Escolha a paleta de cores primárias (`--primary-color`) do aplicativo, refletida em botões, destaques, barras e gráficos.
+              {isEn
+                ? 'Choose the app primary color palette (--primary-color), reflected across buttons, highlights, bars, and charts.'
+                : 'Escolha a paleta de cores primárias (`--primary-color`) do aplicativo, refletida em botões, destaques, barras e gráficos.'}
             </p>
           </div>
         </div>
@@ -109,10 +116,10 @@ export const ThemePaletteSelector: React.FC<ThemePaletteSelectorProps> = ({
                 ? 'bg-white text-amber-600 shadow-sm font-black border border-slate-200'
                 : 'text-slate-400 hover:text-white'
             }`}
-            title="Ativar Modo Claro"
+            title={isEn ? 'Enable Light Mode' : 'Ativar Modo Claro'}
           >
             <Sun className="w-4 h-4 text-amber-500" />
-            <span>Claro</span>
+            <span>{isEn ? 'Light' : 'Claro'}</span>
           </button>
 
           <button
@@ -123,10 +130,10 @@ export const ThemePaletteSelector: React.FC<ThemePaletteSelectorProps> = ({
                 ? 'bg-slate-800 text-indigo-300 shadow-sm font-black border border-slate-700'
                 : 'text-slate-500 hover:text-slate-900'
             }`}
-            title="Ativar Modo Escuro"
+            title={isEn ? 'Enable Dark Mode' : 'Ativar Modo Escuro'}
           >
             <Moon className="w-4 h-4 text-indigo-400" />
-            <span>Escuro</span>
+            <span>{isEn ? 'Dark' : 'Escuro'}</span>
           </button>
         </div>
       </div>
@@ -136,16 +143,18 @@ export const ThemePaletteSelector: React.FC<ThemePaletteSelectorProps> = ({
         <div className="flex items-center justify-between">
           <span className="text-xs font-mono font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
             <Contrast className="w-3.5 h-3.5" style={{ color: activePalette.primaryHex }} />
-            Selecione sua Paleta de Destaque Primário:
+            {isEn ? 'Select Your Primary Accent Palette:' : 'Selecione sua Paleta de Destaque Primário:'}
           </span>
           <span className="text-[10px] font-mono text-slate-400">
-            Aplicações instantâneas via CSS Variables
+            {isEn ? 'Instant updates via CSS Variables' : 'Aplicações instantâneas via CSS Variables'}
           </span>
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           {COLOR_PALETTES.map((palette) => {
             const isSelected = activePalette.id === palette.id;
+            const pName = isEn && palette.nameEn ? palette.nameEn : palette.name;
+            const pTagline = isEn && palette.taglineEn ? palette.taglineEn : palette.tagline;
 
             return (
               <button
@@ -179,7 +188,7 @@ export const ThemePaletteSelector: React.FC<ThemePaletteSelectorProps> = ({
                   />
                   <div className="flex flex-col min-w-0">
                     <span className="text-xs font-black truncate leading-tight">
-                      {palette.name}
+                      {pName}
                     </span>
                     <span className="text-[9px] font-mono opacity-60 uppercase tracking-widest mt-0.5">
                       {palette.primaryHex}
@@ -189,7 +198,7 @@ export const ThemePaletteSelector: React.FC<ThemePaletteSelectorProps> = ({
 
                 {/* Tagline */}
                 <p className="text-[10px] text-slate-500 dark:text-slate-400 font-medium leading-snug line-clamp-2">
-                  {palette.tagline}
+                  {pTagline}
                 </p>
 
                 {/* Color Spectrum Preview Strip */}
@@ -220,10 +229,14 @@ export const ThemePaletteSelector: React.FC<ThemePaletteSelectorProps> = ({
             </div>
             <div>
               <span className="text-xs font-bold text-slate-900 dark:text-white block">
-                Prévia da Cor Destaque em Tempo Real
+                {isEn ? 'Live Accent Color Preview' : 'Prévia da Cor Destaque em Tempo Real'}
               </span>
               <p className="text-[11px] text-slate-600 dark:text-slate-300 font-medium">
-                O aplicativo substituiu dinamicamente a cor primária global por <strong style={{ color: activePalette.primaryHex }}>{activePalette.name}</strong> ({activePalette.primaryHex}).
+                {isEn ? (
+                  <>The app dynamically switched the global primary color to <strong style={{ color: activePalette.primaryHex }}>{activeName}</strong> ({activePalette.primaryHex}).</>
+                ) : (
+                  <>O aplicativo substituiu dinamicamente a cor primária global por <strong style={{ color: activePalette.primaryHex }}>{activeName}</strong> ({activePalette.primaryHex}).</>
+                )}
               </p>
             </div>
           </div>
@@ -238,7 +251,7 @@ export const ThemePaletteSelector: React.FC<ThemePaletteSelectorProps> = ({
                 vibrate(15);
               }}
             >
-              Botão Primário
+              {isEn ? 'Primary Button' : 'Botão Primário'}
             </button>
 
             <span
@@ -249,7 +262,7 @@ export const ThemePaletteSelector: React.FC<ThemePaletteSelectorProps> = ({
                 backgroundColor: activePalette.subtleHex
               }}
             >
-              Badge Tema
+              {isEn ? 'Theme Badge' : 'Badge Tema'}
             </span>
           </div>
         </div>

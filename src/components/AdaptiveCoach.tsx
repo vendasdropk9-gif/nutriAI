@@ -20,6 +20,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { resolveUnifiedDailyGoals, buildLocalFallbackMasterPlan } from '../lib/nutritionGoals';
 import { sanitizeMaluAvatarUrl } from '../lib/maluAvatar';
 import { useLanguage } from '../contexts/LanguageContext';
+import { localizeGoal, localizeBodyType, localizeMetabolism } from '../lib/i18nHelpers';
 
 interface AdaptiveCoachProps {
   profile: UserProfile | null;
@@ -1000,7 +1001,7 @@ export const AdaptiveCoach: React.FC<AdaptiveCoachProps> = ({ profile, onUpdateP
               .replace(/STRATEGY:/gi, 'Estratégia:');
 
         const finalNotes = isEn
-          ? (cleanNotes.trim() || `Your High-Performance Route adjusted for ${profile.goals || 'your goals'}. Focus on consistency and your recommended macros.`)
+          ? (cleanNotes.trim() || `Your High-Performance Route adjusted for ${localizeGoal(profile.goals, true) || 'your goals'}. Focus on consistency and your recommended macros.`)
           : (cleanNotes.trim() && !cleanNotes.includes('Since you train') ? cleanNotes : `Sua Rota de Alta Performance ajustada para ${profile.goals || 'Seus objetivos'}. Foque em consistência e nos macros recomendados.`);
         const displayProtein = unifiedGoals.proteinG || profile.masterPlan.macros?.protein || 160;
 
@@ -1048,7 +1049,7 @@ export const AdaptiveCoach: React.FC<AdaptiveCoachProps> = ({ profile, onUpdateP
                     <p className="text-sm text-slate-300 leading-relaxed">
                        {(() => {
                          const raw = profile.masterPlan.nutritionFocus || '';
-                         if (isEn) return raw.trim() || 'Balanced nutrition focused on high-quality protein and glycemic control.';
+                         if (isEn) return raw.trim() ? localizeGoal(raw, true) : 'Balanced nutrition focused on high-quality protein and glycemic control.';
                          const clean = raw
                            .replace(/Lactose-free, high-protein diet prioritizing lean chicken and eggs.*?/gi, 'Dieta rica em proteínas de alto valor biológico com frango magro e ovos para ganho de massa e definição.')
                            .replace(/High-protein diet prioritizing lean meats.*?/gi, 'Dieta hiperproteica com carnes magras e vegetais frescos.')
@@ -1068,7 +1069,7 @@ export const AdaptiveCoach: React.FC<AdaptiveCoachProps> = ({ profile, onUpdateP
                     <p className="text-sm text-slate-300 leading-relaxed">
                        {(() => {
                          const raw = profile.masterPlan.workoutFocus || '';
-                         if (isEn) return raw.trim() || 'Structured training for peak performance and lean mass preservation.';
+                         if (isEn) return raw.trim() ? localizeGoal(raw, true) : 'Structured training for peak performance and lean mass preservation.';
                          const clean = raw
                            .replace(/Hypertrophy-oriented strength training 4x per week.*?/gi, 'Treinamento de força focado em hipertrofia, realizado 4 vezes por semana com progressão de carga.')
                            .replace(/Strength training 4x per week.*?/gi, 'Treinamento de força 4x por semana.')
@@ -1356,13 +1357,13 @@ export const AdaptiveCoach: React.FC<AdaptiveCoachProps> = ({ profile, onUpdateP
                   <div className="flex justify-between items-center p-4 bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-white dark:border-slate-700">
                       <span className="text-sm font-bold text-slate-500">{isEn ? 'Dominant Body Type' : 'Biotipo Dominante'}</span>
                       <span className="px-3 py-1 bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400 rounded-lg text-xs font-black uppercase tracking-widest">
-                        {profile.bodyType || (isEn ? 'Not analyzed' : 'Não analisado')}
+                        {localizeBodyType(profile.bodyType, isEn)}
                       </span>
                   </div>
                   <div className="flex justify-between items-center p-4 bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-white dark:border-slate-700">
                       <span className="text-sm font-bold text-slate-500">{isEn ? 'Metabolism' : 'Metabolismo'}</span>
                       <span className="px-3 py-1 bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400 rounded-lg text-xs font-black uppercase tracking-widest">
-                        {profile.metabolism || (isEn ? 'Moderate' : 'Moderado')}
+                        {localizeMetabolism(profile.metabolism, isEn)}
                       </span>
                   </div>
               </div>

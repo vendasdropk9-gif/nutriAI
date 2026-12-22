@@ -28,6 +28,7 @@ import { UserProfile } from '../types';
 import avatarGlobalStore, { useAvatarGlobalState, SomatotypeType } from '../lib/avatarGlobalState';
 import { playSfx, vibrate } from '../lib/sensory';
 import { speak, stopSpeech } from '../lib/speech';
+import { useLanguage } from '../contexts/LanguageContext';
 
 export interface Evolution3DTimelapseModalProps {
   isOpen: boolean;
@@ -40,6 +41,8 @@ export function Evolution3DTimelapseModal({
   onClose,
   profile
 }: Evolution3DTimelapseModalProps) {
+  const { language } = useLanguage();
+  const isEn = Boolean(language?.toLowerCase().startsWith('en'));
   // Global avatar state for current profile settings
   const avatarState = useAvatarGlobalState();
 
@@ -133,10 +136,13 @@ export function Evolution3DTimelapseModal({
     playSfx('tap');
     vibrate(12);
 
-    const message = `Comparativo 3D de Evolução Corporal! Você começou com ${initialWeight} quilos e ${initialBodyFat}% de gordura. Hoje seu corpo apresenta ${currentWeight} quilos com ${currentBodyFat}% de gordura corporal. Houve uma recomposição com redução de ${Math.abs(fatMassDeltaKg)} quilos de gordura pura e ganho de ${Math.max(0, leanMassDeltaKg)} quilos de massa magra. Parabéns pelo foco!`;
+    const message = isEn
+      ? `3D Body Evolution Comparison! You started at ${initialWeight} kilograms and ${initialBodyFat}% body fat. Today your body is at ${currentWeight} kilograms with ${currentBodyFat}% body fat. That's a recomposition of ${Math.abs(fatMassDeltaKg)} kilograms of pure fat lost and ${Math.max(0, leanMassDeltaKg)} kilograms of lean mass gained. Great focus!`
+      : `Comparativo 3D de Evolução Corporal! Você começou com ${initialWeight} quilos e ${initialBodyFat}% de gordura. Hoje seu corpo apresenta ${currentWeight} quilos com ${currentBodyFat}% de gordura corporal. Houve uma recomposição com redução de ${Math.abs(fatMassDeltaKg)} quilos de gordura pura e ganho de ${Math.max(0, leanMassDeltaKg)} quilos de massa magra. Parabéns pelo foco!`;
 
     speak(message, {
       voice: 'Aoede',
+      lang: isEn ? 'en-US' : 'pt-BR',
       onEnded: () => setIsSpeaking(false),
       onError: () => setIsSpeaking(false)
     });
@@ -211,9 +217,9 @@ export function Evolution3DTimelapseModal({
             <div className="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-900/90 border border-purple-500/30 shadow-xl backdrop-blur-md">
               <TrendingUp className="w-4 h-4 text-purple-400" />
               <h2 className="text-xs md:text-sm font-bold text-white tracking-wide flex items-center gap-1.5">
-                <span>Timelapse 3D de Evolução Corporal</span>
+                <span>{isEn ? '3D Body Evolution Timelapse' : 'Timelapse 3D de Evolução Corporal'}</span>
                 <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/30">
-                  ANTES VS. HOJE
+                  {isEn ? 'BEFORE VS. TODAY' : 'ANTES VS. HOJE'}
                 </span>
               </h2>
             </div>
@@ -233,7 +239,7 @@ export function Evolution3DTimelapseModal({
                 }`}
               >
                 <Layers className="w-3.5 h-3.5" />
-                <span>Lado a Lado (3D Duplo)</span>
+                <span>{isEn ? 'Side by Side (Dual 3D)' : 'Lado a Lado (3D Duplo)'}</span>
               </button>
               <button
                 type="button"
@@ -248,7 +254,7 @@ export function Evolution3DTimelapseModal({
                 }`}
               >
                 <SlidersHorizontal className="w-3.5 h-3.5" />
-                <span>Morfose Interativa</span>
+                <span>{isEn ? 'Interactive Morph' : 'Morfose Interativa'}</span>
               </button>
             </div>
           </div>
@@ -264,17 +270,17 @@ export function Evolution3DTimelapseModal({
                   ? 'bg-rose-500/20 border-rose-500/40 text-rose-300 animate-pulse'
                   : 'bg-slate-900/90 border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/20'
               }`}
-              title="Malu lê a análise de recomposição corporal"
+              title={isEn ? 'Malu reads the body recomposition analysis' : 'Malu lê a análise de recomposição corporal'}
             >
               {isSpeaking ? (
                 <>
                   <VolumeX className="w-3.5 h-3.5 text-rose-400" />
-                  <span className="hidden sm:inline">Parar Áudio</span>
+                  <span className="hidden sm:inline">{isEn ? 'Stop Audio' : 'Parar Áudio'}</span>
                 </>
               ) : (
                 <>
                   <Volume2 className="w-3.5 h-3.5 text-emerald-400" />
-                  <span className="hidden sm:inline">Ouvir Análise Malu</span>
+                  <span className="hidden sm:inline">{isEn ? 'Listen to Malu Analysis' : 'Ouvir Análise Malu'}</span>
                 </>
               )}
             </button>
@@ -287,7 +293,7 @@ export function Evolution3DTimelapseModal({
                 onClose();
               }}
               className="p-2.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-slate-300 hover:text-white border border-slate-700 transition-all cursor-pointer active:scale-95"
-              title="Fechar comparativo"
+              title={isEn ? 'Close comparison' : 'Fechar comparativo'}
             >
               <X className="w-5 h-5" />
             </button>
@@ -304,7 +310,7 @@ export function Evolution3DTimelapseModal({
             {/* Delta Peso */}
             <div className="p-2.5 sm:p-3 rounded-2xl bg-slate-900/80 border border-slate-800 flex items-center justify-between shadow-lg backdrop-blur-md">
               <div>
-                <span className="text-[10px] font-mono uppercase font-bold text-slate-400 block">Variação de Peso</span>
+                <span className="text-[10px] font-mono uppercase font-bold text-slate-400 block">{isEn ? 'Weight Change' : 'Variação de Peso'}</span>
                 <span className="text-base sm:text-lg font-mono font-black text-white">
                   {interpWeight} kg
                 </span>
@@ -321,7 +327,7 @@ export function Evolution3DTimelapseModal({
             {/* Delta Gordura */}
             <div className="p-2.5 sm:p-3 rounded-2xl bg-slate-900/80 border border-slate-800 flex items-center justify-between shadow-lg backdrop-blur-md">
               <div>
-                <span className="text-[10px] font-mono uppercase font-bold text-slate-400 block">Gordura Corporal</span>
+                <span className="text-[10px] font-mono uppercase font-bold text-slate-400 block">{isEn ? 'Body Fat' : 'Gordura Corporal'}</span>
                 <span className="text-base sm:text-lg font-mono font-black text-amber-300">
                   {interpBodyFat}% BF
                 </span>
@@ -338,7 +344,7 @@ export function Evolution3DTimelapseModal({
             {/* Fat Mass Delta */}
             <div className="p-2.5 sm:p-3 rounded-2xl bg-slate-900/80 border border-slate-800 flex items-center justify-between shadow-lg backdrop-blur-md">
               <div>
-                <span className="text-[10px] font-mono uppercase font-bold text-slate-400 block">Massa Gorda</span>
+                <span className="text-[10px] font-mono uppercase font-bold text-slate-400 block">{isEn ? 'Fat Mass' : 'Massa Gorda'}</span>
                 <span className="text-base sm:text-lg font-mono font-black text-rose-300">
                   {fatMassDeltaKg} kg
                 </span>
@@ -349,7 +355,7 @@ export function Evolution3DTimelapseModal({
             {/* Lean Mass Delta */}
             <div className="p-2.5 sm:p-3 rounded-2xl bg-slate-900/80 border border-slate-800 flex items-center justify-between shadow-lg backdrop-blur-md">
               <div>
-                <span className="text-[10px] font-mono uppercase font-bold text-slate-400 block">Massa Magra</span>
+                <span className="text-[10px] font-mono uppercase font-bold text-slate-400 block">{isEn ? 'Lean Mass' : 'Massa Magra'}</span>
                 <span className="text-base sm:text-lg font-mono font-black text-emerald-300">
                   +{Math.max(0, leanMassDeltaKg)} kg
                 </span>
@@ -368,7 +374,7 @@ export function Evolution3DTimelapseModal({
                   <div className="flex items-center gap-2">
                     <span className="w-2.5 h-2.5 rounded-full bg-amber-400" />
                     <span className="text-xs font-mono font-bold uppercase tracking-wider text-amber-300 bg-amber-500/20 px-2.5 py-1 rounded-xl border border-amber-500/30">
-                      PONTO DE PARTIDA (ANTES)
+                      {isEn ? 'STARTING POINT (BEFORE)' : 'PONTO DE PARTIDA (ANTES)'}
                     </span>
                   </div>
                   <span className="text-xs font-mono font-bold text-slate-400 bg-black/50 px-2.5 py-1 rounded-xl border border-white/10">
@@ -389,8 +395,8 @@ export function Evolution3DTimelapseModal({
 
                 {/* Footer specs */}
                 <div className="relative z-20 mt-auto pt-2 flex justify-between text-[10px] font-mono text-slate-400 bg-slate-950/70 p-2 rounded-xl border border-white/5">
-                  <span>Biotipo: Endomorfo / Suave</span>
-                  <span>Definição: Natural</span>
+                  <span>{isEn ? 'Body Type: Endomorph / Soft' : 'Biotipo: Endomorfo / Suave'}</span>
+                  <span>{isEn ? 'Definition: Natural' : 'Definição: Natural'}</span>
                 </div>
               </div>
 
@@ -400,7 +406,7 @@ export function Evolution3DTimelapseModal({
                   <div className="flex items-center gap-2">
                     <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping" />
                     <span className="text-xs font-mono font-bold uppercase tracking-wider text-emerald-300 bg-emerald-500/20 px-2.5 py-1 rounded-xl border border-emerald-500/30">
-                      RESULTADO ATUAL (HOJE)
+                      {isEn ? 'CURRENT RESULT (TODAY)' : 'RESULTADO ATUAL (HOJE)'}
                     </span>
                   </div>
                   <span className="text-xs font-mono font-bold text-emerald-300 bg-black/50 px-2.5 py-1 rounded-xl border border-emerald-500/30">
@@ -421,8 +427,8 @@ export function Evolution3DTimelapseModal({
 
                 {/* Footer specs */}
                 <div className="relative z-20 mt-auto pt-2 flex justify-between text-[10px] font-mono text-emerald-300/80 bg-slate-950/70 p-2 rounded-xl border border-emerald-500/20">
-                  <span>Biotipo: Mesomorfo V-Taper</span>
-                  <span>Definição: Esculpido / Atleta</span>
+                  <span>{isEn ? 'Body Type: Mesomorph V-Taper' : 'Biotipo: Mesomorfo V-Taper'}</span>
+                  <span>{isEn ? 'Definition: Sculpted / Athletic' : 'Definição: Esculpido / Atleta'}</span>
                 </div>
               </div>
 
@@ -433,7 +439,7 @@ export function Evolution3DTimelapseModal({
               <div className="flex items-center justify-between relative z-20">
                 <span className="text-xs font-mono font-bold uppercase tracking-wider text-purple-300 bg-purple-500/20 px-3 py-1 rounded-xl border border-purple-500/30 flex items-center gap-1.5">
                   <Sparkles className="w-3.5 h-3.5 text-purple-400" />
-                  Evolução em Morfose Contínua ({Math.round(timelapseProgress)}%)
+                  {isEn ? `Continuous Morph Evolution (${Math.round(timelapseProgress)}%)` : `Evolução em Morfose Contínua (${Math.round(timelapseProgress)}%)`}
                 </span>
                 <span className="text-xs font-mono font-bold text-white bg-black/50 px-3 py-1 rounded-xl border border-white/10">
                   {interpWeight} kg • {interpBodyFat}% BF
@@ -453,8 +459,8 @@ export function Evolution3DTimelapseModal({
 
               {/* Specs Overlay */}
               <div className="relative z-20 mt-auto pt-2 flex justify-between text-xs font-mono text-slate-300 bg-slate-950/80 p-3 rounded-2xl border border-white/10">
-                <span>V-Taper Estimado: <strong className="text-rose-300">{interpShoulderRatio}x</strong></span>
-                <span>Ativação Muscular: <strong className="text-emerald-300">{Math.round(timelapseProgress)}%</strong></span>
+                <span>{isEn ? 'Estimated V-Taper:' : 'V-Taper Estimado:'} <strong className="text-rose-300">{interpShoulderRatio}x</strong></span>
+                <span>{isEn ? 'Muscle Activation:' : 'Ativação Muscular:'} <strong className="text-emerald-300">{Math.round(timelapseProgress)}%</strong></span>
               </div>
             </div>
           )}
@@ -471,10 +477,14 @@ export function Evolution3DTimelapseModal({
               <div className="flex items-center justify-between text-xs font-bold text-slate-300">
                 <span className="flex items-center gap-1.5 text-purple-300">
                   <Calendar className="w-3.5 h-3.5" />
-                  <span>Linha do Tempo de Transformação 3D:</span>
+                  <span>{isEn ? '3D Transformation Timeline:' : 'Linha do Tempo de Transformação 3D:'}</span>
                 </span>
                 <span className="font-mono text-xs text-amber-300">
-                  {timelapseProgress <= 5 ? 'Dia 1 (Antes)' : timelapseProgress >= 95 ? 'Dia Atual (Resultado)' : `Progresso: ${Math.round(timelapseProgress)}%`}
+                  {timelapseProgress <= 5
+                    ? (isEn ? 'Day 1 (Before)' : 'Dia 1 (Antes)')
+                    : timelapseProgress >= 95
+                    ? (isEn ? 'Today (Result)' : 'Dia Atual (Resultado)')
+                    : `${isEn ? 'Progress' : 'Progresso'}: ${Math.round(timelapseProgress)}%`}
                 </span>
               </div>
 
@@ -492,9 +502,9 @@ export function Evolution3DTimelapseModal({
               />
 
               <div className="flex justify-between items-center text-[10px] font-mono text-slate-400">
-                <span>Antes ({initialWeight}kg | {initialBodyFat}% BF)</span>
-                <span className="text-purple-400 font-bold">◄ Arraste para comparar ►</span>
-                <span className="text-emerald-300">Hoje ({currentWeight}kg | {currentBodyFat}% BF)</span>
+                <span>{isEn ? 'Before' : 'Antes'} ({initialWeight}kg | {initialBodyFat}% BF)</span>
+                <span className="text-purple-400 font-bold">{isEn ? '◄ Drag to compare ►' : '◄ Arraste para comparar ►'}</span>
+                <span className="text-emerald-300">{isEn ? 'Today' : 'Hoje'} ({currentWeight}kg | {currentBodyFat}% BF)</span>
               </div>
             </div>
 
@@ -513,12 +523,12 @@ export function Evolution3DTimelapseModal({
                   {isPlayingTimelapse ? (
                     <>
                       <Pause className="w-4 h-4 fill-current" />
-                      <span>Pausar</span>
+                      <span>{isEn ? 'Pause' : 'Pausar'}</span>
                     </>
                   ) : (
                     <>
                       <Play className="w-4 h-4 fill-current" />
-                      <span>▶️ Tocar Timelapse 3D</span>
+                      <span>{isEn ? '▶️ Play 3D Timelapse' : '▶️ Tocar Timelapse 3D'}</span>
                     </>
                   )}
                 </button>
@@ -527,7 +537,7 @@ export function Evolution3DTimelapseModal({
                   type="button"
                   onClick={handleResetTimelapse}
                   className="p-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700 text-xs font-bold transition-all cursor-pointer"
-                  title="Recomeçar do início"
+                  title={isEn ? 'Restart from beginning' : 'Recomeçar do início'}
                 >
                   <RotateCcw className="w-4 h-4" />
                 </button>
@@ -535,7 +545,7 @@ export function Evolution3DTimelapseModal({
 
               {/* Speed Buttons */}
               <div className="flex items-center gap-1.5">
-                <span className="text-xs font-bold text-slate-400">Velocidade:</span>
+                <span className="text-xs font-bold text-slate-400">{isEn ? 'Speed:' : 'Velocidade:'}</span>
                 {[0.5, 1.0, 2.0].map((spd) => (
                   <button
                     key={spd}
