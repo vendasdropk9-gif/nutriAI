@@ -209,7 +209,7 @@ export const speakWithWebSpeech = (text: string, options?: SpeechOptions): boole
     };
 
     startSpeechUtteranceLipSync(utterance);
-    window.speechSynthesis.speak(utterance); try { window.speechSynthesis.resume(); } catch {} setTimeout(() => { if (speechId === currentSpeechId && !window.speechSynthesis.speaking && !window.speechSynthesis.pending) options?.onEnded?.(); }, Math.min(30000, 4000 + text.length * 140));
+    window.speechSynthesis.speak(utterance); try { window.speechSynthesis.resume(); } catch {} setTimeout(() => { if (speechId === currentSpeechId) { try { window.speechSynthesis.cancel(); } catch {} options?.onEnded?.(); } }, Math.min(30000, 4000 + text.length * 140));
     return true;
   } catch (err) {
     detachAudioLipSync();
