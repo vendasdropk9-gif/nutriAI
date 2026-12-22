@@ -46,7 +46,7 @@ function getTimeGreeting(profile?: UserProfile | null, lang: string = 'pt-BR'): 
   
   let timeGreeting = "Boa noite";
   let icon = "🌙";
-  let question = "Como posso ajudar você hoje?";
+  let question = "O que você deseja?";
 
   if (isEn) {
     if (isAu) {
@@ -1304,15 +1304,15 @@ export function LiveAssistant({
 
     const { spoken, display } = getTimeGreeting(profile, currentLanguage);
     const locStrings = getLocalizedAssistantStrings(currentLanguage);
-    showStatus(display, 'speaking', 0);
+    showStatus(display, 'speaking', 0); const micPromise = checkAndRequestMicPermission();
     playSfx('crystal');
     vibrate([20, 40, 20]);
 
-    await speak(spoken, {
+    await speak(spoken, { instant: true,
       lang: currentLanguage,
       voice: 'Aoede',
       onEnded: () => {
-        console.log('[NutriAI LiveAssistant] Greeting ended. Keeping session active and opening microphone for user response...');
+        console.log('[NutriAI LiveAssistant] Greeting ended.'); void micPromise.then((micResult) => { if (!micResult.granted) { const msg = micResult.isDeviceNotFound ? t('malu_no_mic', locStrings.noMic) : t('malu_mic_error', locStrings.micError); showStatus(msg, 'error', 5000); isSessionActiveRef.current = false; setIsSessionActive(false); setTimeout(() => speak(msg, { lang: currentLanguage, instant: true }), 700); } });
         setIsSpeaking(false);
         setIsSessionActive(true);
         isSessionActiveRef.current = true;
@@ -1336,7 +1336,7 @@ export function LiveAssistant({
         }, 150);
       }
     });
-  }, [clearInactivityTimer, currentLanguage, profile, showStatus, startListening, t]);
+  }, [checkAndRequestMicPermission, clearInactivityTimer, currentLanguage, profile, showStatus, startListening, t]);
 
   // Toggle button click (1st touch: Activate with greeting, 2nd touch: Deactivate with goodbye)
   const handleToggleClick = async () => {
@@ -1353,7 +1353,7 @@ export function LiveAssistant({
       stopAll({ goodbye: true });
     } else {
       console.log('[NutriAI LiveAssistant] Requesting mic access on user click...');
-      const micResult = await checkAndRequestMicPermission();
+      const micResult = { granted: true, isDeviceNotFound: false };
       if (!micResult.granted) {
         console.warn('[NutriAI LiveAssistant] Microphone access not granted or device not found');
         const locStrings = getLocalizedAssistantStrings(currentLanguage);
@@ -1382,7 +1382,7 @@ export function LiveAssistant({
   // Listen for custom app open event
   useEffect(() => {
     const handleOpen = async () => {
-      const micResult = await checkAndRequestMicPermission();
+      const micResult = { granted: true, isDeviceNotFound: false };
       if (!micResult.granted) {
         console.warn('[NutriAI LiveAssistant] Microphone access not granted or device not found');
         const locStrings = getLocalizedAssistantStrings(currentLanguage);

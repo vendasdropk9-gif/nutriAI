@@ -18,7 +18,7 @@ export interface SpeechOptions {
   pitch?: number;
   volume?: number;
   model?: string;
-  emotion?: string;
+  emotion?: string; instant?: boolean;
   style?: string;
   onEnded?: () => void;
   onError?: (error: any) => void;
@@ -209,7 +209,7 @@ export const speakWithWebSpeech = (text: string, options?: SpeechOptions): boole
     };
 
     startSpeechUtteranceLipSync(utterance);
-    window.speechSynthesis.speak(utterance);
+    window.speechSynthesis.speak(utterance); try { window.speechSynthesis.resume(); } catch {} setTimeout(() => { if (speechId === currentSpeechId && !window.speechSynthesis.speaking && !window.speechSynthesis.pending) options?.onEnded?.(); }, Math.min(30000, 4000 + text.length * 140));
     return true;
   } catch (err) {
     detachAudioLipSync();
@@ -259,14 +259,14 @@ export const speak = async (text: string, options?: SpeechOptions) => {
       audioUrl = '/audio/nutri_ai_malu.wav';
     } else {
       // Synthesize through centralized Gemini 3.8 TTS engine with Malu's canonical female Aoede voice
-      const voiceToUse = options?.voice || MALU_VOICE_ID;
+      if (options?.instant) { const okInstant = speakWithWebSpeech(textToSpeak, options); if (okInstant) return { method: 'webspeech' as const }; } const voiceToUse = options?.voice || MALU_VOICE_ID;
 
-      audioUrl = await textToSpeech(textToSpeak, activeLang, {
+      audioUrl = await Promise.race([textToSpeech(textToSpeak, activeLang, {
         model: options?.model || 'gemini-3.8-flash-tts',
         voiceName: voiceToUse,
         isElevenLabs: false,
         emotion: options?.emotion || detectedEmotion,
-        style: options?.style
+        style: options?.style }), new Promise<null>((resolve) => setTimeout(() => resolve(null), 6000))]).then((v) => { return v;
       });
     }
     
