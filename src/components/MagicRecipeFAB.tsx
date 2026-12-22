@@ -146,7 +146,8 @@ const inputRef = useRef<HTMLInputElement>(null);
                     </div>
                   </div>
 
-                  <div className="w-full flex justify-center pt-1">
+                  {chatMessage && (<div className="w-full rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm leading-relaxed text-slate-100">{chatMessage}</div>)}
+<div className="w-full flex justify-center pt-1">
                     <button
                       type="button"
                       onClick={() => {
@@ -166,7 +167,7 @@ const inputRef = useRef<HTMLInputElement>(null);
                 <motion.div 
                    initial={{ opacity: 0, y: 10 }}
                    animate={{ opacity: 1, y: 0 }}
-                   className="w-full flex-1 overflow-y-auto no-scrollbar space-y-6 pb-6"
+                   className="w-full flex-1 overflow-y-auto no-scrollbar space-y-6 bg-slate-950 pb-[calc(7rem+env(safe-area-inset-bottom))]"
                 >
                     <div className="flex justify-between items-start gap-3">
                       <h4 className="font-bold text-2xl text-slate-800 dark:text-white leading-tight font-serif">
