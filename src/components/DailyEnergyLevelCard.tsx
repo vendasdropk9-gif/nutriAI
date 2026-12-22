@@ -56,7 +56,7 @@ export function DailyEnergyLevelCard({ profile, onUpdateProfile, onNavigate }: D
         icon: <Battery className="w-5 h-5 text-slate-400" />,
         desc: isEn
           ? 'No energy logs recorded today yet. Complete a check-in below to track your daily rhythm.'
-          : 'Nenhum registro de energia hoje ainda. Faça um check-in abaixo para acompanhar seu ritmo diário.'
+          : 'Nenhum registro de energia hoje ainda. Faça um registro abaixo para acompanhar seu ritmo diário.'
       };
     }
 
@@ -234,7 +234,7 @@ export function DailyEnergyLevelCard({ profile, onUpdateProfile, onNavigate }: D
           {energyMetrics.icon}
           <div>
             <span className="text-[10px] font-extrabold uppercase tracking-widest block opacity-80">
-              {t('current_status', 'Status Atual')}
+              {t('current_status', 'Situação Atual')}
             </span>
             <span className="text-sm font-black tracking-tight">
               {energyMetrics.hasLogs ? `${energyMetrics.levelLabel} (${energyMetrics.score}%)` : energyMetrics.levelLabel}
@@ -286,7 +286,7 @@ export function DailyEnergyLevelCard({ profile, onUpdateProfile, onNavigate }: D
           <div>
             <h4 className="text-sm font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2 mb-1">
               <HeartPulse className="w-4 h-4 text-emerald-400" />
-              <span>{t('energy_insight_heading', 'Recomendação do Coach de Energia')}</span>
+              <span>{t('energy_insight_heading', 'Recomendação do Treinador de Energia')}</span>
             </h4>
             <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
               "{energyMetrics.desc}"

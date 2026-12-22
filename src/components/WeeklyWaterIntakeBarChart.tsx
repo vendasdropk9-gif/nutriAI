@@ -295,7 +295,7 @@ export function WeeklyWaterIntakeBarChart({
                 {isEn ? 'Weekly Water Intake' : 'Ingestão de Água Semanal'}
               </h3>
               <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/30 font-mono font-bold uppercase tracking-wider">
-                {isEn ? 'Recharts • 7 Days' : 'Recharts • 7 Dias'}
+                {isEn ? 'Chart • 7 Days' : 'Gráfico • 7 Dias'}
               </span>
             </div>
             <p className="text-xs sm:text-sm text-slate-300 mt-0.5">

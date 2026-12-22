@@ -9,12 +9,13 @@ import {
   PhotoExclusiveRecipe,
   PhotoIngredientRecipeAnalysis,
 } from "./photoRecipeFilter";
+import { getActiveLocale } from "./formatters";
 
 const callGeminiEndpoint = async (functionName: string, args: any[], timeoutMs: number = 35000) => {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
-  const currentLang = (typeof localStorage !== 'undefined' ? localStorage.getItem('nutriai_language') || localStorage.getItem('i18nextLng') : null) || 'pt-BR';
+  const currentLang = getActiveLocale();
 
   const processedArgs = (args || []).map(arg => {
     if (arg && typeof arg === 'object' && !Array.isArray(arg) && ('goals' in arg || 'restrictions' in arg || 'language' in arg || 'bodyType' in arg || 'healthFocus' in arg)) {
@@ -63,7 +64,7 @@ export const callGeminiEndpointStrict = async (functionName: string, args: any[]
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
-  const currentLang = (typeof localStorage !== 'undefined' ? localStorage.getItem('nutriai_language') || localStorage.getItem('i18nextLng') : null) || 'pt-BR';
+  const currentLang = getActiveLocale();
 
   const processedArgs = (args || []).map(arg => {
     if (arg && typeof arg === 'object' && !Array.isArray(arg) && ('goals' in arg || 'restrictions' in arg || 'language' in arg || 'bodyType' in arg || 'healthFocus' in arg)) {
@@ -215,7 +216,7 @@ export interface TtsOptions {
 
 export const textToSpeech = async (text: string, language?: string, options?: TtsOptions): Promise<string | null> => {
   if (!text || !text.trim()) return null;
-  const currentLang = language || (typeof localStorage !== 'undefined' ? localStorage.getItem('nutriai_language') || localStorage.getItem('i18nextLng') : null) || 'pt-BR';
+  const currentLang = language || getActiveLocale();
   const resolvedVoiceName = options?.voiceName || MALU_VOICE_ID;
   const cleanKey = text.replace(/[^a-zA-Z0-9]/g, '').substring(0, 40);
   const cacheKey = `tts_v6_${currentLang}_${resolvedVoiceName}_${cleanKey}`;
@@ -829,7 +830,7 @@ export const analyzeNutritionDeficitsAndSuggestMacros = async (
           name: "Vitamina de Abacate com Whey & Castanhas",
           description: "Excelente para saciedade e aporte de gorduras boas e proteínas.",
           prepTime: "5 min",
-          ingredients: ["1/2 abacate pequeno", "1 scoop de whey protein", "200ml de leite desnatado", "1 colher de sopa de chia"],
+          ingredients: ["1/2 abacate pequeno", "1 medidor de proteína em pó", "200ml de leite desnatado", "1 colher de sopa de chia"],
           instructions: ["Bata todos os ingredientes no liquidificador até obter consistência cremosa."],
           nutrition: { calories: 340, protein: 30, carbs: 20, fat: 14, fiber: 6 }
         }

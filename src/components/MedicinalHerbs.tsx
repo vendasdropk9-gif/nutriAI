@@ -12,6 +12,7 @@ import Markdown from 'react-markdown';
 import { SmartPlantIdentifier } from './SmartPlantIdentifier';
 import { SmartMushroomIdentifier } from './SmartMushroomIdentifier';
 import { DEFAULT_MEDICINAL_HERBS } from '../data/medicinalHerbsData';
+import { resolveAutoLocale } from '../lib/speech';
 
 interface Indication {
   name: string;
@@ -231,7 +232,7 @@ export function MedicinalHerbs() {
     setChatLoading(true);
 
     try {
-      const activeLang = (typeof localStorage !== 'undefined' ? localStorage.getItem('nutriai_language') || localStorage.getItem('i18nextLng') : null) || 'pt-BR';
+      const activeLang = resolveAutoLocale();
       const response = await fetch('/api/gemini', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-app-language': activeLang },

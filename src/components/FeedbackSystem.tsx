@@ -17,7 +17,8 @@ interface FeedbackSystemProps {
 }
 
 export function FeedbackSystem({ profile, isOpen, onClose, addNotification }: FeedbackSystemProps) {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
+  const isEn = String(language || 'pt-BR').toLowerCase().startsWith('en');
   const [rating, setRating] = useState<number>(5);
   const [comment, setComment] = useState<string>('');
   const [userNameInput, setUserNameInput] = useState<string>(profile?.name || '');
@@ -159,7 +160,7 @@ export function FeedbackSystem({ profile, isOpen, onClose, addNotification }: Fe
       }
 
       const recognition = new SpeechRecognition();
-      recognition.lang = ((typeof localStorage !== 'undefined' ? localStorage.getItem('nutriai_language') : null) || 'pt-BR').toLowerCase().startsWith('en') ? 'en-US' : 'pt-BR';
+      recognition.lang = resolveAutoLocale();
       recognition.continuous = true;
       recognition.interimResults = true;
       recognition.maxAlternatives = 1;
@@ -372,7 +373,7 @@ export function FeedbackSystem({ profile, isOpen, onClose, addNotification }: Fe
             <div className="flex items-center justify-between border-b border-slate-100 p-4 sm:p-5 pb-3 sm:pb-4 dark:border-slate-800/80 shrink-0 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xs z-10">
               <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400">
                 <MessageSquare className="h-5 w-5 animate-pulse shrink-0" />
-                <h3 className="font-serif text-base sm:text-lg font-medium tracking-wide">Deixe seu Feedback</h3>
+                <h3 className="font-serif text-base sm:text-lg font-medium tracking-wide">{isEn ? 'Leave Feedback' : t('leave_feedback', 'Deixe sua opinião')}</h3>
               </div>
               <div className="flex items-center gap-1.5">
                 {/* Voice Volume Indicator / Quick Toggle */}

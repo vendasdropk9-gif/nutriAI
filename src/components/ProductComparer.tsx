@@ -26,7 +26,7 @@ function parseNutrientValue(val: string | number | undefined): number {
 // Mock/Preset comparisons for quick testing
 const COMPARISON_PRESETS = [
   {
-    title: "Iogurte Grego vs. Iogurte Natural",
+    title: "Iogurte Grego x Iogurte Natural",
     goal: "Hipertrofia / Ganho de Massa",
     productA: {
       name: "Iogurte Grego Tradicional",
@@ -63,7 +63,7 @@ const COMPARISON_PRESETS = [
     }
   },
   {
-    title: "Refrigerante de Cola vs. Cola Zero",
+    title: "Refrigerante de Cola x Cola Zero",
     goal: "Emagrecimento / Perda de Peso",
     productA: {
       name: "Refrigerante de Cola Original",
@@ -92,7 +92,7 @@ const COMPARISON_PRESETS = [
       winnerName: "Refrigerante de Cola Zero",
       reason: "Para emagrecimento, o déficit calórico é mandatório. O Refrigerante Cola Zero (Produto B) não fornece calorias nem açúcares (0g contra 37g do original), auxiliando no controle de ingestão energética imediata.",
       macroComparison: "O Produto B economiza 150 calorias e 37g de açúcar livre por lata em relação ao Produto A.",
-      detailedAnalysis: "### Análise Detalhada para Déficit Calórico\n\n1. **Teor de Açúcar**: O refrigerante original contém **37g de açúcares simples** em uma única lata, o que equivale a quase 8 colheres de chá de açúcar purificado. Esse pico glicêmico sabota o emagrecimento ao disparar a insulina.\n2. **Adoçantes Artificiais**: O Refrigerante Zero utiliza aspartame e ciclamato. Embora não seja saudável para o consumo diário contínuo devido aos aditivos industriais, no contexto exclusivo de **perda de peso rápida**, ele funciona como um excelente substituto de transição para saciar a vontade de doces sem somar calorias.\n3. **Teor de Sódio**: O refrigerante Zero tem um teor de sódio ligeiramente superior (28mg vs 18mg), mas que é irrelevante para a pressão arterial geral no consumo moderado.",
+      detailedAnalysis: "### Análise Detalhada para Déficit Calórico\n\n1. **Teor de Açúcar**: O refrigerante original contém **37g de açúcares simples** em uma única lata, o que equivale a quase 8 colheres de chá de açúcar purificado. Esse pico glicêmico sabota o emagrecimento ao disparar a insulina.\n2. **Adoçantes Artificiais**: O Refrigerante Zero utiliza aspartame e ciclamato. Embora não seja saudável para o consumo diário contínuo devido aos aditivos industriais, no contexto exclusivo de **perda de peso rápida**, ele funciona como um excelente substituto de transição para saciar a vontade de doces sem somar calorias.\n3. **Teor de Sódio**: O refrigerante Zero tem um teor de sódio ligeiramente superior (28mg x 18mg), mas que é irrelevante para a pressão arterial geral no consumo moderado.",
       recommendations: [
         "Prefira transicionar para água com gás e limão, mas use a versão Zero moderadamente como alternativa para evitar recaídas.",
         "Não consuma refrigerante zero junto com refeições principais para não prejudicar a absorção de nutrientes."
@@ -100,7 +100,7 @@ const COMPARISON_PRESETS = [
     }
   },
   {
-    title: "Shoyu Tradicional vs. Shoyu de Coco (Coconut Aminos)",
+    title: "Shoyu Tradicional x Shoyu de Coco (Coconut Aminos)",
     goal: "Redução de Sódio / Cardiovascular",
     productA: {
       name: "Molho de Soja Shoyu Tradicional",
@@ -276,7 +276,7 @@ export function ProductComparer() {
       const goalObj = USER_GOALS.find(g => g.id === selectedGoal);
       const goalText = goalObj ? `${goalObj.name} - ${goalObj.desc}` : selectedGoal;
 
-      const activeLang = (typeof localStorage !== 'undefined' ? localStorage.getItem('nutriai_language') || localStorage.getItem('i18nextLng') : null) || 'pt-BR';
+      const activeLang = resolveAutoLocale();
       const response = await fetch('/api/gemini', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-app-language': activeLang },
@@ -301,7 +301,7 @@ export function ProductComparer() {
 
       // Save to history
       const savedItem = {
-        title: `${data.productA.name} vs. ${data.productB.name}`,
+        title: `${data.productA.name} x ${data.productB.name}`,
         goal: goalObj?.name || selectedGoal,
         productA: { ...data.productA, url: imgA || "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=150&h=150" },
         productB: { ...data.productB, url: imgB || "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=150&h=150" },

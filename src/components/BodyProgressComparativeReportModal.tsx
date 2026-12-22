@@ -277,7 +277,7 @@ ${report.keyAchievements.map((c) => `- ${c}`).join('\n')}
         // Web Speech API fallback with Malu Aoede profile
         const synth = window.speechSynthesis;
         const utterance = new SpeechSynthesisUtterance(spokenText);
-        utterance.lang = ((typeof localStorage !== 'undefined' ? localStorage.getItem('nutriai_language') : null) || 'pt-BR').toLowerCase().startsWith('en') ? 'en-US' : 'pt-BR';
+        utterance.lang = resolveAutoLocale();
         const voices = synth.getVoices();
         const aoede = voices.find((v) => v.name.includes('Aoede'));
         if (aoede) utterance.voice = aoede;

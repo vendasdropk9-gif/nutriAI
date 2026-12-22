@@ -382,23 +382,23 @@ export function MacronutrientAnalyticsView() {
                 : 'bg-amber-500/20 text-amber-300 border-amber-500/40'
             }`}>
               <ShieldCheck className="w-3.5 h-3.5" />
-              <span>{isFirestoreSource ? 'Firestore Conectado' : 'Dados Sintéticos'}</span>
+              <span>{isFirestoreSource ? 'Dados Sincronizados' : 'Dados Estimados'}</span>
             </span>
 
             <button
               onClick={handleExportCsv}
               className="px-4 py-2 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs flex items-center gap-2 shadow-lg shadow-emerald-600/30 transition-all active:scale-95 cursor-pointer"
-              title="Exportar dados de macronutrientes em CSV"
+              title="Exportar dados de macronutrientes em planilha"
             >
               <FileSpreadsheet className="w-4 h-4" />
-              <span>Exportar CSV</span>
+              <span>Exportar Planilha</span>
             </button>
 
             <button
               onClick={handleRefresh}
               disabled={loading}
               className="p-2.5 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 transition-all border border-slate-700 cursor-pointer"
-              title="Atualizar Logs do Firestore"
+              title="Atualizar Registros"
             >
               <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
             </button>

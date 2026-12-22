@@ -1460,7 +1460,7 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
                 <div className={`pt-2 border-t flex items-center justify-between text-[9px] z-10 ${
                   cardTheme === 'clean' ? 'border-slate-300 text-slate-600' : 'border-slate-800/80 text-slate-400'
                 }`}>
-                  <span className="font-bold text-emerald-500 dark:text-emerald-400">✨ NutriAI Assistant</span>
+                  <span className="font-bold text-emerald-500 dark:text-emerald-400">✨ {isEn ? 'NutriAI Assistant' : 'Assistente NutriAI'}</span>
                   <span>{isEn ? '100% Personalized' : '100% Personalizado'}</span>
                 </div>
               </div>
@@ -1676,7 +1676,7 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
                   className="w-full py-3 px-4 bg-transparent hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white rounded-full font-medium text-xs transition-all flex items-center justify-center gap-2 text-center"
                 >
                   <RefreshCw className="w-3.5 h-3.5 shrink-0" />
-                  <span>{isEn ? 'Back to Plate Scanner' : 'Voltar ao Scanner de Prato'}</span>
+                  <span>{isEn ? 'Back to Plate Analyzer' : 'Voltar ao Analisador de Prato'}</span>
                 </button>
               </div>
 

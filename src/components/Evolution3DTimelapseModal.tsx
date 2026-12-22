@@ -217,9 +217,9 @@ export function Evolution3DTimelapseModal({
             <div className="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-900/90 border border-purple-500/30 shadow-xl backdrop-blur-md">
               <TrendingUp className="w-4 h-4 text-purple-400" />
               <h2 className="text-xs md:text-sm font-bold text-white tracking-wide flex items-center gap-1.5">
-                <span>{isEn ? '3D Body Evolution Timelapse' : 'Timelapse 3D de Evolução Corporal'}</span>
+                <span>{isEn ? '3D Body Evolution Timelapse' : 'Evolução Corporal 3D'}</span>
                 <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/30">
-                  {isEn ? 'BEFORE VS. TODAY' : 'ANTES VS. HOJE'}
+                  {isEn ? 'BEFORE VS. TODAY' : 'ANTES x HOJE'}
                 </span>
               </h2>
             </div>
@@ -528,7 +528,7 @@ export function Evolution3DTimelapseModal({
                   ) : (
                     <>
                       <Play className="w-4 h-4 fill-current" />
-                      <span>{isEn ? '▶️ Play 3D Timelapse' : '▶️ Tocar Timelapse 3D'}</span>
+                      <span>{isEn ? 'Play 3D Timelapse' : 'Reproduzir Evolução 3D'}</span>
                     </>
                   )}
                 </button>

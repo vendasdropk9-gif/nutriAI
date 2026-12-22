@@ -426,7 +426,7 @@ export const CURATED_DISHES_LIBRARY: Record<QuickDishGoal, QuickDish[]> = {
         fiber: 6
       },
       possibleSwaps: [
-        "Adicione 1 scoop de whey protein na massa para elevar a proteína para 45g.",
+        "Adicione 1 medidor de proteína em pó na massa para elevar a proteína para 45g.",
         "Substitua a banana por purê de maçã ou maçã ralada."
       ],
       image: "https://images.unsplash.com/photo-1528207776546-365bb710ee93?auto=format&fit=crop&q=80&w=900&h=700"

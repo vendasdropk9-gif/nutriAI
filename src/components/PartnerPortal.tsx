@@ -721,7 +721,7 @@ export function PartnerPortal({ onAwardPoints }: { onAwardPoints: (amount: numbe
                         <th className="px-6 py-4">Cliente (Indicador de Presença)</th>
                         <th className="px-6 py-4">Produtos</th>
                         <th className="px-6 py-4">Total</th>
-                        <th className="px-6 py-4">Status</th>
+                        <th className="px-6 py-4">Situação</th>
                         <th className="px-6 py-4 text-right">Ações Rápidas</th>
                       </tr>
                     </thead>

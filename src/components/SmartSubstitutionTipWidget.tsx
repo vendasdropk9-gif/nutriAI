@@ -183,8 +183,8 @@ export function SmartSubstitutionTipWidget({ profile, onNavigateToMarket, addNot
     const altName = isEn ? currentSub.alternativeNameEn : currentSub.alternativeName;
     const notifTitle = isEn ? 'Smart Swap Added! 💡' : 'Substituição Inteligente Adicionada! 💡';
     const notifMsg = isEn
-      ? `Alternative "${altName}" added to Marketplace.`
-      : `Alternativa "${altName}" adicionada ao Marketplace.`;
+      ? `Alternative "${altName}" added to Market.`
+      : `Alternativa "${altName}" adicionada ao Mercado.`;
     if (addNotification) {
       addNotification({
         title: notifTitle,
@@ -335,7 +335,7 @@ export function SmartSubstitutionTipWidget({ profile, onNavigateToMarket, addNot
                 onClick={handleOpenMarket}
                 className="px-3 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition-all cursor-pointer flex items-center gap-1"
               >
-                <span>Marketplace</span>
+                <span>{isEn ? 'Market' : 'Mercado'}</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </div>

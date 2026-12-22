@@ -490,11 +490,11 @@ export function WeeklyReport({ profile, onNavigate, onUpdateProfile }: WeeklyRep
       <div className="relative z-10 bg-slate-50/70 dark:bg-slate-950/40 p-4 sm:p-5 rounded-2xl border border-slate-200/60 dark:border-slate-800/80">
         <div className="flex items-center justify-between mb-3 px-1">
           <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-            {metricView === 'calories' && (isEn ? 'Daily Intake vs Calorie Goal (kcal)' : 'Ingestão Diária vs Meta de Calorias (kcal)')}
+            {metricView === 'calories' && (isEn ? 'Daily Intake vs Calorie Goal (kcal)' : 'Ingestão Diária x Meta de Calorias (kcal)')}
             {metricView === 'macros' && (isEn ? 'Protein, Carbs and Fat Intake Comparison (g)' : 'Comparativo de Ingestão de Proteínas, Carboidratos e Gorduras (g)')}
-            {metricView === 'protein' && (isEn ? 'Daily Intake vs Protein Goal (g)' : 'Ingestão Diária vs Meta de Proteínas (g)')}
-            {metricView === 'carbs' && (isEn ? 'Daily Intake vs Carbs Goal (g)' : 'Ingestão Diária vs Meta de Carboidratos (g)')}
-            {metricView === 'fat' && (isEn ? 'Daily Intake vs Fat Goal (g)' : 'Ingestão Diária vs Meta de Gorduras (g)')}
+            {metricView === 'protein' && (isEn ? 'Daily Intake vs Protein Goal (g)' : 'Ingestão Diária x Meta de Proteínas (g)')}
+            {metricView === 'carbs' && (isEn ? 'Daily Intake vs Carbs Goal (g)' : 'Ingestão Diária x Meta de Carboidratos (g)')}
+            {metricView === 'fat' && (isEn ? 'Daily Intake vs Fat Goal (g)' : 'Ingestão Diária x Meta de Gorduras (g)')}
           </span>
           <span className="text-xs text-slate-400 font-medium">
             {isEn ? 'Tap bars to inspect' : 'Toque nas barras para inspecionar'}

@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useState, useCallback, useMemo } from 'react';
 import { useTranslation as useI18nextTranslation, I18nextProvider } from 'react-i18next';
-import i18n, { changeLanguage as i18nChangeLanguage, getInitialLanguage, normalizeToSupportedLocale } from '../i18n/index';
+import i18n, { changeLanguage as i18nChangeLanguage, getInitialLanguage, normalizeToSupportedLocale, resolveActiveLocale } from '../i18n/index';
 import { languagesList, LanguageOption } from '../lib/languages';
 import { lookupRuntimeTranslation, RUNTIME_DICTIONARY } from '../i18n/runtimeDictionary';
 import { localesMap } from '../i18n/locales';
@@ -99,6 +99,7 @@ export const LanguageContext = createContext<LanguageContextType>({
 
 export const useLanguage = () => useContext(LanguageContext);
 export { getActiveLocale } from '../lib/formatters';
+export { resolveActiveLocale };
 
 /**
  * Universal useTranslation hook providing instant reactivity to LanguageContext changes
@@ -138,7 +139,7 @@ export const LanguageProvider: React.FC<LanguageProviderProps> = ({ children, in
 const LanguageProviderInner: React.FC<LanguageProviderProps> = ({ children, initialLang }) => {
   // Single source of truth for app-wide language state
   const [language, setLanguageState] = useState<string>(() => {
-    return initialLang || i18n.language || getInitialLanguage() || 'pt-BR';
+    return initialLang || getInitialLanguage() || 'pt-BR';
   });
 
   const [renderCount, setRenderCount] = useState(0);

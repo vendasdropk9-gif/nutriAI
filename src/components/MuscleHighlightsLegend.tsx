@@ -28,7 +28,8 @@ export function MuscleHighlightsLegend({
   className = '',
   onMuscleClick,
 }: MuscleHighlightsLegendProps) {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
+  const isEn = String(language || 'pt-BR').toLowerCase().startsWith('en');
   const hasPrimary = primaryMuscles && primaryMuscles.length > 0;
   const hasSecondary = secondaryMuscles && secondaryMuscles.length > 0;
 
@@ -57,7 +58,7 @@ export function MuscleHighlightsLegend({
             </span>
           </div>
           <span className="text-[10px] font-mono text-cyan-400 bg-cyan-500/10 border border-cyan-500/20 px-2 py-0.5 rounded-full">
-            {t('Shader Dinâmico R3F')}
+            {isEn ? 'Dynamic 3D Shading' : 'Iluminação 3D Dinâmica'}
           </span>
         </div>
       )}

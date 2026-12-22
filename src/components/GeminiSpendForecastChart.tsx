@@ -103,7 +103,7 @@ export function GeminiSpendForecastChart({ timeline, stats, isLoading }: GeminiS
                 : 'text-slate-400 hover:text-white'
             }`}
           >
-            Média 7d vs 30d
+            Média 7d x 30d
           </button>
           <button
             onClick={() => { playSfx('pop'); setActiveMetric('bands'); }}

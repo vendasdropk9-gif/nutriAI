@@ -361,7 +361,7 @@ export const SmartHydrationBanner: React.FC<SmartHydrationBannerProps> = ({
                     onClick={onNavigateToHabits}
                     className="px-3 py-1.5 bg-white/10 hover:bg-white/20 text-white rounded-xl text-xs font-medium transition cursor-pointer"
                   >
-                    {isEn ? 'Open HabitTracker' : 'Abrir HabitTracker'}
+                    {isEn ? 'Open Habit Tracker' : 'Abrir Rastreador de Hábitos'}
                   </button>
                 )}
 

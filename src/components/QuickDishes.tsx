@@ -131,7 +131,7 @@ export function QuickDishes({
         const recognition = new SpeechRecognitionAPI();
         recognition.continuous = true;
         recognition.interimResults = true;
-        recognition.lang = ((typeof localStorage !== 'undefined' ? localStorage.getItem('nutriai_language') : null) || 'pt-BR').toLowerCase().startsWith('en') ? 'en-US' : 'pt-BR';
+        recognition.lang = resolveAutoLocale();
 
         recognition.onresult = (event: any) => {
           let transcript = '';
@@ -274,7 +274,7 @@ export function QuickDishes({
   const handleGenerate = async (goalToUse: QuickDishGoal) => {
     if (!isGenerateMoreEnabled) {
       playSfx('pop');
-      showToastMessage("O botão 'Gerar Novas Sugestões' está desabilitado na sincronização do Firestore.");
+      showToastMessage("O botão 'Gerar Novas Sugestões' está temporariamente indisponível.");
       return;
     }
     setIsLoading(true);
@@ -315,7 +315,7 @@ export function QuickDishes({
   const handleToggleFavorite = async (dish: QuickDish) => {
     if (!isFavoriteEnabled) {
       playSfx('pop');
-      showToastMessage("O botão 'Favoritar' está desabilitado na sincronização do Firestore.");
+      showToastMessage("O botão 'Favoritar' está temporariamente indisponível.");
       return;
     }
     const isCurrentlyFav = favoriteIds[dish.id] || favoriteIds[dish.name];
@@ -389,7 +389,7 @@ export function QuickDishes({
   const handleRegisterMeal = async (dish: QuickDish) => {
     if (!isRegisterMealEnabled) {
       playSfx('pop');
-      showToastMessage("O botão 'Registrar Almoço' está desabilitado na sincronização do Firestore.");
+      showToastMessage("O botão 'Registrar Almoço' está temporariamente indisponível.");
       return;
     }
     playSfx('success');
@@ -477,7 +477,7 @@ export function QuickDishes({
   const handleAddAllToShoppingList = async (dish: QuickDish) => {
     if (!isShoppingListEnabled) {
       playSfx('pop');
-      showToastMessage("O botão 'Lista de Compras' está desabilitado na sincronização do Firestore.");
+      showToastMessage("O botão 'Lista de Compras' está temporariamente indisponível.");
       return;
     }
     playSfx('tap');
@@ -782,7 +782,7 @@ export function QuickDishes({
                     ? 'bg-slate-200 text-slate-400 dark:bg-slate-800 dark:text-slate-600 cursor-not-allowed'
                     : 'bg-slate-100 dark:bg-slate-800 hover:bg-emerald-500 hover:text-white dark:hover:bg-emerald-600 text-slate-700 dark:text-slate-300 cursor-pointer'
                 }`}
-                title={!isGenerateMoreEnabled ? 'Desabilitado no Firestore' : undefined}
+                title={!isGenerateMoreEnabled ? 'Temporariamente indisponível' : undefined}
               >
                 <RotateCw className="w-3.5 h-3.5 group-hover:rotate-180 transition-transform duration-500" />
                 <span>{t('regenerate_suggestions', 'Gerar Outras 3')}</span>
@@ -917,7 +917,7 @@ export function QuickDishes({
                       <button
                         onClick={() => handleRegisterMeal(dish)}
                         disabled={!isRegisterMealEnabled}
-                        title={!isRegisterMealEnabled ? 'Desabilitado no Firestore' : undefined}
+                        title={!isRegisterMealEnabled ? 'Temporariamente indisponível' : undefined}
                         className={`w-full py-2.5 px-3 rounded-xl font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition-all select-none active:scale-95 ${
                           !isRegisterMealEnabled
                             ? 'bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-500 cursor-not-allowed border border-slate-300 dark:border-slate-700'
@@ -955,7 +955,7 @@ export function QuickDishes({
                         <button
                           onClick={() => handleToggleFavorite(dish)}
                           disabled={!isFavoriteEnabled}
-                          title={!isFavoriteEnabled ? 'Desabilitado no Firestore' : undefined}
+                          title={!isFavoriteEnabled ? 'Temporariamente indisponível' : undefined}
                           className={`w-full py-2.5 px-3 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 border transition-all ${
                             !isFavoriteEnabled
                               ? 'bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-500 cursor-not-allowed border-transparent'
@@ -1116,7 +1116,7 @@ export function QuickDishes({
                           <button
                             onClick={() => handleRegisterMeal(dish)}
                             disabled={!isRegisterMealEnabled}
-                            title={!isRegisterMealEnabled ? 'Desabilitado no Firestore' : undefined}
+                            title={!isRegisterMealEnabled ? 'Temporariamente indisponível' : undefined}
                             className={`w-full py-2.5 px-3 rounded-xl font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition-all select-none active:scale-95 ${
                               !isRegisterMealEnabled
                                 ? 'bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-500 cursor-not-allowed border border-slate-300 dark:border-slate-700'
@@ -1133,7 +1133,7 @@ export function QuickDishes({
                             <button
                               onClick={() => handleAddAllToShoppingList(dish)}
                               disabled={!isShoppingListEnabled}
-                              title={!isShoppingListEnabled ? 'Desabilitado no Firestore' : undefined}
+                              title={!isShoppingListEnabled ? 'Temporariamente indisponível' : undefined}
                               className={`py-2.5 px-3 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm transition-all active:scale-95 ${
                                 !isShoppingListEnabled
                                   ? 'bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-500 cursor-not-allowed'
@@ -1170,7 +1170,7 @@ export function QuickDishes({
               id="btn-regenerate-quick-dishes-bottom"
               onClick={() => handleGenerate(selectedGoal)}
               disabled={isLoading || !isGenerateMoreEnabled}
-              title={!isGenerateMoreEnabled ? 'Desabilitado no Firestore' : undefined}
+              title={!isGenerateMoreEnabled ? 'Temporariamente indisponível' : undefined}
               className={`w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-8 py-4 rounded-2xl font-extrabold text-sm sm:text-base shadow-lg transition-all ${
                 !isGenerateMoreEnabled
                   ? 'bg-slate-300 dark:bg-slate-800 text-slate-500 dark:text-slate-500 cursor-not-allowed shadow-none'
@@ -1468,7 +1468,7 @@ export function QuickDishes({
                 <button
                   onClick={() => handleRegisterMeal(selectedDishForModal)}
                   disabled={!isRegisterMealEnabled}
-                  title={!isRegisterMealEnabled ? 'Desabilitado no Firestore' : undefined}
+                  title={!isRegisterMealEnabled ? 'Temporariamente indisponível' : undefined}
                   className={`w-full py-3.5 px-4 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md transition-all active:scale-95 ${
                     !isRegisterMealEnabled
                       ? 'bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-500 cursor-not-allowed shadow-none border border-slate-300 dark:border-slate-700'
@@ -1490,7 +1490,7 @@ export function QuickDishes({
                   <button
                     onClick={() => handleAddAllToShoppingList(selectedDishForModal)}
                     disabled={!isShoppingListEnabled}
-                    title={!isShoppingListEnabled ? 'Desabilitado no Firestore' : undefined}
+                    title={!isShoppingListEnabled ? 'Temporariamente indisponível' : undefined}
                     className={`py-3 px-3 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-md transition-all active:scale-95 ${
                       !isShoppingListEnabled
                         ? 'bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-500 cursor-not-allowed shadow-none'
@@ -1505,7 +1505,7 @@ export function QuickDishes({
                   <button
                     onClick={() => handleToggleFavorite(selectedDishForModal)}
                     disabled={!isFavoriteEnabled}
-                    title={!isFavoriteEnabled ? 'Desabilitado no Firestore' : undefined}
+                    title={!isFavoriteEnabled ? 'Temporariamente indisponível' : undefined}
                     className={`py-3 px-3 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 border transition-all active:scale-95 ${
                       !isFavoriteEnabled
                         ? 'bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-500 cursor-not-allowed border-transparent'

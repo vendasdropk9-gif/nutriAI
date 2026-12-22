@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { ChefHat, X, ChevronLeft, ChevronRight, RotateCcw, Volume2, VolumeX, Mic, HelpCircle, BookOpen, Clock, Play, Pause, Square, Plus, CheckCircle2, BellRing, Sparkles, Sliders } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useTranslation } from '../contexts/LanguageContext';
-import { speak, stopSpeech } from '../lib/speech';
+import { speak, stopSpeech, resolveAutoLocale } from '../lib/speech';
 import { playSfx, vibrate, vibrateVoiceCommandConfirmation } from '../lib/sensory';
 import { HandsFreeListeningStatusBar } from './HandsFreeListeningStatusBar';
 import { HandsFreeVoiceSensitivitySettings } from './HandsFreeVoiceSensitivitySettings';
@@ -449,7 +449,7 @@ export function KitchenModeModal({
       const recognition = new SpeechRecognition();
       recognition.continuous = true;
       recognition.interimResults = true;
-      recognition.lang = ((typeof localStorage !== 'undefined' ? localStorage.getItem('nutriai_language') : null) || 'pt-BR').toLowerCase().startsWith('en') ? 'en-US' : 'pt-BR';
+      recognition.lang = resolveAutoLocale();
 
       recognition.onstart = () => {
         setIsListening(true);

@@ -294,7 +294,7 @@ export const COMPARISON_PRESETS: FoodComparisonPreset[] = [
   },
   {
     id: 'soda',
-    title: 'Refrigerante vs Água com Gás e Limão',
+    title: 'Refrigerante x Água com Gás e Limão',
     foodA: 'Refrigerante Tradicional de Cola',
     foodB: 'Água com Gás, Limão e Hortelã',
     category: 'drinks',

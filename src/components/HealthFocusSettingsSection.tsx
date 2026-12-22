@@ -416,7 +416,7 @@ export const HealthFocusSettingsSection: React.FC<HealthFocusSettingsSectionProp
                 <span>{isEn ? 'Ad Categories (Mute or Re-enable)' : 'Categorias de Anúncios (Silenciar ou Reativar)'}</span>
               </span>
               <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                {isEn ? 'Automatically synced with ad cards' : 'Sincronizado automaticamente com os cards de anúncio'}
+                {isEn ? 'Automatically synced with ad cards' : 'Sincronizado automaticamente com os cartões de anúncio'}
               </span>
             </div>
 

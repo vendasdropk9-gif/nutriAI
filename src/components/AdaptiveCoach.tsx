@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import { UserProfile, IntakeLog, Recipe, NutritionInfo, MasterPlanStrategy, AdaptiveInsight, WorkoutLog } from '../types';
 import { adjustMealPlan, generateAdaptiveInsight, generateMasterStrategy, generateBehavioralIntervention, BehavioralIntervention } from '../lib/gemini';
-import { speak } from '../lib/speech';
+import { speak, resolveAutoLocale } from '../lib/speech';
 import { playSfx, vibrate } from '../lib/sensory';
 import { PersonalizationWizard } from './PersonalizationWizard';
 import { db } from '../lib/firebase';
@@ -61,7 +61,7 @@ export const AdaptiveCoach: React.FC<AdaptiveCoachProps> = ({ profile, onUpdateP
     if (SpeechRecognition) {
       try {
         const recognition = new SpeechRecognition();
-        recognition.lang = ((typeof localStorage !== 'undefined' ? localStorage.getItem('nutriai_language') : null) || 'pt-BR').toLowerCase().startsWith('en') ? 'en-US' : 'pt-BR';
+        recognition.lang = resolveAutoLocale();
         recognition.interimResults = false;
         recognition.maxAlternatives = 1;
         recognition.onresult = (event: any) => {
@@ -826,7 +826,7 @@ export const AdaptiveCoach: React.FC<AdaptiveCoachProps> = ({ profile, onUpdateP
             <div>
               <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-500/20 text-emerald-400 rounded-full text-[10px] font-black uppercase tracking-wider mb-1">
                 <Sparkles className="w-3 h-3" />
-                {isEn ? 'Interactive Coach Mode with Aoede Voice' : 'Modo Coach Interativo com Voz Aoede'}
+                {isEn ? "Interactive Coach Mode with Malu's Voice" : 'Modo Treinadora Interativo com Voz da Malu'}
               </div>
               <h3 className="text-xl sm:text-2xl font-black text-white">{isEn ? 'Talk to Chef Malu' : 'Fale com a Chef Malu'}</h3>
               <p className="text-xs sm:text-sm text-slate-300">
@@ -847,7 +847,7 @@ export const AdaptiveCoach: React.FC<AdaptiveCoachProps> = ({ profile, onUpdateP
               }`}
             >
               <Mic className={`w-5 h-5 ${isCoachListening ? 'animate-bounce' : ''}`} />
-              <span>{isCoachListening ? (isEn ? 'Listening to your voice...' : 'Ouvindo sua voz...') : (isEn ? 'Talk to Malu (Mic)' : 'Falar com a Malu (Mic)')}</span>
+              <span>{isCoachListening ? (isEn ? 'Listening to your voice...' : 'Ouvindo sua voz...') : (isEn ? 'Talk to Malu (Mic)' : 'Falar com a Malu (Microfone)')}</span>
             </button>
           </div>
         </div>

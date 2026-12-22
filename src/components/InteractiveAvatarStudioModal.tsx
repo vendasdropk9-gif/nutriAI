@@ -446,7 +446,7 @@ export function InteractiveAvatarStudioModal({
           </div>
 
           <div className="flex items-center gap-2">
-            {/* Timelapse 3D Button */}
+            {/* Evolução 3D Button */}
             <button
               type="button"
               onClick={() => {
@@ -455,10 +455,10 @@ export function InteractiveAvatarStudioModal({
                 setIsTimelapseOpen(true);
               }}
               className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white border border-purple-400/40 text-xs font-bold shadow-lg transition-all active:scale-95 cursor-pointer"
-              title={isEn ? 'Open 3D Evolution Comparison & Body Timelapse' : 'Abrir Comparativo 3D de Evolução e Timelapse Corporal'}
+              title={isEn ? 'Open 3D Evolution Comparison & Body Timelapse' : 'Abrir Comparativo 3D de Evolução Corporal'}
             >
               <Sparkles className="w-3.5 h-3.5 text-purple-200" />
-              <span className="hidden sm:inline">{isEn ? '3D Timelapse' : 'Timelapse 3D'}</span>
+              <span className="hidden sm:inline">{isEn ? '3D Timelapse' : 'Evolução 3D'}</span>
             </button>
 
             {/* Snapshot Button */}

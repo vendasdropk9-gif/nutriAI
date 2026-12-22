@@ -49,7 +49,8 @@ const INITIAL_PURCHASE_STATS: PurchaseItemStats[] = [
 ];
 
 export function SmartShoppingHistory({ profile, addNotification }: SmartShoppingHistoryProps) {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
+  const isEn = String(language || 'pt-BR').toLowerCase().startsWith('en');
   const [timeframe, setTimeframe] = useState<'1M' | '3M' | '6M'>('1M');
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [purchaseData, setPurchaseData] = useState<PurchaseItemStats[]>(INITIAL_PURCHASE_STATS);
@@ -219,9 +220,9 @@ export function SmartShoppingHistory({ profile, addNotification }: SmartShopping
         <div className="flex items-center justify-between mb-4">
           <h4 className="font-semibold text-slate-800 dark:text-slate-200 text-sm flex items-center gap-2">
             <BarChart3 className="w-4 h-4 text-emerald-500" />
-            <span>Frequência de Compra vs. Dias Restantes na Despensa</span>
+            <span>{isEn ? 'Purchase Frequency vs. Days Left in Pantry' : 'Frequência de Compra x Dias Restantes na Despensa'}</span>
           </h4>
-          <span className="text-xs text-slate-500 dark:text-slate-400">Análise Recharts 30 Dias</span>
+          <span className="text-xs text-slate-500 dark:text-slate-400">{isEn ? '30-Day Analysis' : 'Análise de 30 Dias'}</span>
         </div>
 
         <div className="h-64 w-full">

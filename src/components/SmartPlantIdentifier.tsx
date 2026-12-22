@@ -225,7 +225,7 @@ export function SmartPlantIdentifier() {
         imagePayload = await fileToBase64(selectedFile);
       }
 
-      const activeLang = (typeof localStorage !== 'undefined' ? localStorage.getItem('nutriai_language') || localStorage.getItem('i18nextLng') : null) || 'pt-BR';
+      const activeLang = resolveAutoLocale();
       const response = await fetch('/api/gemini', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-app-language': activeLang },
@@ -287,7 +287,7 @@ export function SmartPlantIdentifier() {
     setChatLoading(true);
 
     try {
-      const activeLang = (typeof localStorage !== 'undefined' ? localStorage.getItem('nutriai_language') || localStorage.getItem('i18nextLng') : null) || 'pt-BR';
+      const activeLang = resolveAutoLocale();
       const response = await fetch('/api/gemini', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-app-language': activeLang },

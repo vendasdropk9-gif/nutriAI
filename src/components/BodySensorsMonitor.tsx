@@ -570,10 +570,12 @@ export function BodySensorsMonitor({ profile, onUpdateProfile, onAwardPoints }: 
                   {isScanning && (
                     <div className="w-full bg-slate-50 dark:bg-slate-950/40 border border-slate-100 dark:border-slate-800 p-3 rounded-2xl">
                       <div className="flex items-center justify-between mb-1.5 px-1">
-                        <span className="text-[10px] font-mono text-slate-400">Cardio Waveform Live Telemetry</span>
+                        <span className="text-[10px] font-mono text-slate-400">
+                          {resolveAutoLocale() === 'en-US' ? 'Cardio Waveform Live' : 'Onda Cardíaca ao Vivo'}
+                        </span>
                         <span className="inline-flex items-center gap-1 text-[10px] font-mono text-xs text-emerald-500">
                           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping" />
-                          CONECTADO
+                          {resolveAutoLocale() === 'en-US' ? 'CONNECTED' : 'CONECTADO'}
                         </span>
                       </div>
                       <canvas 

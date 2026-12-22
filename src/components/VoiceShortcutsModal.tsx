@@ -25,8 +25,8 @@ export function VoiceShortcutsModal({ isOpen, onClose, activeTab = 'assistant360
       case 'trainer': return language?.startsWith('pt') ? 'Treino Personalizado' : 'Personal Trainer';
       case 'profile': return language?.startsWith('pt') ? 'Perfil de Saúde' : 'Health Profile';
       case 'plan': return language?.startsWith('pt') ? 'Plano Nutricional' : 'Nutrition Plan';
-      case 'coach': return language?.startsWith('pt') ? 'NutriCoach (Malu)' : 'NutriCoach (Malu)';
-      default: return language?.startsWith('pt') ? 'Painel Assistant 360' : 'Assistant 360 Dashboard';
+      case 'coach': return language?.startsWith('pt') ? 'Treinadora (Malu)' : 'Coach (Malu)';
+      default: return language?.startsWith('pt') ? 'Painel Principal' : 'Main Dashboard';
     }
   };
 
@@ -43,14 +43,14 @@ export function VoiceShortcutsModal({ isOpen, onClose, activeTab = 'assistant360
       category: language?.startsWith('pt') ? 'Navegação Geral' : 'General Navigation',
       icon: <Navigation className="w-5 h-5 text-emerald-400" />,
       items: [
-        { id: 'assistant360', phrase: language?.startsWith('pt') ? '"Ir para Início" / "Painel"' : '"Go home" / "Dashboard"', desc: language?.startsWith('pt') ? 'Retorna ao painel principal Assistant 360' : 'Returns to Assistant 360 main dashboard', icon: <Home className="w-4 h-4 text-emerald-500" /> },
+        { id: 'assistant360', phrase: language?.startsWith('pt') ? '"Ir para Início" / "Painel"' : '"Go home" / "Dashboard"', desc: language?.startsWith('pt') ? 'Retorna ao painel principal do NutriAI' : 'Returns to NutriAI main dashboard', icon: <Home className="w-4 h-4 text-emerald-500" /> },
         { id: 'quickdishes', phrase: language?.startsWith('pt') ? '"Abrir Receitas" / "Pratos"' : '"Open recipes" / "Dishes"', desc: language?.startsWith('pt') ? 'Navega para Pratos Rápidos IA' : 'Navigates to Quick Dishes AI', icon: <Sparkles className="w-4 h-4 text-orange-500" /> },
         { id: 'profile', phrase: language?.startsWith('pt') ? '"Meu Perfil" / "Conta"' : '"My Profile" / "Account"', desc: language?.startsWith('pt') ? 'Abre as configurações e perfil de saúde' : 'Opens health profile and settings', icon: <User className="w-4 h-4 text-blue-500" /> },
         { id: 'plan', phrase: language?.startsWith('pt') ? '"Ver Metas" / "Plano"' : '"View goals" / "Plan"', desc: language?.startsWith('pt') ? 'Exibe o plano nutricional e metas diárias' : 'Displays nutrition plan and daily goals', icon: <Target className="w-4 h-4 text-purple-500" /> },
         { id: 'trainer', phrase: language?.startsWith('pt') ? '"Treino" / "Exercício"' : '"Workout" / "Fitness"', desc: language?.startsWith('pt') ? 'Inicia o modo de Treino Personalizado' : 'Starts Personalized Workout mode', icon: <Dumbbell className="w-4 h-4 text-teal-500" /> },
         { id: 'glucose', phrase: language?.startsWith('pt') ? '"Monitor de Glicose" / "Açúcar"' : '"Glucose monitor" / "Sugar"', desc: language?.startsWith('pt') ? 'Abre o registro e histórico glicêmico' : 'Opens glucose tracker and history', icon: <Activity className="w-4 h-4 text-red-400" /> },
         { id: 'habits', phrase: language?.startsWith('pt') ? '"Água" / "Hidratação"' : '"Water" / "Hydration"', desc: language?.startsWith('pt') ? 'Abre o painel de hidratação e hábitos' : 'Opens hydration and habits panel', icon: <Droplets className="w-4 h-4 text-blue-400" /> },
-        { id: 'coach', phrase: language?.startsWith('pt') ? '"NutriCoach" / "Malu" / "Chat"' : '"NutriCoach" / "Malu" / "Chat"', desc: language?.startsWith('pt') ? 'Inicia conversa com a assistente Malu' : 'Starts conversation with assistant Malu', icon: <MessageCircle className="w-4 h-4 text-emerald-400" /> },
+        { id: 'coach', phrase: language?.startsWith('pt') ? '"Treinadora" / "Malu" / "Conversa"' : '"Coach" / "Malu" / "Chat"', desc: language?.startsWith('pt') ? 'Inicia conversa com a assistente Malu' : 'Starts conversation with assistant Malu', icon: <MessageCircle className="w-4 h-4 text-emerald-400" /> },
       ]
     },
     {

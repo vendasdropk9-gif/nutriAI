@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="pt-BR">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
@@ -29,6 +29,34 @@
 
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous" />
     <script>
+      // Resolve and persist active locale before first paint (URL ?lang= > localStorage > pt-BR)
+      (function() {
+        try {
+          var params = new URLSearchParams(window.location.search || '');
+          var urlLang = params.get('lang') || params.get('locale');
+          var resolved = null;
+          if (urlLang && urlLang.trim()) {
+            var clean = urlLang.trim().toLowerCase();
+            if (clean.indexOf('en') === 0) resolved = 'en-US';
+            else if (clean.indexOf('pt') === 0 || clean.indexOf('portug') === 0) resolved = 'pt-BR';
+          }
+          if (resolved) {
+            localStorage.setItem('nutriai_language', resolved);
+            localStorage.setItem('i18nextLng', resolved);
+            localStorage.setItem('language', resolved);
+            localStorage.setItem('nutriai_locale_explicit', '1');
+            document.cookie = 'nutriai_language=' + resolved + ';path=/;max-age=31536000;SameSite=Lax';
+          } else {
+            var saved = localStorage.getItem('nutriai_language') || localStorage.getItem('i18nextLng') || '';
+            resolved = saved.toLowerCase().indexOf('en') === 0 ? 'en-US' : 'pt-BR';
+          }
+          document.documentElement.lang = resolved;
+          window.__NUTRI_INITIAL_LOCALE__ = resolved;
+        } catch(e) {
+          document.documentElement.lang = 'pt-BR';
+          window.__NUTRI_INITIAL_LOCALE__ = 'pt-BR';
+        }
+      })();
       // Intercept and handle benign internal Firestore gRPC idle stream disconnection lifecycle notices
       (function() {
         function shouldSuppress(args) {
@@ -137,20 +165,32 @@
       <div id="initial-loading" style="display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; width: 100vw; background-color: #0B0F14; font-family: 'Poppins', 'Inter', sans-serif; padding: 20px; box-sizing: border-box;">
         <div style="width: 56px; height: 56px; border: 3px solid rgba(22, 199, 132, 0.15); border-top-color: #16C784; border-radius: 50%; animation: spin 0.8s cubic-bezier(0.4, 0, 0.2, 1) infinite; margin-bottom: 20px;"></div>
         <h1 style="font-size: 26px; font-weight: 700; color: #FFFFFF; margin: 0 0 6px 0; letter-spacing: -0.5px; font-family: 'Poppins', sans-serif;">Nutri<span style="color: #16C784;">AI</span></h1>
-        <p style="font-size: 13px; color: #B5BDC9; margin: 0 0 20px 0; font-weight: 500;">Carregando Experiência Premium...</p>
+        <p id="initial-loading-subtitle" style="font-size: 13px; color: #B5BDC9; margin: 0 0 20px 0; font-weight: 500;">Carregando Experiência Premium...</p>
         
         <!-- Emergency reset recovery panel shown after delay or error -->
         <div id="boot-error-action" style="display: none; flex-direction: column; align-items: center; gap: 10px; margin-top: 10px; opacity: 0; animation: fadeIn 0.4s ease forwards;">
-          <p style="font-size: 12px; color: #94A3B8; margin: 0; text-align: center;">Demorando mais que o esperado ou travado?</p>
+          <p id="initial-loading-help" style="font-size: 12px; color: #94A3B8; margin: 0; text-align: center;">Demorando mais que o esperado ou travado?</p>
           <div style="display: flex; gap: 8px; flex-wrap: wrap; justify-content: center;">
-            <button onclick="window.nutriResetApp(false)" style="background: rgba(22, 199, 132, 0.15); border: 1px solid rgba(22, 199, 132, 0.4); color: #16C784; padding: 8px 16px; border-radius: 20px; font-size: 12px; font-weight: 600; cursor: pointer; transition: all 0.2s;">
-              🔄 Reiniciar App
+            <button id="initial-loading-restart" onclick="window.nutriResetApp(false)" style="background: rgba(22, 199, 132, 0.15); border: 1px solid rgba(22, 199, 132, 0.4); color: #16C784; padding: 8px 16px; border-radius: 20px; font-size: 12px; font-weight: 600; cursor: pointer; transition: all 0.2s;">
+              Reiniciar App
             </button>
-            <button onclick="window.nutriResetApp(true)" style="background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.4); color: #FCA5A5; padding: 8px 16px; border-radius: 20px; font-size: 12px; font-weight: 600; cursor: pointer; transition: all 0.2s;">
-              🧹 Limpar Cache & Reset Total
+            <button id="initial-loading-clear" onclick="window.nutriResetApp(true)" style="background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.4); color: #FCA5A5; padding: 8px 16px; border-radius: 20px; font-size: 12px; font-weight: 600; cursor: pointer; transition: all 0.2s;">
+              Limpar Cache &amp; Redefinir
             </button>
           </div>
         </div>
+        <script>
+          if (window.__NUTRI_INITIAL_LOCALE__ === 'en-US') {
+            var s = document.getElementById('initial-loading-subtitle');
+            var h = document.getElementById('initial-loading-help');
+            var r = document.getElementById('initial-loading-restart');
+            var c = document.getElementById('initial-loading-clear');
+            if (s) s.textContent = 'Loading Premium Experience...';
+            if (h) h.textContent = 'Taking longer than expected or stuck?';
+            if (r) r.textContent = 'Restart App';
+            if (c) c.textContent = 'Clear Cache & Reset';
+          }
+        </script>
 
         <style>
           @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }

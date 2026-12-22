@@ -447,7 +447,7 @@ export const HealthIntegrationSettings: React.FC<HealthIntegrationSettingsProps>
                 {isEn ? 'Google Fit & Apple Health Integration' : 'Integração Google Fit & Apple Health'}
               </h3>
               <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                OAuth2 & Sync
+                {isEn ? 'Account Sync' : 'Sincronização Segura'}
               </span>
             </div>
             <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
@@ -502,7 +502,7 @@ export const HealthIntegrationSettings: React.FC<HealthIntegrationSettingsProps>
                 <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
                   {config.googleFit?.connected
                     ? (config.googleFit.accountEmail || (isEn ? 'Linked account' : 'Conta vinculada'))
-                    : (isEn ? 'Sync steps and calories via Google Account' : 'Sincronizar passos e calorias via Google Account')}
+                    : (isEn ? 'Sync steps and calories via Google Account' : 'Sincronizar passos e calorias via Conta Google')}
                 </p>
               </div>
             </div>
@@ -813,11 +813,11 @@ export const HealthIntegrationSettings: React.FC<HealthIntegrationSettingsProps>
               <div className="space-y-3 my-4 text-xs text-slate-600 dark:text-slate-300">
                 <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200/80 dark:border-slate-700/80 space-y-2">
                   <p className="font-semibold text-slate-800 dark:text-slate-200">
-                    {isEn ? 'Requested Permissions (OAuth2):' : 'Permissões Solicitadas (OAuth2):'}
+                    {isEn ? 'Requested Permissions:' : 'Permissões Solicitadas:'}
                   </p>
                   <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400">
                     <CheckCircle2 className="w-4 h-4 shrink-0" />
-                    <span>{isEn ? 'Daily step count (fitness.activity.read)' : 'Leitura de passos diários (fitness.activity.read)'}</span>
+                    <span>{isEn ? 'Daily step count' : 'Leitura de passos diários'}</span>
                   </div>
                   <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400">
                     <CheckCircle2 className="w-4 h-4 shrink-0" />

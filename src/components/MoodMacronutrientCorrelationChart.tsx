@@ -52,7 +52,7 @@ export function MoodMacronutrientCorrelationChart({ logs, intakeLogs }: Correlat
 
   return (
     <div className="h-80 w-full">
-      <h4 className="font-serif text-lg text-slate-800 dark:text-slate-100 font-medium mb-4">Correlação Humor vs Macronutrientes</h4>
+      <h4 className="font-serif text-lg text-slate-800 dark:text-slate-100 font-medium mb-4">Correlação Humor x Macronutrientes</h4>
       <ResponsiveContainer width="100%" height="100%">
         <ScatterChart margin={{ top: 20, right: 20, bottom: 20, left: 20 }}>
           <CartesianGrid strokeDasharray="3 3" />

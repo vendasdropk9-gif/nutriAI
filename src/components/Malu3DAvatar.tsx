@@ -318,15 +318,17 @@ export function Malu3DAvatar({
     ? 'rounded-full bg-gradient-to-br from-emerald-500 to-teal-700 overflow-hidden'
     : 'rounded-3xl overflow-hidden p-1 bg-gradient-to-br from-[#10B981]/20 via-[#151B23]/90 to-[#D4AF37]/15 border border-emerald-500/40 shadow-[0_0_35px_rgba(16,185,129,0.25)]';
 
+  const assistantAltLabel = resolveAutoLocale().startsWith('en') ? 'NutriAI Assistant' : 'Assistente NutriAI';
+
   return (
-    <ErrorBoundary fallback={<div className={`${sizeClasses} rounded-full overflow-hidden bg-gradient-to-br from-emerald-500 to-teal-700 border border-emerald-400/40 flex items-center justify-center`}><img src={DEFAULT_MALU_AVATAR_URL} alt="NutriAI Assistant" className="w-full h-full object-cover object-[50%_18%]" /></div>}>
+    <ErrorBoundary fallback={<div className={`${sizeClasses} rounded-full overflow-hidden bg-gradient-to-br from-emerald-500 to-teal-700 border border-emerald-400/40 flex items-center justify-center`}><img src={DEFAULT_MALU_AVATAR_URL} alt={assistantAltLabel} className="w-full h-full object-cover object-[50%_18%]" /></div>}>
       <div className={`flex flex-col items-center justify-center relative ${className}`}>
         {/* Clean Malu Visual Avatar Container */}
         <div className={`relative ${sizeClasses} ${stageShapeClasses} group flex items-center justify-center`}>
           {!imageLoadError ? (
             <img
               src={resolvedAvatarUrl || DEFAULT_MALU_AVATAR_URL}
-              alt="NutriAI Assistant"
+              alt={assistantAltLabel}
               onError={() => setImageLoadError(true)}
               className={`w-full h-full object-cover object-[50%_18%] transition-transform duration-500 group-hover:scale-105 ${
                 maluLipSync.isSpeaking ? 'scale-[1.03]' : ''
@@ -334,7 +336,7 @@ export function Malu3DAvatar({
             />
           ) : (
             <div
-              aria-label="NutriAI Assistant"
+              aria-label={assistantAltLabel}
               className="w-full h-full flex items-center justify-center bg-gradient-to-br from-emerald-500 to-teal-700 text-white font-serif font-bold text-xl"
             >
               NA

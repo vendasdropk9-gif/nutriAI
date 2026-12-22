@@ -1222,7 +1222,7 @@ export const PantryScanner: React.FC<PantryScannerProps> = ({ profile, onCookRec
       }
 
       const recognition = new SpeechRecognition();
-      recognition.lang = ((typeof localStorage !== 'undefined' ? localStorage.getItem('nutriai_language') : null) || 'pt-BR').toLowerCase().startsWith('en') ? 'en-US' : 'pt-BR';
+      recognition.lang = resolveAutoLocale();
       recognition.continuous = false;
       recognition.interimResults = true;
       recognition.maxAlternatives = 1;
@@ -2370,7 +2370,7 @@ export const PantryScanner: React.FC<PantryScannerProps> = ({ profile, onCookRec
                     onClick={() => {
                       checkAndNotifyExpiringStaples(pantryItems);
                       checkPantrySpoilage(profile, { force: true, leadDays });
-                      speak(`Testando alerta do usePantrySpoilageChecker com antecedência de ${leadDays} dias.`, { lang: resolveAutoLocale(), voice: 'Aoede' });
+                      speak(`Testando alerta de validade da despensa com antecedência de ${leadDays} dias.`, { lang: resolveAutoLocale(), voice: 'Aoede' });
                     }}
                     className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-semibold transition flex items-center gap-1.5 cursor-pointer shadow-xs"
                   >

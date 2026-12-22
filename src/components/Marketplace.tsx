@@ -208,7 +208,7 @@ export function Marketplace({ profile, onUpdateCart, onUpdateFavorites, onOpenPa
       const recognition = new SpeechRecognitionAPI();
       recognition.continuous = false;
       recognition.interimResults = true;
-      recognition.lang = ((typeof localStorage !== 'undefined' ? localStorage.getItem('nutriai_language') : null) || 'pt-BR').toLowerCase().startsWith('en') ? 'en-US' : 'pt-BR';
+      recognition.lang = resolveAutoLocale();
 
       recognition.onstart = () => {
         setIsVoiceListening(true);

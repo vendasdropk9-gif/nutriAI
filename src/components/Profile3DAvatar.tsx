@@ -1310,13 +1310,13 @@ export function Profile3DAvatar({
                 ? (isEn ? '3D Minimalist Gray Avatar (Faceless)' : 'Avatar 3D Cinza Minimalista (Sem Rosto)')
                 : (isEn ? '3D Avatar Anatomy & Skin' : 'Avatar 3D Anatomia & Pele')}
               <span className="text-[10px] font-sans font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 px-2.5 py-0.5 rounded-full border border-emerald-500/30">
-                Level {level}
+                {isEn ? `Level ${level}` : `Nível ${level}`}
               </span>
             </h3>
             <p className="text-xs text-slate-400">
               {isFacelessMinimalist
                 ? (isEn ? 'Matte gray texture • Solid clean muscles • Ultra-fast rendering' : 'Textura fosca cinza • Músculos sólidos e limpos • Renderização ultra-rápida')
-                : (isEn ? 'PBR Anatomy • Physiological SSS Dispersion & Pores' : 'Anatomia PBR • Dispersão Fisiológica SSS & Poros')}
+                : (isEn ? '3D Anatomy • Realistic Skin & Pores' : 'Anatomia 3D • Pele Realista e Poros')}
             </p>
           </div>
         </div>
@@ -1365,7 +1365,7 @@ export function Profile3DAvatar({
             }`}
           >
             <Sparkles className="w-3.5 h-3.5" />
-            <span>{isEn ? '✨ Photorealistic PBR Studio' : '✨ Estúdio PBR Fotorrealista'}</span>
+            <span>{isEn ? '✨ Photorealistic Studio' : '✨ Estúdio Fotorrealista'}</span>
           </button>
         </div>
 
@@ -1381,7 +1381,7 @@ export function Profile3DAvatar({
         <div className="flex justify-between items-center text-[11px] mb-1.5">
           <span className="font-bold text-slate-300 flex items-center gap-1.5">
             <Zap className="w-3.5 h-3.5 text-amber-400" />
-            {isEn ? `Progress to Level ${level + 1}` : `Progresso para Level ${level + 1}`}
+            {isEn ? `Progress to Level ${level + 1}` : `Progresso para Nível ${level + 1}`}
           </span>
           <span className="font-mono text-emerald-400 font-bold">
             {xpInCurrentLevel} / {xpNeeded} XP ({levelProgressPct}%)
@@ -1479,7 +1479,7 @@ export function Profile3DAvatar({
                     : 'text-slate-400 hover:text-white'
                 }`}
               >
-                ⚡ Fit
+                {isEn ? '⚡ Fit' : '⚡ Atlético'}
               </button>
               <button
                 type="button"
@@ -1547,7 +1547,7 @@ export function Profile3DAvatar({
                   : 'bg-slate-900 text-slate-400 hover:text-white'
               }`}
             >
-              ⚡ Cyber
+              {isEn ? '⚡ Cyber' : '⚡ Futurista'}
             </button>
             <button
               type="button"

@@ -1828,7 +1828,7 @@ export function MealPlanView({
                     <p className="text-xs text-slate-600 dark:text-slate-300">
                       {isEn
                         ? 'SmartSwaps prepared automatic healthy swaps to rebalance this day while preserving satiety.'
-                        : 'O SmartSwaps preparou pequenas trocas saudáveis automáticas para reequilibrar este dia mantendo a saciedade.'}
+                        : 'As Trocas Inteligentes prepararam substituições saudáveis automáticas para reequilibrar este dia mantendo a saciedade.'}
                     </p>
                   </div>
                 </div>
@@ -1840,7 +1840,7 @@ export function MealPlanView({
                   className="px-4 py-2 rounded-xl bg-gradient-to-r from-rose-600 to-amber-600 hover:from-rose-700 hover:to-amber-700 text-white font-bold text-xs shadow-md transition-all flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
                 >
                   <Sparkles className="w-3.5 h-3.5" />
-                  <span>{isEn ? 'View Swaps in SmartSwaps' : 'Ver Trocas no SmartSwaps'}</span>
+                  <span>{isEn ? 'View Swaps in SmartSwaps' : 'Ver Trocas Inteligentes'}</span>
                 </button>
               </div>
             )}
@@ -1930,7 +1930,7 @@ export function MealPlanView({
                     <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 mb-1 uppercase tracking-wider font-bold">{t('food_name_label', 'Nome do Alimento')}</label>
                     <input
                       type="text"
-                      placeholder={t('placeholder_quick_log_food', 'Ex: Banana com aveia, Whey protein')}
+                      placeholder={t('placeholder_quick_log_food', isEn ? 'e.g. Banana with oats, protein powder' : 'Ex: Banana com aveia, proteína em pó')}
                       value={quickLogName}
                       onChange={(e) => setQuickLogName(e.target.value)}
                       required

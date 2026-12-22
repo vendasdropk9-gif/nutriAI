@@ -39,7 +39,13 @@ const AuthContext = createContext<AuthContextType>({
 export const useAuth = () => useContext(AuthContext);
 
 export function formatRedirectAuthError(err: any): string {
-  const isEn = typeof window !== 'undefined' && (window.localStorage.getItem('nutriai_language') || '').startsWith('en');
+  const urlLang =
+    typeof window !== 'undefined' && window.location?.search
+      ? new URLSearchParams(window.location.search).get('lang') ||
+        new URLSearchParams(window.location.search).get('locale')
+      : null;
+  const resolvedLang = urlLang || (typeof window !== 'undefined' ? window.localStorage.getItem('nutriai_language') : null) || 'pt-BR';
+  const isEn = resolvedLang.toLowerCase().startsWith('en');
   const code = String(err?.code || '');
   const message = String(err?.message || '');
   const currentHost = typeof window !== 'undefined' ? window.location.hostname : (isEn ? 'your domain' : 'seu domínio');

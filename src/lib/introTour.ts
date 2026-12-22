@@ -89,7 +89,12 @@ export function startIntroJsTour(options: TourOptions = {}) {
 
   const isEn = (() => {
     try {
-      const lang = typeof window !== 'undefined' ? window.localStorage.getItem('nutriai_language') : null;
+      const urlLang =
+        typeof window !== 'undefined' && window.location?.search
+          ? new URLSearchParams(window.location.search).get('lang') ||
+            new URLSearchParams(window.location.search).get('locale')
+          : null;
+      const lang = urlLang || (typeof window !== 'undefined' ? window.localStorage.getItem('nutriai_language') : null);
       return Boolean(lang && lang.toLowerCase().startsWith('en'));
     } catch {
       return false;

@@ -134,8 +134,8 @@ export const DailyNutritionProgressCard: React.FC<DailyNutritionProgressCardProp
   const exportReportData = React.useMemo(() => {
     return {
       reportTitle: isEn
-        ? "Daily Nutrition & Hydration Report - NutriAI Assistant360"
-        : "Relatório Diário de Nutrição & Hidratação - NutriAI Assistant360",
+        ? "Daily Nutrition & Hydration Report - NutriAI"
+        : "Relatório Diário de Nutrição e Hidratação - NutriAI",
       generatedAt: new Date().toISOString(),
       user: {
         name: profile?.name || (isEn ? "NutriAI User" : "Usuário NutriAI"),
@@ -382,7 +382,7 @@ export const DailyNutritionProgressCard: React.FC<DailyNutritionProgressCardProp
             onClick={handleSyncData}
             disabled={isSyncing}
             className="px-3.5 py-2 rounded-2xl bg-blue-500/10 hover:bg-blue-500/20 text-blue-600 dark:text-blue-400 font-bold text-xs flex items-center gap-1.5 border border-blue-500/20 transition-all cursor-pointer active:scale-95 disabled:opacity-60"
-            title={isEn ? 'Sync Assistant360 nutrition data with database' : 'Sincronizar dados nutricionais do Assistant360 com o banco de dados'}
+            title={isEn ? 'Sync nutrition data with cloud' : 'Sincronizar dados nutricionais'}
           >
             <motion.div
               animate={isSyncing ? { rotate: 360 } : { rotate: 0 }}
@@ -454,7 +454,7 @@ export const DailyNutritionProgressCard: React.FC<DailyNutritionProgressCardProp
             </motion.span>
           </div>
           <div>
-            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{isEn ? 'Calories (intakeLogs)' : 'Calorias (intakeLogs)'}</span>
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{isEn ? 'Calories' : 'Calorias'}</span>
             <div className="text-xl font-extrabold font-mono text-slate-900 dark:text-white mt-0.5">
               <span data-testid="daily-calories-consumed">{currentCalories}</span> <span className="text-xs font-normal text-slate-400">/ {targetCalories} kcal</span>
             </div>
@@ -754,7 +754,7 @@ export const DailyNutritionProgressCard: React.FC<DailyNutritionProgressCardProp
                     onNavigate('coach');
                   }}
                   className="flex-1 sm:flex-initial px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-300 font-bold text-xs flex items-center justify-center gap-1.5 border border-slate-200 dark:border-slate-700 transition-all cursor-pointer active:scale-95"
-                  title={isEn ? 'Talk to NutriCoach AI about your macronutrients' : 'Falar com o NutriCoach IA sobre seus macronutrientes'}
+                  title={isEn ? 'Talk to Chef Malu AI about your macronutrients' : 'Falar com a Chef Malu IA sobre seus macronutrientes'}
                 >
                   <Utensils className="w-3.5 h-3.5" />
                   <span>{isEn ? 'Adjust Goals' : 'Ajustar Metas'}</span>
@@ -788,8 +788,8 @@ export const DailyNutritionProgressCard: React.FC<DailyNutritionProgressCardProp
                     </h3>
                     <p className="text-xs text-slate-500 dark:text-slate-400">
                       {isEn
-                        ? `Structured NutriAI Assistant360 summary for ${nutritionSummary.dateStr}`
-                        : `Resumo estruturado do NutriAI Assistant360 para ${nutritionSummary.dateStr}`}
+                        ? `Structured NutriAI summary for ${nutritionSummary.dateStr}`
+                        : `Resumo estruturado do NutriAI para ${nutritionSummary.dateStr}`}
                     </p>
                   </div>
                 </div>

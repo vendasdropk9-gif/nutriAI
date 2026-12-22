@@ -379,7 +379,7 @@ export function ChallengeView({
       <div className="text-center space-y-3 pt-2">
         <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-xs font-bold border border-emerald-500/20 shadow-xs">
           <Sparkles className="w-3.5 h-3.5 text-emerald-500 animate-spin" />
-          <span>{isEn ? 'Culinary Intelligence & Functional Gamification' : 'Inteligência Culinária & Gamificação Funcional'}</span>
+          <span>{isEn ? 'Culinary Intelligence & Functional Challenges' : 'Inteligência Culinária e Desafios Funcionais'}</span>
         </div>
         <h2 className="font-serif text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight text-slate-900 dark:text-white">
           {isEn ? 'Healthy Cooking Challenges' : 'Desafios de Culinária Saudável'}
@@ -1109,7 +1109,7 @@ export function ChallengeView({
             <div className="space-y-2">
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-bold">
                 <Sparkles className="w-3.5 h-3.5" />
-                <span>Chef Malu AI Studio</span>
+                <span>{isEn ? 'Chef Malu AI Studio' : 'Estúdio Chef Malu IA'}</span>
               </div>
               <h3 className="font-serif text-2xl font-bold text-slate-900 dark:text-white">
                 {isEn ? 'Generate Custom Culinary Challenge' : 'Gerar Desafio Culinário Sob Medida'}

@@ -241,7 +241,7 @@ export function NutritionalDashboard({ profile, onUpdateProfile }: NutritionalDa
           : [
               { name: 'Ovos Cozidos / Mexidos', portion: '2 unidades', gain: '+13g Proteína' },
               { name: 'Peito de Frango Grelhado', portion: '120g', gain: '+36g Proteína' },
-              { name: 'Whey Protein Isolado', portion: '1 scoop (30g)', gain: '+25g Proteína' },
+              { name: 'Proteína de Soro do Leite Isolada', portion: '1 medidor (30g)', gain: '+25g Proteína' },
               { name: 'Iogurte Grego Natural', portion: '1 pote (150g)', gain: '+15g Proteína' }
             ],
         color: '#10b981',
@@ -426,7 +426,7 @@ export function NutritionalDashboard({ profile, onUpdateProfile }: NutritionalDa
         icon: Zap,
         color: 'from-emerald-500 to-teal-600',
         textColor: 'text-emerald-400',
-        title: isEn ? 'Protein Deficit Identified in Current Intake' : 'Déficit Proteico Identificado no Intake Atual',
+        title: isEn ? 'Protein Deficit Identified in Current Intake' : 'Déficit Proteico Identificado no Consumo Atual',
         metricBadge: `${currentIntakeStats.currentProtein}g / ${targets.protein}g (${currentIntakeStats.proteinCompliance}%)`,
         content: isEn
           ? `You have consumed ${currentIntakeStats.currentProtein}g of protein so far. You still need ${currentIntakeStats.proteinRemaining}g to reach your daily target of ${targets.protein}g for ${goalName}.`
@@ -437,7 +437,7 @@ export function NutritionalDashboard({ profile, onUpdateProfile }: NutritionalDa
               : 'Add 3 scrambled eggs, 120g grilled chicken breast, or 1 scoop of whey protein to your next snack.')
           : (avoidSupplements
               ? 'Adicione 3 ovos mexidos, 120g de frango grelhado ou 170g de iogurte grego natural ao próximo lanche.'
-              : 'Adicione 3 ovos mexidos, 120g de frango grelhado ou 1 scoop de whey protein ao próximo lanche.')
+              : 'Adicione 3 ovos mexidos, 120g de frango grelhado ou 1 medidor de proteína em pó ao próximo lanche.')
       });
     } else {
       tips.push({
@@ -1202,7 +1202,7 @@ export function NutritionalDashboard({ profile, onUpdateProfile }: NutritionalDa
             <h3 className="text-lg font-bold text-white flex items-center gap-2">
               <TrendingUp className="w-5 h-5 text-emerald-400" />
               {chartViewMode === 'bar'
-                ? (isEn ? 'Weekly Intake vs. Profile Goals (Bars)' : 'Ingestão Semanal vs. Metas do Perfil (Barras)')
+                ? (isEn ? 'Weekly Intake vs. Profile Goals (Bars)' : 'Ingestão Semanal x Metas do Perfil (Barras)')
                 : (isEn ? 'Average Macronutrient Ratio (Donut)' : 'Proporção Média de Macronutrientes (Rosca / Donut)')}
             </h3>
             <p className="text-xs text-slate-400 mt-1">
@@ -1232,7 +1232,7 @@ export function NutritionalDashboard({ profile, onUpdateProfile }: NutritionalDa
                 )}
               </>
             ) : (
-              <span className="text-xs text-slate-400">{isEn ? 'Goal vs. Consumed (g)' : 'Meta vs. Consumido (g)'}</span>
+              <span className="text-xs text-slate-400">{isEn ? 'Goal vs. Consumed (g)' : 'Meta x Consumido (g)'}</span>
             )}
           </div>
         </div>

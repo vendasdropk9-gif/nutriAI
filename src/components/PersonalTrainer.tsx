@@ -998,7 +998,7 @@ export function PersonalTrainer({ profile, onAwardPoints, onUpdateProfile }: Per
     <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8 flex flex-col items-center justify-center animate-in fade-in slide-in-from-bottom-4 duration-700 pb-20">
       <div className="text-center space-y-4 w-full max-w-3xl mx-auto">
         <h2 className="font-serif text-4xl md:text-5xl font-medium tracking-tight text-emerald-700 dark:text-emerald-400">
-          Personal Trainer
+          {isEn ? 'Personal Trainer' : 'Treinador Pessoal'}
         </h2>
         {weatherInfo && (
            <div className="bg-slate-100 dark:bg-slate-800 p-4 rounded-xl text-sm text-slate-600 dark:text-slate-300">

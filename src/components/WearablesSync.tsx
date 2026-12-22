@@ -113,7 +113,7 @@ export function WearablesSync() {
               {isEn ? 'Wearables & Sensors Sync' : 'Sincronização com Wearables & Sensores'}
               <span className="px-2.5 py-0.5 rounded-full bg-sky-500/15 text-sky-600 dark:text-sky-400 text-xs font-bold flex items-center gap-1 shrink-0">
                 <span className="w-2 h-2 rounded-full bg-sky-400 animate-ping" />
-                Live Telemetry
+                {isEn ? 'Live Telemetry' : 'Dados ao Vivo'}
               </span>
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -174,7 +174,7 @@ export function WearablesSync() {
         <div className="flex items-center gap-3 font-medium text-slate-500 dark:text-slate-400">
           <span>{isEn ? 'Distance: ' : 'Distância: '}<strong className="text-slate-800 dark:text-slate-100">{distanceKm} km</strong></span>
           <span>•</span>
-          <span>Auto-Sync: <strong className="text-emerald-600 dark:text-emerald-400">{autoSync ? (isEn ? 'Enabled' : 'Ativado') : (isEn ? 'Disabled' : 'Desativado')}</strong></span>
+          <span>{isEn ? 'Auto-Sync:' : 'Sincronização Automática:'} <strong className="text-emerald-600 dark:text-emerald-400">{autoSync ? (isEn ? 'Enabled' : 'Ativado') : (isEn ? 'Disabled' : 'Desativado')}</strong></span>
         </div>
       </div>
 

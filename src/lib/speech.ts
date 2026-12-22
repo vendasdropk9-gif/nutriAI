@@ -68,21 +68,28 @@ export const resolveAutoLocale = (requestedLang?: string): string => {
   let raw = '';
   if (requestedLang && requestedLang.trim()) {
     raw = requestedLang.trim();
-  } else if (typeof localStorage !== 'undefined') {
+  }
+  if (!raw && typeof window !== 'undefined' && window.location && window.location.search) {
     try {
-      const saved = localStorage.getItem('nutriai_language') || localStorage.getItem('i18nextLng');
+      const params = new URLSearchParams(window.location.search);
+      const urlLang = params.get('lang') || params.get('locale');
+      if (urlLang && urlLang.trim()) {
+        const cleanUrl = urlLang.trim().toLowerCase();
+        if (cleanUrl.startsWith('en')) return 'en-US';
+        if (cleanUrl.startsWith('pt') || cleanUrl.startsWith('portug')) return 'pt-BR';
+      }
+    } catch (e) {}
+  }
+  if (!raw && typeof localStorage !== 'undefined') {
+    try {
+      const saved =
+        localStorage.getItem('nutriai_language') ||
+        localStorage.getItem('i18nextLng') ||
+        localStorage.getItem('language');
       if (saved && saved.trim()) {
         raw = saved.trim();
       }
     } catch (e) {}
-  }
-
-  if (!raw && typeof window !== 'undefined' && typeof navigator !== 'undefined') {
-    if (navigator.language && navigator.language.trim()) {
-      raw = navigator.language.trim();
-    } else if (navigator.languages && navigator.languages.length > 0 && navigator.languages[0]) {
-      raw = navigator.languages[0].trim();
-    }
   }
 
   if (!raw) return 'pt-BR';

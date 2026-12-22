@@ -58,7 +58,7 @@ const getCollectionsStorageKey = (uid?: string | null): string =>
 const SUGGESTED_FOLDERS = [
   { name: 'Marmitas da Semana', nameEn: 'Weekly Meal Prep', icon: '🥗' },
   { name: 'Pós-Treino', nameEn: 'Post-Workout', icon: '💪' },
-  { name: 'Sobremesas Fit', nameEn: 'Healthy Desserts', icon: '🍨' },
+  { name: 'Sobremesas Saudáveis', nameEn: 'Healthy Desserts', icon: '🍨' },
   { name: 'Alto Teor Proteico', nameEn: 'High Protein', icon: '🥩' },
   { name: 'Low Carb', nameEn: 'Low Carb', icon: '🥑' },
   { name: 'Snacks Saudáveis', nameEn: 'Healthy Snacks', icon: '🍓' },
@@ -301,7 +301,7 @@ export function RecipeCollectionsView({
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
             {description || (isEn
               ? 'Create custom folders like Weekly Meal Prep, Post-Workout, and Healthy Desserts to organize your saved recipes.'
-              : 'Crie pastas personalizadas como Marmitas da Semana, Pós-Treino e Sobremesas Fit para organizar suas receitas salvas.')}
+              : 'Crie pastas personalizadas como Marmitas da Semana, Pós-Treino e Sobremesas Saudáveis para organizar suas receitas salvas.')}
           </p>
         </div>
 
@@ -317,7 +317,7 @@ export function RecipeCollectionsView({
 
       {/* Chart Section */}
       <div className="bg-white/50 dark:bg-slate-800/50 rounded-3xl p-5 border border-slate-200 dark:border-slate-800">
-        <h4 className="text-sm font-bold text-slate-800 dark:text-slate-200 mb-2">{isEn ? 'Tag Distribution' : 'Distribuição de Tags'}</h4>
+        <h4 className="text-sm font-bold text-slate-800 dark:text-slate-200 mb-2">{isEn ? 'Tag Distribution' : 'Distribuição de Etiquetas'}</h4>
         <RecipeTagsChart recipes={allRecipes} />
       </div>
 

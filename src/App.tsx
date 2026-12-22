@@ -112,7 +112,7 @@ const QuickDishes = safeLazy(() => import('./components/QuickDishes').then(m => 
 const ShoppingListView = safeLazy(() => import('./components/ShoppingListView').then(m => ({ default: m.ShoppingListView })));
 import { IntakeLog } from './types';
 import { playSfx, vibrate } from './lib/sensory';
-import { changeLanguage as changeAppLanguage, normalizeToSupportedLocale } from './i18n';
+import { changeLanguage as changeAppLanguage, normalizeToSupportedLocale, getUrlLanguage } from './i18n';
 import { LanguageProvider, useLanguage, LanguageContext } from './contexts/LanguageContext';
 
 import { OfflineIndicator } from './components/OfflineIndicator';
@@ -410,10 +410,18 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
 
   // Default language is pt-BR (Portuguese)
 
-  // Initial language check & synchronization from profile (only apply non-ptBR if explicitly set by user)
+  // Initial language check & synchronization from profile (explicit URL ?lang= ALWAYS wins)
   const hasInitProfileLangRef = useRef(false);
   useEffect(() => {
     if (hasInitProfileLangRef.current) return;
+    const urlLang = getUrlLanguage();
+    if (urlLang) {
+      hasInitProfileLangRef.current = true;
+      if (language !== urlLang) {
+        changeLanguage(urlLang);
+      }
+      return;
+    }
     const rawProfileLang = profile?.preferred_language || profile?.language;
     const hasExplicitLocale = typeof localStorage !== 'undefined' && localStorage.getItem('nutriai_locale_explicit') === '1';
     if (rawProfileLang && rawProfileLang !== 'pt-BR' && hasExplicitLocale) {
@@ -1104,7 +1112,7 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
                   setIsFeedbackOpen(true);
                 }}
                 className="relative w-8 h-8 sm:w-10 sm:h-10 rounded-full p-[1.5px] overflow-hidden shrink-0 shadow-[0_0_12px_rgba(16,185,129,0.3)] dark:shadow-[0_0_15px_rgba(255,255,255,0.12)] focus:outline-none cursor-pointer flex items-center justify-center"
-                title={t('leave_feedback', 'Deixe seu feedback')}
+                title={t('leave_feedback', 'Deixe sua opinião')}
                 id="header-feedback-trigger-btn"
               >
                 {/* Sleek pulsing ambient ring */}

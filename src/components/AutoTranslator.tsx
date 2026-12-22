@@ -7,7 +7,9 @@ import { STATIC_APP_PHRASES } from '../i18n/staticPhrases';
 // Global WeakMaps to store original textual content and attributes
 // This guarantees zero loss of fidelity when cycling through any language and back to Portuguese
 const originalTextMap = new WeakMap<Node, string>();
+const originalTextLangMap = new WeakMap<Node, string>();
 const originalAttrMap = new WeakMap<HTMLElement, Record<string, string>>();
+const originalAttrLangMap = new WeakMap<HTMLElement, Record<string, string>>();
 
 // Global in-memory cache for dynamic translations
 const dynamicTranslationCache = new Map<string, string>();
@@ -48,7 +50,10 @@ export function AutoTranslator() {
 
     const pickTranslation = (translations: Record<string, string>): string | null => {
       if (!translations) return null;
-      return translations[currentLang] || translations[cleanLang] || translations['en'] || Object.values(translations)[0] || null;
+      if (isPortuguese) {
+        return translations['pt-BR'] || translations['pt'] || null;
+      }
+      return translations[currentLang] || translations[cleanLang] || translations['en-US'] || translations['en'] || null;
     };
 
     // 1. Static high-frequency UI phrases
@@ -87,8 +92,8 @@ export function AutoTranslator() {
       const bFlat = flattenBundle(bundle || {});
       for (const [key, val] of Object.entries(bFlat)) {
         const targetVal = isPortuguese
-          ? (currentLang === 'pt-PT' ? (flattenBundle(localesMap['pt-PT'] || {})[key] || ptFlat[key] || val) : (ptFlat[key] || val))
-          : (targetFlat[key] || usFlat[key] || val);
+          ? (currentLang === 'pt-PT' ? (flattenBundle(localesMap['pt-PT'] || {})[key] || ptFlat[key] || null) : (ptFlat[key] || null))
+          : (targetFlat[key] || usFlat[key] || null);
 
         if (targetVal && typeof targetVal === 'string') {
           map.set(key.toLowerCase().trim(), targetVal);
@@ -134,15 +139,19 @@ export function AutoTranslator() {
       while (cur) {
         if (cur.nodeType === Node.TEXT_NODE) {
           const orig = originalTextMap.get(cur);
-          if (orig && cur.nodeValue !== orig) {
+          const origLang = originalTextLangMap.get(cur);
+          // Only restore nodes whose captured original was actually pt-BR;
+          // otherwise let React's re-render supply the canonical pt-BR text.
+          if (orig && origLang === 'pt-BR' && cur.nodeValue !== orig) {
             cur.nodeValue = orig;
           }
         } else if (cur.nodeType === Node.ELEMENT_NODE) {
           const el = cur as HTMLElement;
           const attrStore = originalAttrMap.get(el);
-          if (attrStore) {
+          const attrLangStore = originalAttrLangMap.get(el);
+          if (attrStore && attrLangStore) {
             for (const [attr, orig] of Object.entries(attrStore)) {
-              if (orig && el.getAttribute(attr) !== orig) {
+              if (orig && attrLangStore[attr] === 'pt-BR' && el.getAttribute(attr) !== orig) {
                 el.setAttribute(attr, orig);
               }
             }
@@ -495,16 +504,22 @@ export function AutoTranslator() {
           attrStore = {};
           originalAttrMap.set(el, attrStore);
         }
+        let attrLangStore = originalAttrLangMap.get(el);
+        if (!attrLangStore) {
+          attrLangStore = {};
+          originalAttrLangMap.set(el, attrLangStore);
+        }
 
         for (const attr of ['placeholder', 'title', 'alt', 'aria-label'] as const) {
           const currentVal = el.getAttribute(attr);
           if (currentVal) {
             if (!attrStore[attr]) {
               attrStore[attr] = currentVal;
+              attrLangStore[attr] = isExactPtBr ? 'pt-BR' : currentLang;
             }
             if (isExactPtBr) {
               const orig = attrStore[attr];
-              if (orig && currentVal !== orig) {
+              if (orig && attrLangStore[attr] === 'pt-BR' && currentVal !== orig) {
                 el.setAttribute(attr, orig);
               }
             } else {
@@ -524,6 +539,7 @@ export function AutoTranslator() {
           original = node.nodeValue || '';
           if (original.trim().length > 0) {
             originalTextMap.set(node, original);
+            originalTextLangMap.set(node, isExactPtBr ? 'pt-BR' : currentLang);
           }
         }
 
@@ -608,11 +624,12 @@ export function AutoTranslator() {
               original = targetNode.nodeValue || '';
               if (original.trim().length > 0) {
                 originalTextMap.set(targetNode, original);
+                originalTextLangMap.set(targetNode, isExactPtBr ? 'pt-BR' : currentLang);
               }
             }
             if (original && original.trim().length > 0) {
               if (isExactPtBr) {
-                if (targetNode.nodeValue !== original) {
+                if (originalTextLangMap.get(targetNode) === 'pt-BR' && targetNode.nodeValue !== original) {
                   targetNode.nodeValue = original;
                 }
               } else {
@@ -634,14 +651,20 @@ export function AutoTranslator() {
                 attrStore = {};
                 originalAttrMap.set(el, attrStore);
               }
+              let attrLangStore = originalAttrLangMap.get(el);
+              if (!attrLangStore) {
+                attrLangStore = {};
+                originalAttrLangMap.set(el, attrLangStore);
+              }
               const currentVal = el.getAttribute(attr);
               if (currentVal) {
                 if (!attrStore[attr]) {
                   attrStore[attr] = currentVal;
+                  attrLangStore[attr] = isExactPtBr ? 'pt-BR' : currentLang;
                 }
                 if (isExactPtBr) {
                   const orig = attrStore[attr];
-                  if (orig && currentVal !== orig) {
+                  if (orig && attrLangStore[attr] === 'pt-BR' && currentVal !== orig) {
                     el.setAttribute(attr, orig);
                   }
                 } else {

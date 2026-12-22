@@ -215,7 +215,7 @@ export const WaterPushSchedulerPanel: React.FC<WaterPushSchedulerPanelProps> = (
               },
               {
                 id: 'custom_times',
-                label: isEn ? 'Custom Times' : 'Horários Customizados',
+                label: isEn ? 'Custom Times' : 'Horários Personalizados',
                 desc: isEn ? 'Alerts at exact times' : 'Alertas nos horários exatos',
               },
             ] as Array<{ id: WaterPushScheduleMode; label: string; desc: string }>
@@ -403,7 +403,7 @@ export const WaterPushSchedulerPanel: React.FC<WaterPushSchedulerPanelProps> = (
         {config.circadianSyncEnabled && (
           <div className="space-y-1">
             <label className={`block text-[11px] font-semibold ${mutedText}`}>
-              {isEn ? 'Post-Sunrise Offset (min)' : 'Offset Pós-Nascer (min)'}
+              {isEn ? 'Post-Sunrise Offset (min)' : 'Intervalo Pós-Nascer (min)'}
             </label>
             <input
               type="number"
@@ -427,11 +427,11 @@ export const WaterPushSchedulerPanel: React.FC<WaterPushSchedulerPanelProps> = (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
           <div className="space-y-1">
             <label className={`block text-[11px] font-semibold ${mutedText}`}>
-              {isEn ? 'Custom Title (optional)' : 'Título Customizado (opcional)'}
+              {isEn ? 'Custom Title (optional)' : 'Título Personalizado (opcional)'}
             </label>
             <input
               type="text"
-              placeholder={isEn ? 'E.g., 💧 Hydration Break • {phase}' : 'Ex: 💧 Pausa de Hidratação • {phase}'}
+              placeholder={isEn ? 'E.g., 💧 Hydration Break • Morning' : 'Ex: 💧 Pausa de Hidratação • Manhã'}
               value={config.customTitle || ''}
               onChange={(e) => applyUpdate({ customTitle: e.target.value })}
               className={`w-full px-3 py-2 rounded-xl border text-xs outline-none focus:ring-2 focus:ring-sky-500 ${inputBg}`}
@@ -439,11 +439,11 @@ export const WaterPushSchedulerPanel: React.FC<WaterPushSchedulerPanelProps> = (
           </div>
           <div className="space-y-1">
             <label className={`block text-[11px] font-semibold ${mutedText}`}>
-              {isEn ? 'Custom Message (use {ml} if desired)' : 'Mensagem Customizada (use {ml} se desejar)'}
+              {isEn ? 'Custom Message (optional)' : 'Mensagem Personalizada (opcional)'}
             </label>
             <input
               type="text"
-              placeholder={isEn ? 'E.g., Time to drink {ml}ml to stay focused!' : 'Ex: Hora de beber {ml}ml para manter o foco!'}
+              placeholder={isEn ? 'E.g., Time to drink 250ml to stay focused!' : 'Ex: Hora de beber 250ml para manter o foco!'}
               value={config.customMessage || ''}
               onChange={(e) => applyUpdate({ customMessage: e.target.value })}
               className={`w-full px-3 py-2 rounded-xl border text-xs outline-none focus:ring-2 focus:ring-sky-500 ${inputBg}`}
@@ -459,8 +459,8 @@ export const WaterPushSchedulerPanel: React.FC<WaterPushSchedulerPanelProps> = (
             <BellRing className="w-3.5 h-3.5 text-sky-500" />
             <span>
               {isEn
-                ? `Today's Circadian Schedule (${schedulePreview.slots.length} push${schedulePreview.slots.length === 1 ? '' : 'es'})`
-                : `Cronograma Circadiano de Hoje (${schedulePreview.slots.length} push${schedulePreview.slots.length === 1 ? '' : 'es'})`}
+                ? `Today's Circadian Schedule (${schedulePreview.slots.length} alert${schedulePreview.slots.length === 1 ? '' : 's'})`
+                : `Cronograma Circadiano de Hoje (${schedulePreview.slots.length} alerta${schedulePreview.slots.length === 1 ? '' : 's'})`}
             </span>
           </span>
 
@@ -471,7 +471,7 @@ export const WaterPushSchedulerPanel: React.FC<WaterPushSchedulerPanelProps> = (
               className="px-3 py-1.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-600 dark:text-sky-300 border border-sky-500/30 text-[11px] font-bold flex items-center gap-1.5 cursor-pointer transition-all"
             >
               <Droplets className="w-3 h-3" />
-              <span>{isEn ? 'Test Circadian Push' : 'Testar Push Circadiano'}</span>
+              <span>{isEn ? 'Test Circadian Alert' : 'Testar Alerta Circadiano'}</span>
             </button>
           )}
         </div>

@@ -313,7 +313,7 @@ export function FoodAllergyDetector() {
         return found ? found.name : id;
       });
 
-      const activeLang = (typeof localStorage !== 'undefined' ? localStorage.getItem('nutriai_language') || localStorage.getItem('i18nextLng') : null) || 'pt-BR';
+      const activeLang = resolveAutoLocale();
       const response = await fetch('/api/gemini', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-app-language': activeLang },
@@ -379,7 +379,7 @@ O nível de segurança geral é de **${data.score}/100**. Você deseja tirar alg
         return found ? found.name : id;
       });
 
-      const activeLang = (typeof localStorage !== 'undefined' ? localStorage.getItem('nutriai_language') || localStorage.getItem('i18nextLng') : null) || 'pt-BR';
+      const activeLang = resolveAutoLocale();
       const response = await fetch('/api/gemini', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-app-language': activeLang },

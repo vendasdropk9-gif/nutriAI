@@ -20,6 +20,8 @@ interface PushNotificationManagerModalProps {
 }
 
 export function PushNotificationManagerModal({ isOpen, onClose, profile, onUpdateProfile }: PushNotificationManagerModalProps) {
+  const { language } = useLanguage();
+  const isEn = String(language || 'pt-BR').toLowerCase().startsWith('en');
   const [permission, setPermission] = useState<NotificationPermission | 'unsupported'>('default');
   const [mealReminders, setMealReminders] = useState(profile?.mealRemindersEnabled ?? true);
   const [challengeReminders, setChallengeReminders] = useState(profile?.challengeRemindersEnabled ?? true);
@@ -88,13 +90,15 @@ export function PushNotificationManagerModal({ isOpen, onClose, profile, onUpdat
           <div className="space-y-2">
             <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-xs font-bold text-emerald-400">
               <BellRing className="w-3.5 h-3.5 animate-bounce" />
-              <span>Service Worker • Push Scheduler</span>
+              <span>{isEn ? 'Notification Scheduler' : 'Agendador de Notificações'}</span>
             </div>
             <h2 className="text-2xl font-black text-white tracking-tight flex items-center gap-2.5">
-              <span>Gerenciador de Notificações Push</span>
+              <span>{isEn ? 'Notification Manager' : 'Gerenciador de Notificações'}</span>
             </h2>
             <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-              Configure alertas inteligentes em segundo plano para refeições próximas, lembretes de hidratação e metas diárias integradas ao Service Worker.
+              {isEn
+                ? 'Configure smart background alerts for upcoming meals, hydration reminders, and daily goals.'
+                : 'Configure alertas inteligentes em segundo plano para refeições próximas, lembretes de hidratação e metas diárias.'}
             </p>
           </div>
 

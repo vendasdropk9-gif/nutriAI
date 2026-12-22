@@ -363,7 +363,7 @@ export const ConnectedHealthWidget: React.FC<ConnectedHealthWidgetProps> = ({
               <Heart className="w-5 h-5 animate-pulse" />
             </div>
             <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-300">
-              Cardio
+              {isEn ? 'Cardio' : 'Cardiorrespiratório'}
             </span>
           </div>
           <div>

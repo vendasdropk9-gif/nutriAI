@@ -10,7 +10,8 @@ interface SplashScreenProps {
 }
 
 export function SplashScreen({ onComplete }: SplashScreenProps) {
-  const { t } = useLanguage();
+  const { language } = useLanguage();
+  const isEn = String(language || 'pt-BR').toLowerCase().startsWith('en');
   const [isVisible, setIsVisible] = useState(true);
   const hasPlayedAudioRef = useRef(false);
   const hasPlayedSfxRef = useRef(false);
@@ -130,7 +131,7 @@ export function SplashScreen({ onComplete }: SplashScreenProps) {
             onComplete();
           }}
           className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-[#05080c] overflow-hidden cursor-pointer"
-          title="Clique para pular"
+          title={isEn ? 'Click to skip' : 'Clique para pular'}
         >
           {/* Subtle Premium Background Gradients */}
           <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(16,185,129,0.12)_0%,rgba(0,0,0,0)_60%)]" />
@@ -202,7 +203,7 @@ export function SplashScreen({ onComplete }: SplashScreenProps) {
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: 0.6, duration: 0.6 }}
                 >
-                  {t('Inteligência Premium', 'Premium Intelligence')}
+                  {isEn ? 'Premium Intelligence' : 'Inteligência Premium'}
                 </motion.span>
                 <motion.div
                   initial={{ width: 0, opacity: 0 }}
@@ -231,7 +232,7 @@ export function SplashScreen({ onComplete }: SplashScreenProps) {
                   className="mt-5 mx-auto inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 text-xs font-medium cursor-pointer shadow-lg transition-all"
                 >
                   <Volume2 className="w-3.5 h-3.5 animate-pulse text-emerald-400" />
-                  <span>{t('Toque para ouvir a Malu', 'Tap to hear Malu')}</span>
+                  <span>{isEn ? 'Tap to hear Malu' : 'Toque para ouvir a Malu'}</span>
                 </motion.button>
               )}
             </motion.div>

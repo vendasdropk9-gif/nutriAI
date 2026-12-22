@@ -1158,7 +1158,7 @@ Responda APENAS com um array JSON com os objetos de receita.`;
       name: isGain ? "Iogurte Proteico com Pasta de Amendoim e Chia" : "Iogurte Natural com Sementes e Morangos",
       description: "Lanche prático com lenta absorção de proteínas e gorduras nobres para sustentar a saciedade.",
       prepTime: "5 min",
-      ingredients: ["170g de iogurte grego natural", "1 scoop de whey protein ou sementes", "1 colher de sopa de pasta de amendoim ou chia", "Morangos frescos"],
+      ingredients: ["170g de iogurte grego natural", "1 medidor de proteína em pó ou sementes", "1 colher de sopa de pasta de amendoim ou chia", "Morangos frescos"],
       instructions: ["Misture o iogurte com a fonte proteica", "Decore com os morangos picados e as sementes", "Consuma fresco"],
       nutrition: {
         calories: isGain ? 350 : 190,
@@ -2793,7 +2793,7 @@ Responda estritamente em JSON com o seguinte schema:
           name: "Vitamina de Abacate com Whey & Castanhas",
           description: "Excelente para saciedade e aporte de gorduras boas e proteínas.",
           prepTime: "5 min",
-          ingredients: ["1/2 abacate pequeno", "1 scoop de whey protein", "200ml de leite desnatado", "1 colher de sopa de chia"],
+          ingredients: ["1/2 abacate pequeno", "1 medidor de proteína em pó", "200ml de leite desnatado", "1 colher de sopa de chia"],
           instructions: ["Bata todos os ingredientes no liquidificador até obter consistência cremosa."],
           nutrition: { calories: 340, protein: 30, carbs: 20, fat: 14, fiber: 6 }
         }
@@ -5806,7 +5806,7 @@ REGRAS RÍGIDAS:
             fiber: 6
           },
           possibleSwaps: [
-            "Adicione 1 scoop de whey protein de baunilha à massa para aumentar ainda mais as proteínas.",
+            "Adicione 1 medidor de proteína em pó de baunilha à massa para aumentar ainda mais as proteínas.",
             "Substitua a banana por purê de maçã ou morangos picados."
           ],
           image: QUICK_DISH_PHOTOS.panqueca_proteica[0]
@@ -7134,7 +7134,7 @@ export const analyzeWeeklyMealPlanForShopping = async (
         items: [
           { id: "item-h-1", name: "Espinafre Baby Fresco", estimatedAmount: "2 maços (200g)", estimatedCost: 7.90, isPantryMissing: true, recipesUsed: ["Omelete de Espinafre", "Wrap Verde Fitness"] },
           { id: "item-h-2", name: "Tomate Cereja Orgânico", estimatedAmount: "1 caixa (300g)", estimatedCost: 9.50, isPantryMissing: true, recipesUsed: ["Salada Mediterrânea", "Bowl de Frango"] },
-          { id: "item-h-3", name: "Abacate Manteiga", estimatedAmount: "2 unidades", estimatedCost: 8.90, isPantryMissing: true, recipesUsed: ["Guacamole Funcional", "Toast de Abacate"] }
+          { id: "item-h-3", name: "Abacate Manteiga", estimatedAmount: "2 unidades", estimatedCost: 8.90, isPantryMissing: true, recipesUsed: ["Guacamole Funcional", "Torrada de Abacate"] }
         ]
       },
       {

@@ -605,7 +605,7 @@ export function WelcomeTour({ onFinish, onNavigateTab }: WelcomeTourProps) {
   // Speak step title and description when step changes or opened
   useEffect(() => {
     if (isOpen && isAudioEnabled && step) {
-      const tourLang = ((typeof localStorage !== 'undefined' ? localStorage.getItem('nutriai_language') : null) || 'pt-BR').toLowerCase().startsWith('en') ? 'en-US' : 'pt-BR';
+      const tourLang = resolveAutoLocale();
       const textToSpeak = `${step.title}. ${step.description}`;
       speak(textToSpeak, { voice: 'Aoede', lang: tourLang });
     }
@@ -620,7 +620,7 @@ export function WelcomeTour({ onFinish, onNavigateTab }: WelcomeTourProps) {
   useEffect(() => {
     const SpeechRecognitionAPI = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (SpeechRecognitionAPI) {
-      const tourLang = ((typeof localStorage !== 'undefined' ? localStorage.getItem('nutriai_language') : null) || 'pt-BR').toLowerCase().startsWith('en') ? 'en-US' : 'pt-BR';
+      const tourLang = resolveAutoLocale();
       const isTourEn = tourLang === 'en-US';
       const recognition = new SpeechRecognitionAPI();
       recognition.continuous = true;
@@ -661,7 +661,7 @@ export function WelcomeTour({ onFinish, onNavigateTab }: WelcomeTourProps) {
   }, [currentStepIndex, step]);
 
   const toggleVoiceListening = () => {
-    const tourLang = ((typeof localStorage !== 'undefined' ? localStorage.getItem('nutriai_language') : null) || 'pt-BR').toLowerCase().startsWith('en') ? 'en-US' : 'pt-BR';
+    const tourLang = resolveAutoLocale();
     const isTourEn = tourLang === 'en-US';
     if (isVoiceActive) {
       recognitionRef.current?.stop();

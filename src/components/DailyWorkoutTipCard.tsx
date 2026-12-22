@@ -23,7 +23,11 @@ export function DailyWorkoutTipCard({ profile, onNavigate }: DailyWorkoutTipCard
         : fitnessLevel.includes('avancado') || fitnessLevel.includes('advanced')
           ? 'Advanced'
           : 'Intermediate')
-    : fitnessLevel;
+    : (fitnessLevel.includes('iniciante') || fitnessLevel.includes('beginner')
+        ? 'Iniciante'
+        : fitnessLevel.includes('avancado') || fitnessLevel.includes('advanced')
+          ? 'Avançado'
+          : 'Intermediário');
   
   // Tailor tip based on fitness level with complete didactic explanation
   const getTipContent = () => {
@@ -156,7 +160,7 @@ export function DailyWorkoutTipCard({ profile, onNavigate }: DailyWorkoutTipCard
           }}
           className="text-xs font-bold text-teal-300 hover:text-white flex items-center gap-1.5 cursor-pointer bg-teal-500/10 hover:bg-teal-500/20 px-3.5 py-2 rounded-xl transition-all border border-teal-500/30"
         >
-          <span>{isEn ? 'Open Personal Trainer' : 'Abrir Personal Trainer'}</span>
+          <span>{isEn ? 'Open Personal Trainer' : 'Abrir Treinador Pessoal'}</span>
           <ArrowUpRight className="w-4 h-4" />
         </motion.button>
       </div>

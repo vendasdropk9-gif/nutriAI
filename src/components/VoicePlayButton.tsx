@@ -33,7 +33,14 @@ export function VoicePlayButton({
   const defaultTitle = isEn ? "Listen with Malu's voice" : 'Ouvir com a voz da Malu';
   const effectiveTitle = title && title !== 'Ouvir com a voz da Malu' ? title : defaultTitle;
 
-  const activeLang = lang || language || (typeof localStorage !== 'undefined' ? localStorage.getItem('nutriai_language') : null) || 'en-US';
+  const activeLang =
+    lang ||
+    language ||
+    (typeof window !== 'undefined' && window.location?.search
+      ? new URLSearchParams(window.location.search).get('lang')
+      : null) ||
+    (typeof localStorage !== 'undefined' ? localStorage.getItem('nutriai_language') : null) ||
+    'pt-BR';
 
   useEffect(() => {
     return () => {

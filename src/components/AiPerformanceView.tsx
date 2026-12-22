@@ -525,7 +525,7 @@ export function AiPerformanceView() {
                 <Users className="w-5 h-5" />
               </span>
               <h3 className="text-base sm:text-lg font-black text-white">
-                Crescimento de Usuários Ativos (DAU) vs. Consumo de Tokens Gemini
+                Crescimento de Usuários Ativos (DAU) x Consumo de Tokens Gemini
               </h3>
             </div>
             <p className="text-xs text-slate-400 mt-1 max-w-3xl">

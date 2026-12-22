@@ -70,7 +70,7 @@ export const DEFAULT_CULINARY_CHALLENGES: CulinaryChallenge[] = [
       },
       {
         id: 'rec-clean-3',
-        name: 'Bowl de Quinoa com Frango Desfiado na Cúrcuma & Abacate',
+        name: 'Tigela de Quinoa com Frango Desfiado na Cúrcuma e Abacate',
         description: 'Almoço nutritivo com peito de frango cozido e desfiado temperado com cúrcuma, servido com quinoa e fatias de abacate.',
         prepTime: '20 min',
         calories: 390,
@@ -96,8 +96,8 @@ export const DEFAULT_CULINARY_CHALLENGES: CulinaryChallenge[] = [
       },
       {
         id: 'rec-clean-4',
-        name: 'Wrap de Folhas de Couve com Tofu Grelhado ao Lemon Pepper',
-        description: 'Wrap 100% natural utilizando folhas frescas de couve manteiga recheadas com tofu crocante e cenoura ralada.',
+        name: 'Rolinho de Folhas de Couve com Tofu Grelhado e Limão com Pimenta',
+        description: 'Rolinho 100% natural utilizando folhas frescas de couve manteiga recheadas com tofu crocante e cenoura ralada.',
         prepTime: '15 min',
         calories: 190,
         macros: { protein: 15, carbs: 8, fat: 9 },
@@ -148,7 +148,7 @@ export const DEFAULT_CULINARY_CHALLENGES: CulinaryChallenge[] = [
       { day: 2, title: 'Café da Manhã Livre de Embutidos', description: 'Prepare uma refeição matinal rica em proteínas limpas (ex: Omelete de Cogumelos).', targetRecipeName: 'Omelete Cremosa de Cogumelos Paris e Espinafre', completed: false },
       { day: 3, title: 'Almoço com Proteína Vegetal ou Branca', description: 'Experimente o Hambúrguer Artesanal ou Frango na Cúrcuma no almoço.', targetRecipeName: 'Hambúrguer Artesanal de Grão-de-Bico e Ervas', completed: false },
       { day: 4, title: 'Lanche Rápido Sem Frios', description: 'Substitua o sanduíche com presunto por wrap verde ou frutas com sementes de abóbora.', completed: false },
-      { day: 5, title: 'Jantar Leve e Revitalizante', description: 'Prepare o Wrap de Couve com Tofu ou Bowl de Quinoa.', targetRecipeName: 'Wrap de Folhas de Couve com Tofu Grelhado ao Lemon Pepper', completed: false },
+      { day: 5, title: 'Jantar Leve e Revitalizante', description: 'Prepare o Rolinho de Couve com Tofu ou a Tigela de Quinoa.', targetRecipeName: 'Rolinho de Folhas de Couve com Tofu Grelhado e Limão com Pimenta', completed: false },
       { day: 6, title: 'Exploração de Novos Temperos', description: 'Use páprica defumada, orégano fresco e azeite para criar sabores intensos e naturais.', completed: false },
       { day: 7, title: 'Vitória Sem Processados!', description: 'Complete 7 dias inteiros sem carnes embutidas e sinta a redução de retenção líquida e inchaço.', completed: false }
     ]
@@ -196,7 +196,7 @@ export const DEFAULT_CULINARY_CHALLENGES: CulinaryChallenge[] = [
       },
       {
         id: 'rec-raiz-2',
-        name: 'Chips Crocantes de Beterraba e Batata-Doce ao Alecrim',
+        name: 'Lâminas Crocantes de Beterraba e Batata-Doce ao Alecrim',
         description: 'Snack crocante e assado no forno com azeite, flor de sal e alecrim fresco da horta.',
         prepTime: '25 min',
         calories: 160,
@@ -287,7 +287,7 @@ export const DEFAULT_CULINARY_CHALLENGES: CulinaryChallenge[] = [
     ],
     dailyMissions: [
       { day: 1, title: 'Dia da Mandioquinha', description: 'Prepare uma receita com mandioquinha ou batata-baroa (ex: Creme Aveludado).', targetRecipeName: 'Creme Aveludado de Mandioquinha com Gengibre e Castanhas', completed: false },
-      { day: 2, title: 'Dia da Beterraba', description: 'Experimente beterraba assada ou chips crocantes no forno.', targetRecipeName: 'Chips Crocantes de Beterraba e Batata-Doce ao Alecrim', completed: false },
+      { day: 2, title: 'Dia da Beterraba', description: 'Experimente beterraba assada ou lâminas crocantes no forno.', targetRecipeName: 'Lâminas Crocantes de Beterraba e Batata-Doce ao Alecrim', completed: false },
       { day: 3, title: 'Dia da Batata-Doce', description: 'Inclua batata-doce roxa ou alaranjada no almoço como carboidrato de baixo índice glicêmico.', completed: false },
       { day: 4, title: 'Dia do Inhame Poderoso', description: 'Cozinhe inhame com ervas finas ou use como base cremosa para seu almoço.', targetRecipeName: 'Inhame Dourado Assado com Ervas Finas e Alho Confit', completed: false },
       { day: 5, title: 'Dia da Cenoura Caramelizada', description: 'Prepare as cenouras assadas com laranja e nozes para o jantar.', targetRecipeName: 'Salada Quente de Cenouras Assadas com Laranja e Nozes', completed: false },
@@ -311,7 +311,7 @@ export const DEFAULT_CULINARY_CHALLENGES: CulinaryChallenge[] = [
     recipes: [
       {
         id: 'rec-fibras-1',
-        name: 'Dhal Cremoso de Lentilha Vermelha com Leite de Coco',
+        name: 'Creme de Lentilha Vermelha com Leite de Coco',
         description: 'Prato aromático indiano com lentilhas vermelhas que cozinham em 15 minutos, perfumadas com gengibre, cominho e coentro.',
         prepTime: '20 min',
         calories: 280,
@@ -376,7 +376,7 @@ export const DEFAULT_CULINARY_CHALLENGES: CulinaryChallenge[] = [
     dailyMissions: [
       { day: 1, title: 'Início da Jornada das Fibras', description: 'Adicione 1 colher de semente de chia ou linhaça ao seu café da manhã.', completed: false },
       { day: 7, title: 'Semana 1 Concluída', description: 'Consuma leguminosas em 5 dos 7 primeiros dias.', completed: false },
-      { day: 15, title: 'Metade do Mês: Microbiota Fortalecida', description: 'Prepare o Dhal de Lentilha Vermelha para o jantar.', targetRecipeName: 'Dhal Cremoso de Lentilha Vermelha com Leite de Coco', completed: false },
+      { day: 15, title: 'Metade do Mês: Microbiota Fortalecida', description: 'Prepare o Creme de Lentilha Vermelha para o jantar.', targetRecipeName: 'Creme de Lentilha Vermelha com Leite de Coco', completed: false },
       { day: 21, title: 'Semana 3: Variedade Máxima', description: 'Experimente uma leguminosa que você não comia há mais de 1 mês.', completed: false },
       { day: 30, title: 'Consagração do Mestre das Fibras!', description: 'Celebre 30 dias de saúde intestinal e ganhe sua medalha de ouro!', completed: false }
     ]
@@ -386,7 +386,7 @@ export const DEFAULT_CULINARY_CHALLENGES: CulinaryChallenge[] = [
     title: 'Semana Zero Açúcar Refinado',
     period: 'weekly',
     totalDays: 7,
-    category: 'Detox & Glicemia',
+    category: 'Desintoxicação e Glicemia',
     tagline: '7 dias desligando a compulsão por doces e redescobrindo o dulçor das frutas, canela e cacau 100%.',
     description: 'Desafio focado em estabilizar os níveis de insulina e recuperar a sensibilidade das suas papilas gustativas. Elimine açúcar branco, xaropes e refrigerantes usando sobremesas funcionais baseadas em frutas maduras e especiarias.',
     goal: '7 dias consecutivos sem nenhum açúcar refinado ou adoçante artificial.',

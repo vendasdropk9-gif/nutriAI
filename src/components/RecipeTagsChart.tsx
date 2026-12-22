@@ -33,7 +33,7 @@ export const RecipeTagsChart: React.FC<RecipeTagsChartProps> = ({ recipes }) => 
   if (chartData.length === 0) {
     return (
       <div className="h-64 flex items-center justify-center text-xs text-slate-400">
-        {isEn ? 'No tags found to display the chart.' : 'Nenhuma tag encontrada para exibir o gráfico.'}
+        {isEn ? 'No tags found to display the chart.' : 'Nenhuma etiqueta encontrada para exibir o gráfico.'}
       </div>
     );
   }

@@ -261,11 +261,11 @@ export function WorkoutCategoryNotificationSettings({
   const categoriesMetadata = [
     {
       key: 'cardio' as WorkoutCategoryType,
-      title: 'Cardio & Endurance',
+      title: isEn ? 'Cardio & Endurance' : 'Cardiorrespiratório e Resistência',
       emoji: '🏃‍♂️',
       desc: isEn
         ? 'Running, Treadmill, HIIT, Cycling, Jump Rope & Functional Cardio'
-        : 'Corrida, Esteira, HIIT, Ciclismo, Pular Corda & Cardio funcional',
+        : 'Corrida, Esteira, Alta Intensidade, Ciclismo, Pular Corda e Aeróbico Funcional',
       bgColor: 'bg-amber-500/10 dark:bg-amber-950/20',
       borderColor: 'border-amber-500/30',
       activeBadge: 'bg-amber-500/20 text-amber-600 dark:text-amber-300 border-amber-500/30',
@@ -319,7 +319,7 @@ export function WorkoutCategoryNotificationSettings({
           <div>
             <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-purple-500/15 text-purple-600 dark:text-purple-300 text-[10px] font-extrabold uppercase tracking-wider mb-1 border border-purple-500/30">
               <Dumbbell className="w-3 h-3" />
-              <span>{t('personal_trainer_reminders', isEn ? 'Personal Trainer • Workout Alerts' : 'Personal Trainer • Alertas de Treino')}</span>
+              <span>{t('personal_trainer_reminders', isEn ? 'Personal Trainer • Workout Alerts' : 'Treinador Pessoal • Alertas de Treino')}</span>
             </div>
             <h3 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
               {isEn ? 'Reminders by Workout Category' : 'Lembretes por Categoria de Treino'}
@@ -327,7 +327,7 @@ export function WorkoutCategoryNotificationSettings({
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 max-w-xl">
               {isEn
                 ? 'Choose which workout types (Cardio, Strength, Flexibility) in your plan should trigger reminders, adjusting lead time and weekdays.'
-                : 'Selecione quais tipos de treinos (Cardio, Força, Flexibilidade) do seu plano devem disparar lembretes, ajustando o tempo de antecedência e os dias da semana.'}
+                : 'Selecione quais tipos de treinos (Cardiorrespiratório, Força, Flexibilidade) do seu plano devem disparar lembretes, ajustando o tempo de antecedência e os dias da semana.'}
             </p>
           </div>
         </div>

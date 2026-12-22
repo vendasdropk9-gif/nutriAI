@@ -10,9 +10,15 @@ export function translateSpeechText(text: string, targetLanguage?: string): stri
   if (!text || !text.trim()) return '';
   const trimmed = text.trim();
 
-  const lang = targetLanguage || 
-    (typeof localStorage !== 'undefined' ? localStorage.getItem('nutriai_language') || localStorage.getItem('i18nextLng') : null) || 
-    'en-US';
+  const lang =
+    targetLanguage ||
+    (typeof window !== 'undefined' && window.location?.search
+      ? new URLSearchParams(window.location.search).get('lang')
+      : null) ||
+    (typeof localStorage !== 'undefined'
+      ? localStorage.getItem('nutriai_language') || localStorage.getItem('i18nextLng')
+      : null) ||
+    'pt-BR';
 
   const isPt = lang.toLowerCase().startsWith('pt');
   if (isPt) {

@@ -67,7 +67,7 @@ export function MagicRecipeFAB({ profile }: MagicRecipeFABProps) {
           onClick={() => { setIsOpen(true); playSfx('tap'); vibrate(15); }}
           className="w-14 h-14 sm:w-16 sm:h-16 rounded-full shadow-2xl flex items-center justify-center relative overflow-hidden bg-slate-900/95 dark:bg-slate-950/95 border-2 border-amber-500/50 hover:border-amber-400 text-amber-500 hover:text-amber-400 transition-all duration-300 cursor-pointer shadow-black/50 hover:shadow-amber-500/20 group focus:outline-none focus:ring-2 focus:ring-amber-500/50"
           aria-label={isEn ? 'Culinary Assistant & Magic Recipes' : 'Assistente Culinário e Receitas Mágicas'}
-          title={isEn ? 'Culinary Assistant (Quick & Fit Recipes)' : 'Assistente Culinário (Receitas Rápidas & Fit)'}
+          title={isEn ? 'Culinary Assistant (Quick & Healthy Recipes)' : 'Assistente Culinário (Receitas Rápidas e Saudáveis)'}
         >
           {/* Subtle ambient inner tint on hover */}
           <div className="absolute inset-0 rounded-full bg-amber-500/5 group-hover:bg-amber-500/10 transition-colors pointer-events-none" />

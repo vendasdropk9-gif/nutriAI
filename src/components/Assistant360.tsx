@@ -188,8 +188,8 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
       const noteText = cfg.customNote ? ` (${cfg.customNote})` : '';
       const title = isEn ? '💡 Your Daily Nutrition Tip Has Arrived!' : '💡 Sua Dica Nutricional do Dia Chegou!';
       const body = isEn
-        ? `Daily reminder at ${cfg.time}${noteText}: check your personalized macronutrient suggestion in Assistant 360.`
-        : `Lembrete diário das ${cfg.time}${noteText}: confira sua sugestão personalizada de macronutrientes no Assistant 360.`;
+        ? `Daily reminder at ${cfg.time}${noteText}: check your personalized macronutrient suggestion in NutriAI.`
+        : `Lembrete diário das ${cfg.time}${noteText}: confira sua sugestão personalizada de macronutrientes no NutriAI.`;
 
       addNotificationRef.current?.({
         title,
@@ -229,7 +229,7 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
 
       if (!check.shouldTrigger) return;
 
-      const isEnLang = (typeof window !== 'undefined' && (localStorage.getItem('nutriai_language') || '').toLowerCase().startsWith('en'));
+      const isEnLang = isEn;
       const title = isEnLang
         ? '☀️ Good morning! Log your sleep quality'
         : '☀️ Bom dia! Registre a qualidade do seu sono';
@@ -272,10 +272,7 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
 
       if (!shouldTriggerWindDownNotification(cfg, evaluation)) return;
 
-      const isEnLang =
-        (typeof window !== 'undefined' &&
-          (localStorage.getItem('nutriai_language') || '').toLowerCase().startsWith('en')) ||
-        isEn;
+      const isEnLang = isEn;
       const activitiesText = evaluation.suggestedActivities.slice(0, 3).join(', ');
       const title = isEnLang ? '🌙 Bedtime Wind-Down' : '🌙 Preparação para Dormir';
       const body = isEnLang
@@ -808,14 +805,14 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
   const features = [
     { id: 'quickdishes', labelKey: 'feature_quickdishes', descKey: 'desc_quickdishes', defaultLabel: 'Pratos Rápidos IA', defaultDesc: '3 opções em 1 toque', icon: <Flame className="w-5 h-5 text-orange-500" /> },
     { id: 'generator', labelKey: 'feature_generator', descKey: 'desc_generator', defaultLabel: 'Receitas com IA', defaultDesc: 'Geradas sob medida', icon: <Utensils className="w-5 h-5 text-emerald-500" /> },
-    { id: 'coach', labelKey: 'feature_coach', descKey: 'desc_coach', defaultLabel: 'NutriCoach IA', defaultDesc: 'Análise de dieta 24/7', icon: <Zap className="w-5 h-5 text-emerald-400" /> },
-    { id: 'analyzer', labelKey: 'feature_analyzer', descKey: 'desc_analyzer', defaultLabel: 'Scanner de Prato', defaultDesc: 'Fotografe e analise', icon: <Camera className="w-5 h-5 text-emerald-500" /> },
+    { id: 'coach', labelKey: 'feature_coach', descKey: 'desc_coach', defaultLabel: 'Chef Malu IA', defaultDesc: 'Análise de dieta 24/7', icon: <Zap className="w-5 h-5 text-emerald-400" /> },
+    { id: 'analyzer', labelKey: 'feature_analyzer', descKey: 'desc_analyzer', defaultLabel: 'Analisador de Prato', defaultDesc: 'Fotografe e analise', icon: <Camera className="w-5 h-5 text-emerald-500" /> },
     { id: 'smartplate', labelKey: 'feature_smartplate', descKey: 'desc_smartplate', defaultLabel: 'Restaurante Inteligente', defaultDesc: 'Combine opções de fora', icon: <Camera className="w-5 h-5 text-emerald-400" /> },
     { id: 'trainer', labelKey: 'feature_trainer', descKey: 'desc_trainer', defaultLabel: 'Treino Personalizado', defaultDesc: 'Exercícios guiados', icon: <Dumbbell className="w-5 h-5 text-emerald-500" /> },
     { id: 'fridge', labelKey: 'feature_fridge', descKey: 'desc_fridge', defaultLabel: 'Geladeira Inteligente', defaultDesc: 'Aproveitamento 100%', icon: <Sparkles className="w-5 h-5 text-emerald-400" /> },
     { id: 'habits', labelKey: 'feature_habits', descKey: 'desc_habits', defaultLabel: 'Hábitos & Sono', defaultDesc: 'Ritmo circadiano', icon: <Moon className="w-5 h-5 text-[#38BDF8]" /> },
     { id: 'herbs', labelKey: 'feature_herbs', descKey: 'desc_herbs', defaultLabel: 'Ervas & Fitoterapia', defaultDesc: 'Infusões e remédios', icon: <Leaf className="w-5 h-5 text-emerald-500" /> },
-    { id: 'market', labelKey: 'feature_market', descKey: 'desc_market', defaultLabel: 'Marketplace Orgânico', defaultDesc: 'Insumos selecionados', icon: <ShoppingBag className="w-5 h-5 text-amber-500" /> },
+    { id: 'market', labelKey: 'feature_market', descKey: 'desc_market', defaultLabel: 'Mercado Orgânico', defaultDesc: 'Insumos selecionados', icon: <ShoppingBag className="w-5 h-5 text-amber-500" /> },
   ];
 
   return (
@@ -884,7 +881,7 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
                       fallback={
                         <img
                           src={sanitizeMaluAvatarUrl(profile?.maluAvatarConfig?.url) || DEFAULT_MALU_AVATAR_URL}
-                          alt="NutriAI Assistant"
+                          alt={isEn ? 'NutriAI Assistant' : 'Assistente NutriAI'}
                           className="w-full h-full object-cover object-[50%_18%] group-hover:scale-105 transition-transform duration-500"
                         />
                       }
@@ -909,7 +906,7 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
             <div className="space-y-3 flex flex-col items-center sm:items-start text-center sm:text-left">
               <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/5 border border-white/10 text-sm font-semibold text-emerald-400 backdrop-blur-md">
                 <Sparkles className="w-4 h-4 text-emerald-400" />
-                <span>NutriAI Coach 360°</span>
+                <span>{isEn ? 'NutriAI 360°' : 'NutriAI Treinadora 360°'}</span>
                 {isPremium && (
                   <span className="ml-1 px-2.5 py-0.5 rounded-full bg-[#D8B14A]/20 text-[#D8B14A] border border-[#D8B14A]/40 text-xs font-bold uppercase tracking-wider flex items-center gap-1">
                     <Crown className="w-3.5 h-3.5" /> Premium
@@ -1208,13 +1205,13 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
             <div className="space-y-1">
               <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-teal-500/20 text-teal-600 dark:text-teal-400 text-[11px] font-bold tracking-wide uppercase">
                 <Sparkles className="w-3 h-3" />
-                <span>{t('gemini_api_pantry_badge', 'Gemini API • Despensa & Restrições')}</span>
+                <span>{t('gemini_api_pantry_badge', 'IA • Despensa e Restrições')}</span>
               </div>
               <h3 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
                 {t('next_day_meal_plan_title', '📋 Plano Alimentar de Amanhã')}
               </h3>
               <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 max-w-xl">
-                {t('next_day_meal_plan_desc', 'Gere com a Gemini API um menu completo para o dia seguinte que respeita suas restrições e aproveita os ingredientes da sua despensa.')}
+                {t('next_day_meal_plan_desc', 'Gere com IA um cardápio completo para o dia seguinte que respeita suas restrições e aproveita os ingredientes da sua despensa.')}
               </p>
             </div>
           </div>
@@ -1667,7 +1664,7 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
         {/* RECHARTS MACRONUTRIENT PROGRESS CHART */}
         <motion.div variants={staggerCardVariants} className="card-premium p-6 sm:p-8 rounded-[32px] w-full border border-slate-200/80 dark:border-slate-800 bg-[#151B23]/90 dark:bg-slate-900/60 shadow-md relative overflow-hidden">
           <h3 className="text-lg font-display font-bold text-slate-900 dark:text-white mb-6">
-            {isEn ? 'Macronutrient Progress (Intake vs Goal)' : t('macro_chart_title', 'Progresso de Macronutrientes (Intake vs Meta)')}
+            {isEn ? 'Macronutrient Progress (Intake vs Goal)' : t('macro_chart_title', 'Progresso de Macronutrientes (Consumo x Meta)')}
           </h3>
           <div className="h-64 w-full">
             <ResponsiveContainer width="100%" height="100%">

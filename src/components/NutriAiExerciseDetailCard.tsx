@@ -525,7 +525,7 @@ export function NutriAiExerciseDetailCard({
           {/* Futuristic Cyber Viewport Corner Reticles */}
           <div className="absolute top-2.5 left-2.5 z-20 pointer-events-none text-sky-400/50 font-mono text-[10px] flex items-center gap-1">
             <span className="w-2.5 h-2.5 border-t border-l border-sky-400 block" />
-            <span>SYS.ANATOMY//01</span>
+            <span>{isEn ? 'ANATOMY 3D' : 'ANATOMIA 3D'}</span>
           </div>
           <div className="absolute top-2.5 right-2.5 z-20 pointer-events-none text-sky-400/50 font-mono text-[10px]">
             <span className="w-2.5 h-2.5 border-t border-r border-sky-400 block" />
@@ -894,7 +894,7 @@ export function NutriAiExerciseDetailCard({
       {/* ==================================================================== */}
       <div className="relative z-10 pt-2 text-center">
         <p className="text-[11px] font-mono text-slate-400/90 flex items-center justify-center gap-1.5">
-          <span>Powered by</span>
+          <span>{isEn ? 'Powered by' : 'Desenvolvido por'}</span>
           <span className="text-sky-400">⚛</span>
           <strong className="text-white font-bold tracking-wider">NutriAi</strong>
         </p>

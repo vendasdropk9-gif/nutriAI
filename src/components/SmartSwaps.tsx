@@ -106,7 +106,7 @@ export function SmartSwaps({
     try {
       const comp = await compareFoodsNutrition(foodA, foodB, profile);
       setActiveComparison(comp);
-      if (onAwardPoints) onAwardPoints(25, `Comparação nutricional: ${foodA} vs ${foodB}`);
+      if (onAwardPoints) onAwardPoints(25, `Comparação nutricional: ${foodA} x ${foodB}`);
     } catch (err) {
       console.warn('Erro no comparador customizado:', err);
       setActiveComparison(generateFallbackComparison(foodA, foodB));
@@ -204,7 +204,7 @@ export function SmartSwaps({
               }`}
             >
               <BarChart2 className="w-4 h-4 text-emerald-500" />
-              {t('comparator_ab', 'Comparador (A vs B)')}
+              {t('comparator_ab', 'Comparador (A x B)')}
             </button>
             <button
               onClick={() => setActiveTab('mealPlanAudit')}

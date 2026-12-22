@@ -144,7 +144,7 @@ const SPONSORED_FALLBACK_ADS: ContextualSponsoredAd[] = [
   {
     id: 'ad-crave-fastfood-fallback',
     brand: 'Burger Crave Gourmet',
-    badge: 'Lanches & Fast Food',
+    badge: 'Lanches Rápidos',
     title: 'Smash Burger Artesanal Duplo com Fritas',
     description: 'Combos rápidos com entrega expressa para matar a fome no fim de semana.',
     ctaText: 'Pedir Delivery',
@@ -175,7 +175,7 @@ const INTEREST_CONTEXTUAL_ADS: ContextualSponsoredAd[] = [
   {
     id: 'ad-crave-fastfood-promo',
     brand: 'Burger Crave Gourmet',
-    badge: 'Lanches & Fast Food',
+    badge: 'Lanches Rápidos',
     title: 'Smash Burger Artesanal Duplo com Batata Rústica',
     description: 'Combos indulgentes com entrega expressa para o seu fim de semana ou cheat day.',
     ctaText: 'Ver Cardápio Delivery',
@@ -2043,7 +2043,7 @@ export const AdPlacement: React.FC<AdPlacementProps> = ({
                   {isEn ? (
                     <>Mute ad categories you find contrary to your current goals ({profile?.goals || 'nutrition and wellness'}), such as <strong>Fast Food</strong> or <strong>Supplements</strong>. Selected ads will be hidden across your app:</>
                   ) : (
-                    <>Silencie categorias de anúncios que você considerar contrárias às suas metas atuais ({profile?.goals || 'nutrição e bem-estar'}), como <strong>Fast Food</strong> ou <strong>Suplementos</strong>. Os anúncios selecionados serão ocultados do seu app:</>
+                    <>Silencie categorias de anúncios que você considerar contrárias às suas metas atuais ({profile?.goals || 'nutrição e bem-estar'}), como <strong>Lanches Rápidos</strong> ou <strong>Suplementos</strong>. Os anúncios selecionados serão ocultados do seu app:</>
                   )}
                 </p>
 

@@ -88,17 +88,55 @@ export const normalizeToSupportedLocale = (input?: string | null): SupportedLoca
 
 const LOCALE_MIGRATION_FLAG = 'nutriai_locale_migrated_v2';
 
+// Parse valid explicit ?lang= or ?locale= URL param (returns null if absent or unrecognized)
+export const getUrlLanguage = (): SupportedLocale | null => {
+  try {
+    if (typeof window !== 'undefined' && window.location && window.location.search) {
+      const urlParams = new URLSearchParams(window.location.search);
+      const urlLang = urlParams.get('lang') || urlParams.get('locale');
+      if (urlLang && urlLang.trim()) {
+        const clean = urlLang.trim().toLowerCase();
+        if (clean.startsWith('pt') || clean.startsWith('portug')) return 'pt-BR';
+        if (clean.startsWith('en')) return 'en-US';
+      }
+    }
+  } catch (e) {
+    // ignore
+  }
+  return null;
+};
+
+// Synchronously persist locale to all storage keys so every reader agrees on render 1
+export const persistLocaleSync = (locale: SupportedLocale, markExplicit = false): void => {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem('nutriai_language', locale);
+      localStorage.setItem('i18nextLng', locale);
+      localStorage.setItem('language', locale);
+      if (markExplicit) {
+        localStorage.setItem('nutriai_locale_explicit', '1');
+      }
+    }
+    if (typeof document !== 'undefined') {
+      document.cookie = `nutriai_language=${locale};path=/;max-age=31536000;SameSite=Lax`;
+    }
+  } catch (e) {
+    // ignore
+  }
+};
+
 // Migrate stale English values saved by older browser-detector versions so the app opens in pt-BR by default
 function runOneTimeLocaleMigration(): void {
   try {
     if (typeof localStorage === 'undefined') return;
     if (localStorage.getItem(LOCALE_MIGRATION_FLAG) === '1') return;
 
-    const currentSaved = localStorage.getItem('nutriai_language') || localStorage.getItem('i18nextLng') || '';
-    if (!currentSaved || currentSaved.toLowerCase().startsWith('en')) {
-      localStorage.setItem('nutriai_language', 'pt-BR');
-      localStorage.setItem('i18nextLng', 'pt-BR');
-      localStorage.setItem('language', 'pt-BR');
+    const urlLang = getUrlLanguage();
+    if (!urlLang) {
+      const currentSaved = localStorage.getItem('nutriai_language') || localStorage.getItem('i18nextLng') || '';
+      if (!currentSaved || currentSaved.toLowerCase().startsWith('en')) {
+        persistLocaleSync('pt-BR', false);
+      }
     }
     localStorage.setItem(LOCALE_MIGRATION_FLAG, '1');
   } catch (e) {
@@ -108,23 +146,20 @@ function runOneTimeLocaleMigration(): void {
 
 runOneTimeLocaleMigration();
 
-// Safe helper to determine initial language:
-// 1. Explicit URL param (?lang=... or ?locale=...)
-// 2. Saved localStorage 'nutriai_language' (after v2 migration)
+// Safe single source of truth for active locale:
+// 1. Valid explicit URL param (?lang=... or ?locale=...) -> synchronously persisted
+// 2. Saved localStorage 'nutriai_language' / 'i18nextLng' / 'language'
 // 3. Default strictly to pt-BR
-export const getInitialLanguage = (): SupportedLocale => {
+export const resolveActiveLocale = (): SupportedLocale => {
+  const urlLang = getUrlLanguage();
+  if (urlLang) return urlLang;
   try {
-    if (typeof window !== 'undefined' && window.location && window.location.search) {
-      const urlParams = new URLSearchParams(window.location.search);
-      const urlLang = urlParams.get('lang') || urlParams.get('locale');
-      if (urlLang) {
-        return normalizeToSupportedLocale(urlLang);
-      }
-    }
-
     if (typeof localStorage !== 'undefined') {
-      const saved = localStorage.getItem('nutriai_language');
-      if (saved) {
+      const saved =
+        localStorage.getItem('nutriai_language') ||
+        localStorage.getItem('i18nextLng') ||
+        localStorage.getItem('language');
+      if (saved && saved.trim()) {
         return normalizeToSupportedLocale(saved);
       }
     }
@@ -132,6 +167,15 @@ export const getInitialLanguage = (): SupportedLocale => {
     // ignore
   }
   return 'pt-BR';
+};
+
+export const getInitialLanguage = (): SupportedLocale => {
+  const urlLang = getUrlLanguage();
+  if (urlLang) {
+    persistLocaleSync(urlLang, true);
+    return urlLang;
+  }
+  return resolveActiveLocale();
 };
 
 const initialLanguage = getInitialLanguage();
@@ -144,9 +188,9 @@ i18n
     resources,
     lng: initialLanguage,
     fallbackLng: {
-      'en-US': ['en', 'pt-BR'],
-      'en': ['en-US', 'pt-BR'],
-      'pt-BR': ['pt', 'pt-BR'],
+      'en-US': ['en'],
+      'en': ['en-US'],
+      'pt-BR': ['pt'],
       'pt': ['pt-BR'],
       'default': ['pt-BR']
     },

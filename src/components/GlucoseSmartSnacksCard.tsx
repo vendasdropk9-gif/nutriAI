@@ -314,7 +314,7 @@ export const GlucoseSmartSnacksCard: React.FC<GlucoseSmartSnacksCardProps> = ({
         },
         {
           id: 'snack-normal-m2',
-          name: 'Toast de Abacate com Ovo Poché',
+          name: 'Torrada de Abacate com Ovo Poché',
           category: 'Gorduras Boas & Proteína',
           prepTime: '7 min',
           calories: 240,
@@ -324,7 +324,7 @@ export const GlucoseSmartSnacksCard: React.FC<GlucoseSmartSnacksCardProps> = ({
           glycemicAdvice: 'Curva glicêmica estável e prolongada.',
           reason: 'Combinação perfeita de macro e micronutrientes.',
           ingredients: ['1 fatia de pão integral tostado', '1/4 de abacate', '1 ovo caipira poché', 'Sal e pimenta a gosto'],
-          instructions: ['Amasse o abacate sobre a torsta.', 'Prepare o ovo poché e coloque delicadamente por cima.', 'Tempere com pimenta e sal.'],
+          instructions: ['Amasse o abacate sobre a torrada.', 'Prepare o ovo poché e coloque delicadamente por cima.', 'Tempere com pimenta e sal.'],
           imageUrl: 'https://images.unsplash.com/photo-1525351484163-7529414344d8?auto=format&fit=crop&w=600&q=80'
         }
       ];
@@ -378,7 +378,7 @@ export const GlucoseSmartSnacksCard: React.FC<GlucoseSmartSnacksCardProps> = ({
         fat: 3,
         glycemicAdvice: 'Fibras solúveis que controlam o pico de glicose pós-refeição.',
         reason: 'Refrescante e altamente nutritivo para a tarde.',
-        ingredients: ['1 xícara de couve manteiga picada', '1/2 maçã verde', '1 scoop de whey protein neutro ou baunilha', '200ml de água de coco natural'],
+        ingredients: ['1 xícara de couve manteiga picada', '1/2 maçã verde', '1 medidor de proteína de soro do leite (neutra ou baunilha)', '200ml de água de coco natural'],
         instructions: ['Adicione todos os ingredientes no liquidificador.', 'Bata em potência alta por 1 minuto até ficar homogêneo.', 'Sirve com gelo a gosto.'],
         imageUrl: 'https://images.unsplash.com/photo-1610970881699-44a5587cabec?auto=format&fit=crop&w=600&q=80'
       },

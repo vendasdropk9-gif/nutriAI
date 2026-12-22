@@ -3671,7 +3671,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                       )}
                     </span>
                     <span className="font-mono text-[10px] text-slate-500">
-                      Powered by Browser Web Speech Synthesis API
+                      {isEn ? 'Browser speech synthesis' : 'Síntese de voz do navegador'}
                     </span>
                   </div>
                 </div>

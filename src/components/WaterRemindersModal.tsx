@@ -266,7 +266,7 @@ export const WaterRemindersModal: React.FC<WaterRemindersModalProps> = ({
           <div className="px-6 py-4 bg-slate-50 dark:bg-slate-950/80 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-4">
             <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
               <ShieldCheck className="w-4 h-4 text-emerald-500" />
-              <span>{isEn ? 'Synced with background Service Worker' : 'Sincronizado com o Service Worker em segundo plano'}</span>
+              <span>{isEn ? 'Synced with background notifications' : 'Sincronizado com notificações em segundo plano'}</span>
             </div>
 
             <button

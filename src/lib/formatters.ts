@@ -16,9 +16,23 @@ const CURRENCY_MAP: Record<string, string> = {
 };
 
 export function getActiveLocale(): string {
+  try {
+    if (typeof window !== 'undefined' && window.location && window.location.search) {
+      const params = new URLSearchParams(window.location.search);
+      const urlLang = params.get('lang') || params.get('locale');
+      if (urlLang && urlLang.trim()) {
+        const clean = urlLang.trim().toLowerCase();
+        if (clean.startsWith('en')) return 'en-US';
+        if (clean.startsWith('pt') || clean.startsWith('portug')) return 'pt-BR';
+      }
+    }
+  } catch {}
   if (typeof localStorage !== 'undefined') {
     try {
-      const saved = localStorage.getItem('nutriai_language') || localStorage.getItem('i18nextLng');
+      const saved =
+        localStorage.getItem('nutriai_language') ||
+        localStorage.getItem('i18nextLng') ||
+        localStorage.getItem('language');
       if (saved && saved.trim()) {
         return saved.toLowerCase().startsWith('en') ? 'en-US' : 'pt-BR';
       }

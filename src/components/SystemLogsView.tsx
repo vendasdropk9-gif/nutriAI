@@ -341,9 +341,9 @@ export function SystemLogsView({ addNotification }: SystemLogsViewProps) {
               onChange={(e) => setStatusFilter(e.target.value)}
               className="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white text-xs font-medium border border-slate-200 dark:border-slate-700 focus:outline-none cursor-pointer"
             >
-              <option value="all">Status: Todos</option>
-              <option value="issues_only">Status: Com Inconsistências</option>
-              <option value="healthy_only">Status: 100% Hígidos</option>
+              <option value="all">Situação: Todos</option>
+              <option value="issues_only">Situação: Com Inconsistências</option>
+              <option value="healthy_only">Situação: 100% Hígidos</option>
             </select>
 
             {/* Export JSON Button */}

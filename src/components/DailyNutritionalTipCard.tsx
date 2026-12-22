@@ -91,7 +91,7 @@ export function DailyNutritionalTipCard({ profile, onNavigate, onOpenReminderMod
             : [
                 { food: 'Tofu Grelhado Marinado', portion: '150g', gain: '+20g Proteína Vegetal' },
                 { food: 'Edamame Cozido ao Vapor', portion: '1 xícara', gain: '+17g Proteína Completa' },
-                { food: 'Proteína de Ervilha / Arroz', portion: '1 scoop (30g)', gain: '+24g Síntese Limpa' },
+                { food: 'Proteína de Ervilha / Arroz', portion: '1 medidor (30g)', gain: '+24g Síntese Limpa' },
               ])
         : isLactoseFree
         ? (isEn
@@ -274,7 +274,7 @@ export function DailyNutritionalTipCard({ profile, onNavigate, onOpenReminderMod
 
     const speechText = isEn
       ? `Hi! Here is your Daily Nutrition Tip, personalized for your profile. ${tipData.headline}. ${tipData.content} As a practical suggestion: ${tipData.recommendations.map(r => `${r.food}, ${r.portion}, providing ${r.gain}`).join('. ')}. Keep going strong toward your goals!`
-      : `Olá! Aqui está sua Dica Nutricional do Dia, personalizada pelo seu perfil no Firestore. ${tipData.headline}. ${tipData.content} Como sugestão prática: ${tipData.recommendations.map(r => `${r.food}, ${r.portion}, fornecendo ${r.gain}`).join('. ')}. Continue firme nas suas metas!`;
+      : `Olá! Aqui está sua Dica Nutricional do Dia, personalizada pelo seu perfil. ${tipData.headline}. ${tipData.content} Como sugestão prática: ${tipData.recommendations.map(r => `${r.food}, ${r.portion}, fornecendo ${r.gain}`).join('. ')}. Continue firme nas suas metas!`;
 
     speak(speechText, {
       voice: MALU_VOICE_ID,
@@ -321,7 +321,7 @@ export function DailyNutritionalTipCard({ profile, onNavigate, onOpenReminderMod
               )}
               <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700 flex items-center gap-1 font-mono">
                 <Database className="w-3 h-3 text-sky-400" />
-                Firestore
+                {isEn ? 'Synced' : 'Sincronizado'}
               </span>
             </div>
             <p className="text-xs text-slate-400 mt-0.5">
@@ -369,7 +369,7 @@ export function DailyNutritionalTipCard({ profile, onNavigate, onOpenReminderMod
                 ? 'bg-amber-500 text-slate-950 border-amber-400 shadow-amber-500/30'
                 : 'bg-slate-800 hover:bg-slate-700 text-amber-300 border-slate-700'
             }`}
-            title={isEn ? "Listen to today's Nutrition Tip with Malu (Aoede)" : 'Ouvir Dica Nutricional do Dia com a voz da Malu (Aoede)'}
+            title={isEn ? "Listen to today's Nutrition Tip with Malu" : 'Ouvir Dica Nutricional do Dia com a voz da Malu'}
           >
             <Volume2 className={`w-3.5 h-3.5 ${isSpeaking ? 'animate-bounce text-slate-950' : 'text-amber-400'}`} />
             <span>{isEn ? 'Hear Malu' : 'Ouvir Malu'}</span>
@@ -381,7 +381,7 @@ export function DailyNutritionalTipCard({ profile, onNavigate, onOpenReminderMod
             onClick={handleRefresh}
             disabled={loading}
             className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700 transition-all cursor-pointer active:scale-95 disabled:opacity-50"
-            title={isEn ? 'Refresh nutritional tip from Firestore' : 'Atualizar dica nutricional com dados do Firestore'}
+            title={isEn ? 'Refresh nutritional tip' : 'Atualizar dica nutricional'}
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-amber-400' : ''}`} />
           </button>
@@ -394,7 +394,7 @@ export function DailyNutritionalTipCard({ profile, onNavigate, onOpenReminderMod
           <div className="py-6 flex flex-col items-center justify-center gap-2 text-slate-400">
             <RefreshCw className="w-6 h-6 animate-spin text-amber-400" />
             <span className="text-xs font-medium">
-              {isEn ? 'Loading personalized suggestions...' : 'Carregando sugestões personalizadas do Firestore...'}
+              {isEn ? 'Loading personalized suggestions...' : 'Carregando sugestões personalizadas...'}
             </span>
           </div>
         ) : (
