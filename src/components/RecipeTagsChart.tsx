@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from 'recharts';
 import { Recipe } from '../types';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface RecipeTagsChartProps {
   recipes: Recipe[];
@@ -9,6 +10,8 @@ interface RecipeTagsChartProps {
 const COLORS = ['#10B981', '#F59E0B', '#38BDF8', '#8B5CF6', '#EC4899', '#EF4444', '#14B8A6'];
 
 export const RecipeTagsChart: React.FC<RecipeTagsChartProps> = ({ recipes }) => {
+  const { language } = useLanguage();
+  const isEn = (language || '').toLowerCase().startsWith('en');
   const chartData = useMemo(() => {
     const tagCounts: Record<string, number> = {};
     
@@ -30,7 +33,7 @@ export const RecipeTagsChart: React.FC<RecipeTagsChartProps> = ({ recipes }) => 
   if (chartData.length === 0) {
     return (
       <div className="h-64 flex items-center justify-center text-xs text-slate-400">
-        Nenhuma tag encontrada para exibir o gráfico.
+        {isEn ? 'No tags found to display the chart.' : 'Nenhuma tag encontrada para exibir o gráfico.'}
       </div>
     );
   }

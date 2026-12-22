@@ -109,10 +109,10 @@ export function LockScreen({
           className="clay-card p-8 md:p-10 text-center space-y-8 bg-white/90 dark:bg-slate-900/95 backdrop-blur-2xl border border-white/60 dark:border-slate-800/60 shadow-2xl rounded-[36px]"
         >
           <div className="flex justify-center">
-            <div className="relative w-20 h-[93px]">
+            <div className="relative w-20 h-20">
               <div className="w-full h-full rounded-[20px] overflow-hidden ring-2 ring-emerald-500 shadow-lg shadow-emerald-500/20 bg-[#061313] p-1">
                 <img
-                  src="/assets/nutriai-logo.png"
+                  src="/assets/nutriai-symbol.png"
                   alt="NutriAI"
                   className="w-full h-full object-contain"
                 />

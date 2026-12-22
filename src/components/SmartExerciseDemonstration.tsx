@@ -9,7 +9,7 @@ import {
   AlertTriangle,
   Sparkles
 } from 'lucide-react';
-import { useTranslation } from '../contexts/LanguageContext';
+import { useLanguage, useTranslation } from '../contexts/LanguageContext';
 import { playSfx, vibrate } from '../lib/sensory';
 import { UserProfile } from '../types';
 import {
@@ -42,6 +42,8 @@ export function SmartExerciseDemonstration({
   onUpdateProfile
 }: SmartExerciseDemonstrationProps) {
   const { t } = useTranslation();
+  const { language } = useLanguage();
+  const isEn = (language || '').toLowerCase().startsWith('en');
 
   // Selected Category and Exercise State
   const [selectedCategory, setSelectedCategory] = useState<MuscleGroupCategory>('shoulders');
@@ -131,7 +133,7 @@ export function SmartExerciseDemonstration({
       <div className="w-full">
         <div
           role="tablist"
-          aria-label="Grupos musculares"
+          aria-label={isEn ? 'Muscle groups' : 'Grupos musculares'}
           className="flex flex-wrap items-center justify-center gap-2 px-2 py-1"
         >
           {MUSCLE_GROUPS_CONFIG.map((group) => {
@@ -173,7 +175,9 @@ export function SmartExerciseDemonstration({
           />
           <span>
             {t(`muscle_cat_${activeGroupMeta.id}`, activeGroupMeta.label)} — {categoryExercises.length}{' '}
-            {categoryExercises.length === 1 ? 'exercício disponível' : 'exercícios disponíveis'}
+            {isEn
+              ? (categoryExercises.length === 1 ? 'exercise available' : 'exercises available')
+              : (categoryExercises.length === 1 ? 'exercício disponível' : 'exercícios disponíveis')}
           </span>
         </div>
 
@@ -199,7 +203,7 @@ export function SmartExerciseDemonstration({
                     : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
-                {t(ex.name)}
+                {isEn && ex.englishName ? ex.englishName : t(ex.name)}
               </button>
             );
           })}
@@ -215,7 +219,9 @@ export function SmartExerciseDemonstration({
             fallback={
               <div className="w-full max-w-[460px] h-[650px] rounded-[38px] bg-[#070d1e] border border-sky-500/30 flex flex-col items-center justify-center space-y-3">
                 <div className="w-10 h-10 rounded-full border-2 border-sky-400/30 border-t-sky-400 animate-spin" />
-                <p className="text-xs text-sky-300 font-mono">Carregando Card NutriAi...</p>
+                <p className="text-xs text-sky-300 font-mono">
+                  {isEn ? 'Loading NutriAi Card...' : 'Carregando Card NutriAi...'}
+                </p>
               </div>
             }
           >
@@ -251,7 +257,9 @@ export function SmartExerciseDemonstration({
           >
             <div className="flex items-center gap-2.5">
               <Info className="w-4 h-4 text-sky-400" />
-              <span className="font-bold tracking-wide">GUIA BIOMECÂNICO & ERROS COMUNS</span>
+              <span className="font-bold tracking-wide">
+                {isEn ? 'BIOMECHANICAL GUIDE & COMMON MISTAKES' : 'GUIA BIOMECÂNICO & ERROS COMUNS'}
+              </span>
             </div>
             <ChevronRight className={`w-4 h-4 transition-transform ${isExplanationOpen ? 'rotate-90' : ''}`} />
           </button>
@@ -268,7 +276,7 @@ export function SmartExerciseDemonstration({
                   {/* 1. Posição Inicial */}
                   <div className="space-y-1">
                     <p className="text-xs font-bold text-sky-400 uppercase tracking-wide">
-                      1. Posição Inicial
+                      {isEn ? '1. Starting Position' : '1. Posição Inicial'}
                     </p>
                     <p className="text-xs sm:text-sm text-slate-200 leading-relaxed font-medium">
                       {currentExercise.initialPosition}
@@ -278,7 +286,7 @@ export function SmartExerciseDemonstration({
                   {/* 2. Como Executar */}
                   <div className="space-y-1">
                     <p className="text-xs font-bold text-sky-400 uppercase tracking-wide">
-                      2. Como Executar
+                      {isEn ? '2. How to Execute' : '2. Como Executar'}
                     </p>
                     <p className="text-xs sm:text-sm text-slate-200 leading-relaxed font-medium">
                       {currentExercise.movement}
@@ -289,7 +297,7 @@ export function SmartExerciseDemonstration({
                   <div className="space-y-1">
                     <p className="text-xs font-bold text-blue-400 uppercase tracking-wide flex items-center gap-1.5">
                       <Wind className="w-3.5 h-3.5" />
-                      <span>3. Respiração</span>
+                      <span>{isEn ? '3. Breathing' : '3. Respiração'}</span>
                     </p>
                     <p className="text-xs sm:text-sm text-slate-200 leading-relaxed font-medium">
                       {currentExercise.breathing.inhale}
@@ -303,12 +311,16 @@ export function SmartExerciseDemonstration({
                   <div className="space-y-1">
                     <p className="text-xs font-bold text-orange-400 uppercase tracking-wide flex items-center gap-1.5">
                       <Zap className="w-3.5 h-3.5" />
-                      <span>4. Músculos Trabalhados</span>
+                      <span>{isEn ? '4. Target Muscles' : '4. Músculos Trabalhados'}</span>
                     </p>
                     <p className="text-xs sm:text-sm text-slate-200 leading-relaxed font-medium">
-                      <strong className="text-red-400">Principal:</strong> {currentExercise.primaryMuscles.join(', ')}
+                      <strong className="text-red-400">{isEn ? 'Primary:' : 'Principal:'}</strong>{' '}
+                      {currentExercise.primaryMuscles.map((m) => t(m)).join(', ')}
                       {currentExercise.secondaryMuscles.length > 0 && (
-                        <> • <strong className="text-amber-400">Secundários:</strong> {currentExercise.secondaryMuscles.join(', ')}</>
+                        <>
+                          {' '}• <strong className="text-amber-400">{isEn ? 'Secondary:' : 'Secundários:'}</strong>{' '}
+                          {currentExercise.secondaryMuscles.map((m) => t(m)).join(', ')}
+                        </>
                       )}
                     </p>
                   </div>
@@ -317,7 +329,7 @@ export function SmartExerciseDemonstration({
                   <div className="space-y-2 pt-1">
                     <p className="text-xs font-bold text-red-400 uppercase tracking-wide flex items-center gap-1.5">
                       <AlertTriangle className="w-3.5 h-3.5" />
-                      <span>5. Erros Comuns</span>
+                      <span>{isEn ? '5. Common Mistakes' : '5. Erros Comuns'}</span>
                     </p>
                     <div className="space-y-2">
                       {currentExercise.commonMistakes.map((m, idx) => (
@@ -338,7 +350,7 @@ export function SmartExerciseDemonstration({
                     <div className="p-3.5 rounded-xl bg-sky-950/50 border border-sky-500/40 space-y-1">
                       <p className="text-xs font-bold text-sky-300 flex items-center gap-1">
                         <Sparkles className="w-3.5 h-3.5" />
-                        <span>6. Dica de Execução Pro</span>
+                        <span>{isEn ? '6. Pro Execution Tip' : '6. Dica de Execução Pro'}</span>
                       </p>
                       <p className="text-xs text-slate-200 italic">
                         "{currentExercise.proTips[0]}"

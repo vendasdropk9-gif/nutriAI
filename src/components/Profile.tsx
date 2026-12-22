@@ -1511,14 +1511,18 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
       {/* Header Info */}
       <div className="w-full text-center space-y-3 mb-2 px-2">
         <h2 className="font-serif text-3xl md:text-5xl font-medium tracking-tight text-emerald-700 dark:text-emerald-400 text-center">
-          Seu Perfil
+          {isEn ? 'Your Profile' : 'Seu Perfil'}
         </h2>
         <div className="inline-flex items-center justify-center gap-2 text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/30 px-3.5 py-1.5 rounded-full max-w-full border border-emerald-200 dark:border-emerald-800 shadow-sm text-center">
           <Cloud className="w-4 h-4 shrink-0" />
-          <span className="text-[11px] sm:text-xs font-bold uppercase tracking-wider truncate">Sincronizado na Nuvem & Firestore</span>
+          <span className="text-[11px] sm:text-xs font-bold uppercase tracking-wider truncate">
+            {isEn ? 'Synced with Cloud & Firestore' : 'Sincronizado na Nuvem & Firestore'}
+          </span>
         </div>
         <p className="font-sans text-slate-500 dark:text-slate-400 text-xs sm:text-sm md:text-base max-w-lg mx-auto text-center">
-          Mantenha seus dados físicos, objetivos e fotos atualizados para recomendações nutricionais e treinos 100% sob medida.
+          {isEn
+            ? 'Keep your physical stats, goals, and photos updated for 100% tailored nutrition and workout recommendations.'
+            : 'Mantenha seus dados físicos, objetivos e fotos atualizados para recomendações nutricionais e treinos 100% sob medida.'}
         </p>
       </div>
 
@@ -1535,7 +1539,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
           id="btn-open-clinical-text-summary-bar"
         >
           <Stethoscope className="w-4 h-4 shrink-0 text-blue-100" />
-          <span>Resumo Clínico em Texto (Profissionais de Saúde)</span>
+          <span>{isEn ? 'Clinical Text Summary (Healthcare Pros)' : 'Resumo Clínico em Texto (Profissionais de Saúde)'}</span>
           <span className="bg-white/20 text-white text-[10px] px-2 py-0.5 rounded-full font-bold">Data Range</span>
         </button>
 
@@ -1549,8 +1553,8 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
           className="flex items-center gap-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white px-5 py-2.5 rounded-full font-bold shadow-lg shadow-emerald-600/20 active:scale-95 transition-all text-xs sm:text-sm cursor-pointer"
         >
           <FileSpreadsheet className="w-4 h-4 shrink-0 text-emerald-100" />
-          <span>Exportar Histórico de Logs (PDF / CSV)</span>
-          <span className="bg-white/20 text-white text-[10px] px-2 py-0.5 rounded-full font-bold">Nutricionista</span>
+          <span>{isEn ? 'Export Log History (PDF / CSV)' : 'Exportar Histórico de Logs (PDF / CSV)'}</span>
+          <span className="bg-white/20 text-white text-[10px] px-2 py-0.5 rounded-full font-bold">{isEn ? 'Nutritionist' : 'Nutricionista'}</span>
         </button>
 
         <button
@@ -1563,13 +1567,13 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
           className="flex items-center gap-2 bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 dark:hover:bg-slate-700 text-white px-5 py-2.5 rounded-full font-bold shadow-md active:scale-95 transition-all text-xs sm:text-sm cursor-pointer border border-emerald-500/40"
         >
           <Sparkles className="w-4 h-4 shrink-0 text-emerald-400" />
-          <span>Refazer Questionário Inicial</span>
+          <span>{isEn ? 'Retake Initial Questionnaire' : 'Refazer Questionário Inicial'}</span>
         </button>
 
         {typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('admin') === '1' && (
           <button onClick={() => window.dispatchEvent(new CustomEvent("navigate", { detail: "admin_library" }))} className="flex items-center gap-2 bg-slate-900 dark:bg-slate-800 text-white px-5 py-2.5 rounded-full font-medium shadow-md hover:bg-slate-800 transition-colors text-xs sm:text-sm cursor-pointer">
             <Database className="w-4 h-4 shrink-0" />
-            <span>Área Admin: Biblioteca Científica</span>
+            <span>{isEn ? 'Admin Area: Scientific Library' : 'Área Admin: Biblioteca Científica'}</span>
           </button>
         )}
       </div>
@@ -1593,12 +1597,12 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
               {isListening ? (
                 <>
                   <MicOff className="w-3.5 h-3.5 animate-bounce" />
-                  <span>Ouvindo...</span>
+                  <span>{isEn ? 'Listening...' : 'Ouvindo...'}</span>
                 </>
               ) : (
                 <>
                   <Mic className="w-3.5 h-3.5" />
-                  <span>Comando por Voz</span>
+                  <span>{isEn ? 'Voice Command' : 'Comando por Voz'}</span>
                 </>
               )}
             </button>
@@ -1619,7 +1623,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                 }`}
               >
                 <Camera className="w-3.5 h-3.5" />
-                <span>Foto 2D</span>
+                <span>{isEn ? '2D Photo' : 'Foto 2D'}</span>
               </button>
               <button
                 type="button"
@@ -1635,7 +1639,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                 }`}
               >
                 <Cpu className="w-3.5 h-3.5" />
-                <span>Avatar 3D</span>
+                <span>{isEn ? '3D Avatar' : 'Avatar 3D'}</span>
               </button>
             </div>
 
@@ -1650,7 +1654,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                     setShow3DAvatarGallery(true);
                   }}
                   className="w-28 h-28 sm:w-32 sm:h-32 rounded-full ring-4 ring-cyan-500/50 dark:ring-cyan-400/40 overflow-hidden shadow-2xl bg-gradient-to-br from-slate-950 via-slate-900 to-emerald-950 flex flex-col items-center justify-center relative cursor-pointer group-hover:scale-105 transition-all"
-                  title="Clique para personalizar seu Avatar 3D"
+                  title={isEn ? 'Click to customize your 3D Avatar' : 'Clique para personalizar seu Avatar 3D'}
                 >
                   <img
                     src={getAvatarById(formData.avatarId || 'cyberfit-biomechanic').photoURL}
@@ -1669,7 +1673,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                   {formData.photoURL ? (
                     <img
                       src={formData.photoURL}
-                      alt={formData.name || 'Foto do Perfil'}
+                      alt={formData.name || (isEn ? 'Profile Photo' : 'Foto do Perfil')}
                       className="w-full h-full object-cover"
                     />
                   ) : (
@@ -1682,7 +1686,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                   {isUploadingPhoto && (
                     <div className="absolute inset-0 bg-slate-950/70 backdrop-blur-xs flex flex-col items-center justify-center text-white">
                       <RefreshCw className="w-6 h-6 animate-spin text-emerald-400 mb-1" />
-                      <span className="text-[10px] font-bold uppercase">Carregando...</span>
+                      <span className="text-[10px] font-bold uppercase">{isEn ? 'Uploading...' : 'Carregando...'}</span>
                     </div>
                   )}
                 </div>
@@ -1698,7 +1702,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                     setShow3DAvatarGallery(true);
                   }}
                   className="absolute bottom-0 right-0 p-2.5 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold rounded-full shadow-lg hover:scale-110 active:scale-95 transition-all cursor-pointer border-2 border-white dark:border-slate-800"
-                  title="Abrir Galeria de Avatares 3D"
+                  title={isEn ? 'Open 3D Avatar Gallery' : 'Abrir Galeria de Avatares 3D'}
                 >
                   <Cpu className="w-4 h-4" />
                 </button>
@@ -1707,7 +1711,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
                   className="absolute bottom-0 right-0 p-2.5 bg-emerald-500 hover:bg-emerald-600 text-white rounded-full shadow-lg hover:scale-110 active:scale-95 transition-all cursor-pointer border-2 border-white dark:border-slate-800"
-                  title="Carregar nova foto da câmera ou galeria"
+                  title={isEn ? 'Upload new photo from camera or gallery' : 'Carregar nova foto da câmera ou galeria'}
                 >
                   <Camera className="w-4 h-4" />
                 </button>
@@ -1727,10 +1731,10 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
             <div className="w-full text-center space-y-3">
               <div>
                 <h3 className="font-serif text-xl sm:text-2xl font-bold text-slate-800 dark:text-slate-100">
-                  {formData.name || 'Usuário NutriAI'}
+                  {formData.name || (isEn ? 'NutriAI User' : 'Usuário NutriAI')}
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400 font-sans mt-0.5 break-all">
-                  {formData.email || 'Conta sincronizada'}
+                  {formData.email || (isEn ? 'Synced account' : 'Conta sincronizada')}
                 </p>
               </div>
 
@@ -1742,7 +1746,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                   className="px-3.5 py-2 bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold rounded-xl transition-all shadow-md shadow-emerald-500/20 flex items-center gap-1.5 cursor-pointer hover:scale-105 active:scale-95 shrink-0"
                 >
                   <Upload className="w-3.5 h-3.5" />
-                  <span>Trocar Foto</span>
+                  <span>{isEn ? 'Change Photo' : 'Trocar Foto'}</span>
                 </button>
 
                 <button
@@ -1752,7 +1756,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                   className="px-3.5 py-2 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 text-xs font-bold rounded-xl transition-all shadow-md shadow-emerald-500/20 flex items-center gap-1.5 cursor-pointer hover:scale-105 active:scale-95 shrink-0"
                 >
                   <Cpu className="w-3.5 h-3.5 text-slate-950" />
-                  <span>Avatar 3D (DRACO)</span>
+                  <span>{isEn ? '3D Avatar (DRACO)' : 'Avatar 3D (DRACO)'}</span>
                 </button>
 
                 <button
@@ -1761,14 +1765,14 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                   className="px-3.5 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-slate-700 dark:text-slate-200 hover:text-emerald-600 dark:hover:text-emerald-400 text-xs font-bold rounded-xl transition-all border border-slate-200/80 dark:border-slate-700 flex items-center gap-1.5 cursor-pointer shrink-0"
                 >
                   <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-                  <span>Fotos 2D</span>
+                  <span>{isEn ? '2D Photos' : 'Fotos 2D'}</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setShowUrlInputModal(true)}
                   className="px-3 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 text-xs font-bold rounded-xl transition-all border border-slate-200/80 dark:border-slate-700 flex items-center gap-1.5 cursor-pointer shrink-0"
-                  title="Inserir link da foto"
+                  title={isEn ? 'Paste photo URL' : 'Inserir link da foto'}
                 >
                   <ImageIcon className="w-3.5 h-3.5" />
                   <span>URL</span>
@@ -1779,15 +1783,17 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                     type="button"
                     onClick={handleRemovePhoto}
                     className="px-3 py-2 bg-rose-50 dark:bg-rose-950/30 hover:bg-rose-100 dark:hover:bg-rose-900/40 text-rose-600 dark:text-rose-400 text-xs font-bold rounded-xl transition-all border border-rose-200 dark:border-rose-900/50 flex items-center gap-1 cursor-pointer shrink-0"
-                    title="Remover foto atual"
+                    title={isEn ? 'Remove current photo' : 'Remover foto atual'}
                   >
                     <Trash2 className="w-3.5 h-3.5" />
-                    <span>Remover</span>
+                    <span>{isEn ? 'Remove' : 'Remover'}</span>
                   </button>
                 )}
               </div>
               <p className="text-[11px] text-slate-400 dark:text-slate-500 max-w-sm mx-auto">
-                Formatos aceitos: JPG, PNG, WEBP. A foto é ajustada e sincronizada instantaneamente.
+                {isEn
+                  ? 'Accepted formats: JPG, PNG, WEBP. Your photo is resized and synced instantly.'
+                  : 'Formatos aceitos: JPG, PNG, WEBP. A foto é ajustada e sincronizada instantaneamente.'}
               </p>
             </div>
           </div>
@@ -1813,17 +1819,23 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
               <div className="space-y-1">
                 <div className="flex items-center gap-2 justify-center sm:justify-start">
                   <span className="text-xs font-black uppercase tracking-widest text-orange-600 dark:text-orange-400">
-                    Sequência Diária Ativa
+                    {isEn ? 'Active Daily Streak' : 'Sequência Diária Ativa'}
                   </span>
                   <span className="px-2 py-0.5 rounded-full bg-orange-500/20 text-orange-700 dark:text-orange-300 text-[10px] font-bold">
-                    +{Math.min((profile?.streak || 1) * 10, 100)} XP/Dia
+                    {isEn ? `+${Math.min((profile?.streak || 1) * 10, 100)} XP/Day` : `+${Math.min((profile?.streak || 1) * 10, 100)} XP/Dia`}
                   </span>
                 </div>
                 <h2 className="text-3xl sm:text-4xl font-serif font-black text-slate-900 dark:text-white">
-                  {profile?.streak || 0} {(profile?.streak || 0) === 1 ? 'Dia Seguido' : 'Dias Seguidos'}
+                  {profile?.streak || 0} {isEn
+                    ? ((profile?.streak || 0) === 1 ? 'Day in a Row' : 'Days in a Row')
+                    : ((profile?.streak || 0) === 1 ? 'Dia Seguido' : 'Dias Seguidos')}
                 </h2>
                 <p className="text-xs text-slate-600 dark:text-slate-300">
-                  Recorde pessoal: <strong className="text-orange-600 dark:text-orange-400 font-bold">{Math.max(profile?.streak || 0, profile?.highestStreak || 0)} dias</strong> • Bônus de multiplicador acumulado no perfil!
+                  {isEn ? 'Personal best:' : 'Recorde pessoal:'}{' '}
+                  <strong className="text-orange-600 dark:text-orange-400 font-bold">
+                    {Math.max(profile?.streak || 0, profile?.highestStreak || 0)} {isEn ? 'days' : 'dias'}
+                  </strong>{' '}
+                  • {isEn ? 'Multiplier bonus active on your profile!' : 'Bônus de multiplicador acumulado no perfil!'}
                 </p>
               </div>
             </div>
@@ -1832,9 +1844,11 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
             <div className="w-full sm:w-auto flex flex-col items-center sm:items-end gap-3 shrink-0">
               <div className="bg-white/80 dark:bg-slate-900/80 backdrop-blur-md px-4 py-3 rounded-2xl border border-orange-500/20 text-center sm:text-right space-y-1 w-full sm:w-auto">
                 <div className="text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center justify-between sm:justify-end gap-2">
-                  <span>Meta do Próximo Marco:</span>
+                  <span>{isEn ? 'Next Milestone:' : 'Meta do Próximo Marco:'}</span>
                   <span className="text-orange-600 dark:text-orange-400 font-black">
-                    {(profile?.streak || 0) >= 30 ? '30/30 (Lenda)' : `${profile?.streak || 0} / ${(profile?.streak || 0) >= 14 ? 30 : (profile?.streak || 0) >= 7 ? 14 : 7} Dias`}
+                    {(profile?.streak || 0) >= 30
+                      ? (isEn ? '30/30 (Legend)' : '30/30 (Lenda)')
+                      : `${profile?.streak || 0} / ${(profile?.streak || 0) >= 14 ? 30 : (profile?.streak || 0) >= 7 ? 14 : 7} ${isEn ? 'Days' : 'Dias'}`}
                   </span>
                 </div>
                 <div className="w-full sm:w-48 h-2.5 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden p-0.5">
@@ -1861,7 +1875,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                 className="w-full sm:w-auto px-5 py-2.5 bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 hover:from-amber-400 hover:to-rose-400 text-white font-bold text-xs sm:text-sm rounded-2xl shadow-lg shadow-orange-500/25 active:scale-95 transition-all cursor-pointer flex items-center justify-center gap-2"
               >
                 <Sparkles className="w-4 h-4" />
-                <span>Manter Streak no Habit Tracker</span>
+                <span>{isEn ? 'Keep Streak in Habit Tracker' : 'Manter Streak no Habit Tracker'}</span>
               </button>
             </div>
           </div>
@@ -1896,14 +1910,16 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
             <div>
               <h3 className="font-serif text-lg sm:text-xl font-bold text-white flex items-center gap-2">
                 <Cpu className="w-5 h-5 text-emerald-400" />
-                AvatarID Preferido (Simulador de Treino)
+                {isEn ? 'Preferred AvatarID (Workout Simulator)' : 'AvatarID Preferido (Simulador de Treino)'}
               </h3>
               <p className="text-xs text-slate-300 font-sans mt-0.5">
-                Escolha o AvatarID para ser utilizado na execução dos treinos. Salvo e sincronizado no Firebase.
+                {isEn
+                  ? 'Choose the AvatarID used during workout demonstrations. Saved and synced on Firebase.'
+                  : 'Escolha o AvatarID para ser utilizado na execução dos treinos. Salvo e sincronizado no Firebase.'}
               </p>
             </div>
             <div className="shrink-0 bg-emerald-500/20 border border-emerald-500/40 px-3.5 py-1.5 rounded-xl flex items-center gap-2">
-              <span className="text-[10px] font-bold uppercase text-emerald-300">AvatarID Ativo:</span>
+              <span className="text-[10px] font-bold uppercase text-emerald-300">{isEn ? 'Active AvatarID:' : 'AvatarID Ativo:'}</span>
               <span className="text-xs font-black font-mono text-emerald-400">{formData.avatarId || 'athletic-01'}</span>
             </div>
           </div>
@@ -1911,7 +1927,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
           {/* Seletor Dropdown */}
           <div className="space-y-1.5">
             <label className="block text-xs font-bold text-emerald-400 uppercase tracking-wider">
-              Selecione seu AvatarID Preferido
+              {isEn ? 'Select your Preferred AvatarID' : 'Selecione seu AvatarID Preferido'}
             </label>
             <select
               value={formData.avatarId}
@@ -1965,15 +1981,17 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
             <div>
               <h3 className="font-serif text-xl sm:text-2xl font-bold text-white flex items-center gap-2.5">
                 <Sparkles className="w-6 h-6 text-teal-400 shrink-0" />
-                <span>Personalização do Avatar & Voz da IA Malu</span>
+                <span>{isEn ? 'Malu AI Avatar & Voice Customization' : 'Personalização do Avatar & Voz da IA Malu'}</span>
               </h3>
               <p className="text-xs sm:text-sm text-slate-300 font-sans mt-1">
-                Personalize a aparência visual da Malu (estilo artístico, foto ou cyber), o tom de voz integrado (via ElevenLabs / Aoede) e a velocidade de fala.
+                {isEn
+                  ? 'Customize Malu’s visual appearance, integrated voice tone (ElevenLabs / Aoede), and speech speed.'
+                  : 'Personalize a aparência visual da Malu (estilo artístico, foto ou cyber), o tom de voz integrado (via ElevenLabs / Aoede) e a velocidade de fala.'}
               </p>
             </div>
             <span className="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-teal-500/20 text-teal-300 text-xs font-bold border border-teal-500/40 shadow-sm">
               <Volume2 className="w-4 h-4 text-teal-300 animate-pulse" />
-              Voz Aoede / ElevenLabs
+              {isEn ? 'Aoede / ElevenLabs Voice' : 'Voz Aoede / ElevenLabs'}
             </span>
           </div>
 
@@ -1983,7 +2001,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
               <div className="flex items-center justify-between">
                 <label className="block text-xs font-bold uppercase tracking-wider text-teal-400 flex items-center gap-1.5">
                   <ImageIcon className="w-4 h-4" />
-                  <span>Aparência Visual da Malu</span>
+                  <span>{isEn ? 'Malu Visual Appearance' : 'Aparência Visual da Malu'}</span>
                 </label>
                 <div className="w-10 h-10 rounded-full overflow-hidden border-2 border-teal-500 shadow-md">
                   <img src={maluAvatarUrl} alt="Malu Avatar Preview" className="w-full h-full object-cover object-[50%_18%]" />
@@ -1993,8 +2011,8 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
               {/* Style Category selector */}
               <div className="grid grid-cols-2 gap-2">
                 {[
-                  { id: 'icon' as const, label: 'Ícone NutriAI' },
-                  { id: 'photo' as const, label: '🥗 Foto Culinária' }
+                  { id: 'icon' as const, label: isEn ? 'NutriAI Icon' : 'Ícone NutriAI' },
+                  { id: 'photo' as const, label: isEn ? '🥗 Culinary Photo' : '🥗 Foto Culinária' }
                 ].map((s) => {
                   const isSelected = maluAvatarStyle === s.id;
                   return (
@@ -2035,14 +2053,14 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                 className="w-full py-3 px-4 rounded-xl bg-teal-500/20 hover:bg-teal-500/30 text-teal-300 font-bold text-xs flex items-center justify-center gap-2 border border-teal-500/40 transition-all cursor-pointer shadow-sm"
               >
                 <Upload className="w-4 h-4" />
-                <span>Enviar Foto do Dispositivo (Upload)</span>
+                <span>{isEn ? 'Upload Photo from Device' : 'Enviar Foto do Dispositivo (Upload)'}</span>
               </button>
 
               {/* Preset Visual Avatars Grid */}
               <div className="space-y-2 pt-1">
                 <span className="text-[11px] font-bold text-slate-400 flex items-center gap-1.5">
                   <Sparkles className="w-3 h-3 text-teal-400" />
-                  Ou selecione um avatar predefinido:
+                  {isEn ? 'Or select a preset avatar:' : 'Ou selecione um avatar predefinido:'}
                 </span>
                 <div className="grid grid-cols-6 gap-2">
                   {MALU_PRESET_AVATARS.map((av) => (
@@ -2074,7 +2092,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
               </div>
 
               <div className="space-y-1.5 pt-1">
-                <span className="text-[11px] text-slate-400 font-medium">Ou cole a URL direta da imagem:</span>
+                <span className="text-[11px] text-slate-400 font-medium">{isEn ? 'Or paste a direct image URL:' : 'Ou cole a URL direta da imagem:'}</span>
                 <input
                   type="text"
                   value={maluAvatarUrl}
@@ -2082,7 +2100,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                     setMaluAvatarUrl(e.target.value);
                     handleSaveMaluCustomization({ url: e.target.value });
                   }}
-                  placeholder="https://exemplo.com/malu-avatar.jpg"
+                  placeholder={isEn ? 'https://example.com/malu-avatar.jpg' : 'https://exemplo.com/malu-avatar.jpg'}
                   className="w-full p-3 bg-slate-900 border border-slate-800 rounded-xl text-xs text-white outline-none focus:ring-2 focus:ring-teal-500/50 font-mono"
                 />
               </div>
@@ -2092,7 +2110,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
             <div className="space-y-3 p-4 rounded-2xl bg-slate-950/85 border border-slate-800">
               <label className="block text-xs font-bold uppercase tracking-wider text-teal-400 flex items-center gap-1.5">
                 <Volume2 className="w-4 h-4" />
-                <span>Tom de Voz (ElevenLabs API)</span>
+                <span>{isEn ? 'Voice Tone (ElevenLabs API)' : 'Tom de Voz (ElevenLabs API)'}</span>
               </label>
               <select
                 value={selectedVoice || 'Aoede'}
@@ -2104,16 +2122,18 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                 }}
                 className="w-full p-3.5 bg-slate-900 border border-teal-500/40 rounded-xl text-xs font-medium text-white outline-none focus:ring-2 focus:ring-teal-500/50 cursor-pointer"
               >
-                <option value="Aoede">Aoede (Padrão PT-BR / Feminina)</option>
-                <option value="rachel">Rachel (ElevenLabs - Calma & Profissional)</option>
-                <option value="domi">Domi (ElevenLabs - Enérgica)</option>
-                <option value="antoni">Antoni (ElevenLabs - Suave)</option>
+                <option value="Aoede">{isEn ? 'Aoede (Default / Female)' : 'Aoede (Padrão PT-BR / Feminina)'}</option>
+                <option value="rachel">{isEn ? 'Rachel (ElevenLabs - Calm & Professional)' : 'Rachel (ElevenLabs - Calma & Profissional)'}</option>
+                <option value="domi">{isEn ? 'Domi (ElevenLabs - Energetic)' : 'Domi (ElevenLabs - Enérgica)'}</option>
+                <option value="antoni">{isEn ? 'Antoni (ElevenLabs - Soft)' : 'Antoni (ElevenLabs - Suave)'}</option>
                 {voices.map(v => (
                   <option key={v.voice_id} value={v.voice_id}>{v.name} (ElevenLabs)</option>
                 ))}
               </select>
               <p className="text-[11px] text-slate-400 leading-tight">
-                Utiliza a voz 'Aoede' por padrão para qualidade natural em Português do Brasil com integração ElevenLabs.
+                {isEn
+                  ? "Uses 'Aoede' voice by default for natural speech quality with ElevenLabs integration."
+                  : "Utiliza a voz 'Aoede' por padrão para qualidade natural em Português do Brasil com integração ElevenLabs."}
               </p>
             </div>
 
@@ -2121,7 +2141,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
             <div className="space-y-3 p-4 rounded-2xl bg-slate-950/85 border border-slate-800">
               <label className="block text-xs font-bold uppercase tracking-wider text-teal-400 flex items-center gap-1.5">
                 <Sliders className="w-4 h-4" />
-                <span>Velocidade de Fala da Malu</span>
+                <span>{isEn ? "Malu's Speech Speed" : 'Velocidade de Fala da Malu'}</span>
               </label>
               <div className="grid grid-cols-4 gap-1.5 pt-1">
                 {[0.75, 1.0, 1.25, 1.5].map((speed) => {
@@ -2149,7 +2169,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                 })}
               </div>
               <div className="flex items-center justify-between pt-2">
-                <span className="text-[11px] text-slate-400">Velocidade Atual:</span>
+                <span className="text-[11px] text-slate-400">{isEn ? 'Current Speed:' : 'Velocidade Atual:'}</span>
                 <span className="text-xs font-mono font-bold text-emerald-400 bg-emerald-500/20 px-2.5 py-0.5 rounded-lg border border-emerald-500/30">
                   {maluSpeechSpeed}x normal
                 </span>
@@ -2162,17 +2182,19 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
         <div className="w-full bg-white dark:bg-slate-800 rounded-3xl p-6 shadow-xl border border-slate-200 dark:border-slate-700 space-y-4">
           <h3 className="font-serif text-xl font-bold text-slate-800 dark:text-white flex items-center gap-2">
             <Database className="w-5 h-5 text-emerald-500" />
-            Configurações de Backup
+            {isEn ? 'Backup Settings' : 'Configurações de Backup'}
           </h3>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Escolha o destino para seus backups automáticos de dados nutricionais e logs.
+            {isEn
+              ? 'Choose the destination for your automatic nutrition data and log backups.'
+              : 'Escolha o destino para seus backups automáticos de dados nutricionais e logs.'}
           </p>
           <select
             value={backupDestination}
             onChange={(e) => setBackupDestination(e.target.value)}
             className="w-full p-3 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-200 outline-none focus:ring-2 focus:ring-emerald-500/50 cursor-pointer"
           >
-            <option value="">Nenhum (Local)</option>
+            <option value="">{isEn ? 'None (Local)' : 'Nenhum (Local)'}</option>
             <option value="google_drive">Google Drive</option>
             <option value="dropbox">Dropbox</option>
             <option value="onedrive">OneDrive</option>
@@ -2197,17 +2219,17 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
             
             <div className="space-y-2">
               <label className="block font-sans text-xs font-bold tracking-wide uppercase text-slate-500 dark:text-slate-400">
-                Gênero
+                {isEn ? 'Gender' : 'Gênero'}
               </label>
               <select
                 value={formData.gender}
                 onChange={(e) => handleChange('gender', e.target.value)}
                 className="w-full p-4 bg-white/60 dark:bg-slate-800/60 backdrop-blur-md border border-slate-200 dark:border-slate-700 rounded-2xl outline-none focus:ring-2 focus:ring-emerald-500/30 font-sans text-slate-700 dark:text-slate-200 shadow-sm transition-all"
               >
-                <option value="">Selecione...</option>
-                <option value="feminino">Feminino</option>
-                <option value="masculino">Masculino</option>
-                <option value="outro">Outro / Prefiro não informar</option>
+                <option value="">{isEn ? 'Select...' : 'Selecione...'}</option>
+                <option value="feminino">{isEn ? 'Female' : 'Feminino'}</option>
+                <option value="masculino">{isEn ? 'Male' : 'Masculino'}</option>
+                <option value="outro">{isEn ? 'Other / Prefer not to say' : 'Outro / Prefiro não informar'}</option>
               </select>
             </div>
           </div>
@@ -2297,55 +2319,55 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             <div className="space-y-2">
                <label className="block font-sans text-xs font-bold tracking-wide uppercase text-slate-500 dark:text-slate-400">
-                  Nível de Atividade Física
+                  {isEn ? 'Physical Activity Level' : 'Nível de Atividade Física'}
                </label>
                <select
                   value={formData.activityLevel}
                   onChange={(e) => handleChange('activityLevel', e.target.value)}
                   className="w-full p-4 bg-white/60 dark:bg-slate-800/60 backdrop-blur-md border border-slate-200 dark:border-slate-700 rounded-2xl outline-none focus:ring-2 focus:ring-emerald-500/30 font-sans text-slate-700 dark:text-slate-200 shadow-sm transition-all"
                 >
-                  <option value="">Selecione...</option>
-                  <option value="sedentario">Sedentário (pouco ou nenhum exercício)</option>
-                  <option value="leve">Leve (exercício leve 1-3 dias/semana)</option>
-                  <option value="moderado">Moderado (exercício moderado 3-5 dias/semana)</option>
-                  <option value="intenso">Intenso (exercício forte 6-7 dias/semana)</option>
+                  <option value="">{isEn ? 'Select...' : 'Selecione...'}</option>
+                  <option value="sedentario">{isEn ? 'Sedentary (little or no exercise)' : 'Sedentário (pouco ou nenhum exercício)'}</option>
+                  <option value="leve">{isEn ? 'Light (light exercise 1–3 days/week)' : 'Leve (exercício leve 1-3 dias/semana)'}</option>
+                  <option value="moderado">{isEn ? 'Moderate (moderate exercise 3–5 days/week)' : 'Moderado (exercício moderado 3-5 dias/semana)'}</option>
+                  <option value="intenso">{isEn ? 'Intense (hard exercise 6–7 days/week)' : 'Intenso (exercício forte 6-7 dias/semana)'}</option>
                 </select>
             </div>
             
             <div className="space-y-2">
                <label className="block font-sans text-xs font-bold tracking-wide uppercase text-slate-500 dark:text-slate-400">
-                  Tom de Pele
+                  {isEn ? 'Skin Tone' : 'Tom de Pele'}
                </label>
                <select
                   value={formData.skinTone}
                   onChange={(e) => handleChange('skinTone', e.target.value)}
                   className="w-full p-4 bg-white/60 dark:bg-slate-800/60 backdrop-blur-md border border-slate-200 dark:border-slate-700 rounded-2xl outline-none focus:ring-2 focus:ring-emerald-500/30 font-sans text-slate-700 dark:text-slate-200 shadow-sm transition-all"
                 >
-                  <option value="">Selecione...</option>
-                  <option value="clara">Pele Clara</option>
-                  <option value="media">Pele Média / Morena Clara</option>
-                  <option value="parda">Pele Parda / Morena Escura</option>
-                  <option value="escura">Pele Negra</option>
+                  <option value="">{isEn ? 'Select...' : 'Selecione...'}</option>
+                  <option value="clara">{isEn ? 'Fair Skin' : 'Pele Clara'}</option>
+                  <option value="media">{isEn ? 'Medium / Light Tan Skin' : 'Pele Média / Morena Clara'}</option>
+                  <option value="parda">{isEn ? 'Brown / Tan Skin' : 'Pele Parda / Morena Escura'}</option>
+                  <option value="escura">{isEn ? 'Dark Skin' : 'Pele Negra'}</option>
                 </select>
             </div>
 
             <div className="space-y-2">
                <label className="block font-sans text-xs font-bold tracking-wide uppercase text-slate-500 dark:text-slate-400">
-                  Cor do Cabelo
+                  {isEn ? 'Hair Color' : 'Cor do Cabelo'}
                </label>
                <select
                   value={formData.hairColor}
                   onChange={(e) => handleChange('hairColor', e.target.value)}
                   className="w-full p-4 bg-white/60 dark:bg-slate-800/60 backdrop-blur-md border border-slate-200 dark:border-slate-700 rounded-2xl outline-none focus:ring-2 focus:ring-emerald-500/30 font-sans text-slate-700 dark:text-slate-200 shadow-sm transition-all"
                 >
-                  <option value="">Selecione...</option>
-                  <option value="preto">Preto</option>
-                  <option value="castanho_escuro">Castanho Escuro</option>
-                  <option value="castanho_claro">Castanho Claro</option>
-                  <option value="loiro">Loiro</option>
-                  <option value="ruivo">Ruivo</option>
-                  <option value="grisalho">Grisalho / Branco</option>
-                  <option value="careca">Careca / Sem cabelo</option>
+                  <option value="">{isEn ? 'Select...' : 'Selecione...'}</option>
+                  <option value="preto">{isEn ? 'Black' : 'Preto'}</option>
+                  <option value="castanho_escuro">{isEn ? 'Dark Brown' : 'Castanho Escuro'}</option>
+                  <option value="castanho_claro">{isEn ? 'Light Brown' : 'Castanho Claro'}</option>
+                  <option value="loiro">{isEn ? 'Blonde' : 'Loiro'}</option>
+                  <option value="ruivo">{isEn ? 'Red' : 'Ruivo'}</option>
+                  <option value="grisalho">{isEn ? 'Gray / White' : 'Grisalho / Branco'}</option>
+                  <option value="careca">{isEn ? 'Bald / No hair' : 'Careca / Sem cabelo'}</option>
                 </select>
             </div>
           </div>
@@ -2353,33 +2375,33 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             <div className="space-y-2">
                 <label className="block font-sans text-xs font-bold tracking-wide uppercase text-slate-500 dark:text-slate-400">
-                    Tipo de Corpo (Biotipo)
+                    {isEn ? 'Body Type (Somatotype)' : 'Tipo de Corpo (Biotipo)'}
                 </label>
                 <select
                     value={formData.bodyType}
                     onChange={(e) => handleChange('bodyType', e.target.value)}
                     className="w-full p-4 bg-white/60 dark:bg-slate-800/60 backdrop-blur-md border border-slate-200 dark:border-slate-700 rounded-2xl outline-none focus:ring-2 focus:ring-emerald-500/30 font-sans text-slate-700 dark:text-slate-200 shadow-sm transition-all"
                 >
-                    <option value="">Selecione...</option>
-                    <option value="Ectomorfo">Ectomorfo (Magro, dificuldade em ganhar peso)</option>
-                    <option value="Mesomorfo">Mesomorfo (Atlético, facilidade em ganhar/perder)</option>
-                    <option value="Endomorfo">Endomorfo (Largo, facilidade em ganhar peso)</option>
+                    <option value="">{isEn ? 'Select...' : 'Selecione...'}</option>
+                    <option value="Ectomorfo">{isEn ? 'Ectomorph (Lean, hard to gain weight)' : 'Ectomorfo (Magro, dificuldade em ganhar peso)'}</option>
+                    <option value="Mesomorfo">{isEn ? 'Mesomorph (Athletic, gains/loses easily)' : 'Mesomorfo (Atlético, facilidade em ganhar/perder)'}</option>
+                    <option value="Endomorfo">{isEn ? 'Endomorph (Broad, gains weight easily)' : 'Endomorfo (Largo, facilidade em ganhar peso)'}</option>
                 </select>
             </div>
 
             <div className="space-y-2">
                 <label className="block font-sans text-xs font-bold tracking-wide uppercase text-slate-500 dark:text-slate-400">
-                    Metabolismo Estimado
+                    {isEn ? 'Estimated Metabolism' : 'Metabolismo Estimado'}
                 </label>
                 <select
                     value={formData.metabolism}
                     onChange={(e) => handleChange('metabolism', e.target.value)}
                     className="w-full p-4 bg-white/60 dark:bg-slate-800/60 backdrop-blur-md border border-slate-200 dark:border-slate-700 rounded-2xl outline-none focus:ring-2 focus:ring-emerald-500/30 font-sans text-slate-700 dark:text-slate-200 shadow-sm transition-all"
                 >
-                    <option value="">Selecione...</option>
-                    <option value="Lento">Lento</option>
-                    <option value="Moderado">Moderado</option>
-                    <option value="Acelerado">Acelerado</option>
+                    <option value="">{isEn ? 'Select...' : 'Selecione...'}</option>
+                    <option value="Lento">{isEn ? 'Slow' : 'Lento'}</option>
+                    <option value="Moderado">{isEn ? 'Moderate' : 'Moderado'}</option>
+                    <option value="Acelerado">{isEn ? 'Fast' : 'Acelerado'}</option>
                 </select>
             </div>
 
@@ -2389,8 +2411,8 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                     <div className="flex items-center gap-2">
                       <Droplets className="w-5 h-5 text-cyan-500 animate-pulse" />
                       <div>
-                        <h4 className="text-sm font-bold text-slate-900 dark:text-white">Atalho Rápido de Meta Diária de Água</h4>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400">Ajuste instantaneamente sua meta de hidratação com 1 clique</p>
+                        <h4 className="text-sm font-bold text-slate-900 dark:text-white">{isEn ? 'Daily Water Goal Quick Shortcut' : 'Atalho Rápido de Meta Diária de Água'}</h4>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400">{isEn ? 'Instantly adjust your hydration goal in 1 click' : 'Ajuste instantaneamente sua meta de hidratação com 1 clique'}</p>
                       </div>
                     </div>
                     <span className="text-base font-black text-cyan-600 dark:text-cyan-400 bg-white/90 dark:bg-slate-800/90 px-3 py-1 rounded-xl shadow-sm border border-cyan-500/20">
@@ -2449,7 +2471,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                         onClick={() => handleChange('waterGoal', String(Math.round(Number(formData.weight) * 35)))}
                         className="ml-auto px-3 py-1.5 bg-cyan-600/10 hover:bg-cyan-600/20 text-cyan-700 dark:text-cyan-300 border border-cyan-500/30 rounded-xl text-xs font-semibold transition cursor-pointer"
                       >
-                        Peso (~{Math.round(Number(formData.weight) * 35)}ml)
+                        {isEn ? `Weight (~${Math.round(Number(formData.weight) * 35)}ml)` : `Peso (~${Math.round(Number(formData.weight) * 35)}ml)`}
                       </button>
                     )}
                   </div>
@@ -2459,7 +2481,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                   <div className="flex items-center justify-between">
                     <label className="block font-sans text-xs font-bold tracking-wide uppercase text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
                         <Droplets className="w-3.5 h-3.5 text-cyan-500" />
-                        Meta de Água Diária Exata (ml)
+                        {isEn ? 'Exact Daily Water Goal (ml)' : 'Meta de Água Diária Exata (ml)'}
                     </label>
                   </div>
                   <input
@@ -2467,7 +2489,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                       step="100"
                       value={formData.waterGoal}
                       onChange={(e) => handleChange('waterGoal', e.target.value)}
-                      placeholder="Ex: 2500"
+                      placeholder={isEn ? 'e.g. 2500' : 'Ex: 2500'}
                       className="w-full p-4 bg-white/60 dark:bg-slate-800/60 backdrop-blur-md border border-slate-200 dark:border-slate-700 rounded-2xl outline-none focus:ring-2 focus:ring-emerald-500/30 font-sans text-slate-700 dark:text-slate-200 shadow-sm transition-all"
                   />
                 </div>
@@ -2480,8 +2502,8 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                     <div className="flex items-center gap-2">
                       <Wheat className="w-5 h-5 text-emerald-500 animate-pulse" />
                       <div>
-                        <h4 className="text-sm font-bold text-slate-900 dark:text-white">Meta Diária de Fibras Alimentares (g)</h4>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400">Essencial para saciedade, saúde intestinal e regulação glicêmica</p>
+                        <h4 className="text-sm font-bold text-slate-900 dark:text-white">{isEn ? 'Daily Dietary Fiber Goal (g)' : 'Meta Diária de Fibras Alimentares (g)'}</h4>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400">{isEn ? 'Essential for satiety, gut health, and glycemic control' : 'Essencial para saciedade, saúde intestinal e regulação glicêmica'}</p>
                       </div>
                     </div>
                     <span className="text-base font-black text-emerald-600 dark:text-emerald-400 bg-white/90 dark:bg-slate-800/90 px-3 py-1 rounded-xl shadow-sm border border-emerald-500/20">
@@ -2533,7 +2555,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                       step="1"
                       value={formData.fiberGoal}
                       onChange={(e) => handleChange('fiberGoal', e.target.value)}
-                      placeholder="Ex: 25"
+                      placeholder={isEn ? 'e.g. 25' : 'Ex: 25'}
                       className="w-full p-4 bg-white/60 dark:bg-slate-800/60 backdrop-blur-md border border-slate-200 dark:border-slate-700 rounded-2xl outline-none focus:ring-2 focus:ring-emerald-500/30 font-sans text-slate-700 dark:text-slate-200 shadow-sm transition-all"
                   />
                 </div>
@@ -2542,12 +2564,12 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
 
           <div className="space-y-2">
             <label className="block font-sans text-xs font-bold tracking-wide uppercase text-slate-500 dark:text-slate-400">
-              Sua Rotina Diária (Horários, trabalho, treinos)
+              {isEn ? 'Your Daily Routine (Schedule, work, workouts)' : 'Sua Rotina Diária (Horários, trabalho, treinos)'}
             </label>
             <textarea
               value={formData.routine}
               onChange={(e) => handleChange('routine', e.target.value)}
-              placeholder="Ex: Trabalho das 08h às 18h, treino musculação às 06h, durmo às 22h. Tenho pouco tempo para o almoço."
+              placeholder={isEn ? 'e.g. Work 8 AM–6 PM, strength training at 6 AM, sleep at 10 PM. Little time for lunch.' : 'Ex: Trabalho das 08h às 18h, treino musculação às 06h, durmo às 22h. Tenho pouco tempo para o almoço.'}
               rows={3}
               className="w-full p-4 bg-white/60 dark:bg-slate-800/60 backdrop-blur-md border border-slate-200 dark:border-slate-700 rounded-2xl outline-none focus:ring-2 focus:ring-emerald-500/30 font-sans text-slate-700 dark:text-slate-200 placeholder:text-slate-400 shadow-sm transition-all resize-none"
             />
@@ -2555,52 +2577,52 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
 
           <div className="space-y-2">
             <label className="block font-sans text-xs font-bold tracking-wide uppercase text-slate-500 dark:text-slate-400">
-              Restrições Alimentares (separadas por vírgula)
+              {isEn ? 'Dietary Restrictions (comma separated)' : 'Restrições Alimentares (separadas por vírgula)'}
             </label>
             <input
               type="text"
               value={formData.restrictions}
               onChange={(e) => handleChange('restrictions', e.target.value)}
-              placeholder="Ex: Vegano, Sem glúten, Sem lactose"
+              placeholder={isEn ? 'e.g. Vegan, Gluten-free, Lactose-free' : 'Ex: Vegano, Sem glúten, Sem lactose'}
               className="w-full p-4 bg-white/60 dark:bg-slate-800/60 backdrop-blur-md border border-slate-200 dark:border-slate-700 rounded-2xl outline-none focus:ring-2 focus:ring-emerald-500/30 font-sans text-slate-700 dark:text-slate-200 placeholder:text-slate-400 shadow-sm transition-all"
             />
           </div>
 
           <div className="space-y-2">
             <label className="block font-sans text-xs font-bold tracking-wide uppercase text-slate-500 dark:text-slate-400">
-              Alergias (separadas por vírgula)
+              {isEn ? 'Allergies (comma separated)' : 'Alergias (separadas por vírgula)'}
             </label>
             <input
               type="text"
               value={formData.allergies}
               onChange={(e) => handleChange('allergies', e.target.value)}
-              placeholder="Ex: Amendoim, Frutos do mar, Leite de vaca"
+              placeholder={isEn ? 'e.g. Peanuts, Shellfish, Cow milk' : 'Ex: Amendoim, Frutos do mar, Leite de vaca'}
               className="w-full p-4 bg-white/60 dark:bg-slate-800/60 backdrop-blur-md border border-slate-200 dark:border-slate-700 rounded-2xl outline-none focus:ring-2 focus:ring-emerald-500/30 font-sans text-slate-700 dark:text-slate-200 placeholder:text-slate-400 shadow-sm transition-all"
             />
           </div>
 
           <div className="space-y-2">
             <label className="block font-sans text-xs font-bold tracking-wide uppercase text-slate-500 dark:text-slate-400">
-              Objetivos de Saúde & Fitness
+              {isEn ? 'Health & Fitness Goals' : 'Objetivos de Saúde & Fitness'}
             </label>
             <input
               type="text"
               value={formData.goals}
               onChange={(e) => handleChange('goals', e.target.value)}
-              placeholder="Ex: Emagrecimento saudável, Ganho de massa magra, Longevidade"
+              placeholder={isEn ? 'e.g. Healthy weight loss, Lean muscle gain, Longevity' : 'Ex: Emagrecimento saudável, Ganho de massa magra, Longevidade'}
               className="w-full p-4 bg-white/60 dark:bg-slate-800/60 backdrop-blur-md border border-slate-200 dark:border-slate-700 rounded-2xl outline-none focus:ring-2 focus:ring-emerald-500/30 font-sans text-slate-700 dark:text-slate-200 placeholder:text-slate-400 shadow-sm transition-all"
             />
           </div>
 
           <div className="space-y-2">
             <label className="block font-sans text-xs font-bold tracking-wide uppercase text-slate-500 dark:text-slate-400">
-              Equipamentos de Cozinha Disponíveis (separados por vírgula)
+              {isEn ? 'Available Kitchen Equipment (comma separated)' : 'Equipamentos de Cozinha Disponíveis (separados por vírgula)'}
             </label>
             <input
               type="text"
               value={formData.equipment}
               onChange={(e) => handleChange('equipment', e.target.value)}
-              placeholder="Ex: Forno, Micro-ondas, Air Fryer, Liquidificador"
+              placeholder={isEn ? 'e.g. Oven, Microwave, Air Fryer, Blender' : 'Ex: Forno, Micro-ondas, Air Fryer, Liquidificador'}
               className="w-full p-4 bg-white/60 dark:bg-slate-800/60 backdrop-blur-md border border-slate-200 dark:border-slate-700 rounded-2xl outline-none focus:ring-2 focus:ring-emerald-500/30 font-sans text-slate-700 dark:text-slate-200 placeholder:text-slate-400 shadow-sm transition-all"
             />
           </div>
@@ -2619,16 +2641,18 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
               <div>
                 <h3 className="font-serif text-xl sm:text-2xl font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2.5">
                   <Target className="w-6 h-6 text-emerald-500 shrink-0" />
-                  <span>Metas Diárias de Macronutrientes</span>
+                  <span>{isEn ? 'Daily Macronutrient Goals' : 'Metas Diárias de Macronutrientes'}</span>
                 </h3>
                 <p className="font-sans text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-xl">
-                  Defina os carboidratos, proteínas e gorduras que você deseja consumir por dia. A inteligência artificial usará estes valores ao gerar novos planos alimentares e receitas.
+                  {isEn
+                    ? 'Set the carbs, protein, and fats you want to consume per day. AI will use these targets when generating new meal plans and recipes.'
+                    : 'Defina os carboidratos, proteínas e gorduras que você deseja consumir por dia. A inteligência artificial usará estes valores ao gerar novos planos alimentares e receitas.'}
                 </p>
               </div>
               <div className="flex items-center gap-2 shrink-0">
                 <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-xs font-semibold border border-emerald-200 dark:border-emerald-800 shadow-sm">
                   <Sparkles className="w-3.5 h-3.5 text-emerald-500 animate-pulse" />
-                  Sincronizado com a IA
+                  {isEn ? 'Synced with AI' : 'Sincronizado com a IA'}
                 </span>
               </div>
             </div>
@@ -2641,8 +2665,8 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                     ⚡
                   </div>
                   <div>
-                    <h4 className="font-bold text-sm sm:text-base text-white">Painel de Configuração Rápida de Metas</h4>
-                    <p className="text-xs text-slate-400">Ajuste instantâneo de calorias, proteínas e carboidratos</p>
+                    <h4 className="font-bold text-sm sm:text-base text-white">{isEn ? 'Quick Goal Configuration Panel' : 'Painel de Configuração Rápida de Metas'}</h4>
+                    <p className="text-xs text-slate-400">{isEn ? 'Instant adjustment of calories, protein, and carbs' : 'Ajuste instantâneo de calorias, proteínas e carboidratos'}</p>
                   </div>
                 </div>
                 <button
@@ -2652,7 +2676,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                   className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold text-xs shadow-md transition-all cursor-pointer"
                 >
                   <Sparkles className="w-3.5 h-3.5" />
-                  <span>Aplicar e Salvar Metas</span>
+                  <span>{isEn ? 'Apply & Save Goals' : 'Aplicar e Salvar Metas'}</span>
                 </button>
               </div>
 
@@ -2660,7 +2684,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                 {/* Calories Quick Input */}
                 <div className="p-3.5 rounded-2xl bg-slate-800/80 border border-slate-700/80 flex items-center justify-between">
                   <div>
-                    <span className="text-[10px] uppercase font-bold text-slate-400 block">Calorias Diárias</span>
+                    <span className="text-[10px] uppercase font-bold text-slate-400 block">{isEn ? 'Daily Calories' : 'Calorias Diárias'}</span>
                     <div className="flex items-center gap-1 mt-1">
                       <input
                         type="number"
@@ -2680,7 +2704,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                 {/* Protein Quick Input */}
                 <div className="p-3.5 rounded-2xl bg-slate-800/80 border border-slate-700/80 flex items-center justify-between">
                   <div>
-                    <span className="text-[10px] uppercase font-bold text-slate-400 block">Proteínas Diárias</span>
+                    <span className="text-[10px] uppercase font-bold text-slate-400 block">{isEn ? 'Daily Protein' : 'Proteínas Diárias'}</span>
                     <div className="flex items-center gap-1 mt-1">
                       <input
                         type="number"
@@ -2703,7 +2727,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                 {/* Carbs Quick Input */}
                 <div className="p-3.5 rounded-2xl bg-slate-800/80 border border-slate-700/80 flex items-center justify-between">
                   <div>
-                    <span className="text-[10px] uppercase font-bold text-slate-400 block">Carboidratos Diários</span>
+                    <span className="text-[10px] uppercase font-bold text-slate-400 block">{isEn ? 'Daily Carbs' : 'Carboidratos Diários'}</span>
                     <div className="flex items-center gap-1 mt-1">
                       <input
                         type="number"
@@ -2730,19 +2754,19 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
               <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                 <span className="flex items-center gap-1.5">
                   <Sliders className="w-3.5 h-3.5 text-emerald-500" />
-                  Distribuição & Presets Nutricionais
+                  {isEn ? 'Macro Distribution & Presets' : 'Distribuição & Presets Nutricionais'}
                 </span>
                 <span className="text-[11px] font-normal text-slate-400 dark:text-slate-500 normal-case">
-                  Toque para preencher automaticamente
+                  {isEn ? 'Tap to auto-fill' : 'Toque para preencher automaticamente'}
                 </span>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
                 {[
-                  { id: 'balanced', label: 'Equilibrada', desc: '45% C • 25% P • 30% G', emoji: '🥗' },
-                  { id: 'high_protein', label: 'Hipertrofia', desc: '40% C • 35% P • 25% G', emoji: '🥩' },
-                  { id: 'low_carb', label: 'Low Carb', desc: '20% C • 35% P • 45% G', emoji: '🥑' },
-                  { id: 'keto', label: 'Cetogênica', desc: '5% C • 25% P • 70% G', emoji: '🧀' },
-                  { id: 'custom', label: 'Personalizada', desc: 'Valores livres', emoji: '⚙️' }
+                  { id: 'balanced', label: isEn ? 'Balanced' : 'Equilibrada', desc: '45% C • 25% P • 30% F', emoji: '🥗' },
+                  { id: 'high_protein', label: isEn ? 'Hypertrophy' : 'Hipertrofia', desc: '40% C • 35% P • 25% F', emoji: '🥩' },
+                  { id: 'low_carb', label: 'Low Carb', desc: '20% C • 35% P • 45% F', emoji: '🥑' },
+                  { id: 'keto', label: isEn ? 'Ketogenic' : 'Cetogênica', desc: '5% C • 25% P • 70% F', emoji: '🧀' },
+                  { id: 'custom', label: isEn ? 'Custom' : 'Personalizada', desc: isEn ? 'Custom values' : 'Valores livres', emoji: '⚙️' }
                 ].map((preset) => {
                   const isActive = formData.macroPreset === preset.id;
                   return (
@@ -2761,7 +2785,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                         <span>{preset.label}</span>
                       </div>
                       <span className="text-[10px] text-slate-500 dark:text-slate-400 mt-1 leading-tight line-clamp-1">
-                        {preset.desc}
+                        {isEn ? preset.desc : preset.desc.replace(' F', ' G')}
                       </span>
                     </button>
                   );
@@ -2778,13 +2802,13 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                   </div>
                   <div>
                     <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
-                      Calorias Diárias dos Macros
+                      {isEn ? 'Daily Calories from Macros' : 'Calorias Diárias dos Macros'}
                     </span>
                     <div className="flex items-baseline gap-2">
                       <span className="font-serif text-2xl sm:text-3xl font-bold text-slate-800 dark:text-slate-100">
                         {macroCalculatedCal}
                       </span>
-                      <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">kcal calculadas</span>
+                      <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">{isEn ? 'kcal calculated' : 'kcal calculadas'}</span>
                     </div>
                   </div>
                 </div>
@@ -2798,10 +2822,10 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                       playSfx('tap');
                     }}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 dark:hover:bg-amber-900/60 text-amber-800 dark:text-amber-200 text-xs font-semibold border border-amber-300 dark:border-amber-700 transition-colors cursor-pointer self-start sm:self-auto"
-                    title="Igualar meta calórica diária com a soma dos macronutrientes"
+                    title={isEn ? 'Match daily calorie goal to macro sum' : 'Igualar meta calórica diária com a soma dos macronutrientes'}
                   >
                     <RefreshCw className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-                    <span>Sincronizar Calorias ({macroCalculatedCal} kcal)</span>
+                    <span>{isEn ? `Sync Calories (${macroCalculatedCal} kcal)` : `Sincronizar Calorias (${macroCalculatedCal} kcal)`}</span>
                   </button>
                 )}
               </div>
@@ -2812,31 +2836,31 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                   <div
                     style={{ width: `${carbsPct}%` }}
                     className="h-full bg-gradient-to-r from-amber-400 to-amber-500 transition-all duration-300"
-                    title={`Carboidratos: ${carbsPct}% (${numCarbs}g)`}
+                    title={`${isEn ? 'Carbs' : 'Carboidratos'}: ${carbsPct}% (${numCarbs}g)`}
                   />
                   <div
                     style={{ width: `${proteinPct}%` }}
                     className="h-full bg-gradient-to-r from-emerald-500 to-teal-500 transition-all duration-300"
-                    title={`Proteínas: ${proteinPct}% (${numProtein}g)`}
+                    title={`${isEn ? 'Protein' : 'Proteínas'}: ${proteinPct}% (${numProtein}g)`}
                   />
                   <div
                     style={{ width: `${fatPct}%` }}
                     className="h-full bg-gradient-to-r from-purple-500 to-indigo-500 transition-all duration-300"
-                    title={`Gorduras: ${fatPct}% (${numFat}g)`}
+                    title={`${isEn ? 'Fats' : 'Gorduras'}: ${fatPct}% (${numFat}g)`}
                   />
                 </div>
                 <div className="flex flex-wrap items-center justify-between text-xs text-slate-600 dark:text-slate-300 gap-2 pt-1 font-medium">
                   <span className="flex items-center gap-1.5">
                     <span className="w-2.5 h-2.5 rounded-full bg-amber-500 shrink-0" />
-                    <span>Carbos: <strong>{numCarbs}g</strong> ({carbsPct}% • {carbsKcal} kcal)</span>
+                    <span>{isEn ? 'Carbs' : 'Carbos'}: <strong>{numCarbs}g</strong> ({carbsPct}% • {carbsKcal} kcal)</span>
                   </span>
                   <span className="flex items-center gap-1.5">
                     <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0" />
-                    <span>Proteínas: <strong>{numProtein}g</strong> ({proteinPct}% • {proteinKcal} kcal)</span>
+                    <span>{isEn ? 'Protein' : 'Proteínas'}: <strong>{numProtein}g</strong> ({proteinPct}% • {proteinKcal} kcal)</span>
                   </span>
                   <span className="flex items-center gap-1.5">
                     <span className="w-2.5 h-2.5 rounded-full bg-purple-500 shrink-0" />
-                    <span>Gorduras: <strong>{numFat}g</strong> ({fatPct}% • {fatKcal} kcal)</span>
+                    <span>{isEn ? 'Fats' : 'Gorduras'}: <strong>{numFat}g</strong> ({fatPct}% • {fatKcal} kcal)</span>
                   </span>
                 </div>
               </div>
@@ -2853,7 +2877,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                       🍞
                     </div>
                     <div>
-                      <h4 className="font-bold text-sm text-slate-800 dark:text-slate-100">Carboidratos</h4>
+                      <h4 className="font-bold text-sm text-slate-800 dark:text-slate-100">{isEn ? 'Carbohydrates' : 'Carboidratos'}</h4>
                       <span className="text-[11px] text-amber-600 dark:text-amber-400 font-semibold">{carbsKcal} kcal • {carbsPct}%</span>
                     </div>
                   </div>
@@ -2918,7 +2942,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                   className="w-full accent-amber-500 cursor-pointer"
                 />
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-tight">
-                  Fonte primária de energia rápida para o cérebro e performance física.
+                  {isEn ? 'Primary fast energy source for brain function and physical performance.' : 'Fonte primária de energia rápida para o cérebro e performance física.'}
                 </p>
               </div>
 
@@ -2931,7 +2955,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                       🍗
                     </div>
                     <div>
-                      <h4 className="font-bold text-sm text-slate-800 dark:text-slate-100">Proteínas</h4>
+                      <h4 className="font-bold text-sm text-slate-800 dark:text-slate-100">{isEn ? 'Protein' : 'Proteínas'}</h4>
                       <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold">{proteinKcal} kcal • {proteinPct}%</span>
                     </div>
                   </div>
@@ -2996,7 +3020,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                   className="w-full accent-emerald-500 cursor-pointer"
                 />
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-tight">
-                  Construção de massa magra, saciedade prolongada e síntese tecidual.
+                  {isEn ? 'Lean muscle building, lasting satiety, and tissue synthesis.' : 'Construção de massa magra, saciedade prolongada e síntese tecidual.'}
                 </p>
               </div>
 
@@ -3009,7 +3033,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                       🥑
                     </div>
                     <div>
-                      <h4 className="font-bold text-sm text-slate-800 dark:text-slate-100">Gorduras (Lipídios)</h4>
+                      <h4 className="font-bold text-sm text-slate-800 dark:text-slate-100">{isEn ? 'Fats (Lipids)' : 'Gorduras (Lipídios)'}</h4>
                       <span className="text-[11px] text-purple-600 dark:text-purple-400 font-semibold">{fatKcal} kcal • {fatPct}%</span>
                     </div>
                   </div>
@@ -3074,7 +3098,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                   className="w-full accent-purple-500 cursor-pointer"
                 />
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-tight">
-                  Suporte hormonal vital, saúde celular e absorção de vitaminas lipossolúveis (A, D, E, K).
+                  {isEn ? 'Vital hormone support, cell health, and absorption of fat-soluble vitamins (A, D, E, K).' : 'Suporte hormonal vital, saúde celular e absorção de vitaminas lipossolúveis (A, D, E, K).'}
                 </p>
               </div>
             </div>
@@ -3084,7 +3108,9 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
               <div className="flex items-center gap-2.5 text-xs text-slate-600 dark:text-slate-300">
                 <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
                 <span>
-                  As metas acima serão salvas no seu perfil e utilizadas imediatamente pela IA na geração de novos planos alimentares.
+                  {isEn
+                    ? 'The targets above will be saved to your profile and used immediately by AI when generating new meal plans.'
+                    : 'As metas acima serão salvas no seu perfil e utilizadas imediatamente pela IA na geração de novos planos alimentares.'}
                 </span>
               </div>
               <button
@@ -3093,7 +3119,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                 className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm shadow-md shadow-emerald-600/20 transition-all cursor-pointer shrink-0"
               >
                 <Sparkles className="w-4 h-4" />
-                <span>Salvar Metas de Macros para IA</span>
+                <span>{isEn ? 'Save Macro Goals for AI' : 'Salvar Metas de Macros para IA'}</span>
               </button>
           </div>
         </div>
@@ -3106,7 +3132,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
           <div className="space-y-4 w-full">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
               <label className="block font-sans text-xs font-bold tracking-wide uppercase text-slate-500 dark:text-slate-400">
-                Notificações Push Nativas & Agendamento
+                {isEn ? 'Native Push Notifications & Scheduling' : 'Notificações Push Nativas & Agendamento'}
               </label>
 
               {/* Native Permission Status Badge */}
@@ -3117,17 +3143,17 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold shadow-md transition-all cursor-pointer"
                 >
                   <Bell className="w-3.5 h-3.5" />
-                  Gerenciar Notificações
+                  {isEn ? 'Manage Notifications' : 'Gerenciar Notificações'}
                 </button>
                 {notificationPermission === 'granted' ? (
                   <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-[11px] font-semibold border border-emerald-200 dark:border-emerald-800">
                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
-                    Push Permitido
+                    {isEn ? 'Push Allowed' : 'Push Permitido'}
                   </span>
                 ) : notificationPermission === 'denied' ? (
                   <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 text-[11px] font-semibold border border-amber-200 dark:border-amber-800">
                     <AlertCircle className="w-3.5 h-3.5 text-amber-500" />
-                    Bloqueado
+                    {isEn ? 'Blocked' : 'Bloqueado'}
                   </span>
                 ) : null}
               </div>
@@ -3138,7 +3164,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
               {/* ElevenLabs Voice Selection */}
               <div className="space-y-2">
                 <label className="block font-sans text-xs font-bold tracking-wide uppercase text-slate-500 dark:text-slate-400">
-                  Seleção de Voz da Assistente Malu (ElevenLabs)
+                  {isEn ? 'Malu Assistant Voice Selection (ElevenLabs)' : 'Seleção de Voz da Assistente Malu (ElevenLabs)'}
                 </label>
                 <select
                   value={selectedVoice}
@@ -3148,12 +3174,12 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                   }}
                   className="w-full p-4 bg-white/60 dark:bg-slate-800/60 backdrop-blur-md border border-slate-200 dark:border-slate-700 rounded-2xl outline-none focus:ring-2 focus:ring-emerald-500/30 font-sans text-slate-700 dark:text-slate-200 placeholder:text-slate-400 shadow-sm transition-all cursor-pointer"
                 >
-                  <option value="">Padrão (Aoede)</option>
+                  <option value="">{isEn ? 'Default (Aoede)' : 'Padrão (Aoede)'}</option>
                   {voices.map(voice => (
                     <option key={voice.voice_id} value={voice.voice_id}>{voice.name}</option>
                   ))}
                 </select>
-                <p className="text-[10px] text-slate-400">Nota: O padrão é a voz Aoede (Recomendada para consistência).</p>
+                <p className="text-[10px] text-slate-400">{isEn ? 'Note: Default is the Aoede voice (Recommended for consistency).' : 'Nota: O padrão é a voz Aoede (Recomendada para consistência).'}</p>
               </div>
 
               {/* Theme Color Palette Selector Card */}
@@ -3170,17 +3196,17 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                   </div>
                   <div>
                     <div className="flex items-center gap-2">
-                      <h4 className="font-bold text-slate-800 dark:text-slate-200 text-sm sm:text-base">Lembretes do Plano Alimentar</h4>
+                      <h4 className="font-bold text-slate-800 dark:text-slate-200 text-sm sm:text-base">{isEn ? 'Meal Plan Reminders' : 'Lembretes do Plano Alimentar'}</h4>
                       {mealRemindersEnabled && (
                         <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold text-[10px] uppercase tracking-wider border border-emerald-500/20">
-                          Ativo
+                          {isEn ? 'Active' : 'Ativo'}
                         </span>
                       )}
                     </div>
                     <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                       {mealRemindersEnabled 
-                        ? 'Notificações sonoras e nativas sincronizadas com o Service Worker nos seus horários programados.' 
-                        : 'Ative para programar alertas nativos em cada refeição do dia.'}
+                        ? (isEn ? 'Sound and native notifications synced with the Service Worker at your scheduled times.' : 'Notificações sonoras e nativas sincronizadas com o Service Worker nos seus horários programados.')
+                        : (isEn ? 'Enable to schedule native alerts for each meal of the day.' : 'Ative para programar alertas nativos em cada refeição do dia.')}
                     </p>
                   </div>
                 </div>
@@ -3191,10 +3217,10 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                     onClick={handleTestNativeNotification}
                     disabled={isTestingPush}
                     className="px-3.5 py-2 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 rounded-xl font-bold text-xs transition-all border border-emerald-200 dark:border-emerald-800/60 flex items-center justify-center gap-1.5 cursor-pointer shadow-sm disabled:opacity-50 w-full sm:w-auto text-center"
-                    title="Disparar notificação nativa de teste pelo Service Worker"
+                    title={isEn ? 'Trigger a test native notification via Service Worker' : 'Disparar notificação nativa de teste pelo Service Worker'}
                   >
                     <Volume2 className="w-3.5 h-3.5" />
-                    <span>{isTestingPush ? 'Enviando...' : 'Testar Push'}</span>
+                    <span>{isTestingPush ? (isEn ? 'Sending...' : 'Enviando...') : (isEn ? 'Test Push' : 'Testar Push')}</span>
                   </button>
 
                   <button
@@ -3202,10 +3228,10 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                     onClick={handleTestUpcomingMealNotification}
                     disabled={isTestingPreMeal}
                     className="px-3.5 py-2 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/50 text-amber-700 dark:text-amber-300 rounded-xl font-bold text-xs transition-all border border-amber-200 dark:border-amber-800/60 flex items-center justify-center gap-1.5 cursor-pointer shadow-sm disabled:opacity-50 w-full sm:w-auto text-center"
-                    title="Testar alerta nativo de refeição prestes a começar (15 minutos antes)"
+                    title={isEn ? 'Test native alert for an upcoming meal (15 minutes before)' : 'Testar alerta nativo de refeição prestes a começar (15 minutos antes)'}
                   >
                     <Clock className="w-3.5 h-3.5 text-amber-500" />
-                    <span>{isTestingPreMeal ? 'Enviando...' : 'Testar Pré-Refeição'}</span>
+                    <span>{isTestingPreMeal ? (isEn ? 'Sending...' : 'Enviando...') : (isEn ? 'Test Pre-Meal' : 'Testar Pré-Refeição')}</span>
                   </button>
 
                   <button
@@ -3217,7 +3243,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                         : 'bg-emerald-500 hover:bg-emerald-600 text-white shadow-emerald-500/20 hover:scale-105 active:scale-95'
                     } w-full sm:w-auto`}
                   >
-                    {mealRemindersEnabled ? 'Desativar' : 'Ativar'}
+                    {mealRemindersEnabled ? (isEn ? 'Disable' : 'Desativar') : (isEn ? 'Enable' : 'Ativar')}
                   </button>
                 </div>
               </div>
@@ -3228,17 +3254,17 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-semibold text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
                       <Clock className="w-3.5 h-3.5 text-emerald-500" />
-                      Horários Programados das Refeições
+                      {isEn ? 'Scheduled Meal Times' : 'Horários Programados das Refeições'}
                     </span>
                     <span className="text-[10px] text-slate-400">
-                      Toque no horário para personalizar
+                      {isEn ? 'Tap a time to customize' : 'Toque no horário para personalizar'}
                     </span>
                   </div>
 
                   <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2.5">
                     {/* Café da manhã */}
                     <div className="bg-emerald-50/50 dark:bg-emerald-950/20 p-2.5 rounded-xl border border-emerald-100 dark:border-emerald-900/30 flex flex-col justify-between">
-                      <p className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400 truncate">Café da Manhã</p>
+                      <p className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400 truncate">{isEn ? 'Breakfast' : 'Café da Manhã'}</p>
                       <input
                         type="time"
                         value={mealTimes.breakfast}
@@ -3249,7 +3275,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
 
                     {/* Lanche da Manhã */}
                     <div className="bg-emerald-50/50 dark:bg-emerald-950/20 p-2.5 rounded-xl border border-emerald-100 dark:border-emerald-900/30 flex flex-col justify-between">
-                      <p className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400 truncate">Lanche Manhã</p>
+                      <p className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400 truncate">{isEn ? 'Morning Snack' : 'Lanche Manhã'}</p>
                       <input
                         type="time"
                         value={mealTimes.morningSnack}
@@ -3260,7 +3286,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
 
                     {/* Almoço */}
                     <div className="bg-emerald-50/50 dark:bg-emerald-950/20 p-2.5 rounded-xl border border-emerald-100 dark:border-emerald-900/30 flex flex-col justify-between">
-                      <p className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400 truncate">Almoço</p>
+                      <p className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400 truncate">{isEn ? 'Lunch' : 'Almoço'}</p>
                       <input
                         type="time"
                         value={mealTimes.lunch}
@@ -3271,7 +3297,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
 
                     {/* Lanche da Tarde */}
                     <div className="bg-emerald-50/50 dark:bg-emerald-950/20 p-2.5 rounded-xl border border-emerald-100 dark:border-emerald-900/30 flex flex-col justify-between">
-                      <p className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400 truncate">Lanche Tarde</p>
+                      <p className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400 truncate">{isEn ? 'Afternoon Snack' : 'Lanche Tarde'}</p>
                       <input
                         type="time"
                         value={mealTimes.afternoonSnack}
@@ -3282,7 +3308,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
 
                     {/* Jantar */}
                     <div className="bg-emerald-50/50 dark:bg-emerald-950/20 p-2.5 rounded-xl border border-emerald-100 dark:border-emerald-900/30 flex flex-col justify-between">
-                      <p className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400 truncate">Jantar</p>
+                      <p className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400 truncate">{isEn ? 'Dinner' : 'Jantar'}</p>
                       <input
                         type="time"
                         value={mealTimes.dinner}
@@ -3293,7 +3319,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
 
                     {/* Ceia */}
                     <div className="bg-emerald-50/50 dark:bg-emerald-950/20 p-2.5 rounded-xl border border-emerald-100 dark:border-emerald-900/30 flex flex-col justify-between">
-                      <p className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400 truncate">Ceia</p>
+                      <p className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400 truncate">{isEn ? 'Supper' : 'Ceia'}</p>
                       <input
                         type="time"
                         value={mealTimes.supper}
@@ -3327,17 +3353,17 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                   </div>
                   <div>
                     <div className="flex items-center gap-2">
-                      <h4 className="font-bold text-slate-800 dark:text-slate-200 text-sm sm:text-base">Alertas de Desafios & Metas</h4>
+                      <h4 className="font-bold text-slate-800 dark:text-slate-200 text-sm sm:text-base">{isEn ? 'Challenge & Goal Alerts' : 'Alertas de Desafios & Metas'}</h4>
                       {challengeRemindersEnabled && (
                         <span className="px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 font-bold text-[10px] uppercase tracking-wider border border-amber-500/20">
-                          Ativo
+                          {isEn ? 'Active' : 'Ativo'}
                         </span>
                       )}
                     </div>
                     <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                       {challengeRemindersEnabled 
-                        ? 'Lembretes automáticos para não perder sua sequência (streak), metas de hidratação e desafios da semana.' 
-                        : 'Ative para receber lembretes de cumprimento de metas diárias.'}
+                        ? (isEn ? 'Automatic reminders to keep your streak, hydration goals, and weekly challenges on track.' : 'Lembretes automáticos para não perder sua sequência (streak), metas de hidratação e desafios da semana.')
+                        : (isEn ? 'Enable to receive reminders for your daily goals.' : 'Ative para receber lembretes de cumprimento de metas diárias.')}
                     </p>
                   </div>
                 </div>
@@ -3352,7 +3378,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                         : 'bg-amber-500 hover:bg-amber-600 text-white shadow-amber-500/20 hover:scale-105 active:scale-95'
                     } w-full sm:w-auto`}
                   >
-                    {challengeRemindersEnabled ? 'Desativar' : 'Ativar'}
+                    {challengeRemindersEnabled ? (isEn ? 'Disable' : 'Desativar') : (isEn ? 'Enable' : 'Ativar')}
                   </button>
                 </div>
               </div>
@@ -3366,10 +3392,10 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                       <div>
                         <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-200">
                           <Target className="w-3.5 h-3.5 text-amber-500" />
-                          <span>Lembrete Matinal de Metas</span>
+                          <span>{isEn ? 'Morning Goal Reminder' : 'Lembrete Matinal de Metas'}</span>
                         </div>
                         <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                          Foco nos desafios e metas do dia
+                          {isEn ? 'Focus on today’s challenges and goals' : 'Foco nos desafios e metas do dia'}
                         </p>
                       </div>
                       <input
@@ -3385,10 +3411,10 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                       <div>
                         <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-200">
                           <Flame className="w-3.5 h-3.5 text-orange-500" />
-                          <span>Revisão Noturna de Hábitos</span>
+                          <span>{isEn ? 'Evening Habit Review' : 'Revisão Noturna de Hábitos'}</span>
                         </div>
                         <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                          Checagem de streak e metas cumpridas
+                          {isEn ? 'Check streak and completed goals' : 'Checagem de streak e metas cumpridas'}
                         </p>
                       </div>
                       <input
@@ -3416,17 +3442,17 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                   </div>
                   <div>
                     <div className="flex items-center gap-2">
-                      <h4 className="font-bold text-slate-800 dark:text-slate-200 text-sm sm:text-base">Lembretes de Hidratação</h4>
+                      <h4 className="font-bold text-slate-800 dark:text-slate-200 text-sm sm:text-base">{isEn ? 'Hydration Reminders' : 'Lembretes de Hidratação'}</h4>
                       {hydrationRemindersEnabled && (
                         <span className="px-2 py-0.5 rounded-full bg-sky-500/10 text-sky-600 dark:text-sky-400 font-bold text-[10px] uppercase tracking-wider border border-sky-500/20">
-                          Ativo
+                          {isEn ? 'Active' : 'Ativo'}
                         </span>
                       )}
                     </div>
                     <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                       {hydrationRemindersEnabled 
-                        ? 'Alertas periódicos para garantir que você atinja sua meta diária de água.' 
-                        : 'Ative para receber lembretes de consumo de água ao longo do dia.'}
+                        ? (isEn ? 'Periodic alerts to help you reach your daily water goal.' : 'Alertas periódicos para garantir que você atinja sua meta diária de água.')
+                        : (isEn ? 'Enable to receive water intake reminders throughout the day.' : 'Ative para receber lembretes de consumo de água ao longo do dia.')}
                     </p>
                   </div>
                 </div>
@@ -3436,10 +3462,10 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                     type="button"
                     onClick={handleTestHydrationNotification}
                     className="px-3.5 py-2 bg-sky-50 dark:bg-sky-950/40 hover:bg-sky-100 dark:hover:bg-sky-900/50 text-sky-700 dark:text-sky-300 rounded-xl font-bold text-xs transition-all border border-sky-200 dark:border-sky-800/60 flex items-center justify-center gap-1.5 cursor-pointer shadow-sm w-full sm:w-auto text-center"
-                    title="Testar notificação de hidratação no sistema"
+                    title={isEn ? 'Test system hydration notification' : 'Testar notificação de hidratação no sistema'}
                   >
                     <Droplets className="w-3.5 h-3.5 text-sky-500" />
-                    <span>Testar Água</span>
+                    <span>{isEn ? 'Test Water' : 'Testar Água'}</span>
                   </button>
 
                   <button
@@ -3451,7 +3477,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                         : 'bg-sky-500 hover:bg-sky-600 text-white shadow-sky-500/20 hover:scale-105 active:scale-95'
                     } w-full sm:w-auto`}
                   >
-                    {hydrationRemindersEnabled ? 'Desativar' : 'Ativar'}
+                    {hydrationRemindersEnabled ? (isEn ? 'Disable' : 'Desativar') : (isEn ? 'Enable' : 'Ativar')}
                   </button>
                 </div>
               </div>
@@ -3461,7 +3487,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                   <div className="flex items-center justify-between gap-3">
                     <span className="text-xs font-semibold text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
                       <Clock className="w-3.5 h-3.5 text-sky-500" />
-                      Frequência de Alertas de Hidratação
+                      {isEn ? 'Hydration Alert Frequency' : 'Frequência de Alertas de Hidratação'}
                     </span>
                     <select
                       value={hydrationInterval}
@@ -3488,11 +3514,11 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                       }}
                       className="bg-white dark:bg-slate-900 border border-sky-200 dark:border-sky-800/80 rounded-xl px-3 py-1.5 text-xs font-bold text-sky-700 dark:text-sky-300 outline-none focus:ring-2 focus:ring-sky-500 cursor-pointer"
                     >
-                      <option value="45">A cada 45 minutos</option>
-                      <option value="60">A cada 1 hora</option>
-                      <option value="90">A cada 1h30 (Recomendado)</option>
-                      <option value="120">A cada 2 horas</option>
-                      <option value="180">A cada 3 horas</option>
+                      <option value="45">{isEn ? 'Every 45 minutes' : 'A cada 45 minutos'}</option>
+                      <option value="60">{isEn ? 'Every 1 hour' : 'A cada 1 hora'}</option>
+                      <option value="90">{isEn ? 'Every 1h30 (Recommended)' : 'A cada 1h30 (Recomendado)'}</option>
+                      <option value="120">{isEn ? 'Every 2 hours' : 'A cada 2 horas'}</option>
+                      <option value="180">{isEn ? 'Every 3 hours' : 'A cada 3 horas'}</option>
                     </select>
                   </div>
 
@@ -3518,17 +3544,17 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                   </div>
                   <div>
                     <div className="flex items-center gap-2">
-                      <h4 className="font-bold text-slate-800 dark:text-slate-200 text-sm sm:text-base">Lembretes de Horários de Treino</h4>
+                      <h4 className="font-bold text-slate-800 dark:text-slate-200 text-sm sm:text-base">{isEn ? 'Workout Schedule Reminders' : 'Lembretes de Horários de Treino'}</h4>
                       {workoutRemindersEnabled && (
                         <span className="px-2 py-0.5 rounded-full bg-purple-500/10 text-purple-600 dark:text-purple-400 font-bold text-[10px] uppercase tracking-wider border border-purple-500/20">
-                          Ativo
+                          {isEn ? 'Active' : 'Ativo'}
                         </span>
                       )}
                     </div>
                     <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                       {workoutRemindersEnabled 
-                        ? 'Notificações programadas para lembrar sua sessão de treino diária.' 
-                        : 'Ative para manter o foco na sua rotina de exercícios.'}
+                        ? (isEn ? 'Scheduled notifications to remind you of your daily workout session.' : 'Notificações programadas para lembrar sua sessão de treino diária.')
+                        : (isEn ? 'Enable to stay focused on your exercise routine.' : 'Ative para manter o foco na sua rotina de exercícios.')}
                     </p>
                   </div>
                 </div>
@@ -3538,10 +3564,10 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                     type="button"
                     onClick={handleTestWorkoutNotification}
                     className="px-3.5 py-2 bg-purple-50 dark:bg-purple-950/40 hover:bg-purple-100 dark:hover:bg-purple-900/50 text-purple-700 dark:text-purple-300 rounded-xl font-bold text-xs transition-all border border-purple-200 dark:border-purple-800/60 flex items-center justify-center gap-1.5 cursor-pointer shadow-sm w-full sm:w-auto text-center"
-                    title="Testar notificação de treino no sistema"
+                    title={isEn ? 'Test system workout notification' : 'Testar notificação de treino no sistema'}
                   >
                     <Flame className="w-3.5 h-3.5 text-purple-500" />
-                    <span>Testar Treino</span>
+                    <span>{isEn ? 'Test Workout' : 'Testar Treino'}</span>
                   </button>
 
                   <button
@@ -3553,7 +3579,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                         : 'bg-purple-500 hover:bg-purple-600 text-white shadow-purple-500/20 hover:scale-105 active:scale-95'
                     } w-full sm:w-auto`}
                   >
-                    {workoutRemindersEnabled ? 'Desativar' : 'Ativar'}
+                    {workoutRemindersEnabled ? (isEn ? 'Disable' : 'Desativar') : (isEn ? 'Enable' : 'Ativar')}
                   </button>
                 </div>
               </div>
@@ -3563,14 +3589,14 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-semibold text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
                       <Calendar className="w-3.5 h-3.5 text-purple-500" />
-                      Horários Semanais de Treino
+                      {isEn ? 'Weekly Workout Times' : 'Horários Semanais de Treino'}
                     </span>
                   </div>
 
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                     {(profile?.weeklyWorkoutPlan?.days || []).map((day) => (
                       <div key={day.dayKey} className="bg-purple-50/50 dark:bg-purple-950/20 p-2 rounded-xl border border-purple-100 dark:border-purple-900/30 flex flex-col justify-between">
-                        <p className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400 truncate">{day.dayName}</p>
+                        <p className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400 truncate">{t(day.dayName)}</p>
                         <input
                           type="time"
                           value={profile?.workoutReminderTimes?.[day.dayKey] || '18:00'}
@@ -3591,7 +3617,11 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
             <div className="flex items-center gap-2 px-3 py-2 bg-slate-50 dark:bg-slate-800/40 rounded-xl border border-slate-200/60 dark:border-slate-700/60 text-slate-500 dark:text-slate-400 text-xs">
               <Smartphone className="w-4 h-4 text-emerald-500 shrink-0" />
               <span>
-                <strong>Agendamento PWA Nativo:</strong> O Service Worker persiste seus horários localmente para disparar notificações pontuais mesmo quando a aba estiver em segundo plano.
+                {isEn ? (
+                  <><strong>Native PWA Scheduling:</strong> The Service Worker persists your schedules locally to trigger timely notifications even when the tab is in the background.</>
+                ) : (
+                  <><strong>Agendamento PWA Nativo:</strong> O Service Worker persiste seus horários localmente para disparar notificações pontuais mesmo quando a aba estiver em segundo plano.</>
+                )}
               </span>
             </div>
           </div>
@@ -3599,7 +3629,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
           {/* Biometrics Card */}
           <div className="space-y-4 w-full">
             <label className="block font-sans text-xs font-bold tracking-wide uppercase text-slate-500 dark:text-slate-400">
-              Segurança e Biometria
+              {isEn ? 'Security & Biometrics' : 'Segurança e Biometria'}
             </label>
             <div className="bg-white/60 dark:bg-slate-800/60 backdrop-blur-md border border-slate-200 dark:border-slate-700 p-6 rounded-[2rem] shadow-sm space-y-4">
               <div className="flex items-start gap-4">
@@ -3608,15 +3638,17 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                 </div>
                 <div className="flex-1">
                   <div className="flex items-center gap-2">
-                    <h4 className="font-semibold text-slate-800 dark:text-slate-200">Acesso por Cadastro Biométrico</h4>
+                    <h4 className="font-semibold text-slate-800 dark:text-slate-200">{isEn ? 'Biometric Login Access' : 'Acesso por Cadastro Biométrico'}</h4>
                     {biometricEnabled && (
                       <span className="px-2 py-0.5 rounded-full bg-emerald-500 text-white font-bold text-[9px] uppercase tracking-wider shadow-sm">
-                        Protegido
+                        {isEn ? 'Protected' : 'Protegido'}
                       </span>
                     )}
                   </div>
                   <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-                    Toque nas opções abaixo para ativar ou desativar os sensores de reconhecimento facial e impressão digital deste aparelho.
+                    {isEn
+                      ? 'Tap the options below to enable or disable facial recognition and fingerprint sensors on this device.'
+                      : 'Toque nas opções abaixo para ativar ou desativar os sensores de reconhecimento facial e impressão digital deste aparelho.'}
                   </p>
                 </div>
               </div>
@@ -3637,9 +3669,9 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                       <ScanFace className="w-5 h-5" />
                     </div>
                     <div>
-                      <p className="font-bold text-xs uppercase tracking-wider">Reconhecimento Facial</p>
+                      <p className="font-bold text-xs uppercase tracking-wider">{isEn ? 'Facial Recognition' : 'Reconhecimento Facial'}</p>
                       <p className="text-[11px] font-medium mt-0.5 opacity-90">
-                        {isFaceActive ? 'Ativado e Vinculado' : 'Desativado (Toque para ativar)'}
+                        {isFaceActive ? (isEn ? 'Enabled & Linked' : 'Ativado e Vinculado') : (isEn ? 'Disabled (Tap to enable)' : 'Desativado (Toque para ativar)')}
                       </p>
                     </div>
                   </div>
@@ -3667,9 +3699,9 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                       <Fingerprint className="w-5 h-5" />
                     </div>
                     <div>
-                      <p className="font-bold text-xs uppercase tracking-wider">Impressão Digital</p>
+                      <p className="font-bold text-xs uppercase tracking-wider">{isEn ? 'Fingerprint' : 'Impressão Digital'}</p>
                       <p className="text-[11px] font-medium mt-0.5 opacity-90">
-                        {isFingerprintActive ? 'Ativada e Vinculada' : 'Desativada (Toque para ativar)'}
+                        {isFingerprintActive ? (isEn ? 'Enabled & Linked' : 'Ativada e Vinculada') : (isEn ? 'Disabled (Tap to enable)' : 'Desativada (Toque para ativar)')}
                       </p>
                     </div>
                   </div>
@@ -3691,7 +3723,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                     className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 font-bold text-xs transition-all border border-emerald-200 dark:border-emerald-800 cursor-pointer w-full sm:w-auto text-center"
                   >
                     <Sparkles className="w-3.5 h-3.5" />
-                    <span>Testar Validação de Biometria no Aparelho</span>
+                    <span>{isEn ? 'Test Biometric Validation on Device' : 'Testar Validação de Biometria no Aparelho'}</span>
                   </button>
                 </div>
               )}
@@ -3702,19 +3734,23 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
           <div className="space-y-4 w-full">
             <div className="flex items-center justify-between">
               <label className="block font-sans text-xs font-bold tracking-wide uppercase text-slate-500 dark:text-slate-400">
-                Controle de Acesso Baseado em Funções (RBAC)
+                {isEn ? 'Role-Based Access Control (RBAC)' : 'Controle de Acesso Baseado em Funções (RBAC)'}
               </label>
               <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-bold text-[10px] uppercase tracking-wider border border-emerald-500/30">
-                Segurança Ativa
+                {isEn ? 'Security Active' : 'Segurança Ativa'}
               </span>
             </div>
             <div className="bg-white/60 dark:bg-slate-800/60 backdrop-blur-md border border-slate-200 dark:border-slate-700 p-6 rounded-[2rem] shadow-sm space-y-5">
               <div>
                 <h4 className="font-bold text-slate-800 dark:text-slate-200 text-base">
-                  Segmentação de Perfil & Permissões
+                  {isEn ? 'Profile Segmentation & Permissions' : 'Segmentação de Perfil & Permissões'}
                 </h4>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                  Alterne entre o perfil de <strong>Cliente / Consumidor</strong> (focado em dietas, smart swaps, assistente de voz e compras) e o perfil de <strong>Estabelecimento / Comerciante</strong> (focado em gestão de hortifrúti, estoque, pedidos e câmeras de frescor).
+                  {isEn ? (
+                    <>Switch between the <strong>Client / Consumer</strong> profile (focused on diets, smart swaps, voice assistant, and shopping) and the <strong>Store / Merchant</strong> profile (focused on produce catalog, inventory, orders, and freshness cameras).</>
+                  ) : (
+                    <>Alterne entre o perfil de <strong>Cliente / Consumidor</strong> (focado em dietas, smart swaps, assistente de voz e compras) e o perfil de <strong>Estabelecimento / Comerciante</strong> (focado em gestão de hortifrúti, estoque, pedidos e câmeras de frescor).</>
+                  )}
                 </p>
               </div>
 
@@ -3735,8 +3771,8 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                         <User className="w-5 h-5" />
                       </div>
                       <div>
-                        <span className="font-bold text-sm block">Cliente / Consumidor</span>
-                        <span className="text-[11px] opacity-80">Experiência Pessoal & Saúde</span>
+                        <span className="font-bold text-sm block">{isEn ? 'Client / Consumer' : 'Cliente / Consumidor'}</span>
+                        <span className="text-[11px] opacity-80">{isEn ? 'Personal Experience & Health' : 'Experiência Pessoal & Saúde'}</span>
                       </div>
                     </div>
                     {userRole === 'client' && (
@@ -3746,7 +3782,9 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                     )}
                   </div>
                   <p className="text-xs opacity-90 mt-2 leading-relaxed">
-                    Acesso a planos de refeições personalizados, analisadores calóricos, SmartSwaps, assistente de voz Malu, roleta fitness, treinos e rotas de entrega.
+                    {isEn
+                      ? 'Access to personalized meal plans, calorie analyzers, SmartSwaps, Malu voice assistant, fitness roulette, workouts, and delivery routes.'
+                      : 'Acesso a planos de refeições personalizados, analisadores calóricos, SmartSwaps, assistente de voz Malu, roleta fitness, treinos e rotas de entrega.'}
                   </p>
                 </button>
 
@@ -3766,8 +3804,8 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                         <Store className="w-5 h-5" />
                       </div>
                       <div>
-                        <span className="font-bold text-sm block">Estabelecimento / Comerciante</span>
-                        <span className="text-[11px] opacity-80">Portal do Parceiro & Hortifrúti</span>
+                        <span className="font-bold text-sm block">{isEn ? 'Store / Merchant' : 'Estabelecimento / Comerciante'}</span>
+                        <span className="text-[11px] opacity-80">{isEn ? 'Partner & Produce Portal' : 'Portal do Parceiro & Hortifrúti'}</span>
                       </div>
                     </div>
                     {userRole === 'merchant' && (
@@ -3777,7 +3815,9 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                     )}
                   </div>
                   <p className="text-xs opacity-90 mt-2 leading-relaxed">
-                    Acesso restrito ao Portal do Parceiro, gestão de catálogo de hortifrúti, controle de estoque preventivo, pedidos, relatórios de vendas e câmeras de frescor.
+                    {isEn
+                      ? 'Restricted access to the Partner Portal, produce catalog management, preventive stock control, orders, sales reports, and freshness cameras.'
+                      : 'Acesso restrito ao Portal do Parceiro, gestão de catálogo de hortifrúti, controle de estoque preventivo, pedidos, relatórios de vendas e câmeras de frescor.'}
                   </p>
                 </button>
               </div>
@@ -3785,7 +3825,9 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
               <div className="p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 flex items-center gap-3 text-xs text-emerald-900 dark:text-emerald-200 font-medium">
                 <ShieldCheck className="w-4 h-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
                 <span>
-                  O controle de acesso baseado em funções (RBAC) garante isolamento completo de dados e ferramentas entre clientes e comerciantes na nuvem.
+                  {isEn
+                    ? 'Role-based access control (RBAC) ensures full data and tool isolation between clients and merchants in the cloud.'
+                    : 'O controle de acesso baseado em funções (RBAC) garante isolamento completo de dados e ferramentas entre clientes e comerciantes na nuvem.'}
                 </span>
               </div>
             </div>
@@ -3794,7 +3836,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
           {/* Solar Circadian & Golden Hour Configuration Panel */}
           <div className="space-y-4 w-full">
             <label className="block font-sans text-xs font-bold tracking-wide uppercase text-slate-500 dark:text-slate-400">
-              Ciclo Circadiano & Golden Hour (Notificações Solares)
+              {isEn ? 'Circadian Cycle & Golden Hour (Solar Notifications)' : 'Ciclo Circadiano & Golden Hour (Notificações Solares)'}
             </label>
             <div className="bg-white/60 dark:bg-slate-800/60 backdrop-blur-md border border-slate-200 dark:border-slate-700 p-6 rounded-[2rem] shadow-sm space-y-5">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -3805,20 +3847,22 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                   <div>
                     <div className="flex items-center gap-2">
                       <h4 className="font-bold text-slate-800 dark:text-slate-200 text-sm sm:text-base">
-                        Notificações Solares Circadianas
+                        {isEn ? 'Circadian Solar Notifications' : 'Notificações Solares Circadianas'}
                       </h4>
                       {circadianConfig.enabled ? (
                         <span className="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 font-bold text-[10px] uppercase tracking-wider border border-amber-500/30">
-                          Ativo
+                          {isEn ? 'Active' : 'Ativo'}
                         </span>
                       ) : (
                         <span className="px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-400 font-bold text-[10px] uppercase tracking-wider">
-                          Inativo
+                          {isEn ? 'Inactive' : 'Inativo'}
                         </span>
                       )}
                     </div>
                     <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-md">
-                      Gerencie alertas inteligentes baseados na alvorada (Golden Hour) para lembretes de hidratação e exposição à luz natural.
+                      {isEn
+                        ? 'Manage smart alerts based on sunrise (Golden Hour) for hydration reminders and natural light exposure.'
+                        : 'Gerencie alertas inteligentes baseados na alvorada (Golden Hour) para lembretes de hidratação e exposição à luz natural.'}
                     </p>
                   </div>
                 </div>
@@ -3852,7 +3896,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                     <div className="space-y-1.5">
                       <label className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
                         <Clock className="w-3.5 h-3.5 text-amber-500" />
-                        Início da Golden Hour (Alvorada)
+                        {isEn ? 'Golden Hour Start (Sunrise)' : 'Início da Golden Hour (Alvorada)'}
                       </label>
                       <input
                         type="time"
@@ -3866,7 +3910,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                     <div className="space-y-1.5">
                       <label className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
                         <Clock className="w-3.5 h-3.5 text-amber-500" />
-                        Fim da Golden Hour
+                        {isEn ? 'Golden Hour End' : 'Fim da Golden Hour'}
                       </label>
                       <input
                         type="time"
@@ -3879,8 +3923,8 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
 
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2">
                     <div className="text-xs text-slate-600 dark:text-slate-400">
-                      <p className="font-semibold text-slate-800 dark:text-slate-200">Ajuste Dinâmico de Brilho da Interface</p>
-                      <p className="text-[11px]">Ajusta sutilmente a temperatura visual do app ao nascer do sol.</p>
+                      <p className="font-semibold text-slate-800 dark:text-slate-200">{isEn ? 'Dynamic Interface Brightness Adjustment' : 'Ajuste Dinâmico de Brilho da Interface'}</p>
+                      <p className="text-[11px]">{isEn ? 'Subtly adjusts the app’s visual warmth at sunrise.' : 'Ajusta sutilmente a temperatura visual do app ao nascer do sol.'}</p>
                     </div>
                     <button
                       type="button"
@@ -3891,14 +3935,16 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                           : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
                       }`}
                     >
-                      {circadianConfig.intensityAdjustmentEnabled ? 'Brilho Automático: Ativo' : 'Brilho Automático: Inativo'}
+                      {circadianConfig.intensityAdjustmentEnabled
+                        ? (isEn ? 'Auto Brightness: Active' : 'Brilho Automático: Ativo')
+                        : (isEn ? 'Auto Brightness: Inactive' : 'Brilho Automático: Inativo')}
                     </button>
                   </div>
                   
                   {/* Correlation Graph */}
                   <div className="mt-6">
                     <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-3">
-                      Correlação: Hidratação vs Energia
+                      {isEn ? 'Correlation: Hydration vs Energy' : 'Correlação: Hidratação vs Energia'}
                     </label>
                     <div className="h-64 w-full bg-slate-50 dark:bg-slate-900/50 p-4 rounded-2xl border border-slate-200 dark:border-slate-800">
                       <ResponsiveContainer width="100%" height="100%">
@@ -3907,8 +3953,8 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                           <XAxis dataKey="date" tick={{fontSize: 10}} />
                           <YAxis tick={{fontSize: 10}} />
                           <Tooltip contentStyle={{ fontSize: 12 }} />
-                          <Line type="monotone" dataKey="hydration" stroke="#10b981" strokeWidth={2} name="Hidratação (ml)" />
-                          <Line type="monotone" dataKey="energy" stroke="#f59e0b" strokeWidth={2} name="Energia (%)" />
+                          <Line type="monotone" dataKey="hydration" stroke="#10b981" strokeWidth={2} name={isEn ? 'Hydration (ml)' : 'Hidratação (ml)'} />
+                          <Line type="monotone" dataKey="energy" stroke="#f59e0b" strokeWidth={2} name={isEn ? 'Energy (%)' : 'Energia (%)'} />
                         </LineChart>
                       </ResponsiveContainer>
                     </div>
@@ -3921,7 +3967,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
           {/* Sleep Goal & Notifications Configuration */}
           <div className="space-y-4 w-full">
             <label className="block font-sans text-xs font-bold tracking-wide uppercase text-slate-500 dark:text-slate-400">
-              Sono & Recuperação
+              {isEn ? 'Sleep & Recovery' : 'Sono & Recuperação'}
             </label>
             <div className="bg-white/60 dark:bg-slate-800/60 backdrop-blur-md border border-slate-200 dark:border-slate-700 p-6 rounded-[2rem] shadow-sm space-y-4">
               <div className="flex items-center justify-between">
@@ -3930,8 +3976,8 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                     <Clock className="w-5 h-5" />
                   </div>
                   <div>
-                    <h4 className="font-bold text-slate-800 dark:text-slate-200 text-sm sm:text-base">Meta de Sono Diária</h4>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">Configure suas horas de descanso ideais.</p>
+                    <h4 className="font-bold text-slate-800 dark:text-slate-200 text-sm sm:text-base">{isEn ? 'Daily Sleep Goal' : 'Meta de Sono Diária'}</h4>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">{isEn ? 'Set your ideal hours of rest.' : 'Configure suas horas de descanso ideais.'}</p>
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
@@ -3943,11 +3989,11 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                     onChange={(e) => setSleepGoalHours(Number(e.target.value))}
                     className="w-16 px-2 py-1 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-sm font-bold text-center"
                   />
-                  <span className="text-sm text-slate-600 dark:text-slate-400 font-medium">horas</span>
+                  <span className="text-sm text-slate-600 dark:text-slate-400 font-medium">{isEn ? 'hours' : 'horas'}</span>
                 </div>
               </div>
               <div className="flex items-center justify-between pt-4 border-t border-slate-200 dark:border-slate-700">
-                <span className="text-xs font-bold text-slate-700 dark:text-slate-300">Lembretes de Sono</span>
+                <span className="text-xs font-bold text-slate-700 dark:text-slate-300">{isEn ? 'Sleep Reminders' : 'Lembretes de Sono'}</span>
                 <button
                   type="button"
                   onClick={() => setSleepReminderEnabled(!sleepReminderEnabled)}
@@ -3974,7 +4020,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
           {/* Accessibility & High Contrast Card */}
           <div className="space-y-4 w-full">
             <label className="block font-sans text-xs font-bold tracking-wide uppercase text-slate-500 dark:text-slate-400">
-              Preferências de Visual e Acessibilidade
+              {isEn ? 'Visual & Accessibility Preferences' : 'Preferências de Visual e Acessibilidade'}
             </label>
             <div className="bg-white/60 dark:bg-slate-800/60 backdrop-blur-md border border-slate-200 dark:border-slate-700 p-6 rounded-[2rem] shadow-sm space-y-6">
               
@@ -3985,9 +4031,9 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                     <Sun className="w-5 h-5" />
                   </div>
                   <div>
-                    <h4 className="font-bold text-slate-800 dark:text-slate-200 text-sm sm:text-base">Modo de Cor</h4>
+                    <h4 className="font-bold text-slate-800 dark:text-slate-200 text-sm sm:text-base">{isEn ? 'Color Mode' : 'Modo de Cor'}</h4>
                     <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                      Escolha o tema para o aplicativo.
+                      {isEn ? 'Choose the theme for the app.' : 'Escolha o tema para o aplicativo.'}
                     </p>
                   </div>
                 </div>
@@ -4004,26 +4050,26 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                       safeSet('nutri-dark-mode-manual', 'true');
                       safeSet('nutri-theme-preference', 'dark');
                       document.documentElement.classList.add('dark');
-                      showInAppToast('Modo Escuro Ativado', 'Tema escuro forçado com sucesso.', 'check');
+                      showInAppToast(isEn ? 'Dark Mode Enabled' : 'Modo Escuro Ativado', isEn ? 'Dark theme forced successfully.' : 'Tema escuro forçado com sucesso.', 'check');
                     } else if (newTheme === 'light') {
                       safeSet('nutri-dark-mode', 'false');
                       safeSet('nutri-dark-mode-manual', 'true');
                       safeSet('nutri-theme-preference', 'light');
                       document.documentElement.classList.remove('dark');
-                      showInAppToast('Modo Claro Ativado', 'Tema claro forçado com sucesso.', 'check');
+                      showInAppToast(isEn ? 'Light Mode Enabled' : 'Modo Claro Ativado', isEn ? 'Light theme forced successfully.' : 'Tema claro forçado com sucesso.', 'check');
                     } else {
                       safeRemove('nutri-dark-mode-manual');
                       safeSet('nutri-theme-preference', 'auto');
-                      showInAppToast('Tema Automático', 'Modo automático baseado no sol reativado.', 'bell');
+                      showInAppToast(isEn ? 'Auto Theme' : 'Tema Automático', isEn ? 'Solar-based automatic mode re-enabled.' : 'Modo automático baseado no sol reativado.', 'bell');
                     }
                     playSfx('tap');
                     vibrate(15);
                   }}
                   className="px-4 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer outline-none focus:ring-2 focus:ring-emerald-500"
                 >
-                  <option value="auto">Automático (Baseado no Sol)</option>
-                  <option value="light">Claro (Forçado)</option>
-                  <option value="dark">Escuro (Forçado)</option>
+                  <option value="auto">{isEn ? 'Auto (Solar-Based)' : 'Automático (Baseado no Sol)'}</option>
+                  <option value="light">{isEn ? 'Light (Forced)' : 'Claro (Forçado)'}</option>
+                  <option value="dark">{isEn ? 'Dark (Forced)' : 'Escuro (Forçado)'}</option>
                 </select>
               </div>
 
@@ -4034,9 +4080,11 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                     <Sparkles className="w-5 h-5" />
                   </div>
                   <div>
-                    <h4 className="font-bold text-slate-800 dark:text-slate-200 text-sm sm:text-base">Formato Padrão de Anúncios</h4>
+                    <h4 className="font-bold text-slate-800 dark:text-slate-200 text-sm sm:text-base">{isEn ? 'Default Ad Format' : 'Formato Padrão de Anúncios'}</h4>
                     <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                      Defina se prefere visualizar Vídeos Comerciais (Google Veo) ou Banners de Produto por padrão.
+                      {isEn
+                        ? 'Choose whether you prefer Commercial Videos (Google Veo) or Product Banners by default.'
+                        : 'Defina se prefere visualizar Vídeos Comerciais (Google Veo) ou Banners de Produto por padrão.'}
                     </p>
                   </div>
                 </div>
@@ -4055,8 +4103,8 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                   }}
                   className="px-4 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer outline-none focus:ring-2 focus:ring-emerald-500"
                 >
-                  <option value="video">Vídeo (Google Veo)</option>
-                  <option value="banner">Banner (Foto de Produto)</option>
+                  <option value="video">{isEn ? 'Video (Google Veo)' : 'Vídeo (Google Veo)'}</option>
+                  <option value="banner">{isEn ? 'Banner (Product Photo)' : 'Banner (Foto de Produto)'}</option>
                 </select>
               </div>
 
@@ -4073,20 +4121,22 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                   <div>
                     <div className="flex items-center gap-2">
                       <h4 className="font-bold text-slate-800 dark:text-slate-200 text-sm sm:text-base">
-                        Modo de Alto Contraste
+                        {isEn ? 'High Contrast Mode' : 'Modo de Alto Contraste'}
                       </h4>
                       {highContrastEnabled ? (
                         <span className="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 font-bold text-[10px] uppercase tracking-wider border border-amber-500/30">
-                          Ativado
+                          {isEn ? 'Enabled' : 'Ativado'}
                         </span>
                       ) : (
                         <span className="px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-400 font-bold text-[10px] uppercase tracking-wider">
-                          Padrão
+                          {isEn ? 'Default' : 'Padrão'}
                         </span>
                       )}
                     </div>
                     <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-md">
-                      Reforça o contraste de cores, espessura de bordas e nitidez dos textos.
+                      {isEn
+                        ? 'Enhances color contrast, border thickness, and text sharpness.'
+                        : 'Reforça o contraste de cores, espessura de bordas e nitidez dos textos.'}
                     </p>
                   </div>
                 </div>
@@ -4100,7 +4150,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                     }`}
                     role="switch"
                     aria-checked={highContrastEnabled}
-                    title={highContrastEnabled ? "Desativar Modo de Alto Contraste" : "Ativar Modo de Alto Contraste"}
+                    title={highContrastEnabled ? (isEn ? 'Disable High Contrast Mode' : 'Desativar Modo de Alto Contraste') : (isEn ? 'Enable High Contrast Mode' : 'Ativar Modo de Alto Contraste')}
                   >
                     <span
                       aria-hidden="true"
@@ -4126,7 +4176,9 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                 >
                   <Eye className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400" />
                   <span>
-                    O modo de alto contraste está ativo em todas as abas e botões do aplicativo.
+                    {isEn
+                      ? 'High contrast mode is active across all tabs and buttons in the app.'
+                      : 'O modo de alto contraste está ativo em todas as abas e botões do aplicativo.'}
                   </span>
                 </motion.div>
               )}
@@ -4155,14 +4207,16 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
               <div>
                 <div className="flex items-center gap-2">
                   <h4 className="font-bold text-sm text-slate-800 dark:text-slate-100">
-                    Resumo Clínico Consolidado em Texto
+                    {isEn ? 'Consolidated Clinical Text Summary' : 'Resumo Clínico Consolidado em Texto'}
                   </h4>
                   <span className="px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 font-bold text-[10px] uppercase tracking-wider">
-                    Intervalo de Datas
+                    {isEn ? 'Date Range' : 'Intervalo de Datas'}
                   </span>
                 </div>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  Filtre por qualquer intervalo de datas e gere um resumo clínico estruturado em texto puro para Prontuário Eletrônico (PEP) ou envio rápido no WhatsApp do seu profissional de saúde.
+                  {isEn
+                    ? 'Filter by any date range and generate a structured plain-text clinical summary for EHRs or quick sharing with your healthcare professional.'
+                    : 'Filtre por qualquer intervalo de datas e gere um resumo clínico estruturado em texto puro para Prontuário Eletrônico (PEP) ou envio rápido no WhatsApp do seu profissional de saúde.'}
                 </p>
               </div>
             </div>
@@ -4178,7 +4232,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
               id="btn-open-clinical-text-summary-card"
             >
               <FileText className="w-3.5 h-3.5" />
-              <span>Gerar Resumo em Texto</span>
+              <span>{isEn ? 'Generate Text Summary' : 'Gerar Resumo em Texto'}</span>
             </button>
           </div>
 
@@ -4196,10 +4250,12 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
               </div>
               <div>
                 <h4 className="font-bold text-sm text-slate-800 dark:text-slate-100">
-                  Tour de Boas-Vindas Interativo
+                  {isEn ? 'Interactive Welcome Tour' : 'Tour de Boas-Vindas Interativo'}
                 </h4>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Reveja as funcionalidades principais (Gerador de Receitas, Rastreador de Hábitos, Despensa IA e mais) a qualquer momento.
+                  {isEn
+                    ? 'Review key features (Recipe Generator, Habit Tracker, AI Pantry, and more) anytime.'
+                    : 'Reveja as funcionalidades principais (Gerador de Receitas, Rastreador de Hábitos, Despensa IA e mais) a qualquer momento.'}
                 </p>
               </div>
             </div>
@@ -4214,10 +4270,10 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                 }}
                 className="px-3.5 py-2 rounded-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 active:scale-95 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm transition-all cursor-pointer w-full sm:w-auto text-center"
                 id="btn-reopen-introjs-tour-profile"
-                title="Iniciar tour passo a passo com Intro.js"
+                title={isEn ? 'Start step-by-step tour with Intro.js' : 'Iniciar tour passo a passo com Intro.js'}
               >
                 <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-                <span>Tour Intro.js</span>
+                <span>{isEn ? 'Intro.js Tour' : 'Tour Intro.js'}</span>
               </button>
 
               <button
@@ -4229,10 +4285,10 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                 }}
                 className="px-3.5 py-2 rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 active:scale-95 text-slate-700 dark:text-slate-200 font-bold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer w-full sm:w-auto text-center"
                 id="btn-reopen-welcome-tour-profile"
-                title="Iniciar tour com setas visuais"
+                title={isEn ? 'Start tour with visual arrows' : 'Iniciar tour com setas visuais'}
               >
                 <Compass className="w-3.5 h-3.5" />
-                <span>Tour com Setas</span>
+                <span>{isEn ? 'Arrow Tour' : 'Tour com Setas'}</span>
               </button>
             </div>
           </div>
@@ -4247,14 +4303,16 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                 <div>
                   <div className="flex items-center gap-2">
                     <h4 className="font-bold text-sm text-slate-100">
-                      Painel Admin & Integridade do Banco
+                      {isEn ? 'Admin Panel & Database Integrity' : 'Painel Admin & Integridade do Banco'}
                     </h4>
                     <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-bold text-[10px] uppercase tracking-wider border border-emerald-500/40">
                       Online
                     </span>
                   </div>
                   <p className="text-xs text-slate-400 mt-0.5">
-                    Monitoramento em tempo real do Firestore, integridade de tabelas, índices e gerador de migrações.
+                    {isEn
+                      ? 'Real-time Firestore monitoring, table integrity, indexes, and migration generator.'
+                      : 'Monitoramento em tempo real do Firestore, integridade de tabelas, índices e gerador de migrações.'}
                   </p>
                 </div>
               </div>
@@ -4268,10 +4326,10 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                 }}
                 className="px-4 py-2.5 rounded-full bg-gradient-to-r from-indigo-500 to-blue-600 hover:from-indigo-600 hover:to-blue-700 active:scale-95 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition-all cursor-pointer w-full sm:w-auto text-center shrink-0"
                 id="btn-open-admin-db-dashboard"
-                title="Abrir Painel Administrativo do Banco de Dados"
+                title={isEn ? 'Open Database Admin Dashboard' : 'Abrir Painel Administrativo do Banco de Dados'}
               >
                 <Database className="w-3.5 h-3.5" />
-                <span>Abrir Admin Dashboard</span>
+                <span>{isEn ? 'Open Admin Dashboard' : 'Abrir Admin Dashboard'}</span>
               </button>
             </div>
           )}
@@ -4367,10 +4425,10 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                 <div>
                   <h3 className="font-serif text-xl font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
                     <Sparkles className="w-5 h-5 text-amber-500" />
-                    Escolher Avatar Ilustrado
+                    {isEn ? 'Choose Illustrated Avatar' : 'Escolher Avatar Ilustrado'}
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                    Selecione um estilo visual personalizado para seu perfil.
+                    {isEn ? 'Select a personalized visual style for your profile.' : 'Selecione um estilo visual personalizado para seu perfil.'}
                   </p>
                 </div>
                 <button
@@ -4408,14 +4466,14 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                   }}
                   className="px-4 py-2.5 rounded-xl border border-emerald-500/40 bg-emerald-50 dark:bg-emerald-950/30 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 font-bold text-xs transition-colors cursor-pointer"
                 >
-                  Usar iniciais ({userInitial})
+                  {isEn ? `Use initials (${userInitial})` : `Usar iniciais (${userInitial})`}
                 </button>
                 <button
                   type="button"
                   onClick={() => setShowAvatarPicker(false)}
                   className="px-5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-xs transition-colors"
                 >
-                  Fechar
+                  {isEn ? 'Close' : 'Fechar'}
                 </button>
               </div>
             </motion.div>
@@ -4436,7 +4494,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
               <div className="flex items-center justify-between">
                 <h3 className="font-serif text-lg font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
                   <ImageIcon className="w-5 h-5 text-emerald-500" />
-                  Inserir Link de Foto
+                  {isEn ? 'Insert Photo Link' : 'Inserir Link de Foto'}
                 </h3>
                 <button
                   onClick={() => setShowUrlInputModal(false)}
@@ -4447,7 +4505,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
               </div>
 
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Cole a URL direta da imagem (ex: https://meusite.com/minhafoto.jpg):
+                {isEn ? 'Paste the direct image URL (e.g. https://mysite.com/myphoto.jpg):' : 'Cole a URL direta da imagem (ex: https://meusite.com/minhafoto.jpg):'}
               </p>
 
               <input
@@ -4464,7 +4522,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                   onClick={() => setShowUrlInputModal(false)}
                   className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-xs"
                 >
-                  Cancelar
+                  {isEn ? 'Cancel' : 'Cancelar'}
                 </button>
                 <button
                   type="button"
@@ -4472,7 +4530,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                   disabled={!customPhotoUrlInput.trim()}
                   className="px-5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 disabled:opacity-50 text-white font-bold text-xs shadow-md shadow-emerald-500/20 cursor-pointer"
                 >
-                  Salvar Imagem
+                  {isEn ? 'Save Image' : 'Salvar Imagem'}
                 </button>
               </div>
             </motion.div>
@@ -4494,7 +4552,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                 <div className="flex items-center justify-between pb-4 mb-4 border-b border-slate-800">
                   <div className="flex items-center gap-2 text-emerald-400 font-bold text-sm">
                     <Sparkles className="w-4 h-4" />
-                    <span>Personalização de Avatar Biomecânico 3D</span>
+                    <span>{isEn ? '3D Biomechanical Avatar Customization' : 'Personalização de Avatar Biomecânico 3D'}</span>
                   </div>
                   <button
                     onClick={() => setShow3DAvatarGallery(false)}
@@ -4544,10 +4602,14 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
 
                 <div className="space-y-2">
                   <h3 className="font-serif text-xl font-bold text-slate-800 dark:text-slate-100">
-                    {isTestingBiometric === 'face' ? 'Escaneando Rosto' : 'Lendo Impressão Digital'}
+                    {isTestingBiometric === 'face'
+                      ? (isEn ? 'Scanning Face' : 'Escaneando Rosto')
+                      : (isEn ? 'Reading Fingerprint' : 'Lendo Impressão Digital')}
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Aponte para a câmera ou posicione seu dedo no leitor óptico para calibrar.
+                    {isEn
+                      ? 'Point at the camera or place your finger on the optical reader to calibrate.'
+                      : 'Aponte para a câmera ou posicione seu dedo no leitor óptico para calibrar.'}
                   </p>
                 </div>
 

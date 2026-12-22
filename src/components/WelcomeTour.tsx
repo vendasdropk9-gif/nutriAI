@@ -13,6 +13,7 @@ import {
 import { playSfx, vibrate } from '../lib/sensory';
 import { speak, stopSpeech, resolveAutoLocale } from '../lib/speech';
 import { startIntroJsTour } from '../lib/introTour';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface WelcomeTourProps {
   onFinish?: () => void;
@@ -408,9 +409,165 @@ const TOUR_STEPS: TourStep[] = [
   }
 ];
 
+const TOUR_STEPS_EN: Record<string, {
+  title: string;
+  subtitle: string;
+  description: string;
+  targetButtonName?: string;
+  badge: string;
+  primaryActionLabel: string;
+  proTip?: string;
+  highlights?: Array<{ title: string; description: string }>;
+}> = {
+  welcome: {
+    title: 'Welcome to NutriAI!',
+    subtitle: 'Your complete ecosystem for nutrition, savings, and smart cooking.',
+    description: 'NutriAI was built to simplify your daily eating with cutting-edge AI, real-time health tracking, a smart shopping list, and a price monitor.',
+    badge: 'Overview & Quick Start',
+    primaryActionLabel: 'See Shopping List',
+    proTip: 'Tip: In this tour, you can browse interactive tooltips or follow the glowing directional arrows.',
+    highlights: [
+      { title: 'Smart Shopping List', description: 'Organize items by category, estimate spending, and sync with pantry and recipe ingredients.' },
+      { title: 'Price Monitor & Markets', description: 'Compare prices across local stores, track produce deals, and get budget-friendly swaps.' },
+      { title: 'AI Chef & Magic Generator', description: 'Create healthy meals with what you already have at home with precise calorie and macro calculations.' },
+      { title: 'Pantry Scanner & Expiry', description: 'Add foods by barcode, track expiration dates, and cut waste with smart recipes.' },
+    ],
+  },
+  'shopping-list': {
+    title: 'Smart Shopping List',
+    subtitle: 'Convenience, cost estimates, and zero forgotten items at the store.',
+    description: 'Follow the arrow pointing to the Shopping List tab in the navigation bar. Organize items by aisle (produce, dairy, meats), sync recipe ingredients, and estimate your cart total.',
+    targetButtonName: 'Shopping List Tab',
+    badge: 'Shopping List',
+    primaryActionLabel: 'See Price Monitor',
+    proTip: 'Tip: When you check off an item as bought, you can move it straight to your Pantry.',
+    highlights: [
+      { title: 'Recipe Sync', description: 'Add every missing ingredient for a recipe in a single tap.' },
+      { title: 'Spending Forecast', description: 'Track the estimated total of your shop in real time as you add products.' },
+      { title: 'Supermarket Mode', description: 'Interactive quick-tap checklist to mark what is already in your cart.' },
+    ],
+  },
+  'price-monitor': {
+    title: 'Price Monitor & Local Markets',
+    subtitle: 'Compare prices and save with local deals.',
+    description: 'Follow the arrow pointing to the Markets & Prices tab. Track staple prices, see offers from nearby produce markets, and find cheaper swaps to save.',
+    targetButtonName: 'Price Monitor / Markets Tab',
+    badge: 'Price Monitor',
+    primaryActionLabel: 'See Recipe Generator',
+    proTip: 'Check the monitor before building your shopping list to catch today’s deals.',
+    highlights: [
+      { title: 'Savings Tracker', description: 'See how much you save by swapping brands or picking lower-cost stores.' },
+      { title: 'Deals in Your Area', description: 'Map local farmers markets, grocers, and supermarkets with the best prices.' },
+      { title: 'Cost per Nutrient', description: 'Compare protein sources and vegetables by best value per serving.' },
+    ],
+  },
+  'chef-recipes': {
+    title: 'Meal Generator & AI Magic Chef',
+    subtitle: 'Recipes created in seconds from what is in your kitchen.',
+    description: 'Follow the arrow pointing to the floating chef-hat button in the bottom-right corner and the Recipes tab. Tap to speak or type your ingredients and get balanced meals instantly.',
+    targetButtonName: 'Magic Chef Button (Floating)',
+    badge: 'Meal Generator',
+    primaryActionLabel: 'See Habit Tracker',
+    proTip: 'Tap the floating button anytime, on any screen, to generate a quick emergency recipe.',
+    highlights: [
+      { title: 'Filters by Goal', description: 'Weight loss, Hypertrophy, Diabetic-friendly, Low Carb, Vegetarian, Gluten-Free, and Detox.' },
+      { title: 'Built-In Cooking Timers', description: 'Each step has automatic timers so you never burn a dish.' },
+      { title: 'Hands-Free Voice Commands', description: 'Ask Malu to advance steps while you cook without touching the screen.' },
+      { title: 'Full Nutrition Table', description: 'Calories, protein, carbs, fats, fiber, and micronutrients calculated live.' },
+    ],
+  },
+  'habits-tracker': {
+    title: 'Habit Tracker & Daily Goals',
+    subtitle: 'Hydration, sleep, steps, calorie burn, and consistency streaks.',
+    description: 'Follow the arrow pointing to the Habits tab in the navigation bar. Log water glass by glass, track intermittent fasting, and monitor your daily progress with interactive charts.',
+    targetButtonName: 'Habit Tracker Tab',
+    badge: 'Habit Tracker',
+    primaryActionLabel: 'See Pantry Scanner',
+    proTip: 'Enable push alerts in your profile schedule to be reminded automatically to drink water.',
+    highlights: [
+      { title: 'Water Goal & Reminders', description: 'Real-time hydration tracking with progress bars and push notifications.' },
+      { title: 'Streaks & Consecutive Days', description: 'Stay consistent and earn points on the community leaderboard.' },
+      { title: 'Sleep & Physical Activity', description: 'Log hours slept and calories burned to balance your nutrition.' },
+    ],
+  },
+  'pantry-scanner': {
+    title: 'Pantry Scanner & Expiry Dates',
+    subtitle: 'Smart inventory control and zero food waste.',
+    description: 'Follow the arrow pointing to the Pantry button in the navigation bar. Scan product barcodes with your camera, log expiry dates with visual alerts, and get recipes using leftovers.',
+    targetButtonName: 'Pantry Scanner Button',
+    badge: 'Pantry Scanner',
+    primaryActionLabel: 'See Smart Fridge',
+    proTip: 'Tap "My Pantry" to filter items by category (grains, dairy, canned goods, spices).',
+    highlights: [
+      { title: 'Barcode Reader', description: 'Point the camera at the package and AI identifies the product, weight, and nutrients.' },
+      { title: 'Zero-Waste Recipes', description: 'Discover creative dishes prioritizing ingredients closest to expiring.' },
+      { title: 'Automatic Shopping List', description: 'Send missing items straight from your pantry to your list in 1 click.' },
+      { title: 'Chef Malu On Call', description: 'Ask culinary questions on doneness, seasoning swaps, and storage.' },
+    ],
+  },
+  'fridge-camera': {
+    title: 'Smart Fridge with AI Camera',
+    subtitle: 'Snap your fridge interior or your plated meal.',
+    description: 'Follow the arrow pointing to the "Fridge" tab. Visual AI analyzes photos to inventory what you have, spots leftovers, and calculates your plate’s calorie density and balance in seconds.',
+    targetButtonName: 'My Fridge Button',
+    badge: 'Fridge & AI Vision',
+    primaryActionLabel: 'See Voice Assistant',
+    proTip: 'Inside the Fridge tab you will find "Scan Foods" and "Suggested Recipes" buttons.',
+    highlights: [
+      { title: 'Instant Visual Recognition', description: 'One quick photo loads detected foods without typing a thing.' },
+      { title: 'Plated Meal Analysis', description: 'Snap lunch or dinner and see the breakdown of carbs, protein, and fats.' },
+      { title: 'Freshness Control', description: 'Track which vegetables and meats should be used first to keep nutrients.' },
+    ],
+  },
+  'voice-assistant': {
+    title: 'Chef Malu Assistant & Audio Controls',
+    subtitle: 'Natural Aoede voice and independent volume control.',
+    description: 'Follow the arrow pointing to the Feedback & Sound button in the top header. Malu speaks naturally, reads recipes step by step, and lets you adjust voice volume separately from your device volume.',
+    targetButtonName: 'Malu Voice & Feedback',
+    badge: 'Real Aoede Voice',
+    primaryActionLabel: 'See Reading Mode',
+    proTip: 'In the feedback modal you can click "Test" to hear a quick audio calibration phrase.',
+    highlights: [
+      { title: 'Humanized Voice', description: 'Clear, expressive, and warm pronunciation across every tip and recipe step.' },
+      { title: 'Independent Volume Slider', description: 'Adjust AI voice from 0% (mute) to 100% without affecting background media.' },
+      { title: '360° Assistant', description: 'Ask nutrition questions, request quick meal plans, or get workout motivation.' },
+    ],
+  },
+  accessibility: {
+    title: 'Reading Mode & Accessibility',
+    subtitle: 'Visual comfort, large text, and high contrast.',
+    description: 'Follow the arrow pointing to the book button in the header. Enable Reading Mode to enlarge fonts (up to 30px), apply high-contrast backgrounds, and use oversized checklists.',
+    targetButtonName: 'Reading Mode (Book)',
+    badge: 'Inclusion & Accessibility',
+    primaryActionLabel: 'See Profile & Finish',
+    proTip: 'Reading mode can be toggled on and off with one tap on the book icon anytime.',
+    highlights: [
+      { title: 'Large & Crisp Type', description: 'Scale typography so it is easy to read across the kitchen counter.' },
+      { title: 'Easy-Tap Checklist', description: 'Check off ingredients and completed steps using large touch targets.' },
+      { title: 'Black & White or Yellow Contrast', description: 'Ideal for bright rooms or users sensitive to glare.' },
+    ],
+  },
+  'user-profile': {
+    title: 'Profile, Goals & Personalization',
+    subtitle: 'Set weight, goals, restrictions, and revisit this guide anytime.',
+    description: 'Follow the arrow pointing to the profile avatar at the top. Configure whether your focus is weight loss, muscle gain, or blood-sugar control, and restart this interactive tour anytime.',
+    targetButtonName: 'Profile Photo & Data',
+    badge: 'Your Profile & Goals',
+    primaryActionLabel: 'Finish Tour & Start!',
+    proTip: 'Congrats! You now know the main NutriAI shortcuts to transform your health.',
+    highlights: [
+      { title: 'Calorie & Macro Goals', description: 'AI automatically calculates your BMR and recommended protein grams.' },
+      { title: 'Restrictions & Allergies', description: 'Add lactose intolerance, celiac disease, or vegan filters everywhere.' },
+      { title: 'Restart Interactive Guide', description: 'Inside your profile you can replay this guided arrow tour anytime.' },
+    ],
+  },
+};
+
 const STORAGE_KEY = 'nutri-welcome-tour-completed';
 
 export function WelcomeTour({ onFinish, onNavigateTab }: WelcomeTourProps) {
+  const { language } = useLanguage();
+  const isEn = String(language || 'pt-BR').toLowerCase().startsWith('en');
   const [isOpen, setIsOpen] = useState<boolean>(false);
   const [currentStepIndex, setCurrentStepIndex] = useState<number>(0);
   const [targetRect, setTargetRect] = useState<DOMRect | null>(null);
@@ -424,7 +581,25 @@ export function WelcomeTour({ onFinish, onNavigateTab }: WelcomeTourProps) {
   const [isVoiceActive, setIsVoiceActive] = useState<boolean>(false);
   const recognitionRef = useRef<any>(null);
 
-  const step = TOUR_STEPS[currentStepIndex] || TOUR_STEPS[0];
+  const rawStep = TOUR_STEPS[currentStepIndex] || TOUR_STEPS[0];
+  const enStep = isEn ? TOUR_STEPS_EN[rawStep.id] : undefined;
+  const step: TourStep = enStep
+    ? {
+        ...rawStep,
+        title: enStep.title,
+        subtitle: enStep.subtitle,
+        description: enStep.description,
+        targetButtonName: enStep.targetButtonName ?? rawStep.targetButtonName,
+        badge: enStep.badge,
+        primaryActionLabel: enStep.primaryActionLabel,
+        proTip: enStep.proTip ?? rawStep.proTip,
+        highlights: rawStep.highlights?.map((h, i) => ({
+          ...h,
+          title: enStep.highlights?.[i]?.title ?? h.title,
+          description: enStep.highlights?.[i]?.description ?? h.description,
+        })),
+      }
+    : rawStep;
   const isLastStep = currentStepIndex === TOUR_STEPS.length - 1;
 
   // Speak step title and description when step changes or opened
@@ -870,7 +1045,7 @@ export function WelcomeTour({ onFinish, onNavigateTab }: WelcomeTourProps) {
               {/* Mini locator tag right over the button */}
               <div className="absolute -top-7 left-1/2 -translate-x-1/2 px-2.5 py-0.5 rounded-full bg-gradient-to-r from-amber-500 to-emerald-500 text-slate-950 font-black text-[10px] tracking-wider uppercase shadow-lg whitespace-nowrap flex items-center gap-1 animate-bounce">
                 <Sparkles className="w-2.5 h-2.5" />
-                <span>{step.targetButtonName || 'Botão Aqui'}</span>
+                <span>{step.targetButtonName || (isEn ? 'Button Here' : 'Botão Aqui')}</span>
               </div>
             </div>
           )}
@@ -911,7 +1086,7 @@ export function WelcomeTour({ onFinish, onNavigateTab }: WelcomeTourProps) {
                   id="tour-pointing-arrow-up"
                 >
                   <div className="px-2 py-0.5 mb-1 rounded-md bg-emerald-500 text-slate-950 font-black text-[10px] uppercase tracking-wider shadow-lg whitespace-nowrap">
-                    Olhe o Botão Acima
+                    {isEn ? 'Look at Button Above' : 'Olhe o Botão Acima'}
                   </div>
                   <svg width="34" height="34" viewBox="0 0 34 34" fill="none" className="text-emerald-400 drop-shadow-[0_0_14px_rgba(16,185,129,0.95)]">
                     <path d="M17 30V4M17 4L6 15M17 4L28 15" stroke="currentColor" strokeWidth="4.5" strokeLinecap="round" strokeLinejoin="round" />
@@ -931,7 +1106,7 @@ export function WelcomeTour({ onFinish, onNavigateTab }: WelcomeTourProps) {
                     <path d="M17 4V30M17 30L6 19M17 30L28 19" stroke="currentColor" strokeWidth="4.5" strokeLinecap="round" strokeLinejoin="round" />
                   </svg>
                   <div className="px-2 py-0.5 mt-1 rounded-md bg-amber-400 text-slate-950 font-black text-[10px] uppercase tracking-wider shadow-lg whitespace-nowrap">
-                    Olhe o Botão Abaixo
+                    {isEn ? 'Look at Button Below' : 'Olhe o Botão Abaixo'}
                   </div>
                 </motion.div>
               )}
@@ -944,7 +1119,7 @@ export function WelcomeTour({ onFinish, onNavigateTab }: WelcomeTourProps) {
                   id="tour-pointing-arrow-right"
                 >
                   <div className="hidden sm:inline-block px-2.5 py-1 mr-1 rounded-md bg-amber-400 text-slate-950 font-black text-[10px] uppercase tracking-wider shadow-lg whitespace-nowrap">
-                    Botão Aqui
+                    {isEn ? 'Button Here' : 'Botão Aqui'}
                   </div>
                   <svg width="38" height="38" viewBox="0 0 38 38" fill="none" className="text-amber-400 drop-shadow-[0_0_14px_rgba(245,158,11,0.95)]">
                     <path d="M4 19H34M34 19L19 4M34 19L19 34" stroke="currentColor" strokeWidth="4.5" strokeLinecap="round" strokeLinejoin="round" />
@@ -979,7 +1154,9 @@ export function WelcomeTour({ onFinish, onNavigateTab }: WelcomeTourProps) {
                         ? 'bg-emerald-500/20 text-emerald-400 hover:bg-emerald-500/30' 
                         : 'bg-slate-200 dark:bg-slate-800 text-slate-400 hover:text-slate-200'
                     }`}
-                    title={isAudioEnabled ? "Áudio da Malu Ativado (Clique para mutar)" : "Áudio da Malu Desativado (Clique para ativar)"}
+                    title={isAudioEnabled
+                      ? (isEn ? "Malu's audio enabled (Click to mute)" : "Áudio da Malu Ativado (Clique para mutar)")
+                      : (isEn ? "Malu's audio muted (Click to enable)" : "Áudio da Malu Desativado (Clique para ativar)")}
                   >
                     {isAudioEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
                   </button>
@@ -998,20 +1175,20 @@ export function WelcomeTour({ onFinish, onNavigateTab }: WelcomeTourProps) {
                         ? 'bg-red-500 text-white animate-pulse shadow-lg shadow-red-500/40'
                         : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
                     }`}
-                    title="Comandos de voz: Próximo, Anterior, Repetir, Fechar"
+                    title={isEn ? 'Voice commands: Next, Back, Repeat, Close' : 'Comandos de voz: Próximo, Anterior, Repetir, Fechar'}
                   >
                     {isVoiceActive ? <Mic className="w-3.5 h-3.5 animate-bounce" /> : <MicOff className="w-3.5 h-3.5 text-emerald-500" />}
-                    <span className="hidden sm:inline">{isVoiceActive ? 'Ouvindo...' : 'Voz'}</span>
+                    <span className="hidden sm:inline">{isVoiceActive ? (isEn ? 'Listening...' : 'Ouvindo...') : (isEn ? 'Voice' : 'Voz')}</span>
                   </button>
 
                   <span className="text-xs font-mono font-bold px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">
-                    {currentStepIndex + 1} de {TOUR_STEPS.length}
+                    {isEn ? `${currentStepIndex + 1} of ${TOUR_STEPS.length}` : `${currentStepIndex + 1} de ${TOUR_STEPS.length}`}
                   </span>
                   <button
                     type="button"
                     onClick={() => handleClose(true)}
                     className="p-1 rounded-full text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-                    title="Fechar Guia"
+                    title={isEn ? 'Close Guide' : 'Fechar Guia'}
                     id="btn-close-welcome-tour"
                   >
                     <X className="w-5 h-5" />
@@ -1047,7 +1224,7 @@ export function WelcomeTour({ onFinish, onNavigateTab }: WelcomeTourProps) {
                     <div className="flex items-center gap-2 min-w-0">
                       <div className="w-2.5 h-2.5 rounded-full bg-amber-500 animate-ping shrink-0" />
                       <span className="text-xs font-bold text-amber-900 dark:text-amber-200 truncate">
-                        Alvo: <span className="underline decoration-amber-400 font-extrabold">{step.targetButtonName}</span>
+                        {isEn ? 'Target:' : 'Alvo:'} <span className="underline decoration-amber-400 font-extrabold">{step.targetButtonName}</span>
                       </span>
                     </div>
 
@@ -1055,10 +1232,10 @@ export function WelcomeTour({ onFinish, onNavigateTab }: WelcomeTourProps) {
                       type="button"
                       onClick={handleTestTargetButton}
                       className="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 active:scale-95 text-slate-950 font-extrabold text-[11px] transition shadow-xs cursor-pointer shrink-0 flex items-center gap-1"
-                      title="Destacar e focar no botão agora"
+                      title={isEn ? 'Highlight and focus on button now' : 'Destacar e focar no botão agora'}
                     >
                       <ExternalLink className="w-3 h-3" />
-                      <span>Focar no Botão</span>
+                      <span>{isEn ? 'Focus Button' : 'Focar no Botão'}</span>
                     </button>
                   </div>
                 )}
@@ -1067,7 +1244,7 @@ export function WelcomeTour({ onFinish, onNavigateTab }: WelcomeTourProps) {
                 {step.highlights && step.highlights.length > 0 && (
                   <div className="space-y-1.5 pt-1">
                     <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-                      Principais Vantagens:
+                      {isEn ? 'Key Advantages:' : 'Principais Vantagens:'}
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       {step.highlights.map((h, i) => (
@@ -1119,7 +1296,7 @@ export function WelcomeTour({ onFinish, onNavigateTab }: WelcomeTourProps) {
                             ? 'w-6 bg-emerald-500 dark:bg-emerald-400 shadow-xs'
                             : 'w-2 bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600'
                         }`}
-                        aria-label={`Ir para passo ${idx + 1}`}
+                        aria-label={isEn ? `Go to step ${idx + 1}` : `Ir para passo ${idx + 1}`}
                       />
                     ))}
                   </div>
@@ -1137,11 +1314,11 @@ export function WelcomeTour({ onFinish, onNavigateTab }: WelcomeTourProps) {
                       }, 100);
                     }}
                     className="hidden sm:inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300 transition-colors cursor-pointer"
-                    title="Alternar para o modo Intro.js"
+                    title={isEn ? 'Switch to Intro.js mode' : 'Alternar para o modo Intro.js'}
                     id="btn-switch-to-introjs-tour"
                   >
                     <Sparkles className="w-3 h-3 text-amber-500" />
-                    <span>Modo Intro.js</span>
+                    <span>{isEn ? 'Intro.js Mode' : 'Modo Intro.js'}</span>
                   </button>
                 </div>
 
@@ -1154,7 +1331,7 @@ export function WelcomeTour({ onFinish, onNavigateTab }: WelcomeTourProps) {
                       className="px-3 py-2 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-colors cursor-pointer flex items-center gap-1"
                     >
                       <ArrowLeft className="w-3.5 h-3.5" />
-                      <span>Voltar</span>
+                      <span>{isEn ? 'Back' : 'Voltar'}</span>
                     </button>
                   )}
 

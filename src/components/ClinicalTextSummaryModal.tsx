@@ -12,6 +12,7 @@ import { playSfx, vibrate } from '../lib/sensory';
 import { EvolutionPhotoLog, GlucoseRecord } from './HealthReportExportModal';
 import { resolveUnifiedDailyGoals } from '../lib/nutritionGoals';
 import { resolveAutoLocale } from '../lib/speech';
+import { useLanguage } from '../contexts/LanguageContext';
 
 export interface ExtendedBloodPressureLog extends BloodPressureLog {
   pulse?: number;
@@ -28,6 +29,8 @@ type PeriodPreset = '7d' | '15d' | '30d' | '60d' | '90d' | 'all' | 'custom';
 type SummaryFormat = 'detailed' | 'compact' | 'soap';
 
 export function ClinicalTextSummaryModal({ profile, isOpen, onClose }: ClinicalTextSummaryModalProps) {
+  const { language } = useLanguage();
+  const isEn = String(language || 'pt-BR').toLowerCase().startsWith('en');
   // Date interval state
   const todayStr = useMemo(() => new Date().toISOString().split('T')[0], []);
   const defaultStartStr = useMemo(() => {
@@ -920,7 +923,7 @@ export function ClinicalTextSummaryModal({ profile, isOpen, onClose }: ClinicalT
                   }`}
                 >
                   <Check className={`w-3.5 h-3.5 ${includeHabits ? 'opacity-100' : 'opacity-20'}`} />
-                  <span>Água, Sono & Jejum</span>
+                  <span>{isEn ? 'Water, Sleep & Fasting' : 'Água, Sono & Jejum'}</span>
                 </button>
 
                 <button
@@ -933,7 +936,7 @@ export function ClinicalTextSummaryModal({ profile, isOpen, onClose }: ClinicalT
                   }`}
                 >
                   <Check className={`w-3.5 h-3.5 ${includePhotos ? 'opacity-100' : 'opacity-20'}`} />
-                  <span>Fotos de Evolução</span>
+                  <span>{isEn ? 'Progress Photos' : 'Fotos de Evolução'}</span>
                 </button>
               </div>
             </div>
@@ -944,14 +947,16 @@ export function ClinicalTextSummaryModal({ profile, isOpen, onClose }: ClinicalT
             <div className="flex items-center justify-between mb-1.5">
               <label className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
                 <MessageSquare className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                <span>Notas do Paciente para o Profissional (Opcional):</span>
+                <span>{isEn ? 'Patient Notes for Clinician (Optional):' : 'Notas do Paciente para o Profissional (Opcional):'}</span>
               </label>
-              <span className="text-[10px] text-slate-400">Inserido diretamente no resumo final</span>
+              <span className="text-[10px] text-slate-400">{isEn ? 'Inserted directly into the final summary' : 'Inserido diretamente no resumo final'}</span>
             </div>
             <textarea
               value={patientNotes}
               onChange={(e) => setPatientNotes(e.target.value)}
-              placeholder="Ex: Tive episódios de dor de cabeça após o almoço na última semana; iniciei creatina há 10 dias..."
+              placeholder={isEn
+                ? 'E.g., Had headaches after lunch last week; started creatine 10 days ago...'
+                : 'Ex: Tive episódios de dor de cabeça após o almoço na última semana; iniciei creatina há 10 dias...'}
               rows={2}
               className="w-full px-3 py-2 text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none text-slate-800 dark:text-slate-100 resize-none"
             />
@@ -962,10 +967,10 @@ export function ClinicalTextSummaryModal({ profile, isOpen, onClose }: ClinicalT
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
                 <FileText className="w-4 h-4 text-blue-600" />
-                <span>Texto Consolidado Pronto para Cópia:</span>
+                <span>{isEn ? 'Consolidated Text Ready to Copy:' : 'Texto Consolidado Pronto para Cópia:'}</span>
               </span>
               <span className="text-[11px] text-slate-400">
-                {consolidatedText.split('\n').length} linhas • {consolidatedText.length} caracteres
+                {consolidatedText.split('\n').length} {isEn ? 'lines' : 'linhas'} • {consolidatedText.length} {isEn ? 'characters' : 'caracteres'}
               </span>
             </div>
 
@@ -985,7 +990,7 @@ export function ClinicalTextSummaryModal({ profile, isOpen, onClose }: ClinicalT
                 className="absolute top-3 right-3 flex items-center gap-1.5 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold px-3 py-1.5 rounded-xl shadow-lg shadow-blue-900/50 active:scale-95 transition-all cursor-pointer"
               >
                 {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                <span>{copied ? 'Copiado!' : 'Copiar'}</span>
+                <span>{copied ? (isEn ? 'Copied!' : 'Copiado!') : (isEn ? 'Copy' : 'Copiar')}</span>
               </button>
             </div>
           </div>
@@ -1001,7 +1006,7 @@ export function ClinicalTextSummaryModal({ profile, isOpen, onClose }: ClinicalT
               </span>
             ) : (
               <span className="text-xs text-slate-500 dark:text-slate-400">
-                Ideal para prontuário eletrônico, e-mail ou WhatsApp
+                {isEn ? 'Ideal for EHRs, email, or WhatsApp' : 'Ideal para prontuário eletrônico, e-mail ou WhatsApp'}
               </span>
             )}
           </div>

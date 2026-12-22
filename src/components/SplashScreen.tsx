@@ -150,9 +150,9 @@ export function SplashScreen({ onComplete }: SplashScreenProps) {
             >
               <div className="relative overflow-hidden z-10 p-2 rounded-[30px] clay-card bg-[#061313] shadow-[0_0_60px_rgba(16,185,129,0.22)] ring-2 ring-emerald-400/50 backdrop-blur-xl">
                 <img
-                  src="/assets/nutriai-logo.png"
+                  src="/assets/nutriai-symbol.png"
                   alt="NutriAI"
-                  className="relative z-10 w-28 h-[130px] rounded-[22px] object-contain"
+                  className="relative z-10 w-28 h-28 rounded-[22px] object-contain"
                 />
                 
                 {/* Premium Shine Effect passing through logo */}

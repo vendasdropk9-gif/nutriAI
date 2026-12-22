@@ -451,11 +451,11 @@ export function Login() {
           <motion.div 
             whileHover={{ scale: 1.05, rotate: 4 }}
             onClick={() => playSfx('tap')}
-            className="w-20 h-[93px] rounded-2xl bg-gradient-to-tr from-[#10B981] via-[#16C784] to-[#D4AF37] p-0.5 shadow-[0_0_25px_rgba(16,185,129,0.35)] mb-3 flex items-center justify-center cursor-pointer"
+            className="w-20 h-20 rounded-2xl bg-gradient-to-tr from-[#10B981] via-[#16C784] to-[#D4AF37] p-0.5 shadow-[0_0_25px_rgba(16,185,129,0.35)] mb-3 flex items-center justify-center cursor-pointer"
           >
             <div className="w-full h-full bg-[#061313] rounded-[14px] overflow-hidden flex items-center justify-center p-1">
               <img
-                src="/assets/nutriai-logo.png"
+                src="/assets/nutriai-symbol.png"
                 alt="NutriAI"
                 className="w-full h-full object-contain"
               />

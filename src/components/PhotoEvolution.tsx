@@ -7,6 +7,7 @@ import { analyzeImage } from '../lib/gemini';
 import { UserProfile } from '../types';
 import { PhotoComparisonGallery } from './PhotoComparisonGallery';
 import { BodyProgressComparativeReportModal } from './BodyProgressComparativeReportModal';
+import { useLanguage } from '../contexts/LanguageContext';
 
 export interface PhotoEntry {
   id: string;
@@ -21,6 +22,8 @@ interface PhotoEvolutionProps {
 }
 
 export function PhotoEvolution({ profile, onAwardPoints }: PhotoEvolutionProps) {
+  const { language } = useLanguage();
+  const isEn = (language || '').toLowerCase().startsWith('en');
   const [entries, setEntries] = useLocalStorage<PhotoEntry[]>('nutri-photo-evolution', []);
   const [isCapturing, setIsCapturing] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
@@ -69,7 +72,11 @@ export function PhotoEvolution({ profile, onAwardPoints }: PhotoEvolutionProps) 
     } catch (err: any) {
       console.warn("Camera access failed:", err);
       setIsCapturing(false);
-      setCameraError("Câmera não encontrada. Por favor, faça upload de uma foto usando o botão abaixo.");
+      setCameraError(
+        isEn
+          ? "Camera not found. Please upload a photo using the button below."
+          : "Câmera não encontrada. Por favor, faça upload de uma foto usando o botão abaixo."
+      );
     }
   };
 
@@ -142,15 +149,21 @@ export function PhotoEvolution({ profile, onAwardPoints }: PhotoEvolutionProps) 
       const base64Image = await compressImageBase64(base64ImageRaw);
       // Create prompt comparing with the latest entry if exists
       const latestEntry = entries.length > 0 ? entries[entries.length - 1] : null;
-      let prompt = `Analise esta foto corporal focando estritamente em aspectos de fitness e forma física. ${latestEntry ? 'Esta é uma nova foto em uma linha do tempo de evolução.' : 'Esta é a primeira foto da evolução corporal.'} Faça uma estimativa POSITIVA e ENCORAJADORA do progresso. Cite coisas como "possível redução de inchaço", "melhora na postura", ou "definição aparente". Responda em um parágrafo curto, sem mencionar que é uma IA. Se não puder analisar o corpo, diga que a iluminação está ótima e elogie o foco.`;
+      const prompt = isEn
+        ? `Analyze this body photo focusing strictly on fitness and physique aspects. ${latestEntry ? 'This is a new photo in a progress timeline.' : 'This is the first photo in the body progress timeline.'} Provide a POSITIVE and ENCOURAGING progress estimate. Mention things like "possible reduction in bloating", "improved posture", or "apparent definition". Respond in one short paragraph in English, without mentioning you are an AI. If you cannot analyze the body, say the lighting looks great and praise their focus.`
+        : `Analise esta foto corporal focando estritamente em aspectos de fitness e forma física. ${latestEntry ? 'Esta é uma nova foto em uma linha do tempo de evolução.' : 'Esta é a primeira foto da evolução corporal.'} Faça uma estimativa POSITIVA e ENCORAJADORA do progresso. Cite coisas como "possível redução de inchaço", "melhora na postura", ou "definição aparente". Responda em um parágrafo curto, sem mencionar que é uma IA. Se não puder analisar o corpo, diga que a iluminação está ótima e elogie o foco.`;
 
       // Mock AI call for speed in the applet, or use gemini
       let analysisResult = "";
       try {
         const response = await analyzeImage(base64Image, prompt);
-        analysisResult = response || "Excelente foto! Continue registrando seu progresso, a consistência é a chave.";
+        analysisResult = response || (isEn
+          ? "Great photo! Keep logging your progress, consistency is key."
+          : "Excelente foto! Continue registrando seu progresso, a consistência é a chave.");
       } catch (err) {
-         analysisResult = "Incrível registro! Notei uma ótima postura. Continue focado(a) na sua jornada de transformação.";
+         analysisResult = isEn
+           ? "Awesome entry! I noticed great posture. Keep staying focused on your transformation journey."
+           : "Incrível registro! Notei uma ótima postura. Continue focado(a) na sua jornada de transformação.";
       }
 
       const newEntry: PhotoEntry = {
@@ -165,18 +178,18 @@ export function PhotoEvolution({ profile, onAwardPoints }: PhotoEvolutionProps) 
       
       playSfx('success');
       vibrate([50, 100, 50]);
-      if (onAwardPoints) onAwardPoints(15, 'Nova foto de evolução registrada');
+      if (onAwardPoints) onAwardPoints(15, isEn ? 'New evolution photo logged' : 'Nova foto de evolução registrada');
 
     } catch (e) {
       console.warn(e);
-      alert('Erro ao processar imagem.');
+      alert(isEn ? 'Error processing image.' : 'Erro ao processar imagem.');
     } finally {
       setIsProcessing(false);
     }
   };
 
   const deleteEntry = (id: string) => {
-    if (confirm('Tem certeza que deseja apagar esta foto? Esta ação não pode ser desfeita.')) {
+    if (confirm(isEn ? 'Are you sure you want to delete this photo? This action cannot be undone.' : 'Tem certeza que deseja apagar esta foto? Esta ação não pode ser desfeita.')) {
       setEntries(prev => prev.filter(e => e.id !== id));
       playSfx('scratch');
       vibrate(20);
@@ -185,7 +198,7 @@ export function PhotoEvolution({ profile, onAwardPoints }: PhotoEvolutionProps) 
 
   const formatDate = (isoString: string) => {
     const d = new Date(isoString);
-    return new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' }).format(d);
+    return new Intl.DateTimeFormat(isEn ? 'en-US' : 'pt-BR', { day: '2-digit', month: 'short', year: 'numeric' }).format(d);
   };
 
   return (
@@ -198,13 +211,15 @@ export function PhotoEvolution({ profile, onAwardPoints }: PhotoEvolutionProps) 
         </div>
         <div className="relative z-10 space-y-4 flex flex-col items-center justify-center text-center">
           <div className="inline-flex items-center justify-center gap-2 px-4 py-1.5 bg-white/20 rounded-full text-sm font-bold uppercase tracking-wider backdrop-blur-md">
-            <ShieldCheck className="w-4 h-4" /> 100% Privado
+            <ShieldCheck className="w-4 h-4" /> {isEn ? '100% Private' : '100% Privado'}
           </div>
           <h2 className="text-3xl md:text-5xl font-serif font-black tracking-tight leading-tight text-center">
-            Evolução por Fotos
+            {isEn ? 'Photo Evolution' : 'Evolução por Fotos'}
           </h2>
           <p className="text-indigo-50 max-w-2xl leading-relaxed font-medium text-center text-base sm:text-lg">
-            Registre seu corpo periodicamente. Suas fotos são armazenadas localmente no seu dispositivo e analisadas pela IA para destacar seu progresso.
+            {isEn
+              ? 'Track your body periodically. Your photos are stored locally on your device and analyzed by AI to highlight your progress.'
+              : 'Registre seu corpo periodicamente. Suas fotos são armazenadas localmente no seu dispositivo e analisadas pela IA para destacar seu progresso.'}
           </p>
         </div>
       </div>
@@ -267,8 +282,12 @@ export function PhotoEvolution({ profile, onAwardPoints }: PhotoEvolutionProps) 
             <Sparkles className="w-10 h-10 text-indigo-500 animate-pulse" />
           </div>
           <div className="space-y-2">
-            <h3 className="font-serif text-2xl font-black text-slate-800 dark:text-white">Analisando Evolução...</h3>
-            <p className="text-slate-500 dark:text-slate-400">A IA está comparando seus resultados.</p>
+            <h3 className="font-serif text-2xl font-black text-slate-800 dark:text-white">
+              {isEn ? 'Analyzing Evolution...' : 'Analisando Evolução...'}
+            </h3>
+            <p className="text-slate-500 dark:text-slate-400">
+              {isEn ? 'AI is comparing your results.' : 'A IA está comparando seus resultados.'}
+            </p>
           </div>
         </div>
       )}
@@ -279,7 +298,7 @@ export function PhotoEvolution({ profile, onAwardPoints }: PhotoEvolutionProps) 
           
           <div className="flex flex-col sm:flex-row gap-4 items-center justify-between">
              <h3 className="text-xl font-bold font-serif text-slate-800 dark:text-white flex items-center gap-2">
-               <Calendar className="w-5 h-5 text-indigo-500" /> Linha do Tempo
+               <Calendar className="w-5 h-5 text-indigo-500" /> {isEn ? 'Timeline' : 'Linha do Tempo'}
              </h3>
               <div className="flex gap-2 w-full sm:w-auto flex-wrap">
                 <button
@@ -289,31 +308,31 @@ export function PhotoEvolution({ profile, onAwardPoints }: PhotoEvolutionProps) 
                     setShowComparativeReport(true);
                   }}
                   className="flex-1 sm:flex-none px-5 py-3 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white rounded-2xl font-bold text-sm shadow-md shadow-emerald-600/25 transition-all flex items-center justify-center gap-2 border-none cursor-pointer hover:scale-105 active:scale-95"
-                  title="Gerar Relatório de Progresso Corporal Comparativo"
+                  title={isEn ? 'Generate Comparative Body Progress Report' : 'Gerar Relatório de Progresso Corporal Comparativo'}
                 >
                   <TrendingUp className="w-4 h-4 text-emerald-200" />
-                  <span>Relatório Comparativo</span>
+                  <span>{isEn ? 'Comparative Report' : 'Relatório Comparativo'}</span>
                   <span className="bg-white/20 text-white text-[10px] px-2 py-0.5 rounded-full font-bold">
-                    IA
+                    {isEn ? 'AI' : 'IA'}
                   </span>
                 </button>
                 <button
                   onClick={startCamera}
                   className="flex-1 sm:flex-none px-5 py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-2xl font-bold text-sm shadow-md transition-colors flex items-center justify-center gap-2 border-none cursor-pointer"
                 >
-                  <Camera className="w-4 h-4" /> Fotografar
+                  <Camera className="w-4 h-4" /> {isEn ? 'Take Photo' : 'Fotografar'}
                 </button>
                 <button
                   onClick={() => setShowGallery(true)}
                   className="flex-1 sm:flex-none px-5 py-3 bg-purple-600 hover:bg-purple-700 text-white rounded-2xl font-bold text-sm shadow-md transition-colors flex items-center justify-center gap-2 border-none cursor-pointer"
                 >
-                  <Layers className="w-4 h-4" /> Comparar
+                  <Layers className="w-4 h-4" /> {isEn ? 'Compare' : 'Comparar'}
                 </button>
                 <button
                   onClick={() => fileInputRef.current?.click()}
                   className="flex-1 sm:flex-none px-5 py-3 bg-white dark:bg-slate-800 text-slate-700 dark:text-white border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 rounded-2xl font-bold text-sm transition-colors flex items-center justify-center gap-2 cursor-pointer"
                 >
-                  <ImageIcon className="w-4 h-4" /> Galeria
+                  <ImageIcon className="w-4 h-4" /> {isEn ? 'Gallery' : 'Galeria'}
                 </button>
                 <input
                   type="file"
@@ -330,9 +349,13 @@ export function PhotoEvolution({ profile, onAwardPoints }: PhotoEvolutionProps) 
               <div className="w-20 h-20 bg-white dark:bg-indigo-900/40 rounded-full flex items-center justify-center mx-auto shadow-sm">
                 <Camera className="w-8 h-8 text-indigo-400" />
               </div>
-              <h4 className="font-serif text-xl font-bold text-slate-800 dark:text-white">Nenhum registro ainda</h4>
+              <h4 className="font-serif text-xl font-bold text-slate-800 dark:text-white">
+                {isEn ? 'No entries yet' : 'Nenhum registro ainda'}
+              </h4>
               <p className="text-slate-500 text-sm max-w-sm mx-auto">
-                Tire sua primeira foto agora para iniciar o acompanhamento da sua evolução física.
+                {isEn
+                  ? 'Take your first photo now to start tracking your physical progress.'
+                  : 'Tire sua primeira foto agora para iniciar o acompanhamento da sua evolução física.'}
               </p>
             </div>
           ) : (
@@ -358,7 +381,9 @@ export function PhotoEvolution({ profile, onAwardPoints }: PhotoEvolutionProps) 
                       <div className="flex justify-between items-start mb-4">
                         <div>
                           <span className="text-xs font-bold text-indigo-500 uppercase tracking-wider block mb-1">
-                            {index === 0 && entries.length > 1 ? 'Foto Mais Recente' : `Registro #${entries.length - index}`}
+                            {index === 0 && entries.length > 1
+                              ? (isEn ? 'Latest Photo' : 'Foto Mais Recente')
+                              : (isEn ? `Entry #${entries.length - index}` : `Registro #${entries.length - index}`)}
                           </span>
                           <span className="text-sm font-medium text-slate-500 dark:text-slate-400">
                             {formatDate(entry.date)}
@@ -375,7 +400,7 @@ export function PhotoEvolution({ profile, onAwardPoints }: PhotoEvolutionProps) 
                       <div className="aspect-[4/5] md:aspect-square w-full rounded-2xl overflow-hidden bg-slate-100 dark:bg-slate-800 mb-4 shadow-inner relative group/image">
                         <img 
                           src={entry.imageBase64} 
-                          alt="Evolução" 
+                          alt={isEn ? 'Evolution' : 'Evolução'} 
                           className="w-full h-full object-cover"
                         />
                         <div className="absolute inset-0 bg-black/50 opacity-0 group-hover/image:opacity-100 transition-opacity flex items-center justify-center pointer-events-none">
@@ -393,7 +418,9 @@ export function PhotoEvolution({ profile, onAwardPoints }: PhotoEvolutionProps) 
                       {/* Shortcut to Comparative Viewer */}
                       <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
                         <span className="text-[11px] text-slate-400">
-                          {entries.length > 1 ? 'Foto disponível no relatório' : 'Registro de referência'}
+                          {entries.length > 1
+                            ? (isEn ? 'Photo available in report' : 'Foto disponível no relatório')
+                            : (isEn ? 'Reference entry' : 'Registro de referência')}
                         </span>
                         <button
                           type="button"
@@ -405,7 +432,7 @@ export function PhotoEvolution({ profile, onAwardPoints }: PhotoEvolutionProps) 
                           className="font-bold text-indigo-600 dark:text-indigo-400 hover:text-indigo-500 flex items-center gap-1 cursor-pointer transition-colors"
                         >
                           <TrendingUp className="w-3.5 h-3.5" />
-                          <span>Ver no Relatório</span>
+                          <span>{isEn ? 'View in Report' : 'Ver no Relatório'}</span>
                         </button>
                       </div>
                     </div>

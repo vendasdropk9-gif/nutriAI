@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { UserProfile } from '../types';
 import { playSfx } from '../lib/sensory';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface Fruit {
   id: string;
@@ -148,6 +149,8 @@ const ALL_FRUITS: Fruit[] = [
 ];
 
 export function FitnessRoulette({ profile }: { profile: UserProfile | null }) {
+  const { language } = useLanguage();
+  const isEn = String(language || 'pt-BR').toLowerCase().startsWith('en');
   // Config state
   const [isMuted, setIsMuted] = useState(false);
   const [points, setPoints] = useState(() => {
@@ -832,13 +835,13 @@ export function FitnessRoulette({ profile }: { profile: UserProfile | null }) {
               <div className="flex items-center justify-between border-b border-slate-800 pb-4 mb-4">
                 <div className="flex items-center gap-2">
                   <Clock className="w-4.5 h-4.5 text-purple-400" />
-                  <h3 className="font-sans font-black text-white text-base uppercase tracking-wider">Histórico de Giros</h3>
+                  <h3 className="font-sans font-black text-white text-base uppercase tracking-wider">{isEn ? 'Spin History' : 'Histórico de Giros'}</h3>
                 </div>
                 <button 
                   onClick={() => setShowHistoryDrawer(false)}
                   className="text-slate-500 hover:text-white p-1 text-sm font-bold"
                 >
-                  Fechar
+                  {isEn ? 'Close' : 'Fechar'}
                 </button>
               </div>
 
@@ -847,8 +850,8 @@ export function FitnessRoulette({ profile }: { profile: UserProfile | null }) {
                 {weeklyCompletedSpins.length === 0 ? (
                   <div className="h-full flex flex-col items-center justify-center text-center p-6 text-slate-500">
                     <Sparkles className="w-8 h-8 text-slate-600 mb-2 animate-bounce" />
-                    <p className="text-xs">Nenhum giro registrado.</p>
-                    <p className="text-[10px] text-slate-600 mt-1">Gire a roleta e monte seu menu de vantagens!</p>
+                    <p className="text-xs">{isEn ? 'No spins recorded.' : 'Nenhum giro registrado.'}</p>
+                    <p className="text-[10px] text-slate-600 mt-1">{isEn ? 'Spin the wheel and build your perk menu!' : 'Gire a roleta e monte seu menu de vantagens!'}</p>
                   </div>
                 ) : (
                   weeklyCompletedSpins.map((spin, k) => (
@@ -867,7 +870,7 @@ export function FitnessRoulette({ profile }: { profile: UserProfile | null }) {
                   className="mt-4 w-full py-2.5 rounded-xl bg-red-950/30 border border-red-900/40 text-red-400 hover:text-white hover:bg-red-900/50 transition-all font-bold text-xs flex items-center justify-center gap-1.5 active:scale-95"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
-                  Limpar Histórico
+                  {isEn ? 'Clear History' : 'Limpar Histórico'}
                 </button>
               )}
 

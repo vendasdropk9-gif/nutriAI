@@ -93,7 +93,7 @@ export function MuscleHighlightsLegend({
                   className={`px-2.5 py-1 rounded-lg text-xs font-semibold bg-red-950/60 border border-red-500/40 text-red-200 shadow-sm transition-all ${
                     onMuscleClick ? 'hover:bg-red-900/80 hover:border-red-400 cursor-pointer active:scale-95' : ''
                   }`}
-                  title={`${t('Músculo primário')}: ${muscle}`}
+                  title={`${t('Músculo primário')}: ${t(muscle)}`}
                 >
                   {t(muscle)}
                 </button>
@@ -131,7 +131,7 @@ export function MuscleHighlightsLegend({
                   className={`px-2.5 py-1 rounded-lg text-xs font-semibold bg-orange-950/60 border border-orange-500/40 text-orange-200 shadow-sm transition-all ${
                     onMuscleClick ? 'hover:bg-orange-900/80 hover:border-orange-400 cursor-pointer active:scale-95' : ''
                   }`}
-                  title={`${t('Músculo secundário / sinergista')}: ${muscle}`}
+                  title={`${t('Músculo secundário / sinergista')}: ${t(muscle)}`}
                 >
                   {t(muscle)}
                 </button>

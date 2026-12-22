@@ -5,6 +5,7 @@ import { playSfx, vibrate } from '../lib/sensory';
 import { speak } from '../lib/speech';
 import { useHeartRateSync, HeartRateSource } from '../hooks/useHeartRateSync';
 import avatarGlobalStore from '../lib/avatarGlobalState';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface WearableSyncSectionProps {
   onIntensityAdjusted?: (recommendedIntensity: 'Iniciante' | 'Moderado' | 'Intenso') => void;
@@ -15,11 +16,14 @@ export const WearableSyncSection: React.FC<WearableSyncSectionProps> = ({
   onIntensityAdjusted,
   onHeartRateAlert
 }) => {
+  const { language } = useLanguage();
+  const isEn = (language || '').toLowerCase().startsWith('en');
+  const speechLang = isEn ? 'en-US' : 'pt-BR';
   const hrSync = useHeartRateSync(78);
   const [selectedProvider, setSelectedProvider] = useState<'bluetooth' | 'apple-health' | 'google-fit' | 'simulated'>('simulated');
   const [maxTargetBpm, setMaxTargetBpm] = useState<number>(160);
   const [isAutoAdjustActive, setIsAutoAdjustActive] = useState<boolean>(true);
-  const [avatarAdvice, setAvatarAdvice] = useState<string>('Selecione seu provedor de vestível para iniciar o monitoramento em tempo real.');
+  const [avatarAdvice, setAvatarAdvice] = useState<string>('');
 
   const hr = hrSync.heartRate;
 
@@ -29,20 +33,20 @@ export const WearableSyncSection: React.FC<WearableSyncSectionProps> = ({
   }, [hr]);
 
   // Zone calculation
-  let zoneLabel = 'Repouso / Leve';
+  let zoneLabel = isEn ? 'Rest / Light' : 'Repouso / Leve';
   let zoneColor = 'text-sky-400 bg-sky-500/10 border-sky-500/30';
 
   if (hr >= maxTargetBpm) {
-    zoneLabel = 'Zona de Alerta (Acima da Meta)';
+    zoneLabel = isEn ? 'Alert Zone (Above Target)' : 'Zona de Alerta (Acima da Meta)';
     zoneColor = 'text-rose-400 bg-rose-500/10 border-rose-500/30';
   } else if (hr >= maxTargetBpm * 0.85) {
-    zoneLabel = 'Cardio Intenso';
+    zoneLabel = isEn ? 'Intense Cardio' : 'Cardio Intenso';
     zoneColor = 'text-amber-400 bg-amber-500/10 border-amber-500/30';
   } else if (hr >= maxTargetBpm * 0.65) {
-    zoneLabel = 'Queima de Gordura Ideal';
+    zoneLabel = isEn ? 'Ideal Fat Burn' : 'Queima de Gordura Ideal';
     zoneColor = 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30';
   } else {
-    zoneLabel = 'Aquecimento';
+    zoneLabel = isEn ? 'Warm-Up' : 'Aquecimento';
     zoneColor = 'text-teal-400 bg-teal-500/10 border-teal-500/30';
   }
 
@@ -51,16 +55,20 @@ export const WearableSyncSection: React.FC<WearableSyncSectionProps> = ({
     if (!isAutoAdjustActive) return;
 
     if (hr >= maxTargetBpm) {
-      const msg = `Alerta de Batimentos! Frequência em ${hr} BPM ultrapassou sua meta de ${maxTargetBpm} BPM. Reduza a intensidade e respire.`;
+      const msg = isEn
+        ? `Heart Rate Alert! ${hr} BPM exceeded your target of ${maxTargetBpm} BPM. Reduce intensity and breathe.`
+        : `Alerta de Batimentos! Frequência em ${hr} BPM ultrapassou sua meta de ${maxTargetBpm} BPM. Reduza a intensidade e respire.`;
       setAvatarAdvice(msg);
-      speak(msg, { voice: 'Aoede' }).catch(() => {});
+      speak(msg, { voice: 'Aoede', lang: speechLang }).catch(() => {});
       if (onHeartRateAlert) onHeartRateAlert(hr, maxTargetBpm);
       if (onIntensityAdjusted) onIntensityAdjusted('Iniciante');
     } else if (hr <= maxTargetBpm * 0.55 && hrSync.source !== 'none') {
-      const msg = `Frequência em ${hr} BPM. Ritmo estável para manter a constância.`;
+      const msg = isEn
+        ? `Heart rate at ${hr} BPM. Steady pace to keep consistency.`
+        : `Frequência em ${hr} BPM. Ritmo estável para manter a constância.`;
       setAvatarAdvice(msg);
     }
-  }, [hr, maxTargetBpm, isAutoAdjustActive, hrSync.source, onHeartRateAlert, onIntensityAdjusted]);
+  }, [hr, maxTargetBpm, isAutoAdjustActive, hrSync.source, onHeartRateAlert, onIntensityAdjusted, isEn, speechLang]);
 
   const handleConnectProvider = async (provider: 'bluetooth' | 'apple-health' | 'google-fit' | 'simulated') => {
     setSelectedProvider(provider);
@@ -70,25 +78,25 @@ export const WearableSyncSection: React.FC<WearableSyncSectionProps> = ({
     if (provider === 'bluetooth') {
       try {
         await hrSync.connectBluetooth();
-        setAvatarAdvice('Dispositivo Bluetooth HRM pareado com sucesso!');
-        speak('Bluetooth HRM pareado com sucesso.', { voice: 'Aoede' }).catch(() => {});
+        setAvatarAdvice(isEn ? 'Bluetooth HRM device paired successfully!' : 'Dispositivo Bluetooth HRM pareado com sucesso!');
+        speak(isEn ? 'Bluetooth HRM paired successfully.' : 'Bluetooth HRM pareado com sucesso.', { voice: 'Aoede', lang: speechLang }).catch(() => {});
       } catch (e) {
         console.warn('Bluetooth connection fallback to simulated:', e);
         hrSync.connectSimulated();
-        setAvatarAdvice('Bluetooth indisponível. Usando Wearable Simulado.');
+        setAvatarAdvice(isEn ? 'Bluetooth unavailable. Using Simulated Wearable.' : 'Bluetooth indisponível. Usando Wearable Simulado.');
       }
     } else if (provider === 'apple-health') {
       hrSync.connectSimulated();
-      setAvatarAdvice('Apple Health sincronizado com sucesso via HealthKit API.');
-      speak('Apple Health conectado com sucesso.', { voice: 'Aoede' }).catch(() => {});
+      setAvatarAdvice(isEn ? 'Apple Health synced successfully via HealthKit API.' : 'Apple Health sincronizado com sucesso via HealthKit API.');
+      speak(isEn ? 'Apple Health connected successfully.' : 'Apple Health conectado com sucesso.', { voice: 'Aoede', lang: speechLang }).catch(() => {});
     } else if (provider === 'google-fit') {
       hrSync.connectSimulated();
-      setAvatarAdvice('Google Fit sincronizado com sucesso via Google Fitness REST API.');
-      speak('Google Fit conectado com sucesso.', { voice: 'Aoede' }).catch(() => {});
+      setAvatarAdvice(isEn ? 'Google Fit synced successfully via Google Fitness REST API.' : 'Google Fit sincronizado com sucesso via Google Fitness REST API.');
+      speak(isEn ? 'Google Fit connected successfully.' : 'Google Fit conectado com sucesso.', { voice: 'Aoede', lang: speechLang }).catch(() => {});
     } else {
       hrSync.connectSimulated();
-      setAvatarAdvice('Wearable Simulado ativo para testes.');
-      speak('Wearable simulado ativo.', { voice: 'Aoede' }).catch(() => {});
+      setAvatarAdvice(isEn ? 'Simulated Wearable active for testing.' : 'Wearable Simulado ativo para testes.');
+      speak(isEn ? 'Simulated wearable active.' : 'Wearable simulado ativo.', { voice: 'Aoede', lang: speechLang }).catch(() => {});
     }
   };
 
@@ -96,7 +104,7 @@ export const WearableSyncSection: React.FC<WearableSyncSectionProps> = ({
     playSfx('tap');
     vibrate(10);
     hrSync.disconnect();
-    setAvatarAdvice('Dispositivo desconectado.');
+    setAvatarAdvice(isEn ? 'Device disconnected.' : 'Dispositivo desconectado.');
   };
 
   return (
@@ -107,13 +115,15 @@ export const WearableSyncSection: React.FC<WearableSyncSectionProps> = ({
         <div className="relative z-10 max-w-2xl space-y-3">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-500/20 border border-cyan-400/40 text-cyan-300 text-xs font-bold">
             <Activity className="w-3.5 h-3.5 animate-pulse text-cyan-400" />
-            <span>Configuração de Dispositivos & Provedores</span>
+            <span>{isEn ? 'Device & Provider Setup' : 'Configuração de Dispositivos & Provedores'}</span>
           </div>
           <h2 className="text-2xl sm:text-3xl font-serif font-bold tracking-tight">
-            Sincronização de Frequência Cardíaca em Tempo Real
+            {isEn ? 'Real-Time Heart Rate Sync' : 'Sincronização de Frequência Cardíaca em Tempo Real'}
           </h2>
           <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-            Selecione seu ecossistema de saúde (Apple Health, Google Fit) ou pareie via Bluetooth HRM. O Avatar (voz Aoede) monitora seus batimentos e pausa demonstrações caso ultrapasse sua zona alvo.
+            {isEn
+              ? 'Select your health ecosystem (Apple Health, Google Fit) or pair via Bluetooth HRM. The Avatar (Aoede voice) monitors your heart rate and pauses demos if you exceed your target zone.'
+              : 'Selecione seu ecossistema de saúde (Apple Health, Google Fit) ou pareie via Bluetooth HRM. O Avatar (voz Aoede) monitora seus batimentos e pausa demonstrações caso ultrapasse sua zona alvo.'}
           </p>
         </div>
       </div>
@@ -128,7 +138,7 @@ export const WearableSyncSection: React.FC<WearableSyncSectionProps> = ({
 
           <div className="space-y-1">
             <span className="text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400 font-bold">
-              Batimentos Cardíacos Atuais
+              {isEn ? 'Current Heart Rate' : 'Batimentos Cardíacos Atuais'}
             </span>
             <div className="flex items-baseline justify-center gap-2">
               <span className="font-mono text-5xl font-black text-slate-900 dark:text-white">
@@ -148,10 +158,10 @@ export const WearableSyncSection: React.FC<WearableSyncSectionProps> = ({
           <div className="space-y-2">
             <h3 className="font-serif text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <Sliders className="w-5 h-5 text-cyan-500" />
-              <span>Selecionar Provedor de Dados</span>
+              <span>{isEn ? 'Select Data Provider' : 'Selecionar Provedor de Dados'}</span>
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Escolha onde o NutriAi deve buscar a telemetria cardíaca.
+              {isEn ? 'Choose where NutriAI should read heart rate telemetry from.' : 'Escolha onde o NutriAi deve buscar a telemetria cardíaca.'}
             </p>
           </div>
 
@@ -193,7 +203,7 @@ export const WearableSyncSection: React.FC<WearableSyncSectionProps> = ({
               }`}
             >
               <span className="font-bold text-xs">📶 Bluetooth HRM</span>
-              <span className="text-[10px] text-slate-400">Smartwatch / Faixa Peitoral</span>
+              <span className="text-[10px] text-slate-400">{isEn ? 'Smartwatch / Chest Strap' : 'Smartwatch / Faixa Peitoral'}</span>
             </button>
 
             <button
@@ -205,15 +215,15 @@ export const WearableSyncSection: React.FC<WearableSyncSectionProps> = ({
                   : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
               }`}
             >
-              <span className="font-bold text-xs">⚡ Wearable Simulado</span>
-              <span className="text-[10px] text-slate-400">Testes em Ambiente Web</span>
+              <span className="font-bold text-xs">⚡ {isEn ? 'Simulated Wearable' : 'Wearable Simulado'}</span>
+              <span className="text-[10px] text-slate-400">{isEn ? 'Web Environment Testing' : 'Testes em Ambiente Web'}</span>
             </button>
           </div>
 
           {/* Target Zone Slider */}
           <div className="space-y-2 pt-2">
             <div className="flex justify-between text-xs font-bold text-slate-600 dark:text-slate-400">
-              <span>Zona Alvo Máxima (BPM)</span>
+              <span>{isEn ? 'Max Target Zone (BPM)' : 'Zona Alvo Máxima (BPM)'}</span>
               <span className="text-cyan-600 dark:text-cyan-400">{maxTargetBpm} BPM</span>
             </div>
             <input
@@ -233,14 +243,14 @@ export const WearableSyncSection: React.FC<WearableSyncSectionProps> = ({
               onClick={handleDisconnect}
               className="w-full py-2.5 bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 font-bold rounded-xl text-xs transition-all cursor-pointer border border-rose-500/20"
             >
-              Desconectar Dispositivo Atual
+              {isEn ? 'Disconnect Current Device' : 'Desconectar Dispositivo Atual'}
             </button>
           )}
 
           {/* AI advice */}
           <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
             <p className="text-xs text-slate-600 dark:text-slate-300 italic">
-              "{avatarAdvice}"
+              "{avatarAdvice || (isEn ? 'Select your wearable provider to start real-time monitoring.' : 'Selecione seu provedor de vestível para iniciar o monitoramento em tempo real.')}"
             </p>
           </div>
         </div>

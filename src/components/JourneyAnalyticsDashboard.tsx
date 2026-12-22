@@ -36,6 +36,7 @@ import {
 } from 'recharts';
 import { resolveUnifiedDailyGoals } from '../lib/nutritionGoals';
 import { resolveAutoLocale } from '../lib/speech';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface JourneyAnalyticsDashboardProps {
   profile: UserProfile | null;
@@ -49,6 +50,8 @@ export function JourneyAnalyticsDashboard({
   profile,
   onUpdateProfile
 }: JourneyAnalyticsDashboardProps) {
+  const { language } = useLanguage();
+  const isEn = String(language || 'pt-BR').toLowerCase().startsWith('en');
   const [activeTab, setActiveTab] = useState<DashboardTab>('overview');
   const [timeRange, setTimeRange] = useState<TimeRange>('30d');
   const [chartMode, setChartMode] = useState<'calories' | 'macros'>('calories');
@@ -643,7 +646,7 @@ export function JourneyAnalyticsDashboard({
                         return null;
                       }}
                     />
-                    <ReferenceLine y={targetWeight} stroke="#059669" strokeDasharray="4 4" strokeWidth={1.5} label={{ value: 'Meta', fill: '#059669', fontSize: 10, position: 'right' }} />
+                    <ReferenceLine y={targetWeight} stroke="#059669" strokeDasharray="4 4" strokeWidth={1.5} label={{ value: isEn ? 'Goal' : 'Meta', fill: '#059669', fontSize: 10, position: 'right' }} />
                     <Area
                       type="monotone"
                       dataKey="weight"
@@ -664,13 +667,13 @@ export function JourneyAnalyticsDashboard({
               <div className="flex items-center justify-between mb-4">
                 <div className="flex items-center gap-2">
                   <div className="w-2.5 h-2.5 rounded-full bg-blue-500"></div>
-                  <h4 className="font-serif text-lg font-medium text-slate-800 dark:text-slate-100">Ingestão & Frequência Hídrica</h4>
+                  <h4 className="font-serif text-lg font-medium text-slate-800 dark:text-slate-100">{isEn ? 'Hydration Volume & Frequency' : 'Ingestão & Frequência Hídrica'}</h4>
                 </div>
                 <button
                   onClick={() => setActiveTab('water')}
                   className="text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
                 >
-                  Ver Detalhado →
+                  {isEn ? 'View Details →' : 'Ver Detalhado →'}
                 </button>
               </div>
 
@@ -689,9 +692,9 @@ export function JourneyAnalyticsDashboard({
                           return (
                             <div className="bg-white/95 dark:bg-slate-900/95 border border-slate-200 dark:border-slate-700 p-3 rounded-2xl shadow-xl text-xs backdrop-blur-md">
                               <p className="font-bold text-slate-400 uppercase tracking-wider text-[10px] mb-1">{label}</p>
-                              <p className="text-blue-600 dark:text-blue-400 font-bold text-sm">Volume: {amountVal} ml</p>
-                              <p className="text-sky-600 font-semibold text-xs">Frequência: {freqVal} ingestões</p>
-                              <p className="text-slate-400 text-[10px]">Meta diária: {waterGoal} ml</p>
+                              <p className="text-blue-600 dark:text-blue-400 font-bold text-sm">{isEn ? 'Volume' : 'Volume'}: {amountVal} ml</p>
+                              <p className="text-sky-600 font-semibold text-xs">{isEn ? 'Frequency' : 'Frequência'}: {freqVal} {isEn ? 'logs' : 'ingestões'}</p>
+                              <p className="text-slate-400 text-[10px]">{isEn ? 'Daily goal' : 'Meta diária'}: {waterGoal} ml</p>
                             </div>
                           );
                         }
@@ -717,19 +720,19 @@ export function JourneyAnalyticsDashboard({
           {/* Header Stats Bar */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             <div className="p-4 rounded-2xl bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-100 dark:border-emerald-800/20">
-              <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Peso Atual</span>
+              <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">{isEn ? 'Current Weight' : 'Peso Atual'}</span>
               <span className="text-2xl font-serif font-black text-emerald-700 dark:text-emerald-400">{weightStats.current} <span className="text-xs font-sans font-normal">kg</span></span>
             </div>
             <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/40 border border-slate-200/50 dark:border-slate-800">
-              <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Meta Desejada</span>
+              <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">{isEn ? 'Target Weight' : 'Meta Desejada'}</span>
               <span className="text-2xl font-serif font-black text-slate-800 dark:text-slate-200">{targetWeight} <span className="text-xs font-sans font-normal">kg</span></span>
             </div>
             <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/40 border border-slate-200/50 dark:border-slate-800">
-              <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Menor Peso no Período</span>
+              <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">{isEn ? 'Lowest in Period' : 'Menor Peso no Período'}</span>
               <span className="text-2xl font-serif font-black text-slate-800 dark:text-slate-200">{weightStats.min} <span className="text-xs font-sans font-normal">kg</span></span>
             </div>
             <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/40 border border-slate-200/50 dark:border-slate-800">
-              <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Variação no Período</span>
+              <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">{isEn ? 'Period Change' : 'Variação no Período'}</span>
               <span className={`text-2xl font-serif font-black ${weightStats.totalDiff <= 0 ? 'text-emerald-600' : 'text-amber-600'}`}>
                 {weightStats.totalDiff > 0 ? `+${weightStats.totalDiff}` : weightStats.totalDiff} <span className="text-xs font-sans font-normal">kg</span>
               </span>
@@ -742,10 +745,10 @@ export function JourneyAnalyticsDashboard({
               <div>
                 <h4 className="font-serif text-xl font-medium text-slate-800 dark:text-slate-100 flex items-center gap-2">
                   <Scale className="w-5 h-5 text-emerald-500" />
-                  Evolução Temporal do Peso Corporal
+                  {isEn ? 'Body Weight Timeline' : 'Evolução Temporal do Peso Corporal'}
                 </h4>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  Visualização contínua com linha de meta de referência ({targetWeight} kg)
+                  {isEn ? `Continuous view with target reference line (${targetWeight} kg)` : `Visualização contínua com linha de meta de referência (${targetWeight} kg)`}
                 </p>
               </div>
 
@@ -754,7 +757,7 @@ export function JourneyAnalyticsDashboard({
                 className="flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-all shadow-sm cursor-pointer self-start sm:self-center"
               >
                 <Plus className="w-4 h-4" />
-                Nova Pesagem
+                {isEn ? 'New Weigh-in' : 'Nova Pesagem'}
               </button>
             </div>
 

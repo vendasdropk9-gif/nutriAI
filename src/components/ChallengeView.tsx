@@ -348,13 +348,15 @@ export function ChallengeView({
       <div className="text-center space-y-3 pt-2">
         <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-xs font-bold border border-emerald-500/20 shadow-xs">
           <Sparkles className="w-3.5 h-3.5 text-emerald-500 animate-spin" />
-          <span>Inteligência Culinária & Gamificação Funcional</span>
+          <span>{isEn ? 'Culinary Intelligence & Functional Gamification' : 'Inteligência Culinária & Gamificação Funcional'}</span>
         </div>
         <h2 className="font-serif text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight text-slate-900 dark:text-white">
-          Desafios de Culinária Saudável
+          {isEn ? 'Healthy Cooking Challenges' : 'Desafios de Culinária Saudável'}
         </h2>
         <p className="font-sans text-slate-600 dark:text-slate-300 max-w-2xl mx-auto text-sm sm:text-base leading-relaxed">
-          Transforme sua rotina com propostas culinárias semanais e mensais da Chef Malu. Receitas práticas, substituições inteligentes e metas adaptadas ao seu paladar.
+          {isEn
+            ? 'Transform your routine with weekly and monthly culinary challenges from Chef Malu. Practical recipes, smart swaps, and goals tailored to your taste.'
+            : 'Transforme sua rotina com propostas culinárias semanais e mensais da Chef Malu. Receitas práticas, substituições inteligentes e metas adaptadas ao seu paladar.'}
         </p>
 
         {/* User restrictions badge info */}
@@ -362,7 +364,7 @@ export function ChallengeView({
           <div className="inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-white/80 dark:bg-slate-800/80 border border-emerald-500/20 shadow-xs text-xs text-slate-600 dark:text-slate-300">
             <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
             <span>
-              <strong>100% Calibrado para você:</strong> {userRestrictions.join(', ')} ({profile?.goals || 'Vitalidade'})
+              <strong>{isEn ? '100% Calibrated for you:' : '100% Calibrado para você:'}</strong> {userRestrictions.join(', ')} ({profile?.goals || (isEn ? 'Vitality' : 'Vitalidade')})
             </span>
           </div>
         )}
@@ -383,7 +385,7 @@ export function ChallengeView({
             }`}
           >
             <ChefHat className="w-4 h-4" />
-            <span>Desafios Culinários com IA</span>
+            <span>{isEn ? 'AI Culinary Challenges' : 'Desafios Culinários com IA'}</span>
           </button>
 
           <button
@@ -398,7 +400,7 @@ export function ChallengeView({
             }`}
           >
             <Target className="w-4 h-4" />
-            <span>Desafio Rápido de Foco</span>
+            <span>{isEn ? 'Quick Focus Challenge' : 'Desafio Rápido de Foco'}</span>
           </button>
         </div>
       </div>
@@ -424,7 +426,9 @@ export function ChallengeView({
                     <div>
                       <div className="flex items-center gap-2">
                         <span className="px-2.5 py-0.5 rounded-full bg-white/20 text-emerald-100 text-[10px] font-bold uppercase tracking-wider">
-                          {activeCulinaryChallenge.period === 'weekly' ? 'Desafio Semanal (7 dias)' : 'Desafio Mensal (30 dias)'}
+                          {activeCulinaryChallenge.period === 'weekly'
+                            ? (isEn ? 'Weekly Challenge (7 days)' : 'Desafio Semanal (7 dias)')
+                            : (isEn ? 'Monthly Challenge (30 days)' : 'Desafio Mensal (30 dias)')}
                         </span>
                         <span className="px-2.5 py-0.5 rounded-full bg-amber-400/25 text-amber-200 text-[10px] font-bold">
                           +{activeCulinaryChallenge.rewardPoints} pts
@@ -441,19 +445,19 @@ export function ChallengeView({
 
                   <div className="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-end">
                     <VoicePlayButton
-                      text={`${activeCulinaryChallenge.title}. ${activeCulinaryChallenge.description} Meta do desafio: ${activeCulinaryChallenge.goal}`}
+                      text={`${activeCulinaryChallenge.title}. ${activeCulinaryChallenge.description} ${isEn ? 'Challenge goal:' : 'Meta do desafio:'} ${activeCulinaryChallenge.goal}`}
                       size="sm"
-                      title="Ouvir apresentação da Chef Malu"
+                      title={isEn ? "Listen to Chef Malu's intro" : "Ouvir apresentação da Chef Malu"}
                     />
                     <button
                       onClick={() => {
-                        if (confirm('Deseja trocar de desafio culinário? O seu progresso atual ficará salvo.')) {
+                        if (confirm(isEn ? 'Switch culinary challenge? Your current progress will be saved.' : 'Deseja trocar de desafio culinário? O seu progresso atual ficará salvo.')) {
                           setActiveCulinaryChallenge(null);
                         }
                       }}
                       className="px-3.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white/90 text-xs font-semibold border border-white/20 transition-all cursor-pointer"
                     >
-                      Trocar Desafio
+                      {isEn ? 'Switch Challenge' : 'Trocar Desafio'}
                     </button>
                   </div>
                 </div>
@@ -462,9 +466,11 @@ export function ChallengeView({
                 <div className="grid sm:grid-cols-3 gap-6 bg-black/15 p-5 rounded-2xl border border-white/10 backdrop-blur-xs">
                   <div className="sm:col-span-2 space-y-2">
                     <div className="flex items-center justify-between text-xs font-bold text-emerald-100">
-                      <span>Progresso das Missões Culinárias</span>
+                      <span>{isEn ? 'Culinary Mission Progress' : 'Progresso das Missões Culinárias'}</span>
                       <span>
-                        {activeCulinaryChallenge.completedDays || 0} de {activeCulinaryChallenge.totalDays} dias concluídos
+                        {isEn
+                          ? `${activeCulinaryChallenge.completedDays || 0} of ${activeCulinaryChallenge.totalDays} days completed`
+                          : `${activeCulinaryChallenge.completedDays || 0} de ${activeCulinaryChallenge.totalDays} dias concluídos`}
                       </span>
                     </div>
                     <div className="w-full bg-white/20 h-3.5 rounded-full overflow-hidden p-0.5">
@@ -476,7 +482,7 @@ export function ChallengeView({
                       />
                     </div>
                     <p className="text-[11px] text-emerald-100/80 italic">
-                      🎯 Meta: {activeCulinaryChallenge.goal}
+                      🎯 {isEn ? 'Goal:' : 'Meta:'} {activeCulinaryChallenge.goal}
                     </p>
                   </div>
 
@@ -485,10 +491,12 @@ export function ChallengeView({
                       {activeCulinaryChallenge.badgeIcon || '🏆'}
                     </div>
                     <div>
-                      <p className="text-[10px] text-emerald-200 uppercase font-bold tracking-wider">Conquista em Jogo</p>
+                      <p className="text-[10px] text-emerald-200 uppercase font-bold tracking-wider">{isEn ? 'Achievement at Stake' : 'Conquista em Jogo'}</p>
                       <p className="text-sm font-bold text-white leading-tight">{activeCulinaryChallenge.badgeName}</p>
                       <p className="text-[11px] text-amber-300 font-semibold mt-0.5">
-                        {activeCulinaryChallenge.completed ? '🎉 Conquistado!' : 'Em andamento'}
+                        {activeCulinaryChallenge.completed
+                          ? (isEn ? '🎉 Unlocked!' : '🎉 Conquistado!')
+                          : (isEn ? 'In progress' : 'Em andamento')}
                       </p>
                     </div>
                   </div>
@@ -499,10 +507,10 @@ export function ChallengeView({
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <Calendar className="w-5 h-5 text-amber-300" />
-                      <h4 className="font-serif text-lg font-bold text-white">Missões Diárias do Desafio</h4>
+                      <h4 className="font-serif text-lg font-bold text-white">{isEn ? 'Daily Challenge Missions' : 'Missões Diárias do Desafio'}</h4>
                     </div>
                     <span className="text-xs text-emerald-200">
-                      Clique no dia para registrar seu prato (+50 pts)
+                      {isEn ? 'Tap a day to log your dish (+50 pts)' : 'Clique no dia para registrar seu prato (+50 pts)'}
                     </span>
                   </div>
 
@@ -521,7 +529,7 @@ export function ChallengeView({
                         >
                           <div className="flex items-center justify-between">
                             <span className="px-2 py-0.5 rounded-md bg-black/25 text-[10px] font-bold tracking-wider uppercase text-emerald-200">
-                              Dia {mission.day}
+                              {isEn ? `Day ${mission.day}` : `Dia ${mission.day}`}
                             </span>
                             <RewardingCheck
                               checked={isDone}
@@ -554,10 +562,12 @@ export function ChallengeView({
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <Utensils className="w-5 h-5 text-amber-300" />
-                      <h4 className="font-serif text-lg font-bold text-white">Receitas Recomendadas do Desafio</h4>
+                      <h4 className="font-serif text-lg font-bold text-white">{isEn ? 'Recommended Challenge Recipes' : 'Receitas Recomendadas do Desafio'}</h4>
                     </div>
                     <span className="text-xs text-emerald-200">
-                      {activeCulinaryChallenge.recipes.length} receitas selecionadas
+                      {isEn
+                        ? `${activeCulinaryChallenge.recipes.length} selected recipes`
+                        : `${activeCulinaryChallenge.recipes.length} receitas selecionadas`}
                     </span>
                   </div>
 
@@ -615,12 +625,12 @@ export function ChallengeView({
                                 className="flex-1 py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-all flex items-center justify-center gap-1.5 shadow-xs cursor-pointer active:scale-95"
                               >
                                 <BookOpen className="w-3.5 h-3.5" />
-                                <span>Ver Preparo</span>
+                                <span>{isEn ? 'View Recipe' : 'Ver Preparo'}</span>
                               </button>
 
                               <button
                                 onClick={() => handleSaveCulinaryRecipe(recipe)}
-                                title={isSaved ? "Salva nos Favoritos" : "Salvar receita"}
+                                title={isSaved ? (isEn ? 'Saved to Favorites' : 'Salva nos Favoritos') : (isEn ? 'Save recipe' : 'Salvar receita')}
                                 className={`p-2 rounded-xl border transition-all cursor-pointer active:scale-90 ${
                                   isSaved
                                     ? 'bg-amber-500/15 text-amber-600 border-amber-500/30'
@@ -632,7 +642,7 @@ export function ChallengeView({
 
                               <button
                                 onClick={() => handleAddIngredientsToShopping(recipe)}
-                                title="Adicionar à Lista de Compras"
+                                title={isEn ? 'Add to Shopping List' : 'Adicionar à Lista de Compras'}
                                 className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition-all cursor-pointer active:scale-90"
                               >
                                 <ShoppingCart className="w-4 h-4" />
@@ -650,7 +660,7 @@ export function ChallengeView({
                   <div className="space-y-4 pt-2">
                     <div className="flex items-center gap-2">
                       <Lightbulb className="w-5 h-5 text-amber-300" />
-                      <h4 className="font-serif text-lg font-bold text-white">Dicas de Ouro da Chef Malu</h4>
+                      <h4 className="font-serif text-lg font-bold text-white">{isEn ? "Chef Malu's Golden Tips" : 'Dicas de Ouro da Chef Malu'}</h4>
                     </div>
 
                     <div className="grid sm:grid-cols-2 gap-3.5">
@@ -687,10 +697,14 @@ export function ChallengeView({
               </div>
               <div className="space-y-2 max-w-xl mx-auto">
                 <h3 className="font-serif text-2xl sm:text-3xl font-bold text-slate-800 dark:text-slate-100">
-                  Nenhum Desafio Culinário Ativo
+                  {isEn ? 'No Active Culinary Challenge' : 'Nenhum Desafio Culinário Ativo'}
                 </h3>
                 <p className="text-sm text-slate-600 dark:text-slate-400">
-                  Escolha um dos nossos desafios temáticos abaixo (como a <strong>Semana Sem Carne Processada</strong> ou <strong>Descubra Vegetais de Raiz</strong>) ou gere um desafio inédito sob medida com a nossa IA!
+                  {isEn ? (
+                    <>Pick one of our themed challenges below (like <strong>Processed-Meat-Free Week</strong> or <strong>Discover Root Vegetables</strong>) or generate a custom challenge with our AI!</>
+                  ) : (
+                    <>Escolha um dos nossos desafios temáticos abaixo (como a <strong>Semana Sem Carne Processada</strong> ou <strong>Descubra Vegetais de Raiz</strong>) ou gere um desafio inédito sob medida com a nossa IA!</>
+                  )}
                 </p>
               </div>
 
@@ -703,7 +717,7 @@ export function ChallengeView({
                   className="px-6 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm transition-all shadow-lg shadow-emerald-600/25 flex items-center gap-2 cursor-pointer active:scale-95"
                 >
                   <Sparkles className="w-4 h-4" />
-                  <span>✨ Gerar Desafio Sob Medida com IA</span>
+                  <span>{isEn ? '✨ Generate Custom AI Challenge' : '✨ Gerar Desafio Sob Medida com IA'}</span>
                 </button>
               </div>
             </div>
@@ -717,10 +731,12 @@ export function ChallengeView({
               <div>
                 <h3 className="font-serif text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
                   <Compass className="w-6 h-6 text-emerald-600 dark:text-emerald-400" />
-                  <span>Catálogo de Desafios Culinários</span>
+                  <span>{isEn ? 'Culinary Challenge Catalog' : 'Catálogo de Desafios Culinários'}</span>
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Explore e inicie desafios com receitas completas, missões guiadas e dicas práticas.
+                  {isEn
+                    ? 'Explore and start challenges with full recipes, guided missions, and practical tips.'
+                    : 'Explore e inicie desafios com receitas completas, missões guiadas e dicas práticas.'}
                 </p>
               </div>
 
@@ -735,7 +751,7 @@ export function ChallengeView({
                         : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                     }`}
                   >
-                    Todos
+                    {isEn ? 'All' : 'Todos'}
                   </button>
                   <button
                     onClick={() => setPeriodFilter('weekly')}
@@ -745,7 +761,7 @@ export function ChallengeView({
                         : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                     }`}
                   >
-                    📅 Semanais (7d)
+                    {isEn ? '📅 Weekly (7d)' : '📅 Semanais (7d)'}
                   </button>
                   <button
                     onClick={() => setPeriodFilter('monthly')}
@@ -755,7 +771,7 @@ export function ChallengeView({
                         : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                     }`}
                   >
-                    🗓️ Mensais (30d)
+                    {isEn ? '🗓️ Monthly (30d)' : '🗓️ Mensais (30d)'}
                   </button>
                 </div>
 
@@ -768,7 +784,7 @@ export function ChallengeView({
                   className="px-4 py-2 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 font-bold text-xs border border-emerald-500/30 transition-all flex items-center gap-1.5 cursor-pointer active:scale-95 shadow-xs"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>Criar Novo c/ IA</span>
+                  <span>{isEn ? 'Create New w/ AI' : 'Criar Novo c/ IA'}</span>
                 </button>
               </div>
             </div>
@@ -819,11 +835,11 @@ export function ChallengeView({
                       <div className="flex flex-wrap gap-1.5 pt-1">
                         <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 text-[10px] font-semibold flex items-center gap-1">
                           <Clock className="w-2.5 h-2.5" />
-                          {ch.period === 'weekly' ? '7 dias' : '30 dias'}
+                          {ch.period === 'weekly' ? (isEn ? '7 days' : '7 dias') : (isEn ? '30 days' : '30 dias')}
                         </span>
                         <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 text-[10px] font-semibold flex items-center gap-1">
                           <Utensils className="w-2.5 h-2.5" />
-                          {ch.recipes.length} receitas
+                          {ch.recipes.length} {isEn ? 'recipes' : 'receitas'}
                         </span>
                         <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 text-[10px] font-semibold flex items-center gap-1">
                           <Award className="w-2.5 h-2.5" />
@@ -834,7 +850,7 @@ export function ChallengeView({
                       {/* Recipes preview chips */}
                       <div className="bg-slate-50 dark:bg-slate-900/50 p-3 rounded-2xl border border-slate-100 dark:border-slate-800 space-y-2">
                         <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                          Destaques do Cardápio:
+                          {isEn ? 'Menu Highlights:' : 'Destaques do Cardápio:'}
                         </p>
                         <div className="flex flex-col gap-1.5">
                           {ch.recipes.slice(0, 3).map((r, i) => (
@@ -858,14 +874,14 @@ export function ChallengeView({
                           className="w-full py-3 rounded-2xl bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 font-bold text-xs flex items-center justify-center gap-2 border border-emerald-500/30"
                         >
                           <CheckCircle2 className="w-4 h-4" />
-                          <span>Desafio Culinário Ativo</span>
+                          <span>{isEn ? 'Active Culinary Challenge' : 'Desafio Culinário Ativo'}</span>
                         </button>
                       ) : (
                         <button
                           onClick={() => handleStartCulinaryChallenge(ch)}
                           className="w-full py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-all shadow-md shadow-emerald-600/20 flex items-center justify-center gap-2 cursor-pointer active:scale-95"
                         >
-                          <span>Iniciar Este Desafio</span>
+                          <span>{isEn ? 'Start This Challenge' : 'Iniciar Este Desafio'}</span>
                           <ArrowRight className="w-4 h-4" />
                         </button>
                       )}
@@ -887,10 +903,12 @@ export function ChallengeView({
             <div className="clay-card p-8 space-y-10 rounded-3xl bg-white/80 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700">
               <div className="text-center space-y-2 max-w-xl mx-auto">
                 <h3 className="font-serif text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">
-                  Desafio Rápido de Foco
+                  {isEn ? 'Quick Focus Challenge' : 'Desafio Rápido de Foco'}
                 </h3>
                 <p className="text-sm text-slate-500 dark:text-slate-400">
-                  Defina um único objetivo pessoal (ex: 2.5L de água por dia, zero refrigerante, jantar antes das 20h) e conte com acompanhamento diário.
+                  {isEn
+                    ? 'Set a single personal goal (e.g., 2.5L of water a day, zero soda, dinner before 8 PM) and track it daily.'
+                    : 'Defina um único objetivo pessoal (ex: 2.5L de água por dia, zero refrigerante, jantar antes das 20h) e conte com acompanhamento diário.'}
                 </p>
               </div>
 
@@ -938,7 +956,7 @@ export function ChallengeView({
                   className="w-full py-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl font-bold text-base shadow-xl shadow-emerald-600/25 transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-95"
                 >
                   <Flame className="w-5 h-5" />
-                  <span>Começar Desafio de Foco</span>
+                  <span>{isEn ? 'Start Focus Challenge' : 'Começar Desafio de Foco'}</span>
                 </button>
               </div>
             </div>
@@ -952,10 +970,10 @@ export function ChallengeView({
                   </div>
                   <div className="space-y-1">
                     <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">
-                      Desafio de Foco Ativo
+                      {isEn ? 'Active Focus Challenge' : 'Desafio de Foco Ativo'}
                     </span>
                     <h3 className="font-serif text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">
-                      {challenge.type} Dias de Meta
+                      {isEn ? `${challenge.type}-Day Goal` : `${challenge.type} Dias de Meta`}
                     </h3>
                     <p className="text-sm font-semibold text-slate-600 dark:text-slate-300 flex items-center gap-2">
                       <Target className="w-4 h-4 text-emerald-600" />
@@ -966,7 +984,7 @@ export function ChallengeView({
 
                 <button
                   onClick={() => {
-                    if (confirm("Deseja realmente cancelar seu desafio de foco atual?")) {
+                    if (confirm(isEn ? 'Are you sure you want to cancel your current focus challenge?' : 'Deseja realmente cancelar seu desafio de foco atual?')) {
                       onUpdateChallenge(undefined);
                     }
                   }}
@@ -1005,10 +1023,10 @@ export function ChallengeView({
                       {isEn ? 'Next Goal' : 'Próxima Meta'}
                     </span>
                     <h4 className="font-serif text-2xl font-bold text-slate-900 dark:text-white">
-                      Dia {challenge.completedDays + 1}
+                      {isEn ? `Day ${challenge.completedDays + 1}` : `Dia ${challenge.completedDays + 1}`}
                     </h4>
                     <p className="text-sm text-slate-600 dark:text-slate-300">
-                      Objetivo de hoje: <strong>{challenge.dailyGoal}</strong>
+                      {isEn ? "Today's goal:" : 'Objetivo de hoje:'} <strong>{challenge.dailyGoal}</strong>
                     </p>
                   </div>
 
@@ -1019,13 +1037,13 @@ export function ChallengeView({
                       className="w-full py-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl font-bold text-base shadow-lg shadow-emerald-600/25 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 active:scale-95"
                     >
                       {isProcessingHabit ? <Timer className="w-5 h-5 animate-spin" /> : <CheckCircle2 className="w-5 h-5" />}
-                      <span>Registrar Meta do Dia Concluída (+100 pts)</span>
+                      <span>{isEn ? 'Log Daily Goal Completed (+100 pts)' : 'Registrar Meta do Dia Concluída (+100 pts)'}</span>
                     </button>
                   ) : (
                     <div className="bg-emerald-500 text-white p-6 rounded-2xl text-center space-y-2">
                       <Trophy className="w-10 h-10 mx-auto" />
-                      <h4 className="text-xl font-bold font-serif">Desafio de Foco Concluído!</h4>
-                      <p className="text-xs opacity-90">Parabéns pela disciplina exemplar!</p>
+                      <h4 className="text-xl font-bold font-serif">{isEn ? 'Focus Challenge Completed!' : 'Desafio de Foco Concluído!'}</h4>
+                      <p className="text-xs opacity-90">{isEn ? 'Congratulations on your outstanding discipline!' : 'Parabéns pela disciplina exemplar!'}</p>
                     </div>
                   )}
 
@@ -1063,10 +1081,12 @@ export function ChallengeView({
                 <span>Chef Malu AI Studio</span>
               </div>
               <h3 className="font-serif text-2xl font-bold text-slate-900 dark:text-white">
-                Gerar Desafio Culinário Sob Medida
+                {isEn ? 'Generate Custom Culinary Challenge' : 'Gerar Desafio Culinário Sob Medida'}
               </h3>
               <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-                A IA vai criar um desafio com receitas completas, técnicas de preparo e missões diárias 100% alinhadas ao seu perfil.
+                {isEn
+                  ? 'AI will create a challenge with full recipes, prep techniques, and daily missions 100% aligned with your profile.'
+                  : 'A IA vai criar um desafio com receitas completas, técnicas de preparo e missões diárias 100% alinhadas ao seu perfil.'}
               </p>
             </div>
 
@@ -1157,12 +1177,12 @@ export function ChallengeView({
               {isGenerating ? (
                 <>
                   <RefreshCw className="w-4 h-4 animate-spin" />
-                  <span>Chef Malu criando receitas e missões sob medida...</span>
+                  <span>{isEn ? 'Chef Malu crafting custom recipes and missions...' : 'Chef Malu criando receitas e missões sob medida...'}</span>
                 </>
               ) : (
                 <>
                   <Sparkles className="w-4 h-4" />
-                  <span>Gerar Desafio com IA Agora</span>
+                  <span>{isEn ? 'Generate AI Challenge Now' : 'Gerar Desafio com IA Agora'}</span>
                 </>
               )}
             </button>
@@ -1210,19 +1230,19 @@ export function ChallengeView({
               {/* Macros bar */}
               <div className="grid grid-cols-4 gap-2 bg-slate-100 dark:bg-slate-800 p-3 rounded-2xl text-center">
                 <div>
-                  <p className="text-[10px] uppercase font-bold text-slate-400">Calorias</p>
+                  <p className="text-[10px] uppercase font-bold text-slate-400">{isEn ? 'Calories' : 'Calorias'}</p>
                   <p className="text-sm font-bold text-emerald-600">{selectedRecipe.calories} kcal</p>
                 </div>
                 <div>
-                  <p className="text-[10px] uppercase font-bold text-slate-400">Proteína</p>
+                  <p className="text-[10px] uppercase font-bold text-slate-400">{isEn ? 'Protein' : 'Proteína'}</p>
                   <p className="text-sm font-bold text-slate-700 dark:text-slate-200">{selectedRecipe.macros.protein}g</p>
                 </div>
                 <div>
-                  <p className="text-[10px] uppercase font-bold text-slate-400">Carboidratos</p>
+                  <p className="text-[10px] uppercase font-bold text-slate-400">{isEn ? 'Carbs' : 'Carboidratos'}</p>
                   <p className="text-sm font-bold text-slate-700 dark:text-slate-200">{selectedRecipe.macros.carbs}g</p>
                 </div>
                 <div>
-                  <p className="text-[10px] uppercase font-bold text-slate-400">Gorduras</p>
+                  <p className="text-[10px] uppercase font-bold text-slate-400">{isEn ? 'Fats' : 'Gorduras'}</p>
                   <p className="text-sm font-bold text-slate-700 dark:text-slate-200">{selectedRecipe.macros.fat}g</p>
                 </div>
               </div>
@@ -1233,9 +1253,9 @@ export function ChallengeView({
                   {selectedRecipe.description}
                 </p>
                 <VoicePlayButton
-                  text={`${selectedRecipe.name}. ${selectedRecipe.description}. Tempo de preparo: ${selectedRecipe.prepTime}. Dica especial: ${selectedRecipe.tips}`}
+                  text={`${selectedRecipe.name}. ${selectedRecipe.description}. ${isEn ? 'Prep time:' : 'Tempo de preparo:'} ${selectedRecipe.prepTime}. ${isEn ? 'Special tip:' : 'Dica especial:'} ${selectedRecipe.tips}`}
                   size="sm"
-                  title="Ouvir receita com a voz da Malu"
+                  title={isEn ? "Listen to recipe with Malu's voice" : 'Ouvir receita com a voz da Malu'}
                 />
               </div>
 
@@ -1244,9 +1264,9 @@ export function ChallengeView({
                 <div className="flex items-center justify-between">
                   <h4 className="font-serif font-bold text-base text-slate-900 dark:text-white flex items-center gap-2">
                     <Utensils className="w-4 h-4 text-emerald-600" />
-                    <span>Ingredientes Necessários ({selectedRecipe.ingredients.length})</span>
+                    <span>{isEn ? `Required Ingredients (${selectedRecipe.ingredients.length})` : `Ingredientes Necessários (${selectedRecipe.ingredients.length})`}</span>
                   </h4>
-                  <span className="text-[11px] text-slate-400">Marque o que já tem em casa</span>
+                  <span className="text-[11px] text-slate-400">{isEn ? 'Check off what you already have' : 'Marque o que já tem em casa'}</span>
                 </div>
 
                 <div className="space-y-1.5 bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-100 dark:border-slate-800">
@@ -1279,7 +1299,7 @@ export function ChallengeView({
               <div className="space-y-3">
                 <h4 className="font-serif font-bold text-base text-slate-900 dark:text-white flex items-center gap-2">
                   <ChefHat className="w-4 h-4 text-emerald-600" />
-                  <span>Modo de Preparo Passo a Passo</span>
+                  <span>{isEn ? 'Step-by-Step Instructions' : 'Modo de Preparo Passo a Passo'}</span>
                 </h4>
 
                 <div className="space-y-2.5">
@@ -1299,7 +1319,7 @@ export function ChallengeView({
                 <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-3">
                   <Lightbulb className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
                   <div>
-                    <strong className="block text-amber-800 dark:text-amber-300 mb-0.5">Dica da Chef Malu:</strong>
+                    <strong className="block text-amber-800 dark:text-amber-300 mb-0.5">{isEn ? "Chef Malu's Tip:" : 'Dica da Chef Malu:'}</strong>
                     <span>{selectedRecipe.tips}</span>
                   </div>
                 </div>
@@ -1310,11 +1330,11 @@ export function ChallengeView({
                 <div className="flex items-center gap-3">
                   <Timer className={`w-5 h-5 ${isTimerRunning ? 'text-rose-500 animate-spin' : 'text-slate-500'}`} />
                   <div>
-                    <p className="text-xs font-bold text-slate-800 dark:text-slate-200">Timer Culinário</p>
+                    <p className="text-xs font-bold text-slate-800 dark:text-slate-200">{isEn ? 'Cooking Timer' : 'Timer Culinário'}</p>
                     <p className="text-[11px] text-slate-500">
                       {recipeTimerSeconds !== null
-                        ? `${Math.floor(recipeTimerSeconds / 60)}:${(recipeTimerSeconds % 60).toString().padStart(2, '0')} restante`
-                        : `Tempo sugerido: ${selectedRecipe.prepTime}`}
+                        ? `${Math.floor(recipeTimerSeconds / 60)}:${(recipeTimerSeconds % 60).toString().padStart(2, '0')} ${isEn ? 'remaining' : 'restante'}`
+                        : `${isEn ? 'Suggested time:' : 'Tempo sugerido:'} ${selectedRecipe.prepTime}`}
                     </p>
                   </div>
                 </div>
@@ -1331,7 +1351,7 @@ export function ChallengeView({
                       className="px-3.5 py-1.5 rounded-xl bg-emerald-600 text-white font-bold text-xs flex items-center gap-1 shadow-xs cursor-pointer active:scale-95"
                     >
                       <Play className="w-3.5 h-3.5" />
-                      <span>Iniciar Timer</span>
+                      <span>{isEn ? 'Start Timer' : 'Iniciar Timer'}</span>
                     </button>
                   ) : (
                     <button
@@ -1342,7 +1362,7 @@ export function ChallengeView({
                       }}
                       className="px-3.5 py-1.5 rounded-xl bg-rose-500 text-white font-bold text-xs cursor-pointer"
                     >
-                      Parar Timer
+                      {isEn ? 'Stop Timer' : 'Parar Timer'}
                     </button>
                   )}
                 </div>
@@ -1355,7 +1375,7 @@ export function ChallengeView({
                   className="flex-1 py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md shadow-emerald-600/20 transition-all cursor-pointer active:scale-95"
                 >
                   <Bookmark className="w-4 h-4" />
-                  <span>Salvar nos Meus Favoritos</span>
+                  <span>{isEn ? 'Save to My Favorites' : 'Salvar nos Meus Favoritos'}</span>
                 </button>
 
                 <button
@@ -1363,7 +1383,7 @@ export function ChallengeView({
                   className="px-4 py-3.5 rounded-2xl bg-slate-100 dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-bold transition-all flex items-center gap-2 cursor-pointer active:scale-95"
                 >
                   <ShoppingCart className="w-4 h-4" />
-                  <span className="hidden sm:inline">Lista de Compras</span>
+                  <span className="hidden sm:inline">{isEn ? 'Shopping List' : 'Lista de Compras'}</span>
                 </button>
               </div>
             </div>

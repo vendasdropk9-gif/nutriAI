@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react';
-import { useTranslation } from '../contexts/LanguageContext';
+import { useLanguage, useTranslation } from '../contexts/LanguageContext';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   Camera, Upload, Loader2, Target, CheckCircle2, RefreshCw, Brain, 
@@ -29,6 +29,8 @@ type CardFormat = 'card' | 'story' | 'square';
 
 export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: PlateAnalyzerProps) {
   const { t } = useTranslation();
+  const { language } = useLanguage();
+  const isEn = (language || '').toLowerCase().startsWith('en');
   // Main sub-tabs: 'scanner' (analysis), 'share' (dedicated social card studio), or 'history' (label history)
   const [activeSubTab, setActiveSubTab] = useState<'scanner' | 'share' | 'history'>('scanner');
 
@@ -73,7 +75,7 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
     };
   }, [cameraStream]);
 
-  const [scanStepMessage, setScanStepMessage] = useState<string>("Analisando nutrientes...");
+  const [scanStepMessage, setScanStepMessage] = useState<string>(isEn ? "Analyzing nutrients..." : "Analisando nutrientes...");
   const [scanStepIndex, setScanStepIndex] = useState<number>(0);
 
   const stopAudio = () => {
@@ -91,6 +93,7 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
       setIsPlaying(true);
       const result = await speak(text, {
         voice: 'Aoede',
+        lang: isEn ? 'en-US' : 'pt-BR',
         onEnded: () => setIsPlaying(false),
         onError: () => setIsPlaying(false)
       });
@@ -106,11 +109,13 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
 
   const generateCardBlob = async (): Promise<{ blob: Blob; dataUrl: string; blobUrl: string } | null> => {
     if (!shareCardRef.current) return null;
-    const fileName = `analise-prato-${Date.now()}.png`;
+    const fileName = isEn ? `plate-analysis-${Date.now()}.png` : `analise-prato-${Date.now()}.png`;
     const result = await exportElementAsImage(
       shareCardRef.current,
       fileName,
-      `NutriAI - Análise de Prato (${analysisResult?.nutriScore || 0}/100)`
+      isEn
+        ? `NutriAI - Plate Analysis (${analysisResult?.nutriScore || 0}/100)`
+        : `NutriAI - Análise de Prato (${analysisResult?.nutriScore || 0}/100)`
     );
 
     if (result.success && result.blob && result.dataUrl && result.blobUrl) {
@@ -127,23 +132,23 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
     try {
       const generated = await generateCardBlob();
       if (generated) {
-        downloadBlobUrl(generated.blobUrl, `analise-prato-${Date.now()}.png`);
+        downloadBlobUrl(generated.blobUrl, isEn ? `plate-analysis-${Date.now()}.png` : `analise-prato-${Date.now()}.png`);
         window.dispatchEvent(new CustomEvent('app:notification', {
           detail: {
-            title: "Card Gerado com Sucesso! 📸",
-            message: "Imagem salva em Downloads com resolução ultra nítida.",
+            title: isEn ? "Card Generated Successfully! 📸" : "Card Gerado com Sucesso! 📸",
+            message: isEn ? "Image saved to Downloads in ultra-sharp resolution." : "Imagem salva em Downloads com resolução ultra nítida.",
             type: "success"
           }
         }));
       } else {
-        throw new Error("Não foi possível renderizar o card.");
+        throw new Error(isEn ? "Could not render the card." : "Não foi possível renderizar o card.");
       }
     } catch (err: any) {
       console.warn("Erro ao exportar card:", err);
       window.dispatchEvent(new CustomEvent('app:notification', {
         detail: {
-          title: "Aviso de Exportação",
-          message: "Você pode tirar um print da tela ou tentar novamente.",
+          title: isEn ? "Export Notice" : "Aviso de Exportação",
+          message: isEn ? "You can take a screenshot or try again." : "Você pode tirar um print da tela ou tentar novamente.",
           type: "info"
         }
       }));
@@ -167,12 +172,16 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
       }
 
       if (targetBlob) {
-        const fileName = `analise-prato-${Date.now()}.png`;
+        const fileName = isEn ? `plate-analysis-${Date.now()}.png` : `analise-prato-${Date.now()}.png`;
         const res = await shareFileOrBlob(
           targetBlob,
           fileName,
-          `NutriAI - Análise de Prato (Score ${analysisResult?.nutriScore || 0}/100)`,
-          `Acabei de analisar meu prato com NutriScore ${analysisResult?.nutriScore || 90}/100 no NutriAI!`
+          isEn
+            ? `NutriAI - Plate Analysis (Score ${analysisResult?.nutriScore || 0}/100)`
+            : `NutriAI - Análise de Prato (Score ${analysisResult?.nutriScore || 0}/100)`,
+          isEn
+            ? `I just analyzed my plate with a NutriScore of ${analysisResult?.nutriScore || 90}/100 on NutriAI!`
+            : `Acabei de analisar meu prato com NutriScore ${analysisResult?.nutriScore || 90}/100 no NutriAI!`
         );
 
         if (res.method === 'clipboard') {
@@ -180,24 +189,24 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
           setTimeout(() => setIsCopied(false), 3000);
           window.dispatchEvent(new CustomEvent('app:notification', {
             detail: {
-              title: "Copiado para a Área de Transferência! 📋",
-              message: "Imagem copiada! Cole diretamente no WhatsApp, Telegram ou Instagram.",
+              title: isEn ? "Copied to Clipboard! 📋" : "Copiado para a Área de Transferência! 📋",
+              message: isEn ? "Image copied! Paste directly into WhatsApp, Telegram, or Instagram." : "Imagem copiada! Cole diretamente no WhatsApp, Telegram ou Instagram.",
               type: "success"
             }
           }));
         } else if (res.method === 'download') {
           window.dispatchEvent(new CustomEvent('app:notification', {
             detail: {
-              title: "Card Salvo! 📥",
-              message: "O card foi baixado para o seu dispositivo.",
+              title: isEn ? "Card Saved! 📥" : "Card Salvo! 📥",
+              message: isEn ? "The card has been downloaded to your device." : "O card foi baixado para o seu dispositivo.",
               type: "success"
             }
           }));
         } else {
           window.dispatchEvent(new CustomEvent('app:notification', {
             detail: {
-              title: "Compartilhamento Concluído! 🚀",
-              message: "Selecione o app desejado para enviar.",
+              title: isEn ? "Sharing Ready! 🚀" : "Compartilhamento Concluído! 🚀",
+              message: isEn ? "Select the app you want to share to." : "Selecione o app desejado para enviar.",
               type: "success"
             }
           }));
@@ -214,8 +223,8 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
     if (!analysisResult || !profile || !onUpdateProfile) {
       window.dispatchEvent(new CustomEvent('app:notification', {
         detail: {
-          title: "Aviso",
-          message: "Realize a análise do prato primeiro para registrar no diário.",
+          title: isEn ? "Notice" : "Aviso",
+          message: isEn ? "Analyze the plate first to log it in your diary." : "Realize a análise do prato primeiro para registrar no diário.",
           type: "info"
         }
       }));
@@ -225,7 +234,7 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
       id: Math.random().toString(36).substr(2, 9),
       date: new Date().toISOString(),
       mealId: `dish-${Date.now()}`,
-      recipeName: analysisResult.foods?.[0] || 'Prato Capturado por IA',
+      recipeName: analysisResult.foods?.[0] || (isEn ? 'AI Captured Dish' : 'Prato Capturado por IA'),
       planned: {
         calories: analysisResult.nutrition.calories,
         protein: analysisResult.nutrition.protein,
@@ -247,12 +256,14 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
       intakeLogs: [newLog, ...currentLogs]
     });
 
-    if (onAwardPoints) onAwardPoints(50, 'Prato capturado e registrado no diário');
+    if (onAwardPoints) onAwardPoints(50, isEn ? 'Dish captured and logged in diary' : 'Prato capturado e registrado no diário');
 
     window.dispatchEvent(new CustomEvent('app:notification', {
       detail: {
-        title: "Dish Capture Concluído! 📸🥗",
-        message: `${analysisResult.nutrition.calories} kcal e macronutrientes estimados adicionados ao seu IntakeLog.`,
+        title: isEn ? "Dish Capture Complete! 📸🥗" : "Dish Capture Concluído! 📸🥗",
+        message: isEn
+          ? `${analysisResult.nutrition.calories} kcal and estimated macronutrients added to your IntakeLog.`
+          : `${analysisResult.nutrition.calories} kcal e macronutrientes estimados adicionados ao seu IntakeLog.`,
         type: "success"
       }
     }));
@@ -274,13 +285,13 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
           setTimeout(() => setIsCopied(false), 3000);
           window.dispatchEvent(new CustomEvent('app:notification', {
             detail: {
-              title: "Copiado com Sucesso! 📋",
-              message: "Imagem copiada! Agora basta colar (Ctrl+V) no WhatsApp ou Story.",
+              title: isEn ? "Copied Successfully! 📋" : "Copiado com Sucesso! 📋",
+              message: isEn ? "Image copied! Now just paste (Ctrl+V) into WhatsApp or your Story." : "Imagem copiada! Agora basta colar (Ctrl+V) no WhatsApp ou Story.",
               type: "success"
             }
           }));
         } else {
-          if (exportedBlobUrl) downloadBlobUrl(exportedBlobUrl, 'analise-prato.png');
+          if (exportedBlobUrl) downloadBlobUrl(exportedBlobUrl, isEn ? 'plate-analysis.png' : 'analise-prato.png');
         }
       }
     } catch (err) {
@@ -368,9 +379,13 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
         }
       } catch (fallbackErr: any) {
         setCameraError(
-          fallbackErr.name === 'NotAllowedError' 
-            ? "Permissão da câmera negada. Habilite nas configurações do seu navegador ou envie uma foto do aparelho."
-            : "Não foi possível acessar a câmera do dispositivo. Tente carregar um arquivo."
+          fallbackErr.name === 'NotAllowedError'
+            ? (isEn
+                ? "Camera permission denied. Enable it in your browser settings or upload a photo from your device."
+                : "Permissão da câmera negada. Habilite nas configurações do seu navegador ou envie uma foto do aparelho.")
+            : (isEn
+                ? "Could not access the device camera. Try uploading a file."
+                : "Não foi possível acessar a câmera do dispositivo. Tente carregar um arquivo.")
         );
       }
     }
@@ -402,7 +417,7 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
         
         setIsScanning(true);
         setPreviewImage(dataUrl);
-        setScanStepMessage("Otimizando imagem capturada...");
+        setScanStepMessage(isEn ? "Optimizing captured image..." : "Otimizando imagem capturada...");
 
         const optimized = await optimizeImage(dataUrl);
         setPreviewImage(optimized.previewUrl);
@@ -423,10 +438,12 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
       if (!planLimits.hasPlateAnalyzer) {
         window.dispatchEvent(new CustomEvent('app:notification', {
           detail: {
-            title: 'Recurso dos planos Pro e Elite',
-            message: 'O analisador de prato por foto está disponível nos planos NutriAI Pro (até 60 fotos/mês) e Elite (até 200 fotos/mês).',
+            title: isEn ? 'Pro & Elite Plan Feature' : 'Recurso dos planos Pro e Elite',
+            message: isEn
+              ? 'The photo plate analyzer is available on NutriAI Pro (up to 60 photos/month) and Elite (up to 200 photos/month).'
+              : 'O analisador de prato por foto está disponível nos planos NutriAI Pro (até 60 fotos/mês) e Elite (até 200 fotos/mês).',
             type: 'warning',
-            actionLabel: 'Ver planos',
+            actionLabel: isEn ? 'View plans' : 'Ver planos',
             onAction: () => window.dispatchEvent(new CustomEvent('navigate', { detail: 'pricing' })),
           },
         }));
@@ -436,10 +453,12 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
       if (usedPhotos >= planLimits.plateAnalyzerPhotosPerMonth) {
         window.dispatchEvent(new CustomEvent('app:notification', {
           detail: {
-            title: 'Limite mensal atingido',
-            message: `Você atingiu o limite de ${planLimits.plateAnalyzerPhotosPerMonth} fotos neste mês no plano ${planLimits.label}.`,
+            title: isEn ? 'Monthly limit reached' : 'Limite mensal atingido',
+            message: isEn
+              ? `You reached the limit of ${planLimits.plateAnalyzerPhotosPerMonth} photos this month on the ${planLimits.label} plan.`
+              : `Você atingiu o limite de ${planLimits.plateAnalyzerPhotosPerMonth} fotos neste mês no plano ${planLimits.label}.`,
             type: 'warning',
-            actionLabel: 'Ver planos',
+            actionLabel: isEn ? 'View plans' : 'Ver planos',
             onAction: () => window.dispatchEvent(new CustomEvent('navigate', { detail: 'pricing' })),
           },
         }));
@@ -453,16 +472,16 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
       setLastPhotoPayload({ base64: base64Data, mimeType, isDemo });
       setAnalysisResult(null);
       setScanStepIndex(0);
-      setScanStepMessage("Identificando grupos alimentares no prato...");
+      setScanStepMessage(isEn ? "Identifying food groups on the plate..." : "Identificando grupos alimentares no prato...");
 
       const stepTimer1 = setTimeout(() => {
         setScanStepIndex(1);
-        setScanStepMessage("Calculando calorias e macronutrientes...");
+        setScanStepMessage(isEn ? "Calculating calories and macronutrients..." : "Calculando calorias e macronutrientes...");
       }, 2400);
 
       const stepTimer2 = setTimeout(() => {
         setScanStepIndex(2);
-        setScanStepMessage("Avaliando equilíbrio e NutriScore...");
+        setScanStepMessage(isEn ? "Evaluating balance and NutriScore..." : "Avaliando equilíbrio e NutriScore...");
       }, 5200);
 
       const data = await analyzePlate(base64Data, mimeType, profile);
@@ -477,19 +496,23 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
         if ((data as any).isFallbackEstimate) {
           setPlateError(
             isDemo
-              ? 'Não foi possível concluir a análise detalhada da foto de exemplo agora. Exibindo uma estimativa educativa em português.'
-              : 'A análise detalhada por IA demorou mais que o esperado e carregou uma estimativa padrão. Você pode tentar novamente com a mesma foto.'
+              ? (isEn
+                  ? 'Could not finish the detailed analysis of the sample photo right now. Showing an educational estimate.'
+                  : 'Não foi possível concluir a análise detalhada da foto de exemplo agora. Exibindo uma estimativa educativa em português.')
+              : (isEn
+                  ? 'Detailed AI analysis took longer than expected and loaded a default estimate. You can try again with the same photo.'
+                  : 'A análise detalhada por IA demorou mais que o esperado e carregou uma estimativa padrão. Você pode tentar novamente com a mesma foto.')
           );
         }
         if (data.assistantMessage) {
           playTTS(data.assistantMessage);
         }
-        if (!isDemo && onAwardPoints) onAwardPoints(50, 'Análise de prato via foto concluída');
+        if (!isDemo && onAwardPoints) onAwardPoints(50, isEn ? 'Plate photo analysis completed' : 'Análise de prato via foto concluída');
 
         if (!isDemo && auth.currentUser) {
           await addDoc(collection(db, 'users', auth.currentUser.uid, 'foodLabelAnalyses'), {
             photoURL: base64Data,
-            productName: data.foods?.[0] || 'Alimento',
+            productName: data.foods?.[0] || (isEn ? 'Food' : 'Alimento'),
             nutrients: data.nutrition,
             category: 'prepared_meal',
             date: new Date().toISOString(),
@@ -498,9 +521,15 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
           });
         }
       } else {
-        setPlateError('Não foi possível obter a leitura completa da IA agora. Mostrando estimativa educativa — clique em "Tentar de novo" para repetir a análise.');
+        setPlateError(
+          isEn
+            ? 'Could not get the full AI reading right now. Showing an educational estimate — click "Try again" to repeat the analysis.'
+            : 'Não foi possível obter a leitura completa da IA agora. Mostrando estimativa educativa — clique em "Tentar de novo" para repetir a análise.'
+        );
         setAnalysisResult({
-          foods: ["Alimentos saudáveis variados", "Proteína leve", "Vegetais da estação"],
+          foods: isEn
+            ? ["Assorted healthy foods", "Lean protein", "Seasonal vegetables"]
+            : ["Alimentos saudáveis variados", "Proteína leve", "Vegetais da estação"],
           nutrition: {
             calories: 380,
             protein: 29,
@@ -509,17 +538,29 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
             fiber: 7
           },
           nutriScore: 86,
-          nutriScoreExplanation: "Estimativa visual padrão carregada enquanto a análise detalhada por IA não respondeu a tempo.",
-          assistantMessage: "Seu prato foi registrado com estimativa educativa! Você pode repetir a análise para obter os detalhes completos da imagem.",
-          suggestions: ["Inclua proteína magra e metade do prato em vegetais variados", "Beba água regularmente ao longo do dia", "Tempere saladas com azeite extravirgem"]
+          nutriScoreExplanation: isEn
+            ? "Default visual estimate loaded while the detailed AI analysis did not respond in time."
+            : "Estimativa visual padrão carregada enquanto a análise detalhada por IA não respondeu a tempo.",
+          assistantMessage: isEn
+            ? "Your plate was logged with an educational estimate! You can repeat the analysis to get full image details."
+            : "Seu prato foi registrado com estimativa educativa! Você pode repetir a análise para obter os detalhes completos da imagem.",
+          suggestions: isEn
+            ? ["Include lean protein and fill half your plate with assorted vegetables", "Drink water regularly throughout the day", "Dress salads with extra-virgin olive oil"]
+            : ["Inclua proteína magra e metade do prato em vegetais variados", "Beba água regularmente ao longo do dia", "Tempere saladas com azeite extravirgem"]
         });
       }
     } catch (error) {
       console.warn("Erro no processamento da imagem do prato:", error);
-      setPlateError('Ocorreu uma falha de conexão durante a análise desta foto. Clique em "Tentar de novo" para repetir a análise.');
+      setPlateError(
+        isEn
+          ? 'A connection error occurred while analyzing this photo. Click "Try again" to repeat the analysis.'
+          : 'Ocorreu uma falha de conexão durante a análise desta foto. Clique em "Tentar de novo" para repetir a análise.'
+      );
       if (!isDemo) {
         setAnalysisResult({
-          foods: ["Refeição combinada", "Proteína", "Guarnição balanceada"],
+          foods: isEn
+            ? ["Combined meal", "Protein", "Balanced side"]
+            : ["Refeição combinada", "Proteína", "Guarnição balanceada"],
           nutrition: {
             calories: 390,
             protein: 27,
@@ -528,9 +569,15 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
             fiber: 6
           },
           nutriScore: 85,
-          nutriScoreExplanation: "Estimativa calculada pelo motor inteligente de nutrição enquanto a chamada de IA falhou.",
-          assistantMessage: "Prato registrado com estimativa base! Clique em tentar novamente se quiser reanalisar a foto.",
-          suggestions: ["Mantenha-se bem hidratado", "Priorize vegetais frescos e fibras"]
+          nutriScoreExplanation: isEn
+            ? "Estimate calculated by the smart nutrition engine while the AI request failed."
+            : "Estimativa calculada pelo motor inteligente de nutrição enquanto a chamada de IA falhou.",
+          assistantMessage: isEn
+            ? "Plate logged with a baseline estimate! Click try again if you want to re-analyze the photo."
+            : "Prato registrado com estimativa base! Clique em tentar novamente se quiser reanalisar a foto.",
+          suggestions: isEn
+            ? ["Stay well hydrated", "Prioritize fresh vegetables and fiber"]
+            : ["Mantenha-se bem hidratado", "Priorize vegetais frescos e fibras"]
         });
       } else {
         setPreviewImage(null);
@@ -547,9 +594,9 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
       setIsScanning(true);
       setAnalysisResult(null);
       setScanStepIndex(0);
-      setScanStepMessage("Carregando foto de exemplo...");
+      setScanStepMessage(isEn ? "Loading sample photo..." : "Carregando foto de exemplo...");
       const res = await fetch('https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=900&q=80');
-      if (!res.ok) throw new Error('foto de exemplo indisponível');
+      if (!res.ok) throw new Error(isEn ? 'sample photo unavailable' : 'foto de exemplo indisponível');
       const blob = await res.blob();
       const file = new File([blob], 'prato-exemplo.jpg', { type: blob.type || 'image/jpeg' });
       setPreviewImage(URL.createObjectURL(file));
@@ -561,7 +608,11 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
       setPreviewImage(null);
       setAnalysisResult(null);
       setIsScanning(false);
-      setPlateError('Não foi possível analisar a foto de exemplo agora. Verifique sua conexão e tente novamente.');
+      setPlateError(
+        isEn
+          ? 'Could not analyze the sample photo right now. Check your connection and try again.'
+          : 'Não foi possível analisar a foto de exemplo agora. Verifique sua conexão e tente novamente.'
+      );
     }
   };
 
@@ -575,7 +626,7 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
       setAnalysisResult(null);
       setIsCameraActive(false);
       setScanStepIndex(0);
-      setScanStepMessage("Preparando foto para análise...");
+      setScanStepMessage(isEn ? "Preparing photo for analysis..." : "Preparando foto para análise...");
       
       const previewUrl = URL.createObjectURL(file);
       setPreviewImage(previewUrl);
@@ -609,7 +660,9 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
 
   // Safe fallback dummy result if user opens the share tab directly before taking a photo
   const currentResult: PlateAnalysisResult = analysisResult || {
-    foods: ["Grelhado saudável", "Arroz & Feijão", "Mix de Salada Fresca"],
+    foods: isEn
+      ? ["Healthy grilled protein", "Rice & Beans", "Fresh Salad Mix"]
+      : ["Grelhado saudável", "Arroz & Feijão", "Mix de Salada Fresca"],
     nutrition: {
       calories: 420,
       protein: 32,
@@ -618,9 +671,15 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
       fiber: 8
     },
     nutriScore: 94,
-    nutriScoreExplanation: "Excelente balanço entre macronutrientes, rica em fibras e baixo teor de gorduras saturadas.",
-    assistantMessage: "Refeição perfeita para atingir sua meta diária com muita saciedade!",
-    suggestions: ["Mantenha esse padrão nutritivo", "Beba um copo de água 30 min após a refeição"]
+    nutriScoreExplanation: isEn
+      ? "Excellent balance of macronutrients, rich in fiber and low in saturated fats."
+      : "Excelente balanço entre macronutrientes, rica em fibras e baixo teor de gorduras saturadas.",
+    assistantMessage: isEn
+      ? "Perfect meal to hit your daily goal with great satiety!"
+      : "Refeição perfeita para atingir sua meta diária com muita saciedade!",
+    suggestions: isEn
+      ? ["Keep up this nutritious pattern", "Drink a glass of water 30 min after your meal"]
+      : ["Mantenha esse padrão nutritivo", "Beba um copo de água 30 min após a refeição"]
   };
 
   return (
@@ -630,15 +689,17 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
       <div className="text-center space-y-3 mb-8">
         <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-emerald-500/10 dark:bg-emerald-500/20 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-xs sm:text-sm font-bold uppercase tracking-wider shadow-sm">
           <Sparkles className="w-4 h-4" />
-          Análise de Prato com IA • Câmera em Tempo Real
+          {isEn ? 'AI Plate Analysis • Real-Time Camera' : 'Análise de Prato com IA • Câmera em Tempo Real'}
         </div>
 
         <h2 className="font-serif text-3xl md:text-5xl font-black tracking-tight text-slate-900 dark:text-white">
-          Análise de Prato
+          {isEn ? 'Plate Analysis' : 'Análise de Prato'}
         </h2>
         
         <p className="font-sans text-slate-600 dark:text-slate-400 max-w-2xl mx-auto text-sm sm:text-base md:text-lg leading-relaxed">
-          Use a câmera para capturar uma foto de um prato real e deixe a IA estimar a composição nutricional, calorias e macronutrientes em tempo real.
+          {isEn
+            ? 'Use your camera to snap a photo of a real plate and let AI estimate its nutritional composition, calories, and macronutrients in real time.'
+            : 'Use a câmera para capturar uma foto de um prato real e deixe a IA estimar a composição nutricional, calorias e macronutrientes em tempo real.'}
         </p>
       </div>
 
@@ -653,7 +714,7 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
           }`}
         >
           <Camera className="w-4 h-4" />
-          <span>Análise de Prato</span>
+          <span>{isEn ? 'Plate Analysis' : 'Análise de Prato'}</span>
         </button>
 
         <button
@@ -665,7 +726,7 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
           }`}
         >
           <Share2 className="w-4 h-4" />
-          <span>Compartilhar Prato</span>
+          <span>{isEn ? 'Share Plate' : 'Compartilhar Prato'}</span>
           {analysisResult && (
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping absolute -top-0.5 -right-0.5" />
           )}
@@ -680,7 +741,7 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
           }`}
         >
           <Cpu className="w-4 h-4" />
-          <span>Histórico</span>
+          <span>{isEn ? 'History' : 'Histórico'}</span>
         </button>
       </div>
 
@@ -703,15 +764,17 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
 
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-xs font-bold mb-3 border border-emerald-500/20">
                 <Zap className="w-3.5 h-3.5" />
-                Análise de prato ativa
+                {isEn ? 'Plate analysis active' : 'Análise de prato ativa'}
               </div>
               
               <h3 className="text-lg sm:text-xl font-bold text-slate-800 dark:text-slate-100 text-center mb-2">
-                Escaneie seu prato em tempo real
+                {isEn ? 'Scan your plate in real time' : 'Escaneie seu prato em tempo real'}
               </h3>
               
               <p className="text-slate-600 dark:text-slate-400 font-medium mb-8 text-center max-w-md text-xs sm:text-sm">
-                Capture o prato com a câmera ao vivo ou selecione uma foto da galeria para estimar calorias, proteínas, carboidratos e gorduras instantaneamente.
+                {isEn
+                  ? 'Capture your plate with the live camera or pick a photo from your gallery to estimate calories, protein, carbs, and fats instantly.'
+                  : 'Capture o prato com a câmera ao vivo ou selecione uma foto da galeria para estimar calorias, proteínas, carboidratos e gorduras instantaneamente.'}
               </p>
               
               <input
@@ -728,7 +791,7 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
                   className="bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold px-6 py-3.5 sm:px-8 sm:py-4 rounded-full transition-all duration-300 flex items-center justify-center gap-2.5 shadow-lg shadow-emerald-600/30 active:scale-98 text-sm sm:text-base text-center w-full"
                 >
                   <Camera className="w-5 h-5 shrink-0" />
-                  <span>Análise de Prato (Câmera ao Vivo)</span>
+                  <span>{isEn ? 'Plate Analysis (Live Camera)' : 'Análise de Prato (Câmera ao Vivo)'}</span>
                 </button>
                 
                 <button
@@ -736,7 +799,7 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
                   className="bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-bold px-6 py-3.5 sm:px-8 sm:py-4 rounded-full transition-all duration-300 flex items-center justify-center gap-2.5 active:scale-98 text-sm sm:text-base border border-slate-300 dark:border-slate-700 text-center w-full"
                 >
                   <Upload className="w-5 h-5 shrink-0" />
-                  <span>Carregar Foto da Galeria</span>
+                  <span>{isEn ? 'Upload Photo from Gallery' : 'Carregar Foto da Galeria'}</span>
                 </button>
               </div>
 
@@ -747,7 +810,7 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
                 className="mt-3 flex items-center justify-center gap-2 py-3 px-6 rounded-full font-bold text-xs sm:text-sm border border-emerald-500/40 text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/20 transition disabled:opacity-50 cursor-pointer"
               >
                 <Sparkles className="w-4 h-4 shrink-0" />
-                <span>Usar foto de exemplo (demonstração grátis)</span>
+                <span>{isEn ? 'Use sample photo (free demo)' : 'Usar foto de exemplo (demonstração grátis)'}</span>
               </button>
 
               {plateError && (
@@ -772,7 +835,7 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
                     className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs flex items-center gap-1.5 shrink-0 cursor-pointer transition active:scale-95 disabled:opacity-50"
                   >
                     <RefreshCw className="w-3.5 h-3.5" />
-                    <span>Tentar de novo</span>
+                    <span>{isEn ? 'Try again' : 'Tentar de novo'}</span>
                   </button>
                 </div>
               )}
@@ -785,7 +848,7 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
               <div className="flex items-center justify-between w-full max-w-xl gap-2 px-2">
                 <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-900/90 text-emerald-400 border border-emerald-500/40 text-xs font-bold uppercase tracking-wider shadow-md">
                   <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                  Análise de Prato • Visão ao Vivo
+                  {isEn ? 'Plate Analysis • Live View' : 'Análise de Prato • Visão ao Vivo'}
                 </div>
 
                 <button
@@ -796,7 +859,9 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
                       : 'bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-slate-200'
                   }`}
                 >
-                  {isArModeActive ? 'Desativar Guia AR' : 'Ativar Guia de Porções AR'}
+                  {isArModeActive
+                    ? (isEn ? 'Disable AR Guide' : 'Desativar Guia AR')
+                    : (isEn ? 'Enable AR Portion Guide' : 'Ativar Guia de Porções AR')}
                 </button>
               </div>
 
@@ -831,7 +896,7 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
                       <path d={`M 50 50 L 50 10 A 40 40 0 ${pDeg > 180 ? 1 : 0} 1 ${50 + 40 * Math.sin(pDeg * Math.PI / 180)} ${50 - 40 * Math.cos(pDeg * Math.PI / 180)} Z`} className="fill-red-500/30 stroke-red-400 stroke-[0.5]" />
                       <path d={`M 50 50 L ${50 + 40 * Math.sin(pDeg * Math.PI / 180)} ${50 - 40 * Math.cos(pDeg * Math.PI / 180)} A 40 40 0 ${cDeg > 180 ? 1 : 0} 1 ${50 + 40 * Math.sin((pDeg + cDeg) * Math.PI / 180)} ${50 - 40 * Math.cos((pDeg + cDeg) * Math.PI / 180)} Z`} className="fill-amber-500/30 stroke-amber-400 stroke-[0.5]" />
                       <path d={`M 50 50 L ${50 + 40 * Math.sin((pDeg + cDeg) * Math.PI / 180)} ${50 - 40 * Math.cos((pDeg + cDeg) * Math.PI / 180)} A 40 40 0 ${vDeg > 180 ? 1 : 0} 1 50 10 Z`} className="fill-emerald-500/30 stroke-emerald-400 stroke-[0.5]" />
-                      <text x="50" y="95" className="text-[3px] fill-white font-bold" textAnchor="middle">Guia Personalizado</text>
+                      <text x="50" y="95" className="text-[3px] fill-white font-bold" textAnchor="middle">{isEn ? 'Personalized Guide' : 'Guia Personalizado'}</text>
                     </svg>
                   );
                 })()}
@@ -849,7 +914,7 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
                 {!cameraStream && !cameraError && (
                   <div className="absolute inset-0 flex flex-col items-center justify-center text-slate-400 space-y-3 bg-slate-900">
                     <Loader2 className="w-10 h-10 animate-spin text-emerald-400" />
-                    <p className="text-sm font-medium">Iniciando câmera Análise de Prato...</p>
+                    <p className="text-sm font-medium">{isEn ? 'Starting Plate Analysis camera...' : 'Iniciando câmera Análise de Prato...'}</p>
                   </div>
                 )}
 
@@ -858,7 +923,7 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
                     <div className="w-52 h-52 sm:w-68 sm:h-68 border-2 border-dashed border-emerald-400/70 rounded-3xl flex items-center justify-center animate-pulse relative">
                       <Target className="w-10 h-10 text-emerald-400/90" />
                       <div className="absolute bottom-2 px-3 py-1 bg-slate-950/80 rounded-full text-[10px] font-bold text-emerald-300 backdrop-blur-md border border-emerald-500/30">
-                        Análise de Prato • Alinhar Prato
+                        {isEn ? 'Plate Analysis • Align Plate' : 'Análise de Prato • Alinhar Prato'}
                       </div>
                     </div>
                   </div>
@@ -876,7 +941,7 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
                       onClick={stopCamera}
                       className="bg-slate-800 hover:bg-slate-700 text-white font-bold px-6 py-2.5 rounded-full text-sm transition-colors text-center"
                     >
-                      Voltar para Seleção
+                      {isEn ? 'Back to Selection' : 'Voltar para Seleção'}
                     </button>
                   </div>
                 )}
@@ -889,17 +954,17 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
                     onClick={stopCamera}
                     className="bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold px-6 py-3 rounded-full transition-colors text-sm text-center w-full sm:w-auto"
                   >
-                    Cancelar
+                    {isEn ? 'Cancel' : 'Cancelar'}
                   </button>
                   
                   <button
                     type="button"
                     onClick={captureCameraPhoto}
                     className="bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold px-8 py-4 rounded-full transition-all duration-300 flex items-center justify-center gap-3 shadow-xl shadow-emerald-600/30 active:scale-95 text-base w-full sm:w-auto"
-                    title="Análise de Prato (Capturar & Estimar)"
+                    title={isEn ? 'Plate Analysis (Capture & Estimate)' : 'Análise de Prato (Capturar & Estimar)'}
                   >
                     <Camera className="w-6 h-6 text-white" />
-                    <span>Análise de Prato (Capturar & Estimar)</span>
+                    <span>{isEn ? 'Plate Analysis (Capture & Estimate)' : 'Análise de Prato (Capturar & Estimar)'}</span>
                   </button>
                 </div>
               )}
@@ -931,7 +996,7 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
                 {/* Top Status Capsule */}
                 <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-slate-900/90 backdrop-blur-md border border-emerald-500/40 text-emerald-300 text-[11px] font-bold tracking-wider uppercase shadow-lg">
                   <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
-                  <span>NutriVision IA • Em Tempo Real</span>
+                  <span>{isEn ? 'NutriVision AI • Real Time' : 'NutriVision IA • Em Tempo Real'}</span>
                 </div>
 
                 {/* Futuristic Glowing AI Core Orb */}
@@ -956,7 +1021,9 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
                     {scanStepMessage}
                   </h3>
                   <p className="text-xs sm:text-sm text-slate-300/90 max-w-sm mx-auto font-medium leading-relaxed">
-                    Nossa inteligência artificial está escaneando proporções, calorias e equilíbrio da refeição.
+                    {isEn
+                      ? 'Our AI is scanning portions, calories, and the balance of your meal.'
+                      : 'Nossa inteligência artificial está escaneando proporções, calorias e equilíbrio da refeição.'}
                   </p>
                 </div>
 
@@ -973,9 +1040,9 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
                       ) : (
                         <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
                       )}
-                      <span className="text-[10px] font-bold uppercase tracking-wider">Etapa 1</span>
+                      <span className="text-[10px] font-bold uppercase tracking-wider">{isEn ? 'Step 1' : 'Etapa 1'}</span>
                     </div>
-                    <p className="text-[11px] font-semibold truncate">Alimentos</p>
+                    <p className="text-[11px] font-semibold truncate">{isEn ? 'Foods' : 'Alimentos'}</p>
                   </div>
 
                   <div className={`p-2 rounded-xl border text-center transition-all duration-300 backdrop-blur-sm ${
@@ -991,9 +1058,9 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
                       ) : (
                         <span className="w-1.5 h-1.5 rounded-full bg-slate-600" />
                       )}
-                      <span className="text-[10px] font-bold uppercase tracking-wider">Etapa 2</span>
+                      <span className="text-[10px] font-bold uppercase tracking-wider">{isEn ? 'Step 2' : 'Etapa 2'}</span>
                     </div>
-                    <p className="text-[11px] font-semibold truncate">Nutrientes</p>
+                    <p className="text-[11px] font-semibold truncate">{isEn ? 'Nutrients' : 'Nutrientes'}</p>
                   </div>
 
                   <div className={`p-2 rounded-xl border text-center transition-all duration-300 backdrop-blur-sm ${
@@ -1007,7 +1074,7 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
                       ) : (
                         <span className="w-1.5 h-1.5 rounded-full bg-slate-600" />
                       )}
-                      <span className="text-[10px] font-bold uppercase tracking-wider">Etapa 3</span>
+                      <span className="text-[10px] font-bold uppercase tracking-wider">{isEn ? 'Step 3' : 'Etapa 3'}</span>
                     </div>
                     <p className="text-[11px] font-semibold truncate">NutriScore</p>
                   </div>
@@ -1055,7 +1122,7 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
                       className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs flex items-center gap-1.5 shrink-0 cursor-pointer transition active:scale-95"
                     >
                       <RefreshCw className="w-3.5 h-3.5" />
-                      <span>Tentar de novo</span>
+                      <span>{isEn ? 'Try again' : 'Tentar de novo'}</span>
                     </button>
                   )}
                 </div>
@@ -1064,20 +1131,20 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
               {/* Top Banner & Quick Actions */}
               <div className="flex flex-col md:flex-row gap-6 items-center clay-card p-5 sm:p-6 w-full bg-slate-50 dark:bg-slate-900/90 rounded-[24px] border border-slate-200 dark:border-slate-800">
                 <div className="w-32 h-32 md:w-44 md:h-44 shrink-0 rounded-[20px] overflow-hidden shadow-lg border-2 border-emerald-500/30">
-                  <img src={previewImage} alt="Seu prato" className="w-full h-full object-cover" />
+                  <img src={previewImage} alt={isEn ? 'Your plate' : 'Seu prato'} className="w-full h-full object-cover" />
                 </div>
                 
                 <div className="flex-1 space-y-3 w-full text-center md:text-left">
                   <div className="flex items-center justify-center md:justify-start gap-3">
                     <div className="inline-flex items-center gap-2 px-3 py-1 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 rounded-full text-xs font-bold">
                       <Target className="w-3.5 h-3.5" />
-                      Parecer da Assistente
+                      {isEn ? "Assistant's Feedback" : 'Parecer da Assistente'}
                     </div>
                     {analysisResult.assistantMessage && (
                       <VoicePlayButton
                         text={analysisResult.assistantMessage}
                         size="sm"
-                        title="Ouvir parecer com a voz da Malu"
+                        title={isEn ? "Listen to feedback with Malu's voice" : "Ouvir parecer com a voz da Malu"}
                       />
                     )}
                   </div>
@@ -1092,7 +1159,7 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
                     className="bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white px-6 py-3.5 rounded-full font-bold transition-all shadow-lg shadow-emerald-600/30 flex items-center justify-center gap-2 text-sm text-center active:scale-98 w-full"
                   >
                     <Share2 className="w-4 h-4" />
-                    <span>Compartilhar Prato</span>
+                    <span>{isEn ? 'Share Plate' : 'Compartilhar Prato'}</span>
                   </button>
                   
                   <button
@@ -1100,7 +1167,7 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
                     className="bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700 px-6 py-3.5 rounded-full font-bold transition-all shadow-sm flex items-center justify-center gap-2 text-sm text-center active:scale-98 w-full"
                   >
                     <RefreshCw className="w-4 h-4" />
-                    <span>Nova Foto</span>
+                    <span>{isEn ? 'New Photo' : 'Nova Foto'}</span>
                   </button>
                 </div>
               </div>
@@ -1120,10 +1187,10 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
 
                 <div className="relative z-10 flex-1 space-y-2 text-center md:text-left">
                   <div className="inline-flex items-center gap-2 px-3 py-1 bg-white/20 rounded-full text-xs font-bold uppercase tracking-wider backdrop-blur-md">
-                    <Award className="w-4 h-4" /> NutriScore Oficial
+                    <Award className="w-4 h-4" /> {isEn ? 'Official NutriScore' : 'NutriScore Oficial'}
                   </div>
                   <h3 className="text-2xl sm:text-3xl font-serif font-black tracking-tight leading-tight">
-                    Avaliação da sua refeição
+                    {isEn ? 'Meal Assessment' : 'Avaliação da sua refeição'}
                   </h3>
                   <p className="text-white/90 text-sm sm:text-base leading-relaxed font-medium">
                     {analysisResult.nutriScoreExplanation}
@@ -1133,10 +1200,10 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
 
               {/* Immediate Food & Produce Photo Feedback for Sales & Quality */}
               <FoodPhotoSalesFeedback
-                productName={typeof analysisResult.foods?.[0] === 'object' ? (analysisResult.foods[0] as any)?.name : (analysisResult.foods?.[0] || "Alimento / Hortifrúti Analisado")}
+                productName={typeof analysisResult.foods?.[0] === 'object' ? (analysisResult.foods[0] as any)?.name : (analysisResult.foods?.[0] || (isEn ? "Analyzed Food / Produce" : "Alimento / Hortifrúti Analisado"))}
                 category={analysisResult.foods?.some((f: any) => {
                   const foodName = typeof f === 'string' ? f : (f?.name || '');
-                  return ['maçã','banana','salada','tomate','fruta','verdura','legume','alface','morango','laranja'].some(k => foodName.toLowerCase().includes(k));
+                  return ['maçã','banana','salada','tomate','fruta','verdura','legume','alface','morango','laranja','apple','salad','tomato','fruit','vegetable','lettuce','strawberry','orange'].some(k => foodName.toLowerCase().includes(k));
                 }) ? 'fruits_veg' : 'prepared_meal'}
                 photoUrl={previewImage}
                 compact={false}
@@ -1147,32 +1214,32 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
                 <div className="flex items-center justify-between px-1">
                   <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
                     <Zap className="w-4 h-4 text-emerald-500" />
-                    Análise de Prato • Estimativa IA em Tempo Real
+                    {isEn ? 'Plate Analysis • Real-Time AI Estimate' : 'Análise de Prato • Estimativa IA em Tempo Real'}
                   </div>
                   <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2.5 py-0.5 rounded-full border border-emerald-500/20">
-                    Visão Computacional
+                    {isEn ? 'Computer Vision' : 'Visão Computacional'}
                   </span>
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
                   <div className="bg-orange-50 dark:bg-orange-950/30 p-4 rounded-2xl text-center border border-orange-200/50 dark:border-orange-900/30">
-                    <p className="text-orange-600 dark:text-orange-400 font-bold text-xs uppercase tracking-wider mb-1">Calorias</p>
+                    <p className="text-orange-600 dark:text-orange-400 font-bold text-xs uppercase tracking-wider mb-1">{isEn ? 'Calories' : 'Calorias'}</p>
                     <p className="text-2xl font-serif font-black text-orange-700 dark:text-orange-300">{analysisResult.nutrition.calories} <span className="text-xs font-sans font-normal">kcal</span></p>
                   </div>
                 <div className="bg-red-50 dark:bg-red-950/30 p-4 rounded-2xl text-center border border-red-200/50 dark:border-red-900/30">
-                  <p className="text-red-600 dark:text-red-400 font-bold text-xs uppercase tracking-wider mb-1">{t('analyzer_protein', 'Proteína')}</p>
+                  <p className="text-red-600 dark:text-red-400 font-bold text-xs uppercase tracking-wider mb-1">{isEn ? 'Protein' : t('analyzer_protein', 'Proteína')}</p>
                   <p className="text-2xl font-serif font-black text-red-700 dark:text-red-300">{analysisResult.nutrition.protein} <span className="text-xs font-sans font-normal">g</span></p>
                 </div>
                 <div className="bg-amber-50 dark:bg-amber-950/30 p-4 rounded-2xl text-center border border-amber-200/50 dark:border-amber-900/30">
-                  <p className="text-amber-600 dark:text-amber-400 font-bold text-xs uppercase tracking-wider mb-1">Carboidratos</p>
+                  <p className="text-amber-600 dark:text-amber-400 font-bold text-xs uppercase tracking-wider mb-1">{isEn ? 'Carbs' : 'Carboidratos'}</p>
                   <p className="text-2xl font-serif font-black text-amber-700 dark:text-amber-300">{analysisResult.nutrition.carbs} <span className="text-xs font-sans font-normal">g</span></p>
                 </div>
                 <div className="bg-yellow-50 dark:bg-yellow-950/30 p-4 rounded-2xl text-center border border-yellow-200/50 dark:border-yellow-900/30">
-                  <p className="text-yellow-600 dark:text-yellow-400 font-bold text-xs uppercase tracking-wider mb-1">Gorduras</p>
+                  <p className="text-yellow-600 dark:text-yellow-400 font-bold text-xs uppercase tracking-wider mb-1">{isEn ? 'Fats' : 'Gorduras'}</p>
                   <p className="text-2xl font-serif font-black text-yellow-700 dark:text-yellow-300">{analysisResult.nutrition.fat} <span className="text-xs font-sans font-normal">g</span></p>
                 </div>
                 <div className="bg-emerald-50 dark:bg-emerald-950/30 p-4 rounded-2xl text-center border border-emerald-200/50 dark:border-emerald-900/30 col-span-2 sm:col-span-1">
-                  <p className="text-emerald-600 dark:text-emerald-400 font-bold text-xs uppercase tracking-wider mb-1">Fibras</p>
+                  <p className="text-emerald-600 dark:text-emerald-400 font-bold text-xs uppercase tracking-wider mb-1">{isEn ? 'Fiber' : 'Fibras'}</p>
                   <p className="text-2xl font-serif font-black text-emerald-700 dark:text-emerald-300">{analysisResult.nutrition.fiber} <span className="text-xs font-sans font-normal">g</span></p>
                 </div>
               </div>
@@ -1185,7 +1252,7 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
                   className="w-full py-4 px-6 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white rounded-2xl font-black text-sm transition-all shadow-lg shadow-emerald-600/30 flex items-center justify-center gap-2.5 border border-emerald-400/30 active:scale-98 cursor-pointer"
                 >
                   <CheckCircle2 className="w-5 h-5 shrink-0" />
-                  <span>Registrar no Diário de Ingestão (IntakeLog)</span>
+                  <span>{isEn ? 'Log to Intake Diary (IntakeLog)' : 'Registrar no Diário de Ingestão (IntakeLog)'}</span>
                 </button>
               </div>
 
@@ -1194,7 +1261,7 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
                 <div className="bg-slate-50 dark:bg-slate-900/80 p-5 sm:p-6 rounded-[24px] border border-slate-200 dark:border-slate-800">
                   <h4 className="font-serif text-lg font-bold text-slate-900 dark:text-white mb-4 flex items-center gap-2">
                     <CheckCircle2 className="w-5 h-5 text-emerald-500" />
-                    Alimentos Identificados
+                    {isEn ? 'Identified Foods' : 'Alimentos Identificados'}
                   </h4>
                   <ul className="space-y-2.5">
                     {analysisResult.foods.map((food, idx) => (
@@ -1209,7 +1276,7 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
                 <div className="bg-emerald-50/50 dark:bg-emerald-950/20 p-5 sm:p-6 rounded-[24px] border border-emerald-100 dark:border-emerald-900/40">
                   <h4 className="font-serif text-lg font-bold text-emerald-800 dark:text-emerald-400 mb-4 flex items-center gap-2">
                     <Target className="w-5 h-5 text-emerald-500" />
-                    Dicas para este Prato
+                    {isEn ? 'Tips for this Plate' : 'Dicas para este Prato'}
                   </h4>
                   <ul className="space-y-3">
                     {analysisResult.suggestions.map((sug, idx) => (
@@ -1277,7 +1344,7 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
                       : 'bg-emerald-950/80 text-emerald-300 border-emerald-500/40'
                   }`}>
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-                    Análise de Prato
+                    {isEn ? 'Plate Analysis' : 'Análise de Prato'}
                   </div>
                 </div>
 
@@ -1286,11 +1353,11 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
                   cardFormat === 'story' ? 'aspect-[4/3]' : 'aspect-[16/10]'
                 } ${cardTheme === 'clean' ? 'border border-slate-300 bg-slate-200' : 'border border-emerald-500/30 bg-black/40'}`}>
                   {previewImage ? (
-                    <img src={previewImage} alt="Prato Analisado" className="w-full h-full object-cover" />
+                    <img src={previewImage} alt={isEn ? 'Analyzed Plate' : 'Prato Analisado'} className="w-full h-full object-cover" />
                   ) : (
                     <div className="w-full h-full flex flex-col items-center justify-center p-4 text-center bg-emerald-950/40 text-emerald-300">
                       <Camera className="w-8 h-8 mb-2 opacity-60" />
-                      <span className="text-xs font-bold">Foto do Prato Registrado</span>
+                      <span className="text-xs font-bold">{isEn ? 'Logged Plate Photo' : 'Foto do Prato Registrado'}</span>
                     </div>
                   )}
 
@@ -1308,7 +1375,9 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
                   )}
 
                   <div className="absolute bottom-2.5 left-2.5 px-2.5 py-0.5 bg-slate-950/85 backdrop-blur-md rounded-lg border border-white/15 text-[10px] font-bold text-slate-200">
-                    {currentResult.nutriScore >= 80 ? '⭐ Refeição Equilibrada' : '🎯 Refeição Registrada'}
+                    {currentResult.nutriScore >= 80
+                      ? (isEn ? '⭐ Balanced Meal' : '⭐ Refeição Equilibrada')
+                      : (isEn ? '🎯 Logged Meal' : '🎯 Refeição Registrada')}
                   </div>
                 </div>
 
@@ -1339,7 +1408,7 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
                       cardTheme === 'clean' ? 'bg-white border-slate-300' : 'bg-[#102035]/90 border-emerald-500/20'
                     }`}>
                       <div className="flex items-center justify-center gap-1 text-amber-500 mb-0.5">
-                        <span className="text-[8px] uppercase tracking-wider font-bold">Carbo</span>
+                        <span className="text-[8px] uppercase tracking-wider font-bold">{isEn ? 'Carbs' : 'Carbo'}</span>
                       </div>
                       <p className={`text-xs font-black ${cardTheme === 'clean' ? 'text-slate-900' : 'text-white'}`}>{currentResult.nutrition.carbs}g</p>
                     </div>
@@ -1348,7 +1417,7 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
                       cardTheme === 'clean' ? 'bg-white border-slate-300' : 'bg-[#102035]/90 border-emerald-500/20'
                     }`}>
                       <div className="flex items-center justify-center gap-1 text-yellow-500 mb-0.5">
-                        <span className="text-[8px] uppercase tracking-wider font-bold">Gord.</span>
+                        <span className="text-[8px] uppercase tracking-wider font-bold">{isEn ? 'Fat' : 'Gord.'}</span>
                       </div>
                       <p className={`text-xs font-black ${cardTheme === 'clean' ? 'text-slate-900' : 'text-white'}`}>{currentResult.nutrition.fat}g</p>
                     </div>
@@ -1392,7 +1461,7 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
                   cardTheme === 'clean' ? 'border-slate-300 text-slate-600' : 'border-slate-800/80 text-slate-400'
                 }`}>
                   <span className="font-bold text-emerald-500 dark:text-emerald-400">✨ NutriAI Assistant</span>
-                  <span>100% Personalizado</span>
+                  <span>{isEn ? '100% Personalized' : '100% Personalizado'}</span>
                 </div>
               </div>
             </div>
@@ -1404,13 +1473,13 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
               <div className="clay-card p-5 sm:p-6 bg-white dark:bg-[#0c1524] rounded-[24px] border border-slate-200 dark:border-slate-800 space-y-5">
                 <div className="flex items-center gap-2 text-slate-900 dark:text-white font-bold text-base">
                   <Sliders className="w-4 h-4 text-emerald-500" />
-                  <span>Estilo & Formato do Card</span>
+                  <span>{isEn ? 'Card Style & Format' : 'Estilo & Formato do Card'}</span>
                 </div>
 
                 {/* Temas */}
                 <div className="space-y-2">
                   <label className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block">
-                    Tema Visual
+                    {isEn ? 'Visual Theme' : 'Tema Visual'}
                   </label>
                   <div className="grid grid-cols-2 gap-2">
                     <button
@@ -1421,7 +1490,7 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
                           : 'bg-slate-100 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
                       }`}
                     >
-                      🌿 Esmeralda Pro
+                      {isEn ? '🌿 Emerald Pro' : '🌿 Esmeralda Pro'}
                     </button>
 
                     <button
@@ -1462,7 +1531,7 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
                 {/* Formatos */}
                 <div className="space-y-2">
                   <label className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block">
-                    Formato de Compartilhamento
+                    {isEn ? 'Share Format' : 'Formato de Compartilhamento'}
                   </label>
                   <div className="grid grid-cols-3 gap-2">
                     <button
@@ -1506,7 +1575,7 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
                 {/* Alternadores de Conteúdo */}
                 <div className="space-y-2 pt-2 border-t border-slate-200 dark:border-slate-800">
                   <label className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block">
-                    Elementos Visíveis
+                    {isEn ? 'Visible Elements' : 'Elementos Visíveis'}
                   </label>
                   <div className="grid grid-cols-2 gap-2">
                     <button
@@ -1530,7 +1599,7 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
                       }`}
                     >
                       <Eye className="w-3.5 h-3.5" />
-                      <span>Macronutrientes</span>
+                      <span>{isEn ? 'Macronutrients' : 'Macronutrientes'}</span>
                     </button>
 
                     <button
@@ -1542,7 +1611,7 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
                       }`}
                     >
                       <Eye className="w-3.5 h-3.5" />
-                      <span>Alimentos</span>
+                      <span>{isEn ? 'Foods' : 'Alimentos'}</span>
                     </button>
 
                     <button
@@ -1554,7 +1623,7 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
                       }`}
                     >
                       <Eye className="w-3.5 h-3.5" />
-                      <span>Parecer IA</span>
+                      <span>{isEn ? 'AI Feedback' : 'Parecer IA'}</span>
                     </button>
                   </div>
                 </div>
@@ -1564,7 +1633,7 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
               {/* Botões de Ação Principais (Centralizados e Alinhados com o Tema) */}
               <div className="clay-card p-5 sm:p-6 bg-white dark:bg-[#0c1524] rounded-[24px] border border-slate-200 dark:border-slate-800 space-y-3">
                 <h4 className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider text-center mb-2">
-                  Opções de Envio e Download
+                  {isEn ? 'Share & Download Options' : 'Opções de Envio e Download'}
                 </h4>
 
                 <button
@@ -1573,9 +1642,9 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
                   className="w-full py-4 px-6 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white rounded-full font-black text-sm transition-all shadow-lg shadow-emerald-600/30 flex items-center justify-center gap-2.5 disabled:opacity-70 disabled:cursor-not-allowed border border-emerald-400/30 active:scale-98 text-center"
                 >
                   {isExportingCard ? (
-                    <><Loader2 className="w-5 h-5 animate-spin shrink-0" /> <span>Gerando Imagem...</span></>
+                    <><Loader2 className="w-5 h-5 animate-spin shrink-0" /> <span>{isEn ? 'Generating Image...' : 'Gerando Imagem...'}</span></>
                   ) : (
-                    <><Share2 className="w-5 h-5 shrink-0" /> <span>Compartilhar Agora</span></>
+                    <><Share2 className="w-5 h-5 shrink-0" /> <span>{isEn ? 'Share Now' : 'Compartilhar Agora'}</span></>
                   )}
                 </button>
 
@@ -1586,9 +1655,9 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
                     className="py-3.5 px-4 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 rounded-full font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-2 border border-slate-300 dark:border-slate-700 shadow-sm active:scale-98 text-center"
                   >
                     {isCopied ? (
-                      <><Check className="w-4 h-4 text-emerald-500 shrink-0" /> <span className="text-emerald-500">Copiado!</span></>
+                      <><Check className="w-4 h-4 text-emerald-500 shrink-0" /> <span className="text-emerald-500">{isEn ? 'Copied!' : 'Copiado!'}</span></>
                     ) : (
-                      <><Copy className="w-4 h-4 shrink-0" /> <span>Copiar Imagem</span></>
+                      <><Copy className="w-4 h-4 shrink-0" /> <span>{isEn ? 'Copy Image' : 'Copiar Imagem'}</span></>
                     )}
                   </button>
 
@@ -1598,7 +1667,7 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
                     className="py-3.5 px-4 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 rounded-full font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-2 border border-slate-300 dark:border-slate-700 shadow-sm active:scale-98 text-center"
                   >
                     <Download className="w-4 h-4 shrink-0" />
-                    <span>Baixar PNG</span>
+                    <span>{isEn ? 'Download PNG' : 'Baixar PNG'}</span>
                   </button>
                 </div>
 
@@ -1607,7 +1676,7 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
                   className="w-full py-3 px-4 bg-transparent hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white rounded-full font-medium text-xs transition-all flex items-center justify-center gap-2 text-center"
                 >
                   <RefreshCw className="w-3.5 h-3.5 shrink-0" />
-                  <span>Voltar ao Scanner de Prato</span>
+                  <span>{isEn ? 'Back to Plate Scanner' : 'Voltar ao Scanner de Prato'}</span>
                 </button>
               </div>
 
