@@ -390,7 +390,7 @@ export function Login() {
     }
   };
 
-  useEffect(() => { const h = document.documentElement; const ph = h.style.backgroundColor; const pb = document.body.style.backgroundColor; h.style.backgroundColor = '#0B0F14'; document.body.style.backgroundColor = '#0B0F14'; return () => { h.style.backgroundColor = ph; document.body.style.backgroundColor = pb; }; }, []); return (<div className="w-full min-h-dvh flex items-center justify-center bg-[#0B0F14] text-slate-100 font-sans relative p-4 sm:p-6 overflow-x-hidden selection:bg-emerald-500/30 selection:text-emerald-300">
+  useEffect(() => { const h = document.documentElement; const ph = h.style.backgroundColor; const pb = document.body.style.backgroundColor; h.style.backgroundColor = '#0B0F14'; document.body.style.backgroundColor = '#0B0F14'; return () => { h.style.backgroundColor = ph; document.body.style.backgroundColor = pb; }; }, []); return (<div className="w-full min-h-dvh flex items-center justify-center bg-[#0B0F14] text-slate-100 font-sans relative px-4 py-6 sm:p-6 overflow-x-hidden selection:bg-emerald-500/30 selection:text-emerald-300">
       
       {/* Premium Ambient Lights */}
       <div className="fixed top-[-10%] left-[-10%] w-[500px] h-[500px] bg-emerald-500/10 rounded-full blur-[140px] pointer-events-none" />
@@ -401,7 +401,7 @@ export function Login() {
         initial={{ opacity: 0, y: 15, scale: 0.98 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-        className="w-full max-w-md bg-[#151B23]/90 backdrop-blur-2xl border border-[#232C39] rounded-[32px] p-7 sm:p-9 shadow-[0_20px_60px_rgba(0,0,0,0.7)] relative z-10 my-auto"
+        className="w-full max-w-md sm:max-w-[460px] bg-[#151B23]/90 backdrop-blur-2xl border border-[#232C39] rounded-[28px] sm:rounded-[32px] p-5 sm:p-9 shadow-[0_20px_60px_rgba(0,0,0,0.7)] relative z-10 mx-auto my-auto"
       >
         {/* Language Selector (Português / English) */}
         <div className="flex justify-end mb-4" translate="no">
@@ -732,7 +732,7 @@ export function Login() {
 
               {/* Login Extra Options (Remember Me & Forgot Password) */}
               {view === 'login' && (
-                <div className="flex items-center justify-between text-xs pt-1">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs pt-1">
                   <label className="flex items-center gap-2 cursor-pointer select-none text-slate-400 hover:text-slate-300">
                     <input 
                       type="checkbox" 

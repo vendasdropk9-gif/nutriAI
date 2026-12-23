@@ -61,21 +61,21 @@ export function AllModulesModal({ isOpen, onClose, onSelectTab, activeTab }: All
 
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-md animate-fade-in">
+      <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-md animate-fade-in">
         <motion.div
           initial={{ opacity: 0, scale: 0.95, y: 20 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.95, y: 20 }}
-          className="w-full max-w-4xl max-h-[85vh] flex flex-col rounded-3xl bg-slate-900 text-white border border-slate-800 shadow-2xl flex flex-col overflow-hidden"
+          className="w-full max-w-[calc(100vw-1.5rem)] sm:max-w-2xl lg:max-w-4xl max-h-[85dvh] flex flex-col rounded-3xl bg-slate-900 text-white border border-slate-800 shadow-2xl overflow-hidden mx-auto"
         >
           {/* Modal Header */}
-          <div className="p-6 border-b border-slate-800 flex items-center justify-between bg-slate-950/60">
-            <div className="flex items-center gap-3">
-              <div className="p-2.5 rounded-2xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+          <div className="p-4 sm:p-6 border-b border-slate-800 flex items-center justify-between gap-3 bg-slate-950/60">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="p-2.5 rounded-2xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 shrink-0">
                 <Grid className="w-6 h-6" />
               </div>
-              <div>
-                <h3 className="text-xl font-serif font-bold text-white">
+              <div className="min-w-0">
+                <h3 className="text-lg sm:text-xl font-serif font-bold text-white">
                   {isEn ? 'All NutriAI Modules' : 'Todos os Módulos NutriAI'}
                 </h3>
                 <p className="text-xs text-slate-400">
@@ -87,14 +87,14 @@ export function AllModulesModal({ isOpen, onClose, onSelectTab, activeTab }: All
             <button
               onClick={() => { playSfx('tap'); vibrate(10); onClose(); }}
               aria-label={isEn ? 'Close' : 'Fechar'}
-              className="p-2.5 rounded-2xl bg-white/10 hover:bg-white/15 text-white/80 hover:text-white transition-all cursor-pointer"
+              className="p-2.5 rounded-2xl bg-white/10 hover:bg-white/15 text-white/80 hover:text-white transition-all cursor-pointer shrink-0"
             >
               <X className="w-5 h-5" />
             </button>
           </div>
 
           {/* Grid of Modules */}
-          <div className="p-6 overflow-y-auto flex-1 min-h-0 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5">
+          <div className="p-4 sm:p-6 overflow-y-auto flex-1 min-h-0 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
             {ALL_MODULES_LIST.filter(mod => isTabAllowed(mod.id)).map(mod => {
               const isActive = activeTab === mod.id;
               return (

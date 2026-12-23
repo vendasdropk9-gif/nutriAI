@@ -229,7 +229,7 @@ export function DraggableNav({ activeTab, onTabChange, onOpenMore }: DraggableNa
         aria-label={isEn ? 'Main Navigation Bar' : 'Barra de Navegação Principal'}
         className="w-full relative h-14 md:h-16 flex items-center bg-white/90 dark:bg-[#0E1520]/95 backdrop-blur-xl border-b border-slate-200/70 dark:border-[#1E293B] shadow-sm shrink-0 transition-all duration-300 overflow-hidden select-none"
       >
-        <div className="relative w-full max-w-5xl mx-auto h-full flex items-center">
+        <div className="relative w-full max-w-full md:max-w-[780px] lg:max-w-[1040px] xl:max-w-[1160px] mx-auto h-full flex items-center">
           {/* Left Fade Gradient + Subtle Scroll Arrow */}
           {canScrollLeft && (
             <>
@@ -260,7 +260,7 @@ export function DraggableNav({ activeTab, onTabChange, onOpenMore }: DraggableNa
             onMouseLeave={handleMouseUpOrLeave}
             className="w-full h-full overflow-x-auto overflow-y-hidden flex items-center touch-pan-x scroll-smooth nav-thin-scrollbar cursor-grab active:cursor-grabbing"
           >
-            <div className="flex items-center justify-center gap-2 sm:gap-3 w-max min-w-full px-4 sm:px-5 mx-auto">
+            <div className="flex items-center justify-center gap-2 sm:gap-3 w-max min-w-full px-4 sm:px-6 mx-auto">
               {PRIMARY_NAV_ITEMS.filter(item => item.id === 'more_drawer' || isTabAllowed(item.id)).map((item) => {
                 const isMore = item.id === 'more_drawer';
                 const isActive = !isMore && activeTab === item.id;
@@ -329,21 +329,21 @@ export function DraggableNav({ activeTab, onTabChange, onOpenMore }: DraggableNa
       {/* Internal Self-Contained More Modules Modal */}
       <AnimatePresence>
         {showMoreModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-md animate-fade-in">
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-md animate-fade-in">
             <motion.div
               initial={{ opacity: 0, scale: 0.95, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="w-full max-w-4xl max-h-[85vh] rounded-3xl bg-slate-900 text-white border border-slate-800 shadow-2xl flex flex-col overflow-hidden"
+              className="w-full max-w-[calc(100vw-1.5rem)] sm:max-w-2xl lg:max-w-4xl max-h-[85dvh] rounded-3xl bg-slate-900 text-white border border-slate-800 shadow-2xl flex flex-col overflow-hidden mx-auto"
             >
               {/* Header */}
-              <div className="p-6 border-b border-slate-800 flex items-center justify-between bg-slate-950/60">
-                <div className="flex items-center gap-3">
-                  <div className="p-2.5 rounded-2xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+              <div className="p-4 sm:p-6 border-b border-slate-800 flex items-center justify-between gap-3 bg-slate-950/60">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="p-2.5 rounded-2xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 shrink-0">
                     <Grid className="w-6 h-6" />
                   </div>
-                  <div>
-                    <h3 className="text-xl font-serif font-bold text-white">
+                  <div className="min-w-0">
+                    <h3 className="text-lg sm:text-xl font-serif font-bold text-white">
                       {isEn ? 'All NutriAI Modules' : 'Todos os Módulos NutriAI'}
                     </h3>
                     <p className="text-xs text-slate-400">
@@ -356,14 +356,14 @@ export function DraggableNav({ activeTab, onTabChange, onOpenMore }: DraggableNa
                   type="button"
                   aria-label={isEn ? 'Close' : 'Fechar'}
                   onClick={() => { playSfx('tap'); vibrate(10); setShowMoreModal(false); }}
-                  className="p-2.5 rounded-2xl bg-white/10 hover:bg-white/15 text-white/80 hover:text-white transition-all cursor-pointer"
+                  className="p-2.5 rounded-2xl bg-white/10 hover:bg-white/15 text-white/80 hover:text-white transition-all cursor-pointer shrink-0"
                 >
                   <X className="w-5 h-5" />
                 </button>
               </div>
 
               {/* Grid */}
-              <div className="p-6 overflow-y-auto flex-1 min-h-0 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5">
+              <div className="p-4 sm:p-6 overflow-y-auto flex-1 min-h-0 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
                 {ALL_MODULES_LIST.filter(mod => isTabAllowed(mod.id)).map(mod => {
                   const isActive = activeTab === mod.id;
                   return (

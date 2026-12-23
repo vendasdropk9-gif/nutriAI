@@ -1234,7 +1234,7 @@ export function MealPlanView({
   };
 
   return (
-    <div className="w-full max-w-full px-2 sm:px-4 space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700 flex flex-col items-center">
+    <div className="w-full max-w-full space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700 flex flex-col items-center">
       <div className="text-center space-y-4 mb-8 w-full flex flex-col items-center">
         <h2 className="font-serif text-4xl md:text-5xl font-bold tracking-tight text-emerald-700 dark:text-emerald-400">
           {isEn ? 'Your Weekly Plan' : 'Seu Plano Semanal'}
@@ -1246,7 +1246,7 @@ export function MealPlanView({
         </p>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
+      <div className="w-full grid grid-cols-1 lg:grid-cols-4 gap-6 lg:gap-8">
         <div className="lg:col-span-1 space-y-2">
           {DAYS_OF_WEEK.map((day) => (
             <button
@@ -1277,15 +1277,15 @@ export function MealPlanView({
           ))}
         </div>
 
-        <div className="lg:col-span-3 space-y-6">
-          <div className="flex justify-between items-center clay-card p-8 shadow-sm">
-            <div>
+        <div className="lg:col-span-3 space-y-6 min-w-0 w-full">
+          <div className="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-4 clay-card p-5 sm:p-6 md:p-8 shadow-sm min-w-0">
+            <div className="min-w-0">
               <h3 className="font-serif text-2xl font-medium text-slate-800 dark:text-slate-100">{t(selectedDay)}</h3>
               <p className="text-slate-500 dark:text-slate-400 text-sm">
                 {t('mealplan_plan_hint', isEn ? 'Plan your 3 main meals.' : 'Planeje suas 3 principais refeições.')}
               </p>
             </div>
-            <div className="flex flex-col sm:flex-row gap-2">
+            <div className="flex flex-wrap items-center gap-2 w-full xl:w-auto xl:justify-end">
               <button data-malu-voice-id="Aoede" onClick={toggleListening} className={`p-3 rounded-full ${isListening ? 'bg-red-500' : 'bg-emerald-500'} text-white`}>
                 {isListening ? <MicOff /> : <Mic />}
               </button>

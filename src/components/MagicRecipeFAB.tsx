@@ -54,7 +54,7 @@ const inputRef = useRef<HTMLInputElement>(null);
   return (
     <>
       <div 
-        className="fixed bottom-5 right-5 z-40 select-none"
+        className="fixed bottom-4 right-4 sm:bottom-5 sm:right-5 z-40 select-none"
         style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
       >
         <motion.button
@@ -91,7 +91,7 @@ const inputRef = useRef<HTMLInputElement>(null);
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 50, scale: 0.95 }}
               transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-              className="fixed bottom-0 md:bottom-auto md:top-1/2 left-0 right-0 md:left-1/2 md:-translate-x-1/2 md:-translate-y-1/2 z-50 w-full md:w-full md:max-w-md bg-slate-950 text-slate-100 rounded-t-[32px] md:rounded-[32px] p-6 md:p-8 shadow-2xl border-t md:border border-slate-100 dark:border-slate-800 flex flex-col items-center gap-6 max-h-[85vh]"
+              className="fixed bottom-0 md:bottom-auto md:top-1/2 left-0 right-0 md:left-1/2 md:-translate-x-1/2 md:-translate-y-1/2 z-50 w-full md:max-w-md bg-slate-950 text-slate-100 rounded-t-[32px] md:rounded-[32px] p-5 sm:p-6 md:p-8 shadow-2xl border-t md:border border-slate-100 dark:border-slate-800 flex flex-col items-center gap-6 max-h-[85dvh] overflow-y-auto"
             >
               <div className="w-12 h-1.5 bg-slate-200 dark:bg-slate-800 rounded-full mb-2 md:hidden" />
               

@@ -1495,7 +1495,7 @@ startListeningRef.current = startListening;
 
   return (
     <div 
-      className="fixed bottom-5 left-5 z-50 flex items-center gap-3 select-none"
+      className="fixed bottom-4 left-4 sm:bottom-5 sm:left-5 z-50 flex items-center gap-2 sm:gap-3 max-w-[calc(100vw-5.75rem)] sm:max-w-[calc(100vw-7rem)] select-none"
       style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
     >
       {/* Central Voice Button with High-Fidelity Circular Neon Halo Ring */}
@@ -1715,7 +1715,7 @@ startListeningRef.current = startListening;
             animate={{ opacity: 1, x: 0, scale: 1 }}
             exit={{ opacity: 0, x: -8, scale: 0.95 }}
             transition={{ duration: 0.2 }}
-            className={`max-w-xs sm:max-w-sm px-3.5 py-2 rounded-2xl text-xs font-medium shadow-xl border backdrop-blur-md flex items-center gap-2 ${
+            className={`min-w-0 max-w-full sm:max-w-sm px-3.5 py-2 rounded-2xl text-xs font-medium shadow-xl border backdrop-blur-md flex flex-wrap items-center gap-2 ${
               statusType === 'error'
                 ? 'bg-rose-950/90 border-rose-500/50 text-rose-200'
                 : statusType === 'speaking'

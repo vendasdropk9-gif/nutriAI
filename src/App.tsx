@@ -924,7 +924,7 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
   const renderContent = () => {
     if (effectiveAuthLoading) {
       return (
-        <div className="w-full h-[100vh] bg-[#f4f9f6] dark:bg-[#08111d] flex flex-col items-center justify-center box-border overflow-hidden">
+        <div className="w-full min-h-dvh bg-[#f4f9f6] dark:bg-[#08111d] flex flex-col items-center justify-center px-4 box-border overflow-hidden">
           {!showSplash && <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-emerald-500"></div>}
         </div>
       );
@@ -966,7 +966,7 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
     const isProfileReadyForUser = Boolean(profile && (!user.uid || profile.id === user.uid));
     if (!isProfileReadyForUser && (!profileWaitTimedOut || isSyncing)) {
       return (
-        <div className="w-full h-[100vh] bg-[#f4f9f6] dark:bg-[#08111d] flex flex-col items-center justify-center gap-3 box-border overflow-hidden">
+        <div className="w-full min-h-dvh bg-[#f4f9f6] dark:bg-[#08111d] flex flex-col items-center justify-center gap-3 px-4 box-border overflow-hidden text-center">
           <div className="animate-spin rounded-full h-9 w-9 border-b-2 border-emerald-500"></div>
           <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
             {isEn ? 'Loading your profile...' : 'Carregando seu perfil...'}
@@ -1009,7 +1009,7 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
         updatedAt: new Date().toISOString(),
       };
       return (
-        <div className="w-full h-[100vh] bg-[#f4f9f6] dark:bg-[#08111d] flex flex-col items-center justify-center box-border overflow-hidden">
+        <div className="w-full min-h-dvh bg-[#f4f9f6] dark:bg-[#08111d] flex flex-col items-center justify-center px-4 box-border overflow-hidden">
           <OnboardingModal
             isOpen={true}
             initialProfile={zeroedDraftProfile}
@@ -1068,8 +1068,8 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
           />
         </Suspense>
 
-        <header className="relative z-20 clay-panel backdrop-blur-md border-b border-white/60 dark:border-slate-800/50 sticky top-0 transition-colors duration-500 w-full flex items-center justify-center">
-          <div className="w-full max-w-full px-4 sm:px-8 h-[60px] flex items-center justify-between gap-2 sm:gap-4">
+        <header className="relative z-20 clay-panel !rounded-none backdrop-blur-md border-b border-white/60 dark:border-slate-800/50 sticky top-0 transition-colors duration-500 w-full flex items-center justify-center">
+          <div className="w-full max-w-full md:max-w-[780px] lg:max-w-[1040px] xl:max-w-[1160px] mx-auto px-4 sm:px-6 h-[60px] flex items-center justify-between gap-2 sm:gap-4 min-w-0">
             <motion.div 
               className="flex items-center gap-2 sm:gap-2.5 text-emerald-600 dark:text-emerald-400 shrink-0 cursor-pointer select-none"
               animate={{ 
@@ -1108,18 +1108,18 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
                   className="w-full h-full object-contain"
                 />
               </motion.div>
-              <span className="font-serif text-xl sm:text-2xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400 leading-none">NutriAI</span>
+              <span className="font-serif text-lg sm:text-2xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400 leading-none">NutriAI</span>
             </motion.div>
             
             {/* Global Search Bar (Desktop) */}
-            <div className="hidden md:flex flex-1 max-w-md justify-center mx-2">
+            <div className="hidden md:flex flex-1 max-w-md justify-center mx-2 min-w-0">
               <Suspense fallback={null}>
                 <GlobalSearch variant="desktop" activeTab={activeTab} onNavigate={navigateToTab} isDarkMode={isDarkMode} />
               </Suspense>
             </div>
 
             {/* Action Buttons Cluster (Search on mobile, Feedback, Language, Dark Mode) */}
-            <div className="flex items-center justify-end gap-1 sm:gap-2 shrink-0">
+            <div className="flex items-center justify-end gap-1 sm:gap-2 min-w-0 shrink">
               {/* Mobile Search Trigger */}
               <div className="md:hidden flex items-center justify-center">
                 <Suspense fallback={null}>
@@ -1245,7 +1245,7 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
                 {isRestMenuOpen && (
                   <div
                     data-testid="header-rest-mode-popover"
-                    className="absolute right-0 mt-2 w-72 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl p-4 z-50 space-y-3 text-left"
+                    className="absolute right-0 mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl p-4 z-50 space-y-3 text-left"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
@@ -1338,18 +1338,18 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
           </div>
         </header>
 
-      <div className="sticky top-16 md:top-20 z-[15] w-full">
+      <div className="sticky top-[60px] z-[15] w-full">
         <DraggableNav activeTab={activeTab} onTabChange={navigateToTab} />
       </div>
 
       {/* PartnerBanner removed */}
 
-      <main className={`relative z-10 flex-1 flex flex-col min-h-0 w-full mx-auto transition-all duration-500 ${
+      <main className={`relative z-10 flex-1 flex flex-col min-h-0 min-w-0 w-full mx-auto transition-all duration-500 ${
         activeTab === 'frescor' 
         ? 'max-w-none px-0 py-0' 
         : activeTab === 'partner'
-        ? 'w-full max-w-full px-2 sm:px-6 lg:px-8 py-0 md:py-12'
-        : 'w-full max-w-full px-2 sm:px-6 lg:px-8 py-6 md:py-10'
+        ? 'w-full max-w-full md:max-w-[780px] lg:max-w-[1040px] xl:max-w-[1160px] px-4 sm:px-6 py-0 md:py-12 pb-24'
+        : 'w-full max-w-full md:max-w-[780px] lg:max-w-[1040px] xl:max-w-[1160px] px-4 sm:px-6 py-6 md:py-10 pb-24'
       }`}>
         <LayoutAnimationProvider animationKey={`${activeTab}-${currentAppLang}`}>
           <ErrorBoundary>

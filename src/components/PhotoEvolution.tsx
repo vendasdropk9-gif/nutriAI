@@ -202,7 +202,7 @@ export function PhotoEvolution({ profile, onAwardPoints }: PhotoEvolutionProps) 
   };
 
   return (
-    <div className="w-full max-w-full px-2 sm:px-4 space-y-6 pb-24 animate-in fade-in duration-500 flex flex-col items-center">
+    <div className="w-full max-w-full space-y-6 pb-24 animate-in fade-in duration-500 flex flex-col items-center">
       
       {/* Header */}
       <div className="w-full bg-gradient-to-br from-indigo-500 to-purple-600 rounded-[36px] p-8 sm:p-10 text-white shadow-xl relative overflow-hidden text-center flex flex-col items-center justify-center">
@@ -294,7 +294,7 @@ export function PhotoEvolution({ profile, onAwardPoints }: PhotoEvolutionProps) 
 
       {/* Timeline View */}
       {!isCapturing && !isProcessing && (
-        <div className="space-y-8">
+        <div className="w-full space-y-8">
           
           <div className="flex flex-col sm:flex-row gap-4 items-center justify-between">
              <h3 className="text-xl font-bold font-serif text-slate-800 dark:text-white flex items-center gap-2">
