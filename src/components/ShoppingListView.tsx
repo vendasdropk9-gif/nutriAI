@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { MealPlan, PantryItem, SmartBudgetSubstitution } from '../types';
 import { BudgetPriceMonitor } from './BudgetPriceMonitor';
+import { SHOW_EXTRAS } from '../config/featureFlags';
 import { PantryDepletionPredictor } from './PantryDepletionPredictor';
 import { SmartShoppingScheduler } from './SmartShoppingScheduler';
 import { AnimatedShoppingCheckmark } from './AnimatedShoppingCheckmark';
@@ -1231,7 +1232,9 @@ export function ShoppingListView({ mealPlan }: ShoppingListViewProps) {
             Economize e Coma Bem
           </h2>
           <p className="text-sm text-emerald-50 max-w-xl font-medium leading-relaxed">
-            Organize sua lista baseada no seu plano de nutrição diário, compare preços em tempo real entre estabelecimentos cadastrados e confira ofertas exclusivas de parceiros.
+            {SHOW_EXTRAS
+              ? 'Organize sua lista baseada no seu plano de nutrição diário, compare preços em tempo real entre estabelecimentos cadastrados e confira ofertas exclusivas de parceiros.'
+              : 'Organize sua lista baseada no seu plano de nutrição diário e planeje suas compras e despensa da semana.'}
           </p>
         </div>
       </div>
@@ -1241,10 +1244,14 @@ export function ShoppingListView({ mealPlan }: ShoppingListViewProps) {
         {[
           { id: 'list', label: 'Lista Inteligente', icon: <CheckCircle2 className="w-4 h-4" /> },
           { id: 'scheduler', label: 'Agendador Semanal', icon: <Calendar className="w-4 h-4 text-amber-500" /> },
-          { id: 'monitor', label: 'Monitor de Preços & IA', icon: <Sparkles className="w-4 h-4" /> },
+          ...(SHOW_EXTRAS ? [{ id: 'monitor', label: 'Monitor de Preços & IA', icon: <Sparkles className="w-4 h-4" /> }] : []),
           { id: 'pantry_forecast', label: 'Previsão de Despensa', icon: <History className="w-4 h-4" /> },
-          { id: 'compare', label: 'Comparar Preços', icon: <ArrowLeftRight className="w-4 h-4" /> },
-          { id: 'promos', label: 'Promoções de Parceiros', icon: <Percent className="w-4 h-4" /> }
+          ...(SHOW_EXTRAS
+            ? [
+                { id: 'compare', label: 'Comparar Preços', icon: <ArrowLeftRight className="w-4 h-4" /> },
+                { id: 'promos', label: 'Promoções de Parceiros', icon: <Percent className="w-4 h-4" /> }
+              ]
+            : [])
         ].map((tab) => {
           const active = activeTab === tab.id;
           return (
@@ -1508,16 +1515,18 @@ export function ShoppingListView({ mealPlan }: ShoppingListViewProps) {
           <div className="space-y-6">
             
             {/* AI Budget & Price Monitor Section */}
-            <BudgetPriceMonitor
-              items={allListItems.map(i => ({ name: i.name, checked: i.checked }))}
-              budgetLimit={budgetLimit}
-              onBudgetLimitChange={setBudgetLimit}
-              appliedSubstitutions={appliedSubstitutions}
-              onApplySubstitution={handleApplySubstitution}
-              onApplyAllSubstitutions={handleApplyAllSubstitutions}
-              onUndoSubstitution={handleUndoSubstitution}
-              userLocationName={locationName}
-            />
+            {SHOW_EXTRAS && (
+              <BudgetPriceMonitor
+                items={allListItems.map(i => ({ name: i.name, checked: i.checked }))}
+                budgetLimit={budgetLimit}
+                onBudgetLimitChange={setBudgetLimit}
+                appliedSubstitutions={appliedSubstitutions}
+                onApplySubstitution={handleApplySubstitution}
+                onApplyAllSubstitutions={handleApplyAllSubstitutions}
+                onUndoSubstitution={handleUndoSubstitution}
+                userLocationName={locationName}
+              />
+            )}
 
             {/* AI Pantry Depletion Predictor & Budget-Aware Restock */}
             <PantryDepletionPredictor
@@ -1594,7 +1603,9 @@ export function ShoppingListView({ mealPlan }: ShoppingListViewProps) {
                       </span>
                     </div>
                     <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
-                      Calculado com base na média de preços de sacolões e mercados da sua região
+                      {SHOW_EXTRAS
+                        ? 'Calculado com base na média de preços de sacolões e mercados da sua região'
+                        : 'Estimativa calculada com base nos valores médios dos itens da sua lista'}
                     </p>
                   </div>
                 </div>
@@ -2268,7 +2279,7 @@ export function ShoppingListView({ mealPlan }: ShoppingListViewProps) {
         )}
 
         {/* TAB 2: MONITOR DE PREÇOS & SUGESTÕES ECONÔMICAS IA */}
-        {activeTab === 'monitor' && (
+        {SHOW_EXTRAS && activeTab === 'monitor' && (
           <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-300">
             <BudgetPriceMonitor
               items={allListItems.map(i => ({ name: i.name, checked: i.checked }))}
@@ -2363,7 +2374,7 @@ export function ShoppingListView({ mealPlan }: ShoppingListViewProps) {
         )}
 
         {/* TAB 3: COMPARADOR DE ESTABELECIMENTOS GEOLOCALIZADO */}
-        {activeTab === 'compare' && totalCount > 0 && (
+        {SHOW_EXTRAS && activeTab === 'compare' && totalCount > 0 && (
           <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-300">
             
             {/* Geolocation Controls Card */}
@@ -2676,7 +2687,7 @@ export function ShoppingListView({ mealPlan }: ShoppingListViewProps) {
         )}
 
         {/* TAB 3: PROMOÇÕES ATIVAS DE PARCEIROS */}
-        {activeTab === 'promos' && (
+        {SHOW_EXTRAS && activeTab === 'promos' && (
           <div className="space-y-6">
             
             {/* Promo Intro */}

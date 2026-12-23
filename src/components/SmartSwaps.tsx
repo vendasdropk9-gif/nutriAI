@@ -22,6 +22,7 @@ import { NutritionalComparisonChart } from './NutritionalComparisonChart';
 import { COMPARISON_PRESETS, generateFallbackComparison } from '../data/foodNutritionDatabase';
 import { MealPlanCalorieSwapAnalyzer } from './MealPlanCalorieSwapAnalyzer';
 import { useTranslation } from '../contexts/LanguageContext';
+import { SHOW_EXTRAS } from '../config/featureFlags';
 
 interface SmartSwapsProps {
   profile: UserProfile | null;
@@ -40,13 +41,15 @@ export function SmartSwaps({
 }: SmartSwapsProps) {
   const { t } = useTranslation();
   // Navigation tabs: 'discover' (Substituições Inteligentes) | 'compare' (Comparador A vs B) | 'mealPlanAudit' (Otimizador de Limite Calórico)
-  const [activeTab, setActiveTab] = useState<'discover' | 'compare' | 'mealPlanAudit'>(initialTab);
+  const [activeTab, setActiveTab] = useState<'discover' | 'compare' | 'mealPlanAudit'>(
+    !SHOW_EXTRAS && initialTab === 'compare' ? 'discover' : initialTab
+  );
 
   useEffect(() => {
     const handleSubNav = (e: any) => {
       if (e.detail?.subTab === 'mealPlanAudit' || e.detail === 'mealPlanAudit') {
         setActiveTab('mealPlanAudit');
-      } else if (e.detail?.subTab === 'compare' || e.detail === 'compare') {
+      } else if ((e.detail?.subTab === 'compare' || e.detail === 'compare') && SHOW_EXTRAS) {
         setActiveTab('compare');
       } else if (e.detail?.subTab === 'discover' || e.detail === 'discover') {
         setActiveTab('discover');
@@ -190,22 +193,24 @@ export function SmartSwaps({
               <Lightbulb className="w-4 h-4 text-emerald-500" />
               {t('discover_swap', 'Descobrir Substituição')}
             </button>
-            <button
-              onClick={() => {
-                setActiveTab('compare');
-                if (!activeComparison && !isComparing) {
-                  handleSelectPreset('bread');
-                }
-              }}
-              className={`px-5 py-2.5 rounded-2xl font-bold text-sm transition-all flex items-center gap-2 ${
-                activeTab === 'compare'
-                  ? 'bg-white dark:bg-slate-700 text-emerald-700 dark:text-emerald-300 shadow-md'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-              }`}
-            >
-              <BarChart2 className="w-4 h-4 text-emerald-500" />
-              {t('comparator_ab', 'Comparador (A x B)')}
-            </button>
+            {SHOW_EXTRAS && (
+              <button
+                onClick={() => {
+                  setActiveTab('compare');
+                  if (!activeComparison && !isComparing) {
+                    handleSelectPreset('bread');
+                  }
+                }}
+                className={`px-5 py-2.5 rounded-2xl font-bold text-sm transition-all flex items-center gap-2 ${
+                  activeTab === 'compare'
+                    ? 'bg-white dark:bg-slate-700 text-emerald-700 dark:text-emerald-300 shadow-md'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                <BarChart2 className="w-4 h-4 text-emerald-500" />
+                {t('comparator_ab', 'Comparador (A x B)')}
+              </button>
+            )}
             <button
               onClick={() => setActiveTab('mealPlanAudit')}
               className={`px-5 py-2.5 rounded-2xl font-bold text-sm transition-all flex items-center gap-2 ${
@@ -330,13 +335,15 @@ export function SmartSwaps({
                   </div>
 
                   <div className="flex items-center gap-2">
-                    <button
-                      onClick={() => handleOpenInComparator(swap.original, swap.substitute)}
-                      className="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-600 transition-all flex items-center gap-1.5"
-                    >
-                      <ArrowRightLeft className="w-3.5 h-3.5 text-emerald-500" />
-                      Abrir no Comparador
-                    </button>
+                    {SHOW_EXTRAS && (
+                      <button
+                        onClick={() => handleOpenInComparator(swap.original, swap.substitute)}
+                        className="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-600 transition-all flex items-center gap-1.5"
+                      >
+                        <ArrowRightLeft className="w-3.5 h-3.5 text-emerald-500" />
+                        Abrir no Comparador
+                      </button>
+                    )}
                     <button
                       onClick={() => setShowSwapChart(!showSwapChart)}
                       className="p-2 rounded-xl text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 bg-slate-100 dark:bg-slate-700 transition-all"
@@ -366,7 +373,7 @@ export function SmartSwaps({
       )}
 
       {/* ABA 2: COMPARADOR NUTRICIONAL DIRETO (A vs B) COM GRÁFICO DE BARRAS */}
-      {activeTab === 'compare' && (
+      {SHOW_EXTRAS && activeTab === 'compare' && (
         <div className="space-y-8 animate-in fade-in duration-500">
           {/* Card de Configuração do Comparativo */}
           <div className="clay-card p-6 md:p-8 space-y-6">
@@ -484,7 +491,7 @@ export function SmartSwaps({
           mealPlan={mealPlan}
           profile={profile}
           onUpdatePlan={onUpdatePlan}
-          onOpenInComparator={handleOpenInComparator}
+          onOpenInComparator={SHOW_EXTRAS ? handleOpenInComparator : undefined}
           onAwardPoints={onAwardPoints}
           onExploreInDiscover={handleExploreInDiscover}
         />

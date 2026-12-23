@@ -22,6 +22,7 @@ import { localizeGoal, localizeActivityLevel, localizeIntensity, localizeDifficu
 import avatarGlobalStore, { useAvatarGlobalState } from '../lib/avatarGlobalState';
 import { PostureAnalyzer } from './PostureAnalyzer';
 import { AiCoachTipsCard } from './AiCoachTipsCard'; import AvatarEvolutionPanel from './AvatarEvolutionPanel'; import { addSet, mapExerciseToMuscle, mergeEvolution, saveLocalEvolution } from '../lib/avatarEvolution';
+import { SHOW_EXTRAS } from '../config/featureFlags';
 
 // Lazy load the high-fidelity 3D Anatomical Avatar and Smart Demonstration
 const AvatarAnatomico = lazy(() => import('./AvatarAnatomico'));
@@ -1083,36 +1084,40 @@ export function PersonalTrainer({ profile, onAwardPoints, onUpdateProfile }: Per
             <Timer className="w-4 h-4 text-purple-300" />
             <span>{isEn ? 'Interval Training' : 'Treino Intervalado'}</span>
           </button>
-          <button
-            onClick={() => {
-              playSfx('tap');
-              vibrate(10);
-              setActiveSubTab('wearable');
-            }}
-            className={`px-4 sm:px-6 py-2.5 rounded-full text-xs sm:text-sm font-bold transition-all flex items-center gap-2 cursor-pointer ${
-              activeSubTab === 'wearable'
-                ? 'bg-emerald-500 text-white shadow-lg shadow-emerald-500/25 scale-[1.02]'
-                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-            }`}
-          >
-            <Activity className="w-4 h-4 text-cyan-300" />
-            <span>{isEn ? 'Wearables' : 'Dispositivos Vestíveis'}</span>
-          </button>
-          <button
-            onClick={() => {
-              playSfx('tap');
-              vibrate(10);
-              setActiveSubTab('connectivity');
-            }}
-            className={`px-4 sm:px-6 py-2.5 rounded-full text-xs sm:text-sm font-bold transition-all flex items-center gap-2 cursor-pointer ${
-              activeSubTab === 'connectivity'
-                ? 'bg-emerald-500 text-white shadow-lg shadow-emerald-500/25 scale-[1.02]'
-                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-            }`}
-          >
-            <Bluetooth className="w-4 h-4 text-blue-300" />
-            <span>{isEn ? 'Connectivity Hub' : 'Central de Conectividade'}</span>
-          </button>
+          {SHOW_EXTRAS && (
+            <button
+              onClick={() => {
+                playSfx('tap');
+                vibrate(10);
+                setActiveSubTab('wearable');
+              }}
+              className={`px-4 sm:px-6 py-2.5 rounded-full text-xs sm:text-sm font-bold transition-all flex items-center gap-2 cursor-pointer ${
+                activeSubTab === 'wearable'
+                  ? 'bg-emerald-500 text-white shadow-lg shadow-emerald-500/25 scale-[1.02]'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              <Activity className="w-4 h-4 text-cyan-300" />
+              <span>{isEn ? 'Wearables' : 'Dispositivos Vestíveis'}</span>
+            </button>
+          )}
+          {SHOW_EXTRAS && (
+            <button
+              onClick={() => {
+                playSfx('tap');
+                vibrate(10);
+                setActiveSubTab('connectivity');
+              }}
+              className={`px-4 sm:px-6 py-2.5 rounded-full text-xs sm:text-sm font-bold transition-all flex items-center gap-2 cursor-pointer ${
+                activeSubTab === 'connectivity'
+                  ? 'bg-emerald-500 text-white shadow-lg shadow-emerald-500/25 scale-[1.02]'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              <Bluetooth className="w-4 h-4 text-blue-300" />
+              <span>{isEn ? 'Connectivity Hub' : 'Central de Conectividade'}</span>
+            </button>
+          )}
           <button
             onClick={() => {
               playSfx('tap');
@@ -1206,7 +1211,7 @@ export function PersonalTrainer({ profile, onAwardPoints, onUpdateProfile }: Per
             }}
           />
         </Suspense>
-      ) : activeSubTab === 'wearable' ? (
+      ) : SHOW_EXTRAS && activeSubTab === 'wearable' ? (
         <Suspense fallback={<div className="text-center py-12 text-slate-400">{isEn ? 'Loading Wearables...' : 'Carregando Dispositivos Vestíveis...'}</div>}>
           <WearableSyncSection
             onIntensityAdjusted={(intensity) => {
@@ -1220,7 +1225,7 @@ export function PersonalTrainer({ profile, onAwardPoints, onUpdateProfile }: Per
             }}
           />
         </Suspense>
-      ) : activeSubTab === 'connectivity' ? (
+      ) : SHOW_EXTRAS && activeSubTab === 'connectivity' ? (
         <Suspense fallback={<div className="text-center py-12 text-slate-400">{isEn ? 'Loading Connectivity Hub...' : 'Carregando Central de Conectividade...'}</div>}>
           <ConnectivityHub
             profile={profile}

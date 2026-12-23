@@ -14,6 +14,7 @@ import { playSfx, vibrate } from '../lib/sensory';
 import { speak, stopSpeech, resolveAutoLocale } from '../lib/speech';
 import { startIntroJsTour } from '../lib/introTour';
 import { useLanguage } from '../contexts/LanguageContext';
+import { SHOW_EXTRAS, isTabAllowed } from '../config/featureFlags';
 
 interface WelcomeTourProps {
   onFinish?: () => void;
@@ -581,26 +582,70 @@ export function WelcomeTour({ onFinish, onNavigateTab }: WelcomeTourProps) {
   const [isVoiceActive, setIsVoiceActive] = useState<boolean>(false);
   const recognitionRef = useRef<any>(null);
 
-  const rawStep = TOUR_STEPS[currentStepIndex] || TOUR_STEPS[0];
+  const visibleSteps = React.useMemo(() => {
+    if (SHOW_EXTRAS) return TOUR_STEPS;
+    return TOUR_STEPS.filter((s) => !s.suggestedTab || isTabAllowed(s.suggestedTab)).map((s) => {
+      if (s.id === 'welcome') {
+        return {
+          ...s,
+          description: 'O NutriAI foi desenvolvido para simplificar sua alimentação diária com inteligência artificial de ponta, acompanhamento nutricional e lista de compras inteligente.',
+          highlights: s.highlights?.filter((h) => !/monitor de preços|mercados/i.test(h.title)),
+        };
+      }
+      if (s.id === 'shopping-list') {
+        return { ...s, primaryActionLabel: 'Ver Gerador de Receitas' };
+      }
+      if (s.id === 'chef-recipes') {
+        return { ...s, primaryActionLabel: 'Ver Scanner de Despensa' };
+      }
+      if (s.id === 'fridge-camera') {
+        return { ...s, primaryActionLabel: 'Ver Modo de Leitura' };
+      }
+      return s;
+    });
+  }, []);
+
+  const rawStep = visibleSteps[currentStepIndex] || visibleSteps[0];
   const enStep = isEn ? TOUR_STEPS_EN[rawStep.id] : undefined;
+  const enFilteredHighlights = React.useMemo(() => {
+    if (!enStep?.highlights) return undefined;
+    if (SHOW_EXTRAS) return enStep.highlights;
+    if (rawStep.id === 'welcome') {
+      return enStep.highlights.filter((h) => !/price monitor|markets/i.test(h.title));
+    }
+    return enStep.highlights;
+  }, [enStep, rawStep.id]);
+  const enDescription = !SHOW_EXTRAS && rawStep.id === 'welcome' && enStep
+    ? 'NutriAI was built to simplify your daily eating with cutting-edge AI, nutrition tracking, and a smart shopping list.'
+    : enStep?.description;
+  const enPrimaryActionLabel = !SHOW_EXTRAS && enStep
+    ? (rawStep.id === 'shopping-list'
+        ? 'See Recipe Generator'
+        : rawStep.id === 'chef-recipes'
+        ? 'See Pantry Scanner'
+        : rawStep.id === 'fridge-camera'
+        ? 'See Reading Mode'
+        : enStep.primaryActionLabel)
+    : enStep?.primaryActionLabel;
+
   const step: TourStep = enStep
     ? {
         ...rawStep,
         title: enStep.title,
         subtitle: enStep.subtitle,
-        description: enStep.description,
+        description: enDescription || enStep.description,
         targetButtonName: enStep.targetButtonName ?? rawStep.targetButtonName,
         badge: enStep.badge,
-        primaryActionLabel: enStep.primaryActionLabel,
+        primaryActionLabel: enPrimaryActionLabel || enStep.primaryActionLabel,
         proTip: enStep.proTip ?? rawStep.proTip,
         highlights: rawStep.highlights?.map((h, i) => ({
           ...h,
-          title: enStep.highlights?.[i]?.title ?? h.title,
-          description: enStep.highlights?.[i]?.description ?? h.description,
+          title: enFilteredHighlights?.[i]?.title ?? h.title,
+          description: enFilteredHighlights?.[i]?.description ?? h.description,
         })),
       }
     : rawStep;
-  const isLastStep = currentStepIndex === TOUR_STEPS.length - 1;
+  const isLastStep = currentStepIndex === visibleSteps.length - 1;
 
   // Speak step title and description when step changes or opened
   useEffect(() => {
@@ -745,13 +790,13 @@ export function WelcomeTour({ onFinish, onNavigateTab }: WelcomeTourProps) {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, currentStepIndex]);
+  }, [isOpen, currentStepIndex, visibleSteps]);
 
   // Dynamic positioning & target calculation
   const recalculateTargetPosition = useCallback(() => {
     if (!isOpen) return;
 
-    const current = TOUR_STEPS[currentStepIndex];
+    const current = visibleSteps[currentStepIndex];
     if (!current || !current.targetSelector) {
       setTargetRect(null);
       setTargetFound(false);
@@ -921,7 +966,7 @@ export function WelcomeTour({ onFinish, onNavigateTab }: WelcomeTourProps) {
 
   const handleStepTransition = (nextIndex: number) => {
     setCurrentStepIndex(nextIndex);
-    const nextStep = TOUR_STEPS[nextIndex];
+    const nextStep = visibleSteps[nextIndex];
 
     // Navigate to suggested tab so target button appears
     if (nextStep?.suggestedTab && onNavigateTab) {
@@ -942,7 +987,7 @@ export function WelcomeTour({ onFinish, onNavigateTab }: WelcomeTourProps) {
   const handleNext = () => {
     playSfx('tap');
     vibrate(15);
-    if (currentStepIndex < TOUR_STEPS.length - 1) {
+    if (currentStepIndex < visibleSteps.length - 1) {
       handleStepTransition(currentStepIndex + 1);
     } else {
       // Completed last step
@@ -1182,7 +1227,7 @@ export function WelcomeTour({ onFinish, onNavigateTab }: WelcomeTourProps) {
                   </button>
 
                   <span className="text-xs font-mono font-bold px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">
-                    {isEn ? `${currentStepIndex + 1} of ${TOUR_STEPS.length}` : `${currentStepIndex + 1} de ${TOUR_STEPS.length}`}
+                    {isEn ? `${currentStepIndex + 1} of ${visibleSteps.length}` : `${currentStepIndex + 1} de ${visibleSteps.length}`}
                   </span>
                   <button
                     type="button"
@@ -1283,7 +1328,7 @@ export function WelcomeTour({ onFinish, onNavigateTab }: WelcomeTourProps) {
                 {/* Step Indicators & Intro.js switch */}
                 <div className="flex items-center gap-3">
                   <div className="flex items-center gap-1.5">
-                    {TOUR_STEPS.map((s, idx) => (
+                    {visibleSteps.map((s, idx) => (
                       <button
                         key={s.id}
                         type="button"

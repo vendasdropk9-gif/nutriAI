@@ -1,4 +1,5 @@
 import { MALU_APP_CATALOG, MaluFeature, findFeatureByTrigger } from './malu/MaluCatalog';
+import { SHOW_EXTRAS, isTabAllowed } from '../config/featureFlags';
 
 export type MaluIntent = 
   | 'OPEN_FEATURE'
@@ -58,7 +59,7 @@ export const processIntent = (intentInput: string | MaluIntent, params?: any): P
     feature = MALU_APP_CATALOG.find(f => f.featureId === 'plate-analyzer');
   } else if (!feature && matchedIntent === 'USE_FRIDGE') {
     feature = MALU_APP_CATALOG.find(f => f.featureId === 'fridge');
-  } else if (!feature && matchedIntent === 'CHECK_HYDRATION') {
+  } else if (!feature && matchedIntent === 'CHECK_HYDRATION' && SHOW_EXTRAS) {
     feature = MALU_APP_CATALOG.find(f => f.featureId === 'habits');
   } else if (!feature && matchedIntent === 'START_WORKOUT') {
     feature = MALU_APP_CATALOG.find(f => f.featureId === 'trainer');
@@ -68,7 +69,7 @@ export const processIntent = (intentInput: string | MaluIntent, params?: any): P
     feature = MALU_APP_CATALOG.find(f => f.featureId === params.featureId);
   }
 
-  if (!feature) {
+  if (!feature || !isTabAllowed(feature.route)) {
     return {
       intent: matchedIntent,
       actionType: 'PROMPT',

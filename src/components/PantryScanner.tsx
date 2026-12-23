@@ -16,6 +16,7 @@ import { AiCookingAdvisor } from './AiCookingAdvisor';
 import { FoodWasteCalculator } from './FoodWasteCalculator';
 import { PantryFreshness } from './PantryFreshness';
 import { PantryInsightsWidget } from './PantryInsightsWidget';
+import { SHOW_EXTRAS } from '../config/featureFlags';
 import { WasteAnalysisView } from './WasteAnalysisView';
 import { ExpirationIntelligenceView } from './ExpirationIntelligenceView';
 import { RecentScansList } from './RecentScansList';
@@ -2042,9 +2043,11 @@ export const PantryScanner: React.FC<PantryScannerProps> = ({ profile, onCookRec
       {/* TAB: INVENTORY LIST */}
       {activeTab === 'inventory' && (
         <div className="space-y-6">
-          <PantryInsightsWidget 
-            onNavigateToMarket={() => window.dispatchEvent(new CustomEvent('app:changeTab', { detail: 'market' }))} 
-          />
+          {SHOW_EXTRAS && (
+            <PantryInsightsWidget 
+              onNavigateToMarket={() => window.dispatchEvent(new CustomEvent('app:changeTab', { detail: 'market' }))} 
+            />
+          )}
 
           {/* Proactive Push Notification Info Banner with usePantrySpoilageChecker Configuration */}
           <div id="pantry-proactive-notifications-banner" className="bg-gradient-to-r from-emerald-500/10 via-teal-500/10 to-emerald-600/10 dark:from-emerald-950/40 dark:via-teal-950/30 dark:to-emerald-900/40 border border-emerald-300/40 dark:border-emerald-700/40 rounded-2xl p-4 flex flex-col gap-3 text-xs shadow-xs">

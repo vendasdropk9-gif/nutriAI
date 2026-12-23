@@ -24,6 +24,7 @@ import { ExportRecipePdfButton } from './ExportRecipePdfButton';
 import { OfflineRecipesModal } from './OfflineRecipesModal';
 import { ContextualRecipeAssistantModal } from './ContextualRecipeAssistantModal';
 import { RecipeCollectionsModal } from './RecipeCollectionsModal';
+import { SHOW_EXTRAS } from '../config/featureFlags';
 import { KitchenModeModal } from './KitchenModeModal';
 import { ShareMealLinkModal } from './ShareMealLinkModal';
 import { HandsFreeWaveIndicator } from './HandsFreeWaveIndicator';
@@ -3123,7 +3124,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
             </button>
           )}
 
-          {!isSchedulingOpen && (
+          {SHOW_EXTRAS && !isSchedulingOpen && (
             <button
               onClick={() => setShowCollectionsModal(true)}
               className="flex items-center gap-2 bg-purple-500/10 hover:bg-purple-500/15 border border-purple-500/20 hover:border-purple-500/35 text-purple-600 dark:text-purple-400 text-xs font-bold px-4 py-2 rounded-xl transition-all duration-300 active:scale-95 cursor-pointer"
@@ -3144,7 +3145,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
             </button>
           )}
 
-          {showCollectionsModal && (
+          {SHOW_EXTRAS && showCollectionsModal && (
             <RecipeCollectionsModal
               collections={collections}
               recipe={recipe}

@@ -22,6 +22,7 @@ import { useLanguage } from '../contexts/LanguageContext';
 import avatarGlobalStore from '../lib/avatarGlobalState';
 import { detectMaluEmotionFromText } from '../lib/audioLipSync';
 import { resolveUnifiedDailyGoals } from '../lib/nutritionGoals';
+import { SHOW_EXTRAS, resolveAllowedTab } from '../config/featureFlags';
 
 export interface LiveAssistantProps {
   profile: UserProfile | null;
@@ -254,7 +255,8 @@ function classifyLocalIntent(query: string, profile?: UserProfile | null): {
 
   // 6. Restaurante / Comer Fora
   if (
-    q.includes('restaurante') || q.includes('comer fora') || q.includes('comi fora') || q.includes('cardápio fora') || q.includes('estou no restaurante')
+    SHOW_EXTRAS &&
+    (q.includes('restaurante') || q.includes('comer fora') || q.includes('comi fora') || q.includes('cardápio fora') || q.includes('estou no restaurante'))
   ) {
     return {
       text: "Vou abrir nosso guia de escolhas saudáveis para restaurantes e comer fora.",
@@ -276,7 +278,8 @@ function classifyLocalIntent(query: string, profile?: UserProfile | null): {
 
   // 8. Sucos Funcionais / Detox
   if (
-    q.includes('suco') || q.includes('sucos') || q.includes('detox') || q.includes('suco funcional')
+    SHOW_EXTRAS &&
+    (q.includes('suco') || q.includes('sucos') || q.includes('detox') || q.includes('suco funcional'))
   ) {
     return {
       text: "Preparando as melhores receitas de sucos funcionais e detox para você.",
@@ -287,7 +290,8 @@ function classifyLocalIntent(query: string, profile?: UserProfile | null): {
 
   // 9. Chás / Ervas Medicinais / Plantas
   if (
-    q.includes('chá') || q.includes('chas') || q.includes('erva') || q.includes('ervas') || q.includes('planta') || q.includes('medicinal')
+    SHOW_EXTRAS &&
+    (q.includes('chá') || q.includes('chas') || q.includes('erva') || q.includes('ervas') || q.includes('planta') || q.includes('medicinal'))
   ) {
     return {
       text: "Abrindo a seção de chás funcionais e ervas medicinais.",
@@ -376,7 +380,8 @@ function classifyLocalIntent(query: string, profile?: UserProfile | null): {
 
   // 11. Água / Hidratação / Hábitos
   if (
-    q.includes('água') || q.includes('agua') || q.includes('beber água') || q.includes('hidratação') || q.includes('hidratacao') || q.includes('hábito') || q.includes('habitos')
+    SHOW_EXTRAS &&
+    (q.includes('água') || q.includes('agua') || q.includes('beber água') || q.includes('hidratação') || q.includes('hidratacao') || q.includes('hábito') || q.includes('habitos'))
   ) {
     const waterGoal = resolveUnifiedDailyGoals(profile).waterMl;
     return {
@@ -399,7 +404,8 @@ function classifyLocalIntent(query: string, profile?: UserProfile | null): {
 
   // 13. Avatar 3D / Análise Corporal
   if (
-    q.includes('avatar') || q.includes('meu corpo') || q.includes('composição corporal') || q.includes('bioimpedância')
+    SHOW_EXTRAS &&
+    (q.includes('avatar') || q.includes('meu corpo') || q.includes('composição corporal') || q.includes('bioimpedância'))
   ) {
     return {
       text: "Abrindo seu Avatar 3D e análise de composição corporal.",
@@ -421,7 +427,8 @@ function classifyLocalIntent(query: string, profile?: UserProfile | null): {
 
   // 15. Comparador de Preços / Mercado
   if (
-    q.includes('comparar preço') || q.includes('comparador') || q.includes('mercado') || q.includes('delivery') || q.includes('pedir marmita')
+    SHOW_EXTRAS &&
+    (q.includes('comparar preço') || q.includes('comparador') || q.includes('mercado') || q.includes('delivery') || q.includes('pedir marmita'))
   ) {
     return {
       text: "Abrindo o Mercado Saudável e comparador de preços.",
@@ -432,7 +439,8 @@ function classifyLocalIntent(query: string, profile?: UserProfile | null): {
 
   // 16. Horta Inteligente
   if (
-    q.includes('horta') || q.includes('cultivo') || q.includes('plantar') || q.includes('temperos em casa')
+    SHOW_EXTRAS &&
+    (q.includes('horta') || q.includes('cultivo') || q.includes('plantar') || q.includes('temperos em casa'))
   ) {
     return {
       text: "Abrindo a sua Horta Inteligente e dicas de cultivo.",
@@ -443,7 +451,8 @@ function classifyLocalIntent(query: string, profile?: UserProfile | null): {
 
   // 17. Equilíbrio Emocional / Humor / Ansiedade
   if (
-    q.includes('emocional') || q.includes('ansiedade') || q.includes('estresse') || q.includes('humor') || q.includes('vontade de comer doce')
+    SHOW_EXTRAS &&
+    (q.includes('emocional') || q.includes('ansiedade') || q.includes('estresse') || q.includes('humor') || q.includes('vontade de comer doce'))
   ) {
     return {
       text: "Cuidar da mente é fundamental. Abrindo o rastreador de Equilíbrio Emocional.",
@@ -454,7 +463,8 @@ function classifyLocalIntent(query: string, profile?: UserProfile | null): {
 
   // 18. Pressão Arterial
   if (
-    q.includes('pressão') || q.includes('pressao') || q.includes('hipertensão')
+    SHOW_EXTRAS &&
+    (q.includes('pressão') || q.includes('pressao') || q.includes('hipertensão'))
   ) {
     return {
       text: "Abrindo o monitor de Pressão Arterial para você registrar suas medições.",
@@ -465,7 +475,8 @@ function classifyLocalIntent(query: string, profile?: UserProfile | null): {
 
   // 19. Glicose / Glicemia / Diabetes
   if (
-    q.includes('glicose') || q.includes('glicemia') || q.includes('diabetes')
+    SHOW_EXTRAS &&
+    (q.includes('glicose') || q.includes('glicemia') || q.includes('diabetes'))
   ) {
     return {
       text: "Abrindo o monitor de Glicemia e controle glicêmico.",
@@ -476,7 +487,8 @@ function classifyLocalIntent(query: string, profile?: UserProfile | null): {
 
   // 20. Caderno de Notas / Diário
   if (
-    q.includes('notas') || q.includes('anotação') || q.includes('anotacoes') || q.includes('diário') || q.includes('diario')
+    SHOW_EXTRAS &&
+    (q.includes('notas') || q.includes('anotação') || q.includes('anotacoes') || q.includes('diário') || q.includes('diario'))
   ) {
     return {
       text: "Abrindo o seu Caderno de Notas e Diário Alimentar.",
@@ -533,7 +545,8 @@ function classifyLocalIntent(query: string, profile?: UserProfile | null): {
 
   // 24. Scanner de Código de Barras / Alimentos
   if (
-    q.includes('scanner') || q.includes('código de barra') || q.includes('codigo de barras') || q.includes('escanear')
+    SHOW_EXTRAS &&
+    (q.includes('scanner') || q.includes('código de barra') || q.includes('codigo de barras') || q.includes('escanear'))
   ) {
     return {
       text: "Abrindo o Scanner de Alimentos para você escanear o rótulo.",
@@ -628,13 +641,19 @@ function classifyLocalIntent(query: string, profile?: UserProfile | null): {
 
   // 30. Início / Página Inicial / Assistente 360°
   if (
-    q.includes('início') || q.includes('inicio') || q.includes('página inicial') || q.includes('pagina inicial') || q.includes('home') || q.includes('360')
+    q.includes('início') || q.includes('inicio') || q.includes('página inicial') || q.includes('pagina inicial') || q.includes('home') || (SHOW_EXTRAS && q.includes('360'))
   ) {
-    return {
-      text: "Voltando para a tela inicial do Assistente 360°.",
-      action: "NAVIGATE",
-      actionData: { tab: "assistant360" }
-    };
+    return SHOW_EXTRAS
+      ? {
+          text: "Voltando para a tela inicial do Assistente 360°.",
+          action: "NAVIGATE",
+          actionData: { tab: "assistant360" }
+        }
+      : {
+          text: "Voltando para o seu Plano Alimentar.",
+          action: "NAVIGATE",
+          actionData: { tab: "plan" }
+        };
   }
 
   // 31. Confirmação de ações críticas
@@ -866,10 +885,11 @@ export function LiveAssistant({
   // Execute navigation or actions safely
   const executeAppAction = useCallback((action: string, actionData?: any) => {
     if (action === 'NAVIGATE' && actionData?.tab) {
+      const safeTab = resolveAllowedTab(actionData.tab);
       if (onNavigate) {
-        onNavigate(actionData.tab, actionData);
+        onNavigate(safeTab, { ...actionData, tab: safeTab });
       } else {
-        window.dispatchEvent(new CustomEvent('app:navigate', { detail: { tab: actionData.tab, ...actionData } }));
+        window.dispatchEvent(new CustomEvent('app:navigate', { detail: { ...actionData, tab: safeTab } }));
       }
       playSfx('success');
       vibrate(20);

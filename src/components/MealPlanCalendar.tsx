@@ -12,6 +12,7 @@ import {
 import { RecipeCard } from './RecipeCard';
 import { CategoryFilter, filterRecipesByCategory, getRecipeCategoryCounts, RecipeCategoryTag } from './CategoryFilter';
 import { RecipeCollectionsView } from './RecipeCollectionsView';
+import { SHOW_EXTRAS } from '../config/featureFlags';
 import { SmartMealPlannerModal } from './SmartMealPlannerModal';
 import { AiMacroBalanceEngineModal } from './AiMacroBalanceEngineModal';
 import { MealRemindersControlPanel } from './MealRemindersControlPanel';
@@ -935,7 +936,7 @@ export function MealPlanView({
   // States for CategoryFilter & Recipe Collections
   const [selectedCategory, setSelectedCategory] = useState<RecipeCategoryTag>('all');
   const [recipeSearch, setRecipeSearch] = useState('');
-  const [savedRecipesViewMode, setSavedRecipesViewMode] = useState<'collections' | 'categories'>('collections');
+  const [savedRecipesViewMode, setSavedRecipesViewMode] = useState<'collections' | 'categories'>(SHOW_EXTRAS ? 'collections' : 'categories');
 
   const categoryCounts = useMemo(() => getRecipeCategoryCounts(savedRecipes), [savedRecipes]);
 
@@ -2346,12 +2347,12 @@ export function MealPlanView({
                     </button>
                   </div>
                   <h4 className="font-serif text-2xl font-medium text-slate-800 dark:text-slate-100">
-                    {savedRecipesViewMode === 'collections'
+                    {SHOW_EXTRAS && savedRecipesViewMode === 'collections'
                       ? (isEn ? 'Custom Collections & Folders' : 'Coleções e Pastas Personalizadas')
                       : t('filter_by_category', 'Filtrar por Categoria')}
                   </h4>
                   <p className="text-slate-500 dark:text-slate-400 text-xs sm:text-sm">
-                    {savedRecipesViewMode === 'collections'
+                    {SHOW_EXTRAS && savedRecipesViewMode === 'collections'
                       ? (isEn
                           ? 'Organize and access your recipes in folders like Weekly Meal Prep, Post-Workout, and Desserts.'
                           : 'Organize e acesse suas receitas em pastas como Weekly Meal Prep, Post-Workout e Desserts.')
@@ -2360,34 +2361,36 @@ export function MealPlanView({
                 </div>
 
                 {/* View Mode Toggle: Coleções vs Categorias */}
-                <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-900/80 rounded-2xl border border-slate-200 dark:border-slate-700 self-start sm:self-auto">
-                  <button
-                    type="button"
-                    onClick={() => { playSfx('tap'); setSavedRecipesViewMode('collections'); }}
-                    className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl font-bold text-xs transition-all cursor-pointer ${
-                      savedRecipesViewMode === 'collections'
-                        ? 'bg-emerald-600 text-white shadow-md'
-                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                    }`}
-                  >
-                    <Folder className="w-3.5 h-3.5" />
-                    <span>{isEn ? 'Folders & Collections' : 'Pastas & Coleções'}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => { playSfx('tap'); setSavedRecipesViewMode('categories'); }}
-                    className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl font-bold text-xs transition-all cursor-pointer ${
-                      savedRecipesViewMode === 'categories'
-                        ? 'bg-emerald-600 text-white shadow-md'
-                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                    }`}
-                  >
-                    <span>{isEn ? 'Categories' : 'Categorias'}</span>
-                  </button>
-                </div>
+                {SHOW_EXTRAS && (
+                  <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-900/80 rounded-2xl border border-slate-200 dark:border-slate-700 self-start sm:self-auto">
+                    <button
+                      type="button"
+                      onClick={() => { playSfx('tap'); setSavedRecipesViewMode('collections'); }}
+                      className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl font-bold text-xs transition-all cursor-pointer ${
+                        savedRecipesViewMode === 'collections'
+                          ? 'bg-emerald-600 text-white shadow-md'
+                          : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                      }`}
+                    >
+                      <Folder className="w-3.5 h-3.5" />
+                      <span>{isEn ? 'Folders & Collections' : 'Pastas & Coleções'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { playSfx('tap'); setSavedRecipesViewMode('categories'); }}
+                      className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl font-bold text-xs transition-all cursor-pointer ${
+                        savedRecipesViewMode === 'categories'
+                          ? 'bg-emerald-600 text-white shadow-md'
+                          : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                      }`}
+                    >
+                      <span>{isEn ? 'Categories' : 'Categorias'}</span>
+                    </button>
+                  </div>
+                )}
               </div>
 
-              {savedRecipesViewMode === 'collections' ? (
+              {SHOW_EXTRAS && savedRecipesViewMode === 'collections' ? (
                 <RecipeCollectionsView 
                   savedRecipes={savedRecipes}
                   onSelectRecipe={(recipe) => setViewRecipe(recipe)}

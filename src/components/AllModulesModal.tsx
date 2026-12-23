@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { useTranslation } from '../contexts/LanguageContext';
 import { playSfx, vibrate } from '../lib/sensory';
+import { isTabAllowed } from '../config/featureFlags';
 
 interface AllModulesModalProps {
   isOpen: boolean;
@@ -94,7 +95,7 @@ export function AllModulesModal({ isOpen, onClose, onSelectTab, activeTab }: All
 
           {/* Grid of Modules */}
           <div className="p-6 overflow-y-auto flex-1 min-h-0 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5">
-            {ALL_MODULES_LIST.map(mod => {
+            {ALL_MODULES_LIST.filter(mod => isTabAllowed(mod.id)).map(mod => {
               const isActive = activeTab === mod.id;
               return (
                 <button

@@ -1,5 +1,6 @@
 import { MALU_APP_CATALOG, MaluFeature, findFeatureByTrigger, getFeatureById } from './MaluCatalog';
 import { getMaluSessionState, saveMaluSessionState, clearMaluSessionState } from './MaluSession';
+import { SHOW_EXTRAS, isTabAllowed } from '../../config/featureFlags';
 
 export type MaluIntent = 
   | 'OPEN_FEATURE'
@@ -116,20 +117,20 @@ export const processIntent = (
     if (matchedIntent === 'CREATE_RECIPE') feature = getFeatureById('generator');
     else if (matchedIntent === 'ANALYZE_PLATE') feature = getFeatureById('plate-analyzer');
     else if (matchedIntent === 'USE_FRIDGE') feature = getFeatureById('fridge');
-    else if (matchedIntent === 'CHECK_HYDRATION' || matchedIntent === 'CHECK_HABITS') feature = getFeatureById('habits');
+    else if ((matchedIntent === 'CHECK_HYDRATION' || matchedIntent === 'CHECK_HABITS') && SHOW_EXTRAS) feature = getFeatureById('habits');
     else if (matchedIntent === 'START_WORKOUT' || matchedIntent === 'ASK_FITNESS') feature = getFeatureById('trainer');
     else if (matchedIntent === 'CHECK_PROGRESS') feature = getFeatureById('evolution');
     else if (matchedIntent === 'CREATE_SHOPPING_LIST') feature = getFeatureById('shopping');
     else if (matchedIntent === 'OPEN_PROFILE' || matchedIntent === 'OPEN_SETTINGS') feature = getFeatureById('profile');
     else if (matchedIntent === 'OPEN_PREMIUM') feature = getFeatureById('pricing');
-    else if (matchedIntent === 'ASK_HERB' || matchedIntent === 'ASK_TEA') feature = getFeatureById('herbs');
+    else if ((matchedIntent === 'ASK_HERB' || matchedIntent === 'ASK_TEA') && SHOW_EXTRAS) feature = getFeatureById('herbs');
   }
 
   if (!feature && params?.featureId) {
     feature = getFeatureById(params.featureId);
   }
 
-  if (!feature) {
+  if (!feature || !isTabAllowed(feature.route)) {
     return {
       intent: matchedIntent,
       actionType: 'PROMPT',

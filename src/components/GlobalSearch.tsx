@@ -12,6 +12,7 @@ import { useLanguage, useTranslation } from '../contexts/LanguageContext';
 import { useVoiceTabNavigator } from '../hooks/useVoiceTabNavigator';
 import { useAuth } from '../contexts/AuthContext';
 import { db, doc, setDoc, onSnapshot } from '../lib/firebase';
+import { SHOW_EXTRAS, isTabAllowed, resolveAllowedTab } from '../config/featureFlags';
 
 interface GlobalSearchProps {
   activeTab: string;
@@ -936,23 +937,28 @@ export function GlobalSearch({ activeTab, onNavigate, isDarkMode, variant = 'aut
     const tagMatch = (tags: string[]) => tags.some(tag => tag.toLowerCase().includes(q) || tag.toLowerCase().includes(qStem));
 
     // 1. Filter Features
-    const matchedFeatures = appFeatures.filter(f => 
-      textMatch(f.name) ||
-      textMatch(f.nameEn) ||
-      textMatch(f.description) ||
-      textMatch(f.descriptionEn) ||
-      tagMatch(f.tags)
-    ).slice(0, 5);
+    const matchedFeatures = appFeatures
+      .filter((f) => isTabAllowed(f.tab) && (SHOW_EXTRAS || !/google fit|apple health/i.test(`${f.nameEn} ${f.name}`)))
+      .filter(f => 
+        textMatch(f.name) ||
+        textMatch(f.nameEn) ||
+        textMatch(f.description) ||
+        textMatch(f.descriptionEn) ||
+        tagMatch(f.tags)
+      )
+      .slice(0, 5);
 
-    // 2. Filter Herbs
-    const matchedHerbs = medicinalHerbs.filter(h => 
-      textMatch(h.name) ||
-      textMatch(h.nameEn) ||
-      textMatch(h.scientific) ||
-      textMatch(h.description) ||
-      textMatch(h.descriptionEn) ||
-      tagMatch(h.tags)
-    ).slice(0, 4);
+    // 2. Filter Herbs (hidden when SHOW_EXTRAS is false)
+    const matchedHerbs = SHOW_EXTRAS
+      ? medicinalHerbs.filter(h => 
+          textMatch(h.name) ||
+          textMatch(h.nameEn) ||
+          textMatch(h.scientific) ||
+          textMatch(h.description) ||
+          textMatch(h.descriptionEn) ||
+          tagMatch(h.tags)
+        ).slice(0, 4)
+      : [];
 
     // 3. Filter Recipes/Ingredients
     const matchedRecipes = healthyRecipesAndIngredients.filter(r => 
@@ -980,8 +986,12 @@ export function GlobalSearch({ activeTab, onNavigate, isDarkMode, variant = 'aut
     setQueryText('');
 
     if (item.category === "feature") {
-      onNavigate(item.tab);
+      onNavigate(resolveAllowedTab(item.tab));
     } else if (item.category === "herb") {
+      if (!SHOW_EXTRAS) {
+        onNavigate("plan");
+        return;
+      }
       onNavigate("herbs");
       setTimeout(() => {
         window.dispatchEvent(new CustomEvent('app:selectHerb', { 
@@ -1050,7 +1060,9 @@ export function GlobalSearch({ activeTab, onNavigate, isDarkMode, variant = 'aut
             placeholder={
               isListening 
                 ? (isPt ? "Ouvindo... Diga receitas ou ingredientes!" : "Listening... Speak recipes or ingredients!") 
-                : (isPt ? "Busque receitas, chás, recursos..." : "Search recipes, teas, features...")
+                : SHOW_EXTRAS
+                  ? (isPt ? "Busque receitas, chás, recursos..." : "Search recipes, teas, features...")
+                  : (isPt ? "Busque receitas, ingredientes, recursos..." : "Search recipes, ingredients, features...")
             }
             className={`w-full pl-10 pr-20 py-2 rounded-full border bg-white/75 dark:bg-slate-900/60 backdrop-blur-md text-sm font-medium placeholder-slate-400 focus:outline-none transition-all duration-300 shadow-inner ${
               isListening
@@ -1352,11 +1364,18 @@ export function GlobalSearch({ activeTab, onNavigate, isDarkMode, variant = 'aut
                   </p>
                   <p className="text-xs px-4 max-w-xs leading-relaxed">
                     {isPt 
-                      ? "Fale no microfone ou busque por receitas, ingredientes da despensa, chás e recursos."
-                      : "Speak into the microphone or search recipes, pantry ingredients, teas, and features."}
+                      ? (SHOW_EXTRAS
+                          ? "Fale no microfone ou busque por receitas, ingredientes da despensa, chás e recursos."
+                          : "Fale no microfone ou busque por receitas, ingredientes da despensa e recursos.")
+                      : (SHOW_EXTRAS
+                          ? "Speak into the microphone or search recipes, pantry ingredients, teas, and features."
+                          : "Speak into the microphone or search recipes, pantry ingredients, and features.")}
                   </p>
                   <div className="flex flex-wrap items-center justify-center gap-1.5 mt-2 px-2">
-                    {(isPt ? ["Panqueca Fit", "Chá de Alecrim", "Frango com Quinoa", "Pratos Rápidos", "Despensa"] : ["Protein Pancake", "Rosemary Tea", "Quinoa Chicken", "Quick Dishes", "Pantry"]).map((tag) => (
+                    {(isPt
+                      ? (SHOW_EXTRAS ? ["Panqueca Fit", "Chá de Alecrim", "Frango com Quinoa", "Pratos Rápidos", "Despensa"] : ["Panqueca Fit", "Frango com Quinoa", "Pratos Rápidos", "Despensa"])
+                      : (SHOW_EXTRAS ? ["Protein Pancake", "Rosemary Tea", "Quinoa Chicken", "Quick Dishes", "Pantry"] : ["Protein Pancake", "Quinoa Chicken", "Quick Dishes", "Pantry"])
+                    ).map((tag) => (
                       <button
                         key={tag}
                         type="button"
@@ -1380,8 +1399,12 @@ export function GlobalSearch({ activeTab, onNavigate, isDarkMode, variant = 'aut
                 </p>
                 <p className="text-xs px-4">
                   {isPt 
-                    ? "Verifique a grafia ou dite outros ingredientes como 'banana', 'aveia' ou 'chá'."
-                    : "Check spelling or try speaking ingredients like 'banana', 'oats', or 'tea'."}
+                    ? (SHOW_EXTRAS
+                        ? "Verifique a grafia ou dite outros ingredientes como 'banana', 'aveia' ou 'chá'."
+                        : "Verifique a grafia ou dite outros ingredientes como 'banana', 'aveia' ou 'frango'.")
+                    : (SHOW_EXTRAS
+                        ? "Check spelling or try speaking ingredients like 'banana', 'oats', or 'tea'."
+                        : "Check spelling or try speaking ingredients like 'banana', 'oats', or 'chicken'.")}
                 </p>
               </div>
             ) : (
@@ -1466,7 +1489,9 @@ export function GlobalSearch({ activeTab, onNavigate, isDarkMode, variant = 'aut
                   placeholder={
                     isListening 
                       ? (isPt ? "Ouvindo... Diga receitas ou ingredientes!" : "Listening... Speak recipes or ingredients!") 
-                      : (isPt ? "Buscar receitas, chás, recursos..." : "Search recipes, teas, features...")
+                      : SHOW_EXTRAS
+                        ? (isPt ? "Buscar receitas, chás, recursos..." : "Search recipes, teas, features...")
+                        : (isPt ? "Buscar receitas, ingredientes, recursos..." : "Search recipes, ingredients, features...")
                   }
                   className="flex-1 bg-transparent border-none text-white focus:outline-none focus:ring-0 text-base placeholder-slate-400 font-medium"
                 />
@@ -1658,11 +1683,18 @@ export function GlobalSearch({ activeTab, onNavigate, isDarkMode, variant = 'aut
                       </p>
                       <p className="text-sm px-6 max-w-xs text-slate-400 leading-relaxed">
                         {isPt 
-                          ? "Dite receitas por voz, busque chás medicinais (alecrim, camomila), pratos rápidos ou ingredientes!"
-                          : "Speak recipe voice commands, search herbal teas (rosemary, chamomile), quick dishes, or ingredients!"}
+                          ? (SHOW_EXTRAS
+                              ? "Dite receitas por voz, busque chás medicinais (alecrim, camomila), pratos rápidos ou ingredientes!"
+                              : "Dite receitas por voz, busque pratos rápidos, ingredientes da despensa ou recursos!")
+                          : (SHOW_EXTRAS
+                              ? "Speak recipe voice commands, search herbal teas (rosemary, chamomile), quick dishes, or ingredients!"
+                              : "Speak recipe voice commands, search quick dishes, pantry ingredients, or features!")}
                       </p>
                       <div className="flex flex-wrap items-center justify-center gap-2 mt-2 px-4 max-w-md">
-                        {(isPt ? ["Pratos Rápidos", "Chá de Alecrim", "Panqueca Fit", "Suco Verde", "Geladeira", "Despensa"] : ["Quick Dishes", "Rosemary Tea", "Protein Pancake", "Green Juice", "Smart Fridge", "Pantry"]).map((tag) => (
+                        {(isPt
+                          ? (SHOW_EXTRAS ? ["Pratos Rápidos", "Chá de Alecrim", "Panqueca Fit", "Suco Verde", "Geladeira", "Despensa"] : ["Pratos Rápidos", "Panqueca Fit", "Geladeira", "Despensa"])
+                          : (SHOW_EXTRAS ? ["Quick Dishes", "Rosemary Tea", "Protein Pancake", "Green Juice", "Smart Fridge", "Pantry"] : ["Quick Dishes", "Protein Pancake", "Smart Fridge", "Pantry"])
+                        ).map((tag) => (
                           <button
                             key={tag}
                             type="button"

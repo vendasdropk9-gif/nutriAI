@@ -4,6 +4,7 @@ import { Sparkles, RefreshCw, ShoppingBag, ArrowRight, X, AlertTriangle, Check, 
 import { UserProfile, PantryItem } from '../types';
 import { playSfx, vibrate } from '../lib/sensory';
 import { useTranslation } from '../contexts/LanguageContext';
+import { SHOW_EXTRAS, resolveAllowedTab } from '../config/featureFlags';
 
 interface SmartSubstitutionTipWidgetProps {
   profile: UserProfile | null;
@@ -205,6 +206,10 @@ export function SmartSubstitutionTipWidget({ profile, onNavigateToMarket, addNot
   const handleOpenMarket = () => {
     playSfx('tap');
     vibrate(15);
+    if (!SHOW_EXTRAS) {
+      window.dispatchEvent(new CustomEvent('app:changeTab', { detail: resolveAllowedTab('market') }));
+      return;
+    }
     if (onNavigateToMarket) {
       onNavigateToMarket();
     } else {
@@ -330,14 +335,16 @@ export function SmartSubstitutionTipWidget({ profile, onNavigateToMarket, addNot
                 )}
               </button>
 
-              <button
-                type="button"
-                onClick={handleOpenMarket}
-                className="px-3 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition-all cursor-pointer flex items-center gap-1"
-              >
-                <span>{isEn ? 'Market' : 'Mercado'}</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
+              {SHOW_EXTRAS && (
+                <button
+                  type="button"
+                  onClick={handleOpenMarket}
+                  className="px-3 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition-all cursor-pointer flex items-center gap-1"
+                >
+                  <span>{isEn ? 'Market' : 'Mercado'}</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              )}
             </div>
           </div>
         </div>

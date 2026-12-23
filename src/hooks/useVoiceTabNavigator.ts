@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
+import { SHOW_EXTRAS, isTabAllowed, resolveAllowedTab } from '../config/featureFlags';
 
 export interface VoiceTabMatch {
   tab: string;
@@ -218,6 +219,9 @@ export function matchVoiceTabCommand(
   }
 
   for (const rule of VOICE_TAB_RULES) {
+    if (!isTabAllowed(rule.tab)) {
+      continue;
+    }
     if (rule.requireVerb && !hasExplicitVerb) {
       continue;
     }
@@ -267,7 +271,7 @@ export function matchVoiceTabCommand(
         transcript: cmd.trim(),
       };
     }
-    if (/\bchas?\b|\btea\b|\bherbs?\b/.test(strippedTarget)) {
+    if (SHOW_EXTRAS && /\bchas?\b|\btea\b|\bherbs?\b/.test(strippedTarget)) {
       return {
         tab: 'herbs',
         targetName: isPt ? 'Fitoterapia & Chás' : 'Medicinal Herbs',
@@ -290,17 +294,18 @@ export function useVoiceTabNavigator(options?: {
 
   const navigateTab = useCallback(
     (tab: string, targetName?: string) => {
+      const safeTab = resolveAllowedTab(tab);
       if (typeof window !== 'undefined') {
-        window.dispatchEvent(new CustomEvent('app:navigate', { detail: tab }));
+        window.dispatchEvent(new CustomEvent('app:navigate', { detail: safeTab }));
       }
       if (options?.onNavigate) {
-        options.onNavigate(tab);
+        options.onNavigate(safeTab);
       }
       if (targetName) {
         setLastMatch({
-          tab,
+          tab: safeTab,
           targetName,
-          matchedKeyword: tab,
+          matchedKeyword: safeTab,
           transcript: targetName,
         });
       }
@@ -320,7 +325,8 @@ export function useVoiceTabNavigator(options?: {
       const match = matchVoiceTabCommand(cmd, options?.lang || 'pt-BR');
       if (!match) return null;
 
-      setLastMatch(match);
+      const safeTab = resolveAllowedTab(match.tab);
+      setLastMatch({ ...match, tab: safeTab });
       setIsNavigating(true);
 
       if (navTimerRef.current) {
@@ -331,13 +337,13 @@ export function useVoiceTabNavigator(options?: {
       }, 1500);
 
       if (typeof window !== 'undefined') {
-        window.dispatchEvent(new CustomEvent('app:navigate', { detail: match.tab }));
+        window.dispatchEvent(new CustomEvent('app:navigate', { detail: safeTab }));
       }
       if (options?.onNavigate) {
-        options.onNavigate(match.tab);
+        options.onNavigate(safeTab);
       }
 
-      return match;
+      return { ...match, tab: safeTab };
     },
     [options]
   );

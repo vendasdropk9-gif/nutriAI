@@ -133,6 +133,12 @@ import { OnboardingModal } from './components/OnboardingModal';
 import { NutritionGoalsProvider } from './contexts/NutritionGoalsContext';
 import { isOnboardingCompleted } from './lib/nutritionGoals';
 import { getActiveLocale } from './lib/formatters';
+import {
+  SHOW_EXTRAS,
+  DEFAULT_LANDING_TAB,
+  isTabAllowed,
+  resolveAllowedTab,
+} from './config/featureFlags';
 
 const TAB_ORDER = [
   "admin_library",
@@ -165,7 +171,11 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
   // Pre-warm default tab modules in background while splash screen displays
   useEffect(() => {
     if (showSplash) {
-      import('./components/Assistant360');
+      if (SHOW_EXTRAS) {
+        import('./components/Assistant360');
+      } else {
+        import('./components/MealPlanCalendar');
+      }
       import('./components/QuickDishes');
     }
   }, [showSplash]);
@@ -357,9 +367,9 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
     }
   }, [profile, user?.uid, syncToFirestore, setProfile]);
 
-  // Auto-detect navigation events
+  // Auto-detect navigation events (guarded later via resolveAllowedTab in navigateToTab)
   useEffect(() => {
-    const handleNav = (e: any) => setActiveTab(e.detail);
+    const handleNav = (e: any) => setActiveTab(resolveAllowedTab(e.detail) as any);
     window.addEventListener("navigate", handleNav);
     return () => window.removeEventListener("navigate", handleNav);
   }, []);
@@ -460,7 +470,19 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
     });
   }, [setProfile]);
 
-  const [activeTab, setActiveTab] = useState<'generator' | 'quickdishes' | 'plan' | 'shopping' | 'profile' | 'admin' | 'analyzer' | 'body' | 'evolution' | 'juice' | 'barcode' | 'allergy' | 'comparer' | 'emotional' | 'challenge' | 'habits' | 'notes' | 'bloodpressure' | 'glucose' | 'swaps' | 'dining' | 'ranking' | 'prediction' | 'trainer' | 'market' | 'pricing' | 'partner' | 'delivery' | 'frescor' | 'coach' | 'gamification' | 'academies' | 'herbs' | 'fridge' | 'pantry' | 'cooking_advisor' | 'garden' | 'wellness' | 'smartplate' | 'assistant360' | 'admin_library'>('assistant360');
+  type AppTab = 'generator' | 'quickdishes' | 'plan' | 'shopping' | 'profile' | 'admin' | 'analyzer' | 'body' | 'evolution' | 'juice' | 'barcode' | 'allergy' | 'comparer' | 'emotional' | 'challenge' | 'habits' | 'notes' | 'bloodpressure' | 'glucose' | 'swaps' | 'dining' | 'ranking' | 'prediction' | 'trainer' | 'market' | 'pricing' | 'partner' | 'delivery' | 'frescor' | 'coach' | 'gamification' | 'academies' | 'herbs' | 'fridge' | 'pantry' | 'cooking_advisor' | 'garden' | 'wellness' | 'smartplate' | 'assistant360' | 'admin_library';
+  const [activeTab, setActiveTab] = useState<AppTab>(DEFAULT_LANDING_TAB as AppTab);
+
+  const navigateToTab = useCallback((nextTab: string | null | undefined) => {
+    setActiveTab(resolveAllowedTab<AppTab>(nextTab, 'plan'));
+  }, []);
+
+  // Safety guard: redirect any blocked extra route safely to 'plan' when SHOW_EXTRAS is false
+  useEffect(() => {
+    if (!isTabAllowed(activeTab)) {
+      setActiveTab('plan');
+    }
+  }, [activeTab]);
 
   // Real-time user presence tracking in NutriAI
   useEffect(() => {
@@ -497,16 +519,16 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
   }, []);
 
   useEffect(() => {
-    const handleNav = (e: any) => setActiveTab(e.detail);
+    const handleNav = (e: any) => navigateToTab(e.detail);
     window.addEventListener("navigate", handleNav);
     return () => window.removeEventListener("navigate", handleNav);
-  }, []);
+  }, [navigateToTab]);
 
   useEffect(() => {
     const handleNavigate = (e: any) => {
       const tabTarget = e.detail?.tab || (typeof e.detail === 'string' ? e.detail : null);
       if (tabTarget) {
-        setActiveTab(tabTarget);
+        navigateToTab(tabTarget);
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }
     };
@@ -514,7 +536,7 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
     window.addEventListener('app:changeTab', handleNavigate);
 
     const handleOpenQuickDishes = () => {
-      setActiveTab('quickdishes');
+      navigateToTab('quickdishes');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     };
     window.addEventListener('app:openQuickDishes', handleOpenQuickDishes);
@@ -560,7 +582,9 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
         const tabParam = urlParams.get('tab');
         const checkoutStatus = urlParams.get('checkout_status');
         if (tabParam === 'pricing' || checkoutStatus) {
-          setActiveTab('pricing');
+          navigateToTab('pricing');
+        } else if (tabParam) {
+          navigateToTab(tabParam);
         }
         const importB64 = urlParams.get('import_recipe');
         if (importB64) {
@@ -693,7 +717,7 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
   }, []);
 
   useEffect(() => {
-    if (!profile) return;
+    if (!SHOW_EXTRAS || !profile) return;
     const today = new Date().toISOString().split('T')[0];
     const hasSleepToday = profile.sleepLogs?.some(log => log.date.startsWith(today));
     
@@ -1040,7 +1064,7 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
               )
             }
             onAwardPoints={awardPoints}
-            onNavigateToHabits={() => setActiveTab('habits')}
+            onNavigateToHabits={SHOW_EXTRAS ? () => navigateToTab('habits') : undefined}
           />
         </Suspense>
 
@@ -1063,7 +1087,7 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
               whileTap={{ scale: 0.95 }}
               onClick={() => {
                 playSfx('tap');
-                setActiveTab('assistant360');
+                navigateToTab(DEFAULT_LANDING_TAB);
               }}
             >
               <motion.div
@@ -1090,7 +1114,7 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
             {/* Global Search Bar (Desktop) */}
             <div className="hidden md:flex flex-1 max-w-md justify-center mx-2">
               <Suspense fallback={null}>
-                <GlobalSearch variant="desktop" activeTab={activeTab} onNavigate={setActiveTab} isDarkMode={isDarkMode} />
+                <GlobalSearch variant="desktop" activeTab={activeTab} onNavigate={navigateToTab} isDarkMode={isDarkMode} />
               </Suspense>
             </div>
 
@@ -1099,7 +1123,7 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
               {/* Mobile Search Trigger */}
               <div className="md:hidden flex items-center justify-center">
                 <Suspense fallback={null}>
-                  <GlobalSearch variant="mobile" activeTab={activeTab} onNavigate={setActiveTab} isDarkMode={isDarkMode} />
+                  <GlobalSearch variant="mobile" activeTab={activeTab} onNavigate={navigateToTab} isDarkMode={isDarkMode} />
                 </Suspense>
               </div>
 
@@ -1315,7 +1339,7 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
         </header>
 
       <div className="sticky top-16 md:top-20 z-[15] w-full">
-        <DraggableNav activeTab={activeTab} onTabChange={setActiveTab} />
+        <DraggableNav activeTab={activeTab} onTabChange={navigateToTab} />
       </div>
 
       {/* PartnerBanner removed */}
@@ -1337,21 +1361,21 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
                 transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
                 className="w-full flex flex-col gap-6"
               >
-              {(activeTab === 'generator' || activeTab === 'plan') && (
+              {SHOW_EXTRAS && (activeTab === 'generator' || activeTab === 'plan') && (
                 <FoodGalleryBanner 
-                  onNavigateToMarket={() => setActiveTab('market')} 
+                  onNavigateToMarket={() => navigateToTab('market')} 
                   isGenerating={isRecipesGenerating} 
                   recipesCount={savedRecipes.length}
                 />
               )}
-              {activeTab === 'assistant360' && (
+              {SHOW_EXTRAS && activeTab === 'assistant360' && (
                 <Assistant360 
                   profile={profile} 
                   onNavigate={(tab) => {
                     if (tab === 'live') {
                       window.dispatchEvent(new CustomEvent('app:openLiveAssistant'));
                     } else {
-                      setActiveTab(tab as any);
+                      navigateToTab(tab);
                     }
                   }} 
                   onLogIntake={handleLogIntake}
@@ -1376,10 +1400,10 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
                     onGeneratingChange={setIsRecipesGenerating}
                   />
                 )}
-                {activeTab === 'juice' && (
+                {SHOW_EXTRAS && activeTab === 'juice' && (
                   <JuiceGenerator profile={profile} onAwardPoints={awardPoints} />
                 )}
-                {activeTab === 'habits' && (
+                {SHOW_EXTRAS && activeTab === 'habits' && (
                   <HabitTracker 
                     profile={profile} 
                     onUpdateProfile={(updated) => updateProfile(prev => prev ? { ...prev, ...updated } : null)} 
@@ -1387,33 +1411,33 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
                     addNotification={addNotification}
                   />
                 )}
-                {activeTab === 'notes' && (
+                {SHOW_EXTRAS && activeTab === 'notes' && (
                   <Notebook 
                     profile={profile} 
                     onUpdateProfile={(updated) => updateProfile(prev => prev ? { ...prev, ...updated } : null)} 
                     onAwardPoints={awardPoints}
                   />
                 )}
-                {activeTab === 'bloodpressure' && (
+                {SHOW_EXTRAS && activeTab === 'bloodpressure' && (
                   <BloodPressureTracker 
                     profile={profile} 
                     onUpdateProfile={(updated) => updateProfile(prev => prev ? { ...prev, ...updated } : null)} 
                     onAwardPoints={awardPoints}
                   />
                 )}
-                {activeTab === 'glucose' && (
+                {SHOW_EXTRAS && activeTab === 'glucose' && (
                   <GlucoseTracker />
                 )}
-                {activeTab === 'barcode' && (
+                {SHOW_EXTRAS && activeTab === 'barcode' && (
                   <BarcodeScanner profile={profile} />
                 )}
                 {activeTab === 'allergy' && (
                   <FoodAllergyDetector />
                 )}
-                {activeTab === 'comparer' && (
+                {SHOW_EXTRAS && activeTab === 'comparer' && (
                   <ProductComparer />
                 )}
-                {activeTab === 'emotional' && (
+                {SHOW_EXTRAS && activeTab === 'emotional' && (
                   <EmotionalTracker 
                     profile={profile} 
                     onUpdateLogs={(newLogs) => updateProfile(prev => prev ? { ...prev, emotionalLogs: newLogs } : null)} 

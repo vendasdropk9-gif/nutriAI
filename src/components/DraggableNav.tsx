@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { playSfx, vibrate } from '../lib/sensory';
 import { useLanguage } from '../contexts/LanguageContext';
+import { isTabAllowed } from '../config/featureFlags';
 
 interface NavItem {
   id: string;
@@ -260,7 +261,7 @@ export function DraggableNav({ activeTab, onTabChange, onOpenMore }: DraggableNa
             className="w-full h-full overflow-x-auto overflow-y-hidden flex items-center touch-pan-x scroll-smooth nav-thin-scrollbar cursor-grab active:cursor-grabbing"
           >
             <div className="flex items-center justify-center gap-2 sm:gap-3 w-max min-w-full px-4 sm:px-5 mx-auto">
-              {PRIMARY_NAV_ITEMS.map((item) => {
+              {PRIMARY_NAV_ITEMS.filter(item => item.id === 'more_drawer' || isTabAllowed(item.id)).map((item) => {
                 const isMore = item.id === 'more_drawer';
                 const isActive = !isMore && activeTab === item.id;
 
@@ -363,7 +364,7 @@ export function DraggableNav({ activeTab, onTabChange, onOpenMore }: DraggableNa
 
               {/* Grid */}
               <div className="p-6 overflow-y-auto flex-1 min-h-0 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5">
-                {ALL_MODULES_LIST.map(mod => {
+                {ALL_MODULES_LIST.filter(mod => isTabAllowed(mod.id)).map(mod => {
                   const isActive = activeTab === mod.id;
                   return (
                     <button

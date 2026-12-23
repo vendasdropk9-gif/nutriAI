@@ -1,6 +1,7 @@
 import introJs from 'intro.js';
 import 'intro.js/introjs.css';
 import { playSfx, vibrate } from './sensory';
+import { SHOW_EXTRAS, isTabAllowed } from '../config/featureFlags';
 
 export interface TourOptions {
   onNavigateTab?: (tab: string) => void;
@@ -111,7 +112,11 @@ export function startIntroJsTour(options: TourOptions = {}) {
                 Your complete ecosystem for <strong>smart nutrition, practical cooking, savings, and health</strong> powered by Artificial Intelligence.
               </p>
               <div class="p-3 rounded-xl bg-gradient-to-r from-emerald-500/15 to-teal-500/15 border border-emerald-500/25 text-xs text-emerald-800 dark:text-emerald-300">
-                💡 <strong>Quick 1-Minute Tour:</strong> We will walk you through the essential tools, including the <em>Smart Shopping List</em> and the <em>Price Monitor</em> to help you save money and eat better!
+                💡 <strong>Quick 1-Minute Tour:</strong> ${
+                  SHOW_EXTRAS
+                    ? 'We will walk you through the essential tools, including the <em>Smart Shopping List</em> and the <em>Price Monitor</em> to help you save money and eat better!'
+                    : 'We will walk you through the essential tools, including the <em>Smart Shopping List</em> and the <em>AI Recipe Generator</em> to help you eat better!'
+                }
               </div>
             </div>
           `,
@@ -287,7 +292,11 @@ export function startIntroJsTour(options: TourOptions = {}) {
             Seu ecossistema completo de <strong>nutrição inteligente, culinária prática, economia e saúde</strong> com Inteligência Artificial.
           </p>
           <div class="p-3 rounded-xl bg-gradient-to-r from-emerald-500/15 to-teal-500/15 border border-emerald-500/25 text-xs text-emerald-800 dark:text-emerald-300">
-            💡 <strong>Tour Rápido de 1 Minuto:</strong> Vamos apresentar as ferramentas essenciais, incluindo a <em>Lista de Compras Inteligente</em> e o <em>Monitor de Preços</em> para você economizar e se alimentar melhor!
+            💡 <strong>Tour Rápido de 1 Minuto:</strong> ${
+              SHOW_EXTRAS
+                ? 'Vamos apresentar as ferramentas essenciais, incluindo a <em>Lista de Compras Inteligente</em> e o <em>Monitor de Preços</em> para você economizar e se alimentar melhor!'
+                : 'Vamos apresentar as ferramentas essenciais, incluindo a <em>Lista de Compras Inteligente</em> e o <em>Gerador de Receitas IA</em> para você se alimentar melhor!'
+            }
           </div>
         </div>
       `,
@@ -455,8 +464,9 @@ export function startIntroJsTour(options: TourOptions = {}) {
     }
   ];
 
-  // Resolve os elementos dinamicamente
+  // Resolve os elementos dinamicamente e oculta etapas extras quando SHOW_EXTRAS=false
   const resolvedSteps = stepsConfig
+    .filter(step => !step.tabKey || isTabAllowed(step.tabKey))
     .map(step => {
       const el = typeof step.element === 'function' ? step.element() : (step.element ? getEl(step.element as string) : undefined);
       return {

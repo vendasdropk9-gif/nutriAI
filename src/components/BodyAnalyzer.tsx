@@ -4,6 +4,7 @@ import { Camera, Image as ImageIcon, Loader2, Sparkles, AlertCircle, RefreshCw, 
 import { analyzeBodyImage, getGeneralBodyTips } from '../lib/gemini';
 import { UserProfile, AnatomicalMarker, AnatomicalMarkerIcon } from '../types';
 import { BodySensorsMonitor } from './BodySensorsMonitor';
+import { SHOW_EXTRAS } from '../config/featureFlags';
 import { VoicePlayButton } from './VoicePlayButton';
 import { AvatarAnatomico } from './AvatarAnatomico';
 import { AnatomicalPresetController } from './AnatomicalPresetController';
@@ -151,7 +152,7 @@ interface BodyAnalyzerProps {
 
 export function BodyAnalyzer({ profile, onUpdateProfile, onAwardPoints }: BodyAnalyzerProps) {
   const { t } = useTranslation();
-  const [bodySubTab, setBodySubTab] = useState<'biometrics' | 'shape' | 'avatar3d'>('biometrics');
+  const [bodySubTab, setBodySubTab] = useState<'biometrics' | 'shape' | 'avatar3d'>(SHOW_EXTRAS ? 'biometrics' : 'shape');
   const [avatarPerformanceMode, setAvatarPerformanceMode] = useState<'auto' | 'high' | 'eco_mobile'>('auto');
   const [avatarCameraView, setAvatarCameraView] = useState<'front' | 'side' | 'detail' | 'back'>('front');
   const [avatarMuscleFocus, setAvatarMuscleFocus] = useState<string>('shoulders');
@@ -454,20 +455,26 @@ export function BodyAnalyzer({ profile, onUpdateProfile, onAwardPoints }: BodyAn
       <div className="flex flex-col md:flex-row gap-4 justify-between items-center mb-8 pb-6 border-b border-slate-200 dark:border-slate-800">
         <div className="text-center md:text-left">
           <span className="font-mono text-[10px] text-emerald-500 font-bold uppercase tracking-widest block">{t('body_portal_title', 'Portal Clínico Corporal')}</span>
-          <h3 className="font-sans font-bold text-slate-800 dark:text-slate-100 text-sm">Selecione a abordagem corporal por sensoriamento eletrônico</h3>
+          <h3 className="font-sans font-bold text-slate-800 dark:text-slate-100 text-sm">
+            {SHOW_EXTRAS
+              ? 'Selecione a abordagem corporal por sensoriamento eletrônico'
+              : 'Selecione a visualização corporal e avatar 3D'}
+          </h3>
         </div>
-        <div className="grid grid-cols-3 p-1 bg-slate-100 dark:bg-slate-800/60 rounded-2xl border border-slate-200/50 dark:border-slate-700/30 w-full md:w-auto md:flex md:flex-row gap-0.5">
-          <button
-            onClick={() => setBodySubTab('biometrics')}
-            className={`px-3 py-2 rounded-xl text-xs font-semibold tracking-wide transition-all truncate text-center cursor-pointer ${
-              bodySubTab === 'biometrics'
-                ? 'bg-white dark:bg-slate-800 shadow-sm text-emerald-600 dark:text-emerald-400 font-bold'
-                : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white'
-            }`}
-            title="Biometria e Sensores"
-          >
-            <span className="truncate block">🩺 Biometria</span>
-          </button>
+        <div className={`grid ${SHOW_EXTRAS ? 'grid-cols-3' : 'grid-cols-2'} p-1 bg-slate-100 dark:bg-slate-800/60 rounded-2xl border border-slate-200/50 dark:border-slate-700/30 w-full md:w-auto md:flex md:flex-row gap-0.5`}>
+          {SHOW_EXTRAS && (
+            <button
+              onClick={() => setBodySubTab('biometrics')}
+              className={`px-3 py-2 rounded-xl text-xs font-semibold tracking-wide transition-all truncate text-center cursor-pointer ${
+                bodySubTab === 'biometrics'
+                  ? 'bg-white dark:bg-slate-800 shadow-sm text-emerald-600 dark:text-emerald-400 font-bold'
+                  : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white'
+              }`}
+              title="Biometria e Sensores"
+            >
+              <span className="truncate block">🩺 Biometria</span>
+            </button>
+          )}
           <button
             onClick={() => setBodySubTab('shape')}
             className={`px-3 py-2 rounded-xl text-xs font-semibold tracking-wide transition-all truncate text-center cursor-pointer ${
@@ -493,7 +500,7 @@ export function BodyAnalyzer({ profile, onUpdateProfile, onAwardPoints }: BodyAn
         </div>
       </div>
 
-      {bodySubTab === 'biometrics' ? (
+      {SHOW_EXTRAS && bodySubTab === 'biometrics' ? (
         <BodySensorsMonitor 
           profile={profile} 
           onUpdateProfile={onUpdateProfile || (() => {})} 

@@ -3,6 +3,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { HealthIntegrationSettings } from './HealthIntegrationSettings';
+import { SHOW_EXTRAS } from '../config/featureFlags';
 import { AvatarGallery } from './AvatarGallery';
 import { getAvatarById, AvatarCatalogItem } from '../data/avatarCatalog';
 import { UserProfile, MacroPreset, RestModeConfig } from '../types';
@@ -1804,6 +1805,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
         </div>
 
         {/* Prominent Streak Counter Claymorphic Card */}
+        {SHOW_EXTRAS && (
         <div 
           data-testid="profile-streak-banner"
           className="w-full mb-6 p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-amber-500/10 via-orange-500/15 to-rose-500/10 dark:from-amber-950/40 dark:via-orange-950/40 dark:to-rose-950/30 border-2 border-orange-500/30 shadow-[0_12px_28px_-6px_rgba(249,115,22,0.25),_inset_0_2px_4px_rgba(255,255,255,0.7)] dark:shadow-[0_12px_28px_-6px_rgba(0,0,0,0.6)] relative overflow-hidden transition-all"
@@ -1884,6 +1886,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
             </div>
           </div>
         </div>
+        )}
 
         {/* 3D Interactive Avatar with Micro-Animations */}
         <div className="w-full mb-6">
@@ -2633,13 +2636,15 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
             />
           </div>
 
-          <HealthIntegrationSettings
-            profile={profile}
-            onUpdateProfile={(updater) => {
-              const updated = updater(profile);
-              if (updated) onSaveProfile(updated);
-            }}
-          />
+          {SHOW_EXTRAS && (
+            <HealthIntegrationSettings
+              profile={profile}
+              onUpdateProfile={(updater) => {
+                const updated = updater(profile);
+                if (updated) onSaveProfile(updated);
+              }}
+            />
+          )}
 
           {/* Macronutrient Goals & AI Meal Plan Sizing */}
           <div className="space-y-6 pt-6 border-t border-slate-200/80 dark:border-slate-700/80">
@@ -3737,6 +3742,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
           </div>
 
           {/* RBAC Role-Based Access Control & Profile Segmentation */}
+          {SHOW_EXTRAS && (
           <div className="space-y-4 w-full">
             <div className="flex items-center justify-between">
               <label className="block font-sans text-xs font-bold tracking-wide uppercase text-slate-500 dark:text-slate-400">
@@ -3838,6 +3844,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
               </div>
             </div>
           </div>
+          )}
 
           {/* Solar Circadian & Golden Hour Configuration Panel */}
           <div className="space-y-4 w-full">
@@ -3948,6 +3955,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                   </div>
                   
                   {/* Correlation Graph */}
+                  {SHOW_EXTRAS && (
                   <div className="mt-6">
                     <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-3">
                       {isEn ? 'Correlation: Hydration vs Energy' : 'Correlação: Hidratação x Energia'}
@@ -3965,6 +3973,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                       </ResponsiveContainer>
                     </div>
                   </div>
+                  )}
                 </div>
               )}
             </div>
@@ -3973,8 +3982,11 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
           {/* Sleep Goal & Notifications Configuration */}
           <div className="space-y-4 w-full">
             <label className="block font-sans text-xs font-bold tracking-wide uppercase text-slate-500 dark:text-slate-400">
-              {isEn ? 'Sleep & Recovery' : 'Sono & Recuperação'}
+              {SHOW_EXTRAS
+                ? (isEn ? 'Sleep & Recovery' : 'Sono & Recuperação')
+                : (isEn ? 'Rest & Recovery Mode' : 'Modo de Descanso')}
             </label>
+            {SHOW_EXTRAS && (
             <div className="bg-white/60 dark:bg-slate-800/60 backdrop-blur-md border border-slate-200 dark:border-slate-700 p-6 rounded-[2rem] shadow-sm space-y-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-4">
@@ -4011,6 +4023,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                 </button>
               </div>
             </div>
+            )}
 
             <RestModeSettingsCard
               profile={profile ? { ...profile, restModeConfig } : null}
@@ -4246,7 +4259,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
           <FamilyProfilesManager currentProfile={profile} />
 
           {/* Sincronização com Wearables & Sensores */}
-          <WearablesSync />
+          {SHOW_EXTRAS && <WearablesSync />}
 
           {/* Tour Guiado Interativo com Setas */}
           <div className="w-full p-4 sm:p-5 rounded-3xl bg-gradient-to-r from-emerald-500/10 via-teal-500/10 to-amber-500/10 border border-emerald-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -4260,8 +4273,12 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                 </h4>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
                   {isEn
-                    ? 'Review key features (Recipe Generator, Habit Tracker, AI Pantry, and more) anytime.'
-                    : 'Reveja as funcionalidades principais (Gerador de Receitas, Rastreador de Hábitos, Despensa IA e mais) a qualquer momento.'}
+                    ? (SHOW_EXTRAS
+                        ? 'Review key features (Recipe Generator, Habit Tracker, AI Pantry, and more) anytime.'
+                        : 'Review key features (Recipe Generator, Smart Fridge, AI Pantry, and more) anytime.')
+                    : (SHOW_EXTRAS
+                        ? 'Reveja as funcionalidades principais (Gerador de Receitas, Rastreador de Hábitos, Despensa IA e mais) a qualquer momento.'
+                        : 'Reveja as funcionalidades principais (Gerador de Receitas, Geladeira Inteligente, Despensa IA e mais) a qualquer momento.')}
                 </p>
               </div>
             </div>
