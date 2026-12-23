@@ -229,7 +229,7 @@ export function DraggableNav({ activeTab, onTabChange, onOpenMore }: DraggableNa
         aria-label={isEn ? 'Main Navigation Bar' : 'Barra de Navegação Principal'}
         className="w-full relative h-14 md:h-16 flex items-center bg-white/90 dark:bg-[#0E1520]/95 backdrop-blur-xl border-b border-slate-200/70 dark:border-[#1E293B] shadow-sm shrink-0 transition-all duration-300 overflow-hidden select-none"
       >
-        <div className="relative w-full max-w-full md:max-w-[780px] lg:max-w-[1040px] xl:max-w-[1160px] mx-auto h-full flex items-center">
+        <div className="relative w-full min-w-0 max-w-full md:max-w-[780px] lg:max-w-[1040px] xl:max-w-[1160px] mx-auto h-full flex items-center">
           {/* Left Fade Gradient + Subtle Scroll Arrow */}
           {canScrollLeft && (
             <>
@@ -258,7 +258,7 @@ export function DraggableNav({ activeTab, onTabChange, onOpenMore }: DraggableNa
             onMouseMove={handleMouseMove}
             onMouseUp={handleMouseUpOrLeave}
             onMouseLeave={handleMouseUpOrLeave}
-            className="w-full h-full overflow-x-auto overflow-y-hidden flex items-center touch-pan-x scroll-smooth nav-thin-scrollbar cursor-grab active:cursor-grabbing"
+            className="w-full min-w-0 h-full overflow-x-auto overflow-y-hidden flex items-center touch-pan-x scroll-smooth nav-thin-scrollbar cursor-grab active:cursor-grabbing"
           >
             <div className="flex items-center justify-center gap-2 sm:gap-3 w-max min-w-full px-4 sm:px-6 mx-auto">
               {PRIMARY_NAV_ITEMS.filter(item => item.id === 'more_drawer' || isTabAllowed(item.id)).map((item) => {

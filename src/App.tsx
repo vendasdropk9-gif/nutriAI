@@ -1039,7 +1039,7 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
     return (
       <div className="w-full h-[100vh] flex flex-col bg-[#f4f9f6] dark:bg-[#08111d] overflow-hidden box-border text-slate-800 dark:text-slate-100 font-sans relative selection:bg-emerald-500/20 selection:text-emerald-400 transition-colors duration-500">
         <motion.div 
-          className="flex-1 flex flex-col h-full overflow-y-auto overflow-x-hidden no-scrollbar"
+          className="flex-1 flex flex-col h-full min-w-0 max-w-full overflow-y-auto overflow-x-hidden no-scrollbar"
           initial={{ opacity: 0 }}
           animate={{ opacity: showSplash ? 0 : 1 }}
           transition={{ duration: 1, ease: "easeOut" }}
@@ -1069,9 +1069,9 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
         </Suspense>
 
         <header className="relative z-20 clay-panel !rounded-none backdrop-blur-md border-b border-white/60 dark:border-slate-800/50 sticky top-0 transition-colors duration-500 w-full flex items-center justify-center">
-          <div className="w-full max-w-full md:max-w-[780px] lg:max-w-[1040px] xl:max-w-[1160px] mx-auto px-4 sm:px-6 h-[60px] flex items-center justify-between gap-2 sm:gap-4 min-w-0">
+          <div className="w-full max-w-full md:max-w-[780px] lg:max-w-[1040px] xl:max-w-[1160px] mx-auto px-3 sm:px-6 min-h-[60px] py-1.5 sm:py-0 sm:h-[60px] flex items-center justify-between gap-2 sm:gap-4 min-w-0">
             <motion.div 
-              className="flex items-center gap-2 sm:gap-2.5 text-emerald-600 dark:text-emerald-400 shrink-0 cursor-pointer select-none"
+              className="flex items-center gap-1.5 sm:gap-2.5 text-emerald-600 dark:text-emerald-400 shrink-0 cursor-pointer select-none"
               animate={{ 
                 rotate: [0, 0, -4, 4, -3, 3, 0, 0],
                 y: [0, 0, -3, 1, -2, 0, 0, 0],
@@ -1100,7 +1100,7 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
                   ease: "easeInOut",
                   times: [0, 0.72, 0.76, 0.81, 0.86, 0.91, 0.96, 1]
                 }}
-                className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl overflow-hidden ring-1 ring-emerald-500/60 bg-[#061313] shadow-sm shrink-0"
+                className="w-7 h-7 sm:w-9 sm:h-9 rounded-xl overflow-hidden ring-1 ring-emerald-500/60 bg-[#061313] shadow-sm shrink-0"
               >
                 <img
                   src="/assets/nutriai-symbol.png"
@@ -1108,7 +1108,7 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
                   className="w-full h-full object-contain"
                 />
               </motion.div>
-              <span className="font-serif text-lg sm:text-2xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400 leading-none">NutriAI</span>
+              <span className="font-serif text-base sm:text-2xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400 leading-none whitespace-nowrap">NutriAI</span>
             </motion.div>
             
             {/* Global Search Bar (Desktop) */}
@@ -1119,7 +1119,7 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
             </div>
 
             {/* Action Buttons Cluster (Search on mobile, Feedback, Language, Dark Mode) */}
-            <div className="flex items-center justify-end gap-1 sm:gap-2 min-w-0 shrink">
+            <div className="flex flex-wrap items-center justify-end gap-1 sm:gap-2 min-w-0 flex-1 sm:flex-initial">
               {/* Mobile Search Trigger */}
               <div className="md:hidden flex items-center justify-center">
                 <Suspense fallback={null}>
@@ -1359,7 +1359,7 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
                 initial={{ opacity: 0, y: 12, scale: 0.99 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
-                className="w-full flex flex-col gap-6"
+                className="w-full max-w-full min-w-0 flex flex-col gap-6"
               >
               {SHOW_EXTRAS && (activeTab === 'generator' || activeTab === 'plan') && (
                 <FoodGalleryBanner 

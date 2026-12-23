@@ -1234,7 +1234,7 @@ export function MealPlanView({
   };
 
   return (
-    <div className="w-full max-w-full space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700 flex flex-col items-center">
+    <div className="w-full max-w-full min-w-0 space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700 flex flex-col items-center">
       <div className="text-center space-y-4 mb-8 w-full flex flex-col items-center">
         <h2 className="font-serif text-4xl md:text-5xl font-bold tracking-tight text-emerald-700 dark:text-emerald-400">
           {isEn ? 'Your Weekly Plan' : 'Seu Plano Semanal'}
@@ -1246,8 +1246,8 @@ export function MealPlanView({
         </p>
       </div>
 
-      <div className="w-full grid grid-cols-1 lg:grid-cols-4 gap-6 lg:gap-8">
-        <div className="lg:col-span-1 space-y-2">
+      <div className="w-full max-w-full min-w-0 grid grid-cols-1 lg:grid-cols-4 gap-6 lg:gap-8">
+        <div className="lg:col-span-1 space-y-2 min-w-0">
           {DAYS_OF_WEEK.map((day) => (
             <button
               key={day}
@@ -1277,15 +1277,15 @@ export function MealPlanView({
           ))}
         </div>
 
-        <div className="lg:col-span-3 space-y-6 min-w-0 w-full">
-          <div className="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-4 clay-card p-5 sm:p-6 md:p-8 shadow-sm min-w-0">
-            <div className="min-w-0">
-              <h3 className="font-serif text-2xl font-medium text-slate-800 dark:text-slate-100">{t(selectedDay)}</h3>
+        <div className="lg:col-span-3 space-y-6 min-w-0 w-full max-w-full">
+          <div className="flex flex-wrap items-start justify-between gap-4 clay-card p-5 sm:p-6 md:p-8 shadow-sm min-w-0 w-full">
+            <div className="w-full min-w-0">
+              <h3 className="font-serif text-2xl font-medium text-slate-800 dark:text-slate-100 whitespace-nowrap [overflow-wrap:normal] break-normal">{t(selectedDay)}</h3>
               <p className="text-slate-500 dark:text-slate-400 text-sm">
                 {t('mealplan_plan_hint', isEn ? 'Plan your 3 main meals.' : 'Planeje suas 3 principais refeições.')}
               </p>
             </div>
-            <div className="flex flex-wrap items-center gap-2 w-full xl:w-auto xl:justify-end">
+            <div className="flex flex-wrap items-center gap-2 w-full">
               <button data-malu-voice-id="Aoede" onClick={toggleListening} className={`p-3 rounded-full ${isListening ? 'bg-red-500' : 'bg-emerald-500'} text-white`}>
                 {isListening ? <MicOff /> : <Mic />}
               </button>
@@ -1388,8 +1388,8 @@ export function MealPlanView({
           </div>
 
           {/* Toggle Dia vs Visão Semanal Completa (7 Dias) */}
-          <div className="flex flex-wrap items-center justify-between gap-3 bg-white/50 dark:bg-slate-800/40 px-4 py-3 rounded-2xl border border-white/60 dark:border-slate-700/50">
-            <div className="flex items-center gap-1.5 p-1 bg-slate-100 dark:bg-slate-900/60 rounded-xl">
+          <div className="flex flex-wrap items-center justify-between gap-3 bg-white/50 dark:bg-slate-800/40 px-4 py-3 rounded-2xl border border-white/60 dark:border-slate-700/50 min-w-0 w-full">
+            <div className="flex flex-wrap items-center gap-1.5 p-1 bg-slate-100 dark:bg-slate-900/60 rounded-xl max-w-full">
               <button
                 type="button"
                 data-testid="btn-view-mode-day"
@@ -1517,7 +1517,7 @@ export function MealPlanView({
             const isPlanWithinTarget = isKcalWithin5Percent && isProteinMet;
 
             return (
-              <div className="bg-gradient-to-br from-emerald-500/10 via-teal-500/5 to-slate-900/5 dark:from-emerald-950/40 dark:via-slate-900/60 dark:to-slate-900/80 rounded-[32px] clay-card p-6 md:p-8 border-2 border-emerald-500/30 shadow-xl space-y-5">
+              <div className="bg-gradient-to-br from-emerald-500/10 via-teal-500/5 to-slate-900/5 dark:from-emerald-950/40 dark:via-slate-900/60 dark:to-slate-900/80 rounded-[32px] clay-card p-5 sm:p-6 md:p-8 border-2 border-emerald-500/30 shadow-xl space-y-5 min-w-0 w-full">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
@@ -1665,7 +1665,7 @@ export function MealPlanView({
           })()}
 
           {/* NOVO: Acompanhamento de Calorias e Nutrientes */}
-          <div className="bg-white/40 dark:bg-slate-800/40 backdrop-blur-xl rounded-[32px] clay-card p-6 md:p-8 border border-white/60 dark:border-slate-700/50 shadow-xl space-y-6">
+          <div className="bg-white/40 dark:bg-slate-800/40 backdrop-blur-xl rounded-[32px] clay-card p-5 sm:p-6 md:p-8 border border-white/60 dark:border-slate-700/50 shadow-xl space-y-6 min-w-0 w-full">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
               <div>
                 <h4 className="font-serif text-2xl font-medium text-slate-800 dark:text-slate-100 flex items-center gap-2">

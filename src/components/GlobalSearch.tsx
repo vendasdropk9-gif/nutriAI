@@ -1155,7 +1155,7 @@ export function GlobalSearch({ activeTab, onNavigate, isDarkMode, variant = 'aut
               vibrate(15);
               setIsOpen(true);
             }}
-            className="w-9 h-9 sm:w-10 sm:h-10 rounded-full text-slate-600 hover:text-emerald-500 hover:bg-emerald-50 dark:text-slate-300 dark:hover:text-emerald-400 dark:hover:bg-slate-800 transition-colors shrink-0 flex items-center justify-center cursor-pointer border border-transparent focus:border-emerald-500/30"
+            className="w-8 h-8 sm:w-10 sm:h-10 rounded-full text-slate-600 hover:text-emerald-500 hover:bg-emerald-50 dark:text-slate-300 dark:hover:text-emerald-400 dark:hover:bg-slate-800 transition-colors shrink-0 flex items-center justify-center cursor-pointer border border-transparent focus:border-emerald-500/30"
             title={isPt ? "Busque receitas, ingredientes ou recursos" : "Search recipes, ingredients or features"}
             id="mobile-search-trigger-btn"
           >
@@ -1180,7 +1180,7 @@ export function GlobalSearch({ activeTab, onNavigate, isDarkMode, variant = 'aut
               e.stopPropagation();
               toggleListening();
             }}
-            className={`w-9 h-9 sm:w-10 sm:h-10 rounded-full transition-colors shrink-0 flex items-center justify-center cursor-pointer border ${
+            className={`w-8 h-8 sm:w-10 sm:h-10 rounded-full transition-colors shrink-0 flex items-center justify-center cursor-pointer border ${
               isListening
                 ? 'bg-gradient-to-r from-[#16C784] to-[#D8B14A] text-slate-950 border-emerald-400 shadow-md'
                 : 'text-emerald-500 border-transparent hover:bg-emerald-50 dark:hover:bg-slate-800'
