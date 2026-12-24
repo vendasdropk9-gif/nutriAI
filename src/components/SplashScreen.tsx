@@ -130,7 +130,7 @@ export function SplashScreen({ onComplete }: SplashScreenProps) {
             setIsVisible(false);
             onComplete();
           }}
-          className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-[#05080c] overflow-hidden cursor-pointer"
+          className="fixed inset-0 w-full h-[100dvh] z-[100] flex flex-col items-center justify-center bg-[#05080c] overflow-hidden cursor-pointer"
           title={isEn ? 'Click to skip' : 'Clique para pular'}
         >
           {/* Subtle Premium Background Gradients */}

@@ -5,7 +5,7 @@ try {
   console.warn('[SW] Could not import /sw-push-scheduler.js:', e);
 }
 
-const CACHE_NAME = 'nutriai-cache-v5-corpo-20261221';
+const CACHE_NAME = 'nutriai-cache-v6-darkviewport-20261223';
 const ASSETS_TO_CACHE = [
   '/',
   '/index.html',
@@ -17,11 +17,12 @@ const ASSETS_TO_CACHE = [
   '/assets/nutriai-symbol.png'
 ];
 
-// Install event - caching static shell assets
+// Install event - caching static shell assets and activating immediately
 self.addEventListener('install', (event) => {
-  self.skipWaiting(); event.waitUntil(
+  self.skipWaiting();
+  event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
-      console.log('[Service Worker] Caching app shell...');
+      console.log('[Service Worker] Caching app shell:', CACHE_NAME);
       return cache.addAll(ASSETS_TO_CACHE).catch((err) => {
         console.warn('[Service Worker] Static assets cache notice:', err);
       });
@@ -29,9 +30,9 @@ self.addEventListener('install', (event) => {
   );
 });
 
-// Activate event - cleaning up old caches
+// Activate event - cleaning up ALL old caches and taking immediate control
 self.addEventListener('activate', (event) => {
-  self.skipWaiting(); event.waitUntil(
+  event.waitUntil(
     caches.keys().then((cacheNames) => {
       return Promise.all(
         cacheNames.map((cache) => {
@@ -39,15 +40,15 @@ self.addEventListener('activate', (event) => {
             console.log('[Service Worker] Clearing old cache:', cache);
             return caches.delete(cache);
           }
+          return undefined;
         })
       );
     }).then(() => self.clients.claim())
   );
 });
 
-// Fetch event - only handle GET requests, bypass API and external services
-self.addEventListener('fetch', (event) => { if (event.request.mode === 'navigate') { event.respondWith(fetch(event.request).then((response) => { const copy = response.clone(); caches.open(CACHE_NAME).then((cache) => cache.put('/index.html', copy)); return response; }).catch(() => caches.match('/index.html'))); return; }
-  // Only handle GET requests
+// Fetch event - Network-First for HTML/JS/CSS so updates arrive immediately on reopen
+self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') {
     return;
   }
@@ -71,46 +72,64 @@ self.addEventListener('fetch', (event) => { if (event.request.mode === 'navigate
     return;
   }
 
+  const isNavigate = event.request.mode === 'navigate';
+  const dest = event.request.destination || '';
+  const isCriticalAppCode =
+    isNavigate ||
+    dest === 'document' ||
+    dest === 'script' ||
+    dest === 'style' ||
+    url.endsWith('.html') ||
+    url.endsWith('.js') ||
+    url.endsWith('.css') ||
+    url.endsWith('/manifest.json');
+
+  if (isCriticalAppCode) {
+    event.respondWith(
+      fetch(event.request, { cache: 'no-store' })
+        .then((response) => {
+          if (response && response.status === 200) {
+            const copy = response.clone();
+            const cacheKey = isNavigate ? '/index.html' : event.request;
+            caches.open(CACHE_NAME).then((cache) => {
+              cache.put(cacheKey, copy).catch(() => {});
+            });
+          }
+          return response;
+        })
+        .catch(() => {
+          if (isNavigate) {
+            return caches.match('/index.html').then((r) => r || caches.match('/'));
+          }
+          return caches.match(event.request);
+        })
+    );
+    return;
+  }
+
   // Only handle same-origin requests, OR external GLB/GLTF models
   const isModel = url.endsWith('.glb') || url.endsWith('.gltf');
   if (!url.startsWith(self.location.origin) && !isModel) {
     return;
   }
 
+  // Stale-while-revalidate for static images/models/icons
   event.respondWith(
     caches.match(event.request).then((cachedResponse) => {
-      // If found in cache, return it immediately (CacheFirst strategy)
-      if (cachedResponse) {
-        // If it's not a model, we can still do background revalidation for SWR
-        if (!isModel) {
-          fetch(event.request).then((networkResponse) => {
-            if (networkResponse && networkResponse.status === 200 && networkResponse.type === 'basic') {
-              caches.open(CACHE_NAME).then((cache) => {
-                cache.put(event.request, networkResponse.clone()).catch(() => {});
-              });
-            }
-          }).catch(() => {});
-        }
-        return cachedResponse;
-      }
-
-      // If not in cache, fetch from network
-      return fetch(event.request).then((response) => {
+      const networkFetch = fetch(event.request).then((response) => {
         if (response && response.status === 200) {
-          // Cache only if it's a valid response (models are usually 'cors')
           const responseToCache = response.clone();
           caches.open(CACHE_NAME).then((cache) => {
             cache.put(event.request, responseToCache).catch(() => {});
           });
         }
         return response;
-      }).catch((err) => {
-        if (event.request.mode === 'navigate') {
-          return caches.match('/') || caches.match('/index.html');
-        }
-        console.warn('[Service Worker] Resource fetch bypassed:', event.request.url);
+      }).catch(() => {
+        if (cachedResponse) return cachedResponse;
         return new Response('', { status: 404, statusText: 'Resource Unavailable' });
       });
+
+      return cachedResponse || networkFetch;
     })
   );
 });

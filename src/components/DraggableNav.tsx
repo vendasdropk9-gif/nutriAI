@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   CalendarDays, ChefHat, Camera, Dumbbell, ImageIcon, Trophy, Grid, X, 
@@ -209,6 +210,17 @@ export function DraggableNav({ activeTab, onTabChange, onOpenMore }: DraggableNa
     }, 0);
   };
 
+  useEffect(() => {
+    if (!showMoreModal) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setShowMoreModal(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [showMoreModal]);
+
   const handleMoreClick = () => {
     playSfx('tap');
     vibrate(15);
@@ -326,103 +338,119 @@ export function DraggableNav({ activeTab, onTabChange, onOpenMore }: DraggableNa
         </div>
       </nav>
 
-      {/* Internal Self-Contained More Modules Modal */}
-      <AnimatePresence>
-        {showMoreModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-md animate-fade-in">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 20 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="w-full max-w-[calc(100vw-1.5rem)] sm:max-w-2xl lg:max-w-4xl max-h-[85dvh] rounded-3xl bg-slate-900 text-white border border-slate-800 shadow-2xl flex flex-col overflow-hidden mx-auto"
+      {/* Internal Self-Contained More Modules Modal (Portaled to body to escape sticky/backdrop ancestors) */}
+      {typeof document !== 'undefined' && createPortal(
+        <AnimatePresence>
+          {showMoreModal && (
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label={isEn ? 'All NutriAI Modules' : 'Todos os Módulos NutriAI'}
+              onClick={() => { playSfx('tap'); vibrate(10); setShowMoreModal(false); }}
+              style={{
+                paddingTop: 'max(0.75rem, env(safe-area-inset-top, 0px))',
+                paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom, 0px))',
+                paddingLeft: 'max(0.75rem, env(safe-area-inset-left, 0px))',
+                paddingRight: 'max(0.75rem, env(safe-area-inset-right, 0px))',
+              }}
+              className="fixed inset-0 w-full min-h-screen h-[100dvh] z-[9998] flex items-center justify-center bg-[#020617]/85 backdrop-blur-md animate-fade-in"
             >
-              {/* Header */}
-              <div className="p-4 sm:p-6 border-b border-slate-800 flex items-center justify-between gap-3 bg-slate-950/60">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="p-2.5 rounded-2xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 shrink-0">
-                    <Grid className="w-6 h-6" />
+              <motion.div
+                initial={{ opacity: 0, scale: 0.95, y: 20 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.95, y: 20 }}
+                onClick={(e) => e.stopPropagation()}
+                className="w-full max-w-[calc(100vw-1.5rem)] sm:max-w-2xl lg:max-w-4xl max-h-[85dvh] rounded-3xl bg-slate-900 text-white border border-slate-800 shadow-2xl flex flex-col overflow-hidden mx-auto"
+              >
+                {/* Header */}
+                <div className="p-4 sm:p-6 border-b border-slate-800 flex items-center justify-between gap-3 bg-slate-950/60">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="p-2.5 rounded-2xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 shrink-0">
+                      <Grid className="w-6 h-6" />
+                    </div>
+                    <div className="min-w-0">
+                      <h3 className="text-lg sm:text-xl font-serif font-bold text-white">
+                        {isEn ? 'All NutriAI Modules' : 'Todos os Módulos NutriAI'}
+                      </h3>
+                      <p className="text-xs text-slate-400">
+                        {isEn ? 'Access any tool, tracker, or specialized assistant' : 'Acesse qualquer ferramenta, rastreador ou assistente especializado'}
+                      </p>
+                    </div>
                   </div>
-                  <div className="min-w-0">
-                    <h3 className="text-lg sm:text-xl font-serif font-bold text-white">
-                      {isEn ? 'All NutriAI Modules' : 'Todos os Módulos NutriAI'}
-                    </h3>
-                    <p className="text-xs text-slate-400">
-                      {isEn ? 'Access any tool, tracker, or specialized assistant' : 'Acesse qualquer ferramenta, rastreador ou assistente especializado'}
-                    </p>
-                  </div>
+
+                  <button
+                    type="button"
+                    aria-label={isEn ? 'Close' : 'Fechar'}
+                    onClick={() => { playSfx('tap'); vibrate(10); setShowMoreModal(false); }}
+                    className="p-2.5 rounded-2xl bg-white/10 hover:bg-white/15 text-white/80 hover:text-white transition-all cursor-pointer shrink-0"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
                 </div>
 
-                <button
-                  type="button"
-                  aria-label={isEn ? 'Close' : 'Fechar'}
-                  onClick={() => { playSfx('tap'); vibrate(10); setShowMoreModal(false); }}
-                  className="p-2.5 rounded-2xl bg-white/10 hover:bg-white/15 text-white/80 hover:text-white transition-all cursor-pointer shrink-0"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-
-              {/* Grid */}
-              <div className="p-4 sm:p-6 overflow-y-auto flex-1 min-h-0 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-                {ALL_MODULES_LIST.filter(mod => isTabAllowed(mod.id)).map(mod => {
-                  const isActive = activeTab === mod.id;
-                  return (
-                    <button
-                      key={mod.id}
-                      type="button"
-                      onClick={() => {
-                        playSfx('tap');
-                        vibrate(12);
-                        onTabChange(mod.id);
-                        setShowMoreModal(false);
-                      }}
-                      className={`p-4 rounded-2xl border text-left flex items-start gap-3.5 transition-all cursor-pointer ${
-                        isActive 
-                          ? 'bg-emerald-500/20 border-emerald-500 ring-2 ring-emerald-500/30 shadow-lg' 
-                          : 'bg-slate-800/60 hover:bg-slate-800 border-slate-700/80 hover:border-slate-600'
-                      }`}
-                    >
-                      <div className="p-2.5 rounded-xl bg-slate-900 shadow-inner shrink-0 mt-0.5">
-                        {mod.icon}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <h4 className="font-bold text-sm text-slate-100 truncate flex items-center gap-2">
-                          <span>{isEn ? mod.labelEn : mod.label}</span>
-                          {isActive && (
-                            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
-                          )}
-                        </h4>
-                        <p className="text-[11px] text-slate-400 leading-snug mt-0.5 line-clamp-2">
-                          {isEn ? mod.descEn : mod.desc}
-                        </p>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Footer */}
-              <div className="p-4 border-t border-slate-800 bg-slate-950/60 text-center text-xs text-slate-500">
-                {isEn ? 'NutriAI • Complete Personalized Health & Nutrition Platform' : 'NutriAI • Plataforma Completa de Saúde e Nutrição Personalizada'}
-                <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 mt-2 text-[11px] font-bold">
-                  <a href="/termos.html" target="_blank" rel="noopener noreferrer" className="underline text-emerald-400 hover:text-emerald-300">
-                    {isEn ? 'Terms of Use' : 'Termos de Uso'}
-                  </a>
-                  <a href="/privacidade.html" target="_blank" rel="noopener noreferrer" className="underline text-emerald-400 hover:text-emerald-300">
-                    {isEn ? 'Privacy' : 'Privacidade'}
-                  </a>
-                  <a href="/reembolso.html" target="_blank" rel="noopener noreferrer" className="underline text-emerald-400 hover:text-emerald-300">
-                    {isEn ? 'Refund & Cancellation' : 'Reembolso e Cancelamento'}
-                  </a>
-                  <a href="/suporte.html" target="_blank" rel="noopener noreferrer" className="underline text-emerald-400 hover:text-emerald-300">
-                    {isEn ? 'Support' : 'Suporte'}
-                  </a>
+                {/* Grid */}
+                <div className="p-4 sm:p-6 overflow-y-auto flex-1 min-h-0 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                  {ALL_MODULES_LIST.filter(mod => isTabAllowed(mod.id)).map(mod => {
+                    const isActive = activeTab === mod.id;
+                    return (
+                      <button
+                        key={mod.id}
+                        type="button"
+                        onClick={() => {
+                          playSfx('tap');
+                          vibrate(12);
+                          onTabChange(mod.id);
+                          setShowMoreModal(false);
+                        }}
+                        className={`p-4 rounded-2xl border text-left flex items-start gap-3.5 transition-all cursor-pointer ${
+                          isActive 
+                            ? 'bg-emerald-500/20 border-emerald-500 ring-2 ring-emerald-500/30 shadow-lg' 
+                            : 'bg-slate-800/60 hover:bg-slate-800 border-slate-700/80 hover:border-slate-600'
+                        }`}
+                      >
+                        <div className="p-2.5 rounded-xl bg-slate-900 shadow-inner shrink-0 mt-0.5">
+                          {mod.icon}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <h4 className="font-bold text-sm text-slate-100 truncate flex items-center gap-2">
+                            <span>{isEn ? mod.labelEn : mod.label}</span>
+                            {isActive && (
+                              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+                            )}
+                          </h4>
+                          <p className="text-[11px] text-slate-400 leading-snug mt-0.5 line-clamp-2">
+                            {isEn ? mod.descEn : mod.desc}
+                          </p>
+                        </div>
+                      </button>
+                    );
+                  })}
                 </div>
-              </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
+
+                {/* Footer */}
+                <div className="p-4 border-t border-slate-800 bg-slate-950/60 text-center text-xs text-slate-500">
+                  {isEn ? 'NutriAI • Complete Personalized Health & Nutrition Platform' : 'NutriAI • Plataforma Completa de Saúde e Nutrição Personalizada'}
+                  <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 mt-2 text-[11px] font-bold">
+                    <a href="/termos.html" target="_blank" rel="noopener noreferrer" className="underline text-emerald-400 hover:text-emerald-300">
+                      {isEn ? 'Terms of Use' : 'Termos de Uso'}
+                    </a>
+                    <a href="/privacidade.html" target="_blank" rel="noopener noreferrer" className="underline text-emerald-400 hover:text-emerald-300">
+                      {isEn ? 'Privacy' : 'Privacidade'}
+                    </a>
+                    <a href="/reembolso.html" target="_blank" rel="noopener noreferrer" className="underline text-emerald-400 hover:text-emerald-300">
+                      {isEn ? 'Refund & Cancellation' : 'Reembolso e Cancelamento'}
+                    </a>
+                    <a href="/suporte.html" target="_blank" rel="noopener noreferrer" className="underline text-emerald-400 hover:text-emerald-300">
+                      {isEn ? 'Support' : 'Suporte'}
+                    </a>
+                  </div>
+                </div>
+              </motion.div>
+            </div>
+          )}
+        </AnimatePresence>,
+        document.body
+      )}
     </>
   );
 }

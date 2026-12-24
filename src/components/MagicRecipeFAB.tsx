@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { ChefHat, X, Send, Mic, Sparkles, Loader2 } from 'lucide-react';
 import { UserProfile } from '../types';
@@ -76,23 +77,24 @@ const inputRef = useRef<HTMLInputElement>(null);
         </motion.button>
       </div>
 
-      <AnimatePresence>
-        {isOpen && (
-          <>
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => { setIsOpen(false); playSfx('tap'); vibrate(10); }}
-              className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50"
-            />
-            <motion.div
-              initial={{ opacity: 0, y: 50, scale: 0.95 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 50, scale: 0.95 }}
-              transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-              className="fixed bottom-0 md:bottom-auto md:top-1/2 left-0 right-0 md:left-1/2 md:-translate-x-1/2 md:-translate-y-1/2 z-50 w-full md:max-w-md bg-slate-950 text-slate-100 rounded-t-[32px] md:rounded-[32px] p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] sm:p-6 md:p-8 shadow-2xl border-t md:border border-slate-100 dark:border-slate-800 flex flex-col items-center gap-6 max-h-[85dvh] overflow-y-auto"
-            >
+      {typeof document !== 'undefined' && createPortal(
+        <AnimatePresence>
+          {isOpen && (
+            <>
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                onClick={() => { setIsOpen(false); playSfx('tap'); vibrate(10); }}
+                className="fixed inset-0 w-full h-[100dvh] bg-[#020617]/80 backdrop-blur-sm z-[9998]"
+              />
+              <motion.div
+                initial={{ opacity: 0, y: 50, scale: 0.95 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 50, scale: 0.95 }}
+                transition={{ type: 'spring', damping: 25, stiffness: 300 }}
+                className="fixed bottom-0 md:bottom-auto md:top-1/2 left-0 right-0 md:left-1/2 md:-translate-x-1/2 md:-translate-y-1/2 z-[9999] w-full md:max-w-md bg-slate-950 text-slate-100 rounded-t-[32px] md:rounded-[32px] p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] sm:p-6 md:p-8 shadow-2xl border-t md:border border-slate-800 flex flex-col items-center gap-6 max-h-[85dvh] overflow-y-auto"
+              >
               <div className="w-12 h-1.5 bg-slate-200 dark:bg-slate-800 rounded-full mb-2 md:hidden" />
               
               <div className="w-full flex items-center justify-between">
@@ -218,7 +220,9 @@ const inputRef = useRef<HTMLInputElement>(null);
             </motion.div>
           </>
         )}
-      </AnimatePresence>
+        </AnimatePresence>,
+        document.body
+      )}
     </>
   );
 }

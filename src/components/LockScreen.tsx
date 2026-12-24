@@ -61,14 +61,21 @@ export function LockScreen({
     if (onToggleDarkMode) {
       onToggleDarkMode();
     } else {
-      const current = safeGet('nutri-dark-mode') === 'true';
+      const current = safeGet('nutri-dark-mode') !== 'false';
       const newVal = !current;
       safeSet('nutri-dark-mode', String(newVal));
+      const color = newVal ? '#0B0F14' : '#f4f9f6';
       if (newVal) {
         document.documentElement.classList.add('dark');
+        document.documentElement.classList.remove('light');
+        document.documentElement.style.colorScheme = 'dark';
       } else {
         document.documentElement.classList.remove('dark');
+        document.documentElement.classList.add('light');
+        document.documentElement.style.colorScheme = 'light';
       }
+      document.documentElement.style.backgroundColor = color;
+      document.body.style.backgroundColor = color;
     }
   };
 

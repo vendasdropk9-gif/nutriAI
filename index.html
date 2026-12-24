@@ -6,7 +6,7 @@
     <title>NutriAI</title>
     
     <!-- PWA & Mobile Optimization Meta Tags -->
-    <meta id="nutri-theme-color-meta" name="theme-color" content="#08111d" />
+    <meta id="nutri-theme-color-meta" name="theme-color" content="#0B0F14" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta id="nutri-apple-status-bar-meta" name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="NutriAI" />
@@ -58,14 +58,19 @@
         }
         try {
           var savedDark = localStorage.getItem('nutri-dark-mode');
-          var isDarkInit = savedDark === 'true';
-          var themeColor = isDarkInit ? '#08111d' : '#f4f9f6';
+          var isExplicitLight = savedDark === 'false';
+          var isDarkInit = !isExplicitLight;
+          var themeColor = isDarkInit ? '#0B0F14' : '#f4f9f6';
           if (isDarkInit) {
             document.documentElement.classList.add('dark');
+            document.documentElement.classList.remove('light');
             document.documentElement.style.colorScheme = 'dark';
+            document.documentElement.style.backgroundColor = '#0B0F14';
           } else {
             document.documentElement.classList.remove('dark');
+            document.documentElement.classList.add('light');
             document.documentElement.style.colorScheme = 'light';
+            document.documentElement.style.backgroundColor = '#f4f9f6';
           }
           var themeMeta = document.getElementById('nutri-theme-color-meta');
           if (themeMeta) themeMeta.setAttribute('content', themeColor);
@@ -216,13 +221,31 @@
     </div>
     <script type="module" src="/src/main.tsx"></script>
     
-    <!-- Service Worker Registration -->
+    <!-- Service Worker Registration (with immediate update check) -->
     <script type="module">
       if ('serviceWorker' in navigator) {
+        var hadController = Boolean(navigator.serviceWorker.controller);
+        var reloadingForSw = false;
+        navigator.serviceWorker.addEventListener('controllerchange', function () {
+          if (!hadController || reloadingForSw) return;
+          try {
+            if (sessionStorage.getItem('nutri_sw_reloaded_v6') === '1') return;
+            sessionStorage.setItem('nutri_sw_reloaded_v6', '1');
+          } catch (e) {}
+          reloadingForSw = true;
+          window.location.reload();
+        });
+
         window.addEventListener('load', () => {
-          navigator.serviceWorker.register('/sw.js')
+          navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' })
             .then((reg) => {
               console.log('NutriAI PWA Service Worker registrado com sucesso:', reg.scope);
+              try { reg.update(); } catch (e) {}
+              document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'visible') {
+                  try { reg.update(); } catch (e) {}
+                }
+              });
             })
             .catch((err) => {
               console.warn('Falha ao registrar o Service Worker do NutriAI PWA:', err);

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { Globe, X, Heart, Search } from 'lucide-react';
 import { playSfx, vibrate } from '../lib/sensory';
@@ -106,17 +107,26 @@ export function LanguageModal({ isOpen, onClose, profile, onUpdateProfile }: Lan
     );
   };
 
-  return (
+  if (typeof document === 'undefined') return null;
+
+  return createPortal(
     <AnimatePresence>
       {isOpen && (
-        <div id="language-modal" className="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div
+          id="language-modal"
+          className="fixed inset-0 w-full min-h-screen h-[100dvh] z-[9998] flex items-center justify-center p-4"
+          style={{
+            paddingTop: 'max(1rem, env(safe-area-inset-top, 0px))',
+            paddingBottom: 'max(1rem, env(safe-area-inset-bottom, 0px))',
+          }}
+        >
           {/* Backdrop Blur Overlay */}
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={onClose}
-            className="absolute inset-0 bg-slate-900/40 backdrop-blur-md"
+            className="fixed inset-0 w-full h-[100dvh] bg-[#020617]/80 backdrop-blur-md"
             id="language-modal-overlay"
           />
 
@@ -209,6 +219,7 @@ export function LanguageModal({ isOpen, onClose, profile, onUpdateProfile }: Lan
           </motion.div>
         </div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   );
 }

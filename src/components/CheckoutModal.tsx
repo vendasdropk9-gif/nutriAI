@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { motion } from 'motion/react';
 import {
   X, Check, ShieldCheck, QrCode, CreditCard, Copy,
@@ -373,10 +374,16 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
     }
   };
 
-  if (!isOpen) return null;
+  if (!isOpen || typeof document === 'undefined') return null;
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md overflow-y-auto">
+  return createPortal(
+    <div
+      className="fixed inset-0 w-full min-h-screen h-[100dvh] z-[9998] flex items-center justify-center p-4 bg-[#020617]/85 backdrop-blur-md overflow-y-auto"
+      style={{
+        paddingTop: 'max(1rem, env(safe-area-inset-top, 0px))',
+        paddingBottom: 'max(1rem, env(safe-area-inset-bottom, 0px))',
+      }}
+    >
       <motion.div
         initial={{ opacity: 0, scale: 0.95, y: 20 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -717,6 +724,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
           </div>
         )}
       </motion.div>
-    </div>
+    </div>,
+    document.body
   );
 };

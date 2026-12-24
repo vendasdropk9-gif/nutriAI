@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   X, Grid, Utensils, CalendarDays, ShoppingBasket, User, Camera, 
@@ -57,15 +58,27 @@ const ALL_MODULES_LIST = [
 export function AllModulesModal({ isOpen, onClose, onSelectTab, activeTab }: AllModulesModalProps) {
   const { language } = useTranslation();
   const isEn = String(language || 'pt-BR').toLowerCase().startsWith('en');
-  if (!isOpen) return null;
+  if (!isOpen || typeof document === 'undefined') return null;
 
-  return (
+  return createPortal(
     <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-md animate-fade-in">
+      <div
+        role="dialog"
+        aria-modal="true"
+        onClick={() => { playSfx('tap'); vibrate(10); onClose(); }}
+        style={{
+          paddingTop: 'max(0.75rem, env(safe-area-inset-top, 0px))',
+          paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom, 0px))',
+          paddingLeft: 'max(0.75rem, env(safe-area-inset-left, 0px))',
+          paddingRight: 'max(0.75rem, env(safe-area-inset-right, 0px))',
+        }}
+        className="fixed inset-0 w-full min-h-screen h-[100dvh] z-[9998] flex items-center justify-center bg-[#020617]/85 backdrop-blur-md animate-fade-in"
+      >
         <motion.div
           initial={{ opacity: 0, scale: 0.95, y: 20 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.95, y: 20 }}
+          onClick={(e) => e.stopPropagation()}
           className="w-full max-w-[calc(100vw-1.5rem)] sm:max-w-2xl lg:max-w-4xl max-h-[85dvh] flex flex-col rounded-3xl bg-slate-900 text-white border border-slate-800 shadow-2xl overflow-hidden mx-auto"
         >
           {/* Modal Header */}
@@ -151,6 +164,7 @@ export function AllModulesModal({ isOpen, onClose, onSelectTab, activeTab }: All
           </div>
         </motion.div>
       </div>
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   );
 }

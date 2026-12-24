@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { Database, ShieldCheck, RefreshCw, Download, Clock, CheckCircle2, AlertTriangle, X, Sparkles, HardDrive, Settings } from 'lucide-react';
 import { UserProfile } from '../types';
@@ -84,11 +85,17 @@ export function ManualBackupSchedulerModal({ isOpen, onClose, profile, addNotifi
     vibrate(15);
   };
 
-  if (!isOpen) return null;
+  if (!isOpen || typeof document === 'undefined') return null;
 
-  return (
+  return createPortal(
     <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-md">
+      <div
+        className="fixed inset-0 w-full min-h-screen h-[100dvh] z-[9998] flex items-center justify-center p-4 bg-[#020617]/85 backdrop-blur-md"
+        style={{
+          paddingTop: 'max(1rem, env(safe-area-inset-top, 0px))',
+          paddingBottom: 'max(1rem, env(safe-area-inset-bottom, 0px))',
+        }}
+      >
         <motion.div
           initial={{ opacity: 0, scale: 0.95, y: 20 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -356,6 +363,7 @@ export function ManualBackupSchedulerModal({ isOpen, onClose, profile, addNotifi
           </div>
         </motion.div>
       </div>
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   );
 }

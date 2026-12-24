@@ -219,7 +219,7 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
     return () => clearTimeout(splashTimer);
   }, []);
 
-  const [isDarkMode, setIsDarkMode] = useLocalStorage<boolean>('nutri-dark-mode', false);
+  const [isDarkMode, setIsDarkMode] = useLocalStorage<boolean>('nutri-dark-mode', true);
   const [isReadingMode, setIsReadingMode] = useLocalStorage<boolean>('nutri-reading-mode', false);
   const profileStorageKey = user?.uid ? `nutri-profile-${user.uid}` : 'nutri-profile-anon';
   const [rawProfile, setProfile] = useLocalStorage<UserProfile | null>(profileStorageKey, null);
@@ -794,14 +794,18 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
   };
 
   useEffect(() => {
-    const themeColor = isDarkMode ? '#08111d' : '#f4f9f6';
+    const themeColor = isDarkMode ? '#0B0F14' : '#f4f9f6';
     if (isDarkMode) {
       document.documentElement.classList.add('dark');
+      document.documentElement.classList.remove('light');
       document.documentElement.style.colorScheme = 'dark';
     } else {
       document.documentElement.classList.remove('dark');
+      document.documentElement.classList.add('light');
       document.documentElement.style.colorScheme = 'light';
     }
+    document.documentElement.style.backgroundColor = themeColor;
+    document.body.style.backgroundColor = themeColor;
     const themeMeta = document.querySelector('meta[name="theme-color"]');
     if (themeMeta) {
       themeMeta.setAttribute('content', themeColor);
@@ -965,7 +969,7 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
   const renderContent = () => {
     if (effectiveAuthLoading) {
       return (
-        <div className="w-full min-h-screen min-h-[100dvh] pb-[env(safe-area-inset-bottom,0px)] bg-[#f4f9f6] dark:bg-[#08111d] flex flex-col items-center justify-center px-4 box-border overflow-x-clip">
+        <div className="w-full min-h-screen min-h-[100dvh] pb-[env(safe-area-inset-bottom,0px)] bg-[#f4f9f6] dark:bg-[#0B0F14] flex flex-col items-center justify-center px-4 box-border overflow-x-clip">
           {!showSplash && <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-emerald-500"></div>}
         </div>
       );
@@ -1007,7 +1011,7 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
     const isProfileReadyForUser = Boolean(profile && (!user.uid || profile.id === user.uid));
     if (!isProfileReadyForUser && (!profileWaitTimedOut || isSyncing)) {
       return (
-        <div className="w-full min-h-screen min-h-[100dvh] pb-[env(safe-area-inset-bottom,0px)] bg-[#f4f9f6] dark:bg-[#08111d] flex flex-col items-center justify-center gap-3 px-4 box-border overflow-x-clip text-center">
+        <div className="w-full min-h-screen min-h-[100dvh] pb-[env(safe-area-inset-bottom,0px)] bg-[#f4f9f6] dark:bg-[#0B0F14] flex flex-col items-center justify-center gap-3 px-4 box-border overflow-x-clip text-center">
           <div className="animate-spin rounded-full h-9 w-9 border-b-2 border-emerald-500"></div>
           <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
             {isEn ? 'Loading your profile...' : 'Carregando seu perfil...'}
@@ -1050,7 +1054,7 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
         updatedAt: new Date().toISOString(),
       };
       return (
-        <div className="w-full min-h-screen min-h-[100dvh] pb-[env(safe-area-inset-bottom,0px)] bg-[#f4f9f6] dark:bg-[#08111d] flex flex-col items-center justify-center px-4 box-border overflow-x-clip">
+        <div className="w-full min-h-screen min-h-[100dvh] pb-[env(safe-area-inset-bottom,0px)] bg-[#f4f9f6] dark:bg-[#0B0F14] flex flex-col items-center justify-center px-4 box-border overflow-x-clip">
           <OnboardingModal
             isOpen={true}
             initialProfile={zeroedDraftProfile}
@@ -1078,7 +1082,7 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
     }
 
     return (
-      <div className="w-full min-h-screen min-h-[100dvh] flex flex-col bg-[#f4f9f6] dark:bg-[#08111d] overflow-x-clip box-border text-slate-800 dark:text-slate-100 font-sans relative selection:bg-emerald-500/20 selection:text-emerald-400 transition-colors duration-500">
+      <div className="w-full min-h-screen min-h-[100dvh] flex flex-col bg-[#f4f9f6] dark:bg-[#0B0F14] overflow-x-clip box-border text-slate-800 dark:text-slate-100 font-sans relative selection:bg-emerald-500/20 selection:text-emerald-400 transition-colors duration-500">
         <motion.div 
           className="flex-1 flex flex-col w-full min-h-0 min-w-0 max-w-full"
           initial={{ opacity: 0 }}

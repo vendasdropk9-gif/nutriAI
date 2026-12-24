@@ -1,5 +1,6 @@
 import { safeGet, safeSet, safeRemove } from "../lib/storage";
 import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { MessageSquare, Star, X, Send, Heart, CheckCircle2, User as UserIcon, Volume2, Volume1, VolumeX, Sliders, Play, Square, Mic } from 'lucide-react';
 import { collection, doc, setDoc, serverTimestamp } from '../lib/firebase';
@@ -342,17 +343,25 @@ export function FeedbackSystem({ profile, isOpen, onClose, addNotification }: Fe
     }
   };
 
-  return (
+  if (typeof document === 'undefined') return null;
+
+  return createPortal(
     <AnimatePresence>
       {isOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 md:p-6 overflow-y-auto overscroll-contain">
+        <div
+          className="fixed inset-0 w-full min-h-screen h-[100dvh] z-[9998] flex items-center justify-center p-3 sm:p-4 md:p-6 overflow-y-auto overscroll-contain"
+          style={{
+            paddingTop: 'max(0.75rem, env(safe-area-inset-top, 0px))',
+            paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom, 0px))',
+          }}
+        >
           {/* Backdrop Blur Overlay */}
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={handleCloseModal}
-            className="fixed inset-0 bg-slate-900/60 backdrop-blur-md"
+            className="fixed inset-0 w-full h-[100dvh] bg-[#020617]/80 backdrop-blur-md"
             id="feedback-overlay"
           />
 
@@ -667,6 +676,7 @@ export function FeedbackSystem({ profile, isOpen, onClose, addNotification }: Fe
           </motion.div>
         </div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   );
 }
