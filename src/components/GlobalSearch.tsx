@@ -19,6 +19,8 @@ interface GlobalSearchProps {
   onNavigate: (tab: any) => void;
   isDarkMode: boolean;
   variant?: 'auto' | 'desktop' | 'mobile';
+  showDesktopVoiceBtn?: boolean;
+  showMobileVoiceBtn?: boolean;
 }
 
 /**
@@ -554,7 +556,14 @@ const VoiceWaveform = ({ barCount = 5, className = "" }: { barCount?: number; cl
   );
 };
 
-export function GlobalSearch({ activeTab, onNavigate, isDarkMode, variant = 'auto' }: GlobalSearchProps) {
+export function GlobalSearch({
+  activeTab,
+  onNavigate,
+  isDarkMode,
+  variant = 'auto',
+  showDesktopVoiceBtn = true,
+  showMobileVoiceBtn = true,
+}: GlobalSearchProps) {
   const { language } = useLanguage();
   const { t } = useTranslation();
   const [queryText, setQueryText] = useState('');
@@ -1027,23 +1036,35 @@ export function GlobalSearch({ activeTab, onNavigate, isDarkMode, variant = 'aut
   const showMobile = variant === 'auto' || variant === 'mobile';
 
   return (
-    <div className="relative" ref={dropdownRef} id="global-search-container">
+    <div className="relative w-full" ref={dropdownRef} id="global-search-container">
       {/* Desktop Search Input */}
       {showDesktop && (
-        <div className={`${variant === 'auto' ? 'hidden md:flex' : 'flex'} items-center w-[280px] lg:w-[360px] relative group`}>
+        <div
+          className={`${
+            variant === 'auto'
+              ? 'hidden md:flex w-[280px] lg:w-[360px]'
+              : 'flex w-full'
+          } items-center relative group`}
+        >
           <button
             type="button"
             onClick={() => {
               desktopInputRef.current?.focus();
               setIsOpen(true);
             }}
-            className="absolute left-3.5 text-slate-400 hover:text-emerald-500 transition-colors flex items-center cursor-pointer"
-            title={isPt ? "Clique para pesquisar ou pressione Ctrl+K" : "Click to search or press Ctrl+K"}
+            className="absolute left-3.5 text-slate-400 hover:text-emerald-500 transition-colors flex items-center gap-1.5 cursor-pointer"
+            aria-label={isPt ? "Buscar" : "Search"}
+            title={isPt ? "Buscar receitas, ingredientes e recursos (Ctrl+K)" : "Search recipes, ingredients and features (Ctrl+K)"}
           >
             {isListening ? (
               <VoiceWaveform barCount={5} />
             ) : (
-              <Search className="w-4 h-4 text-emerald-500" />
+              <>
+                <Search className="w-4 h-4 text-emerald-500 shrink-0" />
+                <span className="text-xs font-bold text-emerald-700 dark:text-emerald-300 select-none">
+                  {isPt ? "Buscar" : "Search"}
+                </span>
+              </>
             )}
           </button>
           <input
@@ -1057,21 +1078,23 @@ export function GlobalSearch({ activeTab, onNavigate, isDarkMode, variant = 'aut
             }}
             onFocus={() => setIsOpen(true)}
             onKeyDown={handleKeyDown}
+            aria-label={isPt ? "Buscar receitas, ingredientes e recursos" : "Search recipes, ingredients and features"}
+            title={isPt ? "Buscar receitas, ingredientes e recursos" : "Search recipes, ingredients and features"}
             placeholder={
-              isListening 
-                ? (isPt ? "Ouvindo... Diga receitas ou ingredientes!" : "Listening... Speak recipes or ingredients!") 
+              isListening
+                ? (isPt ? "Ouvindo... Diga receitas ou ingredientes!" : "Listening... Speak recipes or ingredients!")
                 : SHOW_EXTRAS
-                  ? (isPt ? "Busque receitas, chás, recursos..." : "Search recipes, teas, features...")
-                  : (isPt ? "Busque receitas, ingredientes, recursos..." : "Search recipes, ingredients, features...")
+                  ? (isPt ? "Receitas, chás, recursos..." : "Recipes, teas, features...")
+                  : (isPt ? "Receitas, ingredientes, recursos..." : "Recipes, ingredients, features...")
             }
-            className={`w-full pl-10 pr-20 py-2 rounded-full border bg-white/75 dark:bg-slate-900/60 backdrop-blur-md text-sm font-medium placeholder-slate-400 focus:outline-none transition-all duration-300 shadow-inner ${
+            className={`w-full h-10 ${isListening ? 'pl-11' : 'pl-[88px]'} ${showDesktopVoiceBtn ? 'pr-20' : 'pr-9'} rounded-full border bg-white/85 dark:bg-slate-900/75 backdrop-blur-md text-xs sm:text-sm font-medium text-slate-800 dark:text-slate-100 placeholder-slate-400 focus:outline-none transition-all duration-300 shadow-sm ${
               isListening
                 ? 'border-emerald-500 ring-2 ring-emerald-500/40 text-emerald-600 dark:text-emerald-400 font-semibold'
-                : 'border-slate-200 dark:border-slate-800/80 focus:border-emerald-500/80 focus:ring-2 focus:ring-emerald-500/20'
+                : 'border-slate-200 dark:border-slate-700/80 focus:border-emerald-500/80 focus:ring-2 focus:ring-emerald-500/20'
             }`}
           />
           
-          {/* Right side buttons: Clear & Microphone Trigger */}
+          {/* Right side buttons: Clear & optional Microphone Trigger */}
           <div className="absolute right-2.5 flex items-center gap-1.5">
             {isListening && (
               <VoiceWaveform barCount={4} className="hidden lg:flex" />
@@ -1084,7 +1107,8 @@ export function GlobalSearch({ activeTab, onNavigate, isDarkMode, variant = 'aut
                   setQueryText('');
                   desktopInputRef.current?.focus();
                 }}
-                className="p-1 rounded-full text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/20 transition-colors"
+                className="p-1 rounded-full text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/20 transition-colors cursor-pointer"
+                aria-label={isPt ? "Limpar busca" : "Clear search"}
                 title={isPt ? "Limpar busca" : "Clear search"}
                 type="button"
               >
@@ -1092,8 +1116,83 @@ export function GlobalSearch({ activeTab, onNavigate, isDarkMode, variant = 'aut
               </button>
             )}
 
+            {showDesktopVoiceBtn && (
+              <motion.button
+                data-testid="global-search-voice-btn"
+                data-malu-voice-id="Aoede"
+                aria-label={
+                  isListening
+                    ? (isPt ? "Parar reconhecimento de voz" : "Stop voice recognition")
+                    : (isPt ? "Iniciar busca ou navegação por voz" : "Start voice search or navigation")
+                }
+                aria-pressed={isListening}
+                whileHover={{ scale: 1.1 }}
+                whileTap={{ scale: 0.92 }}
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  toggleListening();
+                }}
+                className={`p-1.5 rounded-full transition-all duration-300 cursor-pointer relative ${
+                  isListening
+                    ? 'bg-gradient-to-r from-[#16C784] to-[#D8B14A] text-slate-950 shadow-[0_0_15px_rgba(216,177,74,0.5)] scale-110 ring-2 ring-emerald-400'
+                    : 'text-slate-400 hover:text-[#16C784] hover:bg-emerald-50 dark:hover:bg-slate-800/80'
+                }`}
+                title={
+                  isListening
+                    ? (isPt ? "Parar de ouvir" : "Stop listening")
+                    : (isPt ? "Comando de voz: Buscar receitas ou abrir abas (Microfone)" : "Voice Command: Search recipes or switch tabs (Microphone)")
+                }
+                type="button"
+              >
+                {isListening ? (
+                  <MicOff className="w-3.5 h-3.5 animate-pulse" />
+                ) : (
+                  <Mic className="w-3.5 h-3.5 text-emerald-500" />
+                )}
+              </motion.button>
+            )}
+          </div>
+          
+          {/* Descriptive Tooltip */}
+          {!isOpen && !queryText && !isListening && (
+            <div className="hidden lg:block absolute top-full left-1/2 -translate-x-1/2 mt-3 w-64 p-2.5 bg-slate-800 dark:bg-slate-700 text-white text-xs rounded-xl shadow-xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-300 delay-300 pointer-events-none z-50">
+              <div className="absolute -top-1.5 left-1/2 -translate-x-1/2 w-3 h-3 bg-slate-800 dark:bg-slate-700 rotate-45 rounded-sm"></div>
+              <p className="relative z-10 text-center font-medium leading-relaxed">
+                {isPt
+                  ? "Busque receitas, ingredientes e recursos (Ctrl+K)."
+                  : "Search recipes, ingredients, and features (Ctrl+K)."}
+              </p>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Mobile Labeled Search Pill (and optional Mic Trigger) */}
+      {showMobile && (
+        <div className={`${variant === 'auto' ? 'flex md:hidden' : 'flex'} items-center gap-1.5 w-full`}>
+          <motion.button
+            type="button"
+            whileHover={{ scale: 1.02 }}
+            whileTap={{ scale: 0.97 }}
+            onClick={() => {
+              playSfx('tap');
+              vibrate(15);
+              setIsOpen(true);
+            }}
+            className="w-full h-10 px-3.5 rounded-full bg-white/85 dark:bg-slate-900/75 border border-slate-200 dark:border-slate-700/80 text-slate-700 hover:text-emerald-600 hover:border-emerald-500/70 dark:text-slate-200 dark:hover:text-emerald-400 transition-colors flex items-center justify-center gap-2 text-xs sm:text-sm font-semibold shadow-sm cursor-pointer min-w-0"
+            aria-label={isPt ? "Buscar receitas, ingredientes e recursos" : "Search recipes, ingredients and features"}
+            title={isPt ? "Buscar receitas, ingredientes e recursos" : "Search recipes, ingredients and features"}
+            id="mobile-search-trigger-btn"
+          >
+            <Search className="w-4 h-4 text-emerald-500 shrink-0" />
+            <span className="truncate whitespace-nowrap">{isPt ? "Buscar" : "Search"}</span>
+          </motion.button>
+
+          {showMobileVoiceBtn && (
             <motion.button
-              data-testid="global-search-voice-btn"
+              type="button"
+              data-testid="global-search-voice-btn-mobile"
               data-malu-voice-id="Aoede"
               aria-label={
                 isListening
@@ -1101,94 +1200,23 @@ export function GlobalSearch({ activeTab, onNavigate, isDarkMode, variant = 'aut
                   : (isPt ? "Iniciar busca ou navegação por voz" : "Start voice search or navigation")
               }
               aria-pressed={isListening}
-              whileHover={{ scale: 1.1 }}
-              whileTap={{ scale: 0.92 }}
+              whileHover={{ scale: 1.06 }}
+              whileTap={{ scale: 0.94 }}
               onClick={(e) => {
                 e.preventDefault();
                 e.stopPropagation();
                 toggleListening();
               }}
-              className={`p-1.5 rounded-full transition-all duration-300 cursor-pointer relative ${
+              className={`w-10 h-10 rounded-full transition-colors shrink-0 flex items-center justify-center cursor-pointer border ${
                 isListening
-                  ? 'bg-gradient-to-r from-[#16C784] to-[#D8B14A] text-slate-950 shadow-[0_0_15px_rgba(216,177,74,0.5)] scale-110 ring-2 ring-emerald-400'
-                  : 'text-slate-400 hover:text-[#16C784] hover:bg-emerald-50 dark:hover:bg-slate-800/80'
+                  ? 'bg-gradient-to-r from-[#16C784] to-[#D8B14A] text-slate-950 border-emerald-400 shadow-md'
+                  : 'text-emerald-500 border-slate-200 dark:border-slate-700/80 hover:bg-emerald-50 dark:hover:bg-slate-800'
               }`}
-              title={
-                isListening 
-                  ? (isPt ? "Parar de ouvir" : "Stop listening") 
-                  : (isPt ? "Comando de voz: Buscar receitas ou abrir abas (Microfone)" : "Voice Command: Search recipes or switch tabs (Microphone)")
-              }
-              type="button"
+              title={isListening ? (isPt ? "Parar de ouvir" : "Stop listening") : (isPt ? "Comando de voz" : "Voice command")}
             >
-              {isListening ? (
-                <MicOff className="w-3.5 h-3.5 animate-pulse" />
-              ) : (
-                <Mic className="w-3.5 h-3.5 text-emerald-500" />
-              )}
+              {isListening ? <MicOff className="w-4 h-4 animate-pulse" /> : <Mic className="w-4 h-4" />}
             </motion.button>
-          </div>
-          
-          {/* Descriptive Tooltip */}
-          {!isOpen && !queryText && !isListening && (
-            <div className="absolute top-full left-1/2 -translate-x-1/2 mt-3 w-64 p-2.5 bg-slate-800 dark:bg-slate-700 text-white text-xs rounded-xl shadow-xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-300 delay-300 pointer-events-none z-50">
-              <div className="absolute -top-1.5 left-1/2 -translate-x-1/2 w-3 h-3 bg-slate-800 dark:bg-slate-700 rotate-45 rounded-sm"></div>
-              <p className="relative z-10 text-center font-medium leading-relaxed">
-                {isPt 
-                  ? "Dite ou busque receitas, ingredientes e recursos (Ctrl+K)."
-                  : "Speak or search recipes, ingredients, and features (Ctrl+K)."}
-              </p>
-            </div>
           )}
-        </div>
-      )}
-
-      {/* Mobile Search & Mic Trigger Buttons */}
-      {showMobile && (
-        <div className={`${variant === 'auto' ? 'flex md:hidden' : 'flex'} items-center gap-1`}>
-          {/* Search Icon Trigger */}
-          <motion.button
-            type="button"
-            whileHover={{ scale: 1.06 }}
-            whileTap={{ scale: 0.94 }}
-            onClick={() => {
-              playSfx('tap');
-              vibrate(15);
-              setIsOpen(true);
-            }}
-            className="w-8 h-8 sm:w-10 sm:h-10 rounded-full text-slate-600 hover:text-emerald-500 hover:bg-emerald-50 dark:text-slate-300 dark:hover:text-emerald-400 dark:hover:bg-slate-800 transition-colors shrink-0 flex items-center justify-center cursor-pointer border border-transparent focus:border-emerald-500/30"
-            title={isPt ? "Busque receitas, ingredientes ou recursos" : "Search recipes, ingredients or features"}
-            id="mobile-search-trigger-btn"
-          >
-            <Search className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-500" />
-          </motion.button>
-
-          {/* Direct Mobile Voice Search & Navigation Trigger */}
-          <motion.button
-            type="button"
-            data-testid="global-search-voice-btn-mobile"
-            data-malu-voice-id="Aoede"
-            aria-label={
-              isListening
-                ? (isPt ? "Parar reconhecimento de voz" : "Stop voice recognition")
-                : (isPt ? "Iniciar busca ou navegação por voz" : "Start voice search or navigation")
-            }
-            aria-pressed={isListening}
-            whileHover={{ scale: 1.06 }}
-            whileTap={{ scale: 0.94 }}
-            onClick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              toggleListening();
-            }}
-            className={`w-8 h-8 sm:w-10 sm:h-10 rounded-full transition-colors shrink-0 flex items-center justify-center cursor-pointer border ${
-              isListening
-                ? 'bg-gradient-to-r from-[#16C784] to-[#D8B14A] text-slate-950 border-emerald-400 shadow-md'
-                : 'text-emerald-500 border-transparent hover:bg-emerald-50 dark:hover:bg-slate-800'
-            }`}
-            title={isListening ? (isPt ? "Parar de ouvir" : "Stop listening") : (isPt ? "Comando de voz" : "Voice command")}
-          >
-            {isListening ? <MicOff className="w-4 h-4 animate-pulse" /> : <Mic className="w-4 h-4 sm:w-5 sm:h-5" />}
-          </motion.button>
         </div>
       )}
 
@@ -1200,7 +1228,7 @@ export function GlobalSearch({ activeTab, onNavigate, isDarkMode, variant = 'aut
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 10 }}
             transition={{ duration: 0.2, ease: "easeOut" }}
-            className="hidden md:block absolute top-[calc(100%+8px)] left-0 w-[420px] max-h-[480px] overflow-y-auto no-scrollbar bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800/80 rounded-2xl shadow-[0_15px_40px_-15px_rgba(0,0,0,0.15)] dark:shadow-[0_20px_50px_-12px_rgba(0,0,0,0.5)] z-50 p-4"
+            className="hidden md:block absolute top-[calc(100%+8px)] left-0 w-[420px] max-w-[calc(100vw-2rem)] max-h-[480px] overflow-y-auto no-scrollbar bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800/80 rounded-2xl shadow-[0_15px_40px_-15px_rgba(0,0,0,0.15)] dark:shadow-[0_20px_50px_-12px_rgba(0,0,0,0.5)] z-50 p-4"
           >
             <div className="flex items-center justify-between text-xs font-bold text-slate-400 uppercase tracking-wider mb-2 border-b border-slate-100 dark:border-slate-800 pb-1.5 px-1">
               <span>{isPt ? "Resultados de Busca" : "Search Results"}</span>

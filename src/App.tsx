@@ -20,7 +20,7 @@ import { calculateLevelFromPoints } from './lib/gamificationUtils';
 import { initPeriodicBackupScheduler } from './lib/backupService';
 import { presenceManager } from './lib/presenceService';
 import { prefetchMealImages } from './lib/mealImagePrefetcher';
-import { CalendarDays, ShoppingBasket, User, Camera, Sparkles, Moon, Sun, GlassWater, Barcode, Brain, Trophy, Droplet, RefreshCw, ChefHat, Medal, TrendingUp, Dumbbell, Store, Crown, Map as MapIcon, Zap, MessageSquare, Globe, BookOpen, Sliders, HelpCircle, Database, BedDouble } from 'lucide-react';
+import { CalendarDays, ShoppingBasket, User, Camera, Sparkles, Moon, Sun, GlassWater, Barcode, Brain, Trophy, Droplet, RefreshCw, ChefHat, Medal, TrendingUp, Dumbbell, Store, Crown, Map as MapIcon, Zap, MessageSquare, Globe, BookOpen, Sliders, HelpCircle, Database, BedDouble, Mic, MicOff } from 'lucide-react';
 import { ManualBackupSchedulerModal } from './components/ManualBackupSchedulerModal';
 import {
   isLegacyMascotUrl,
@@ -157,6 +157,7 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
   const currentAppLang = language;
   const [showSplash, setShowSplash] = useState(true);
   const [isIdleMounted, setIsIdleMounted] = useState(false);
+  const [isMaluActive, setIsMaluActive] = useState(false);
 
   // Defer mounting secondary background/floating widgets until after splash screen completes
   useEffect(() => {
@@ -167,6 +168,35 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
       return () => clearTimeout(timer);
     }
   }, [showSplash]);
+
+  useEffect(() => {
+    const handleMaluState = (event: Event) => {
+      const detail = (event as CustomEvent)?.detail;
+      if (detail && typeof detail.isActive === 'boolean') {
+        setIsMaluActive(detail.isActive);
+      }
+    };
+    window.addEventListener('malu:live-state', handleMaluState);
+    window.dispatchEvent(new CustomEvent('malu:request-state'));
+    return () => window.removeEventListener('malu:live-state', handleMaluState);
+  }, []);
+
+  const handleToggleMaluVoice = useCallback(() => {
+    playSfx('crystal');
+    vibrate(15);
+    if (!isIdleMounted) {
+      setIsIdleMounted(true);
+      setTimeout(() => {
+        window.dispatchEvent(new CustomEvent('app:openLiveAssistant'));
+      }, 120);
+      return;
+    }
+    if (isMaluActive) {
+      window.dispatchEvent(new CustomEvent('app:stopLiveAssistant'));
+    } else {
+      window.dispatchEvent(new CustomEvent('app:openLiveAssistant'));
+    }
+  }, [isIdleMounted, isMaluActive]);
 
   // Pre-warm default tab modules in background while splash screen displays
   useEffect(() => {
@@ -1068,279 +1098,402 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
           />
         </Suspense>
 
-        <header className="relative z-20 clay-panel !rounded-none backdrop-blur-md border-b border-white/60 dark:border-slate-800/50 sticky top-0 transition-colors duration-500 w-full flex items-center justify-center">
-          <div className="w-full max-w-full md:max-w-[780px] lg:max-w-[1040px] xl:max-w-[1160px] mx-auto px-3 sm:px-6 min-h-[60px] py-1.5 sm:py-0 sm:h-[60px] flex items-center justify-between gap-2 sm:gap-4 min-w-0">
-            <motion.div 
-              className="flex items-center gap-1.5 sm:gap-2.5 text-emerald-600 dark:text-emerald-400 shrink-0 cursor-pointer select-none"
-              animate={{ 
-                rotate: [0, 0, -4, 4, -3, 3, 0, 0],
-                y: [0, 0, -3, 1, -2, 0, 0, 0],
-                scale: [1, 1, 1.05, 0.98, 1.02, 1, 1, 1]
-              }}
-              transition={{
-                duration: 5,
-                repeat: Infinity,
-                ease: "easeInOut",
-                times: [0, 0.72, 0.76, 0.81, 0.86, 0.91, 0.96, 1]
-              }}
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
-              onClick={() => {
-                playSfx('tap');
-                navigateToTab(DEFAULT_LANDING_TAB);
-              }}
-            >
+        <div className="sticky top-0 z-20 w-full">
+        <header className="relative z-30 clay-panel !rounded-none backdrop-blur-md border-b border-white/60 dark:border-slate-800/50 transition-colors duration-500 w-full flex items-center justify-center">
+          <div className="w-full max-w-full md:max-w-[780px] lg:max-w-[1040px] xl:max-w-[1160px] mx-auto px-3 sm:px-6 py-2.5 md:py-0 md:h-[64px] flex flex-col md:flex-row md:items-center md:justify-between gap-2 md:gap-3 min-w-0">
+            {/* Mobile Row 1 (Logo + Idioma & Tema) / Desktop Left (Logo) */}
+            <div className="flex items-center justify-between gap-2 w-full md:w-auto md:shrink-0 min-w-0">
               <motion.div
-                animate={{ 
-                  scale: [1, 1, 1.06, 0.98, 1.03, 1, 1, 1]
+                className="flex items-center gap-1.5 sm:gap-2.5 text-emerald-600 dark:text-emerald-400 shrink-0 cursor-pointer select-none"
+                animate={{
+                  rotate: [0, 0, -4, 4, -3, 3, 0, 0],
+                  y: [0, 0, -3, 1, -2, 0, 0, 0],
+                  scale: [1, 1, 1.05, 0.98, 1.02, 1, 1, 1]
                 }}
-                transition={{ 
+                transition={{
                   duration: 5,
-                  repeat: Infinity, 
+                  repeat: Infinity,
                   ease: "easeInOut",
                   times: [0, 0.72, 0.76, 0.81, 0.86, 0.91, 0.96, 1]
                 }}
-                className="w-7 h-7 sm:w-9 sm:h-9 rounded-xl overflow-hidden ring-1 ring-emerald-500/60 bg-[#061313] shadow-sm shrink-0"
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.95 }}
+                onClick={() => {
+                  playSfx('tap');
+                  navigateToTab(DEFAULT_LANDING_TAB);
+                }}
               >
-                <img
-                  src="/assets/nutriai-symbol.png"
-                  alt="NutriAI"
-                  className="w-full h-full object-contain"
-                />
+                <motion.div
+                  animate={{
+                    scale: [1, 1, 1.06, 0.98, 1.03, 1, 1, 1]
+                  }}
+                  transition={{
+                    duration: 5,
+                    repeat: Infinity,
+                    ease: "easeInOut",
+                    times: [0, 0.72, 0.76, 0.81, 0.86, 0.91, 0.96, 1]
+                  }}
+                  className="w-7 h-7 sm:w-9 sm:h-9 rounded-xl overflow-hidden ring-1 ring-emerald-500/60 bg-[#061313] shadow-sm shrink-0"
+                >
+                  <img
+                    src="/assets/nutriai-symbol.png"
+                    alt="NutriAI"
+                    className="w-full h-full object-contain"
+                  />
+                </motion.div>
+                <span className="font-serif text-lg sm:text-2xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400 leading-none whitespace-nowrap">NutriAI</span>
               </motion.div>
-              <span className="font-serif text-base sm:text-2xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400 leading-none whitespace-nowrap">NutriAI</span>
-            </motion.div>
-            
-            {/* Global Search Bar (Desktop) */}
-            <div className="hidden md:flex flex-1 max-w-md justify-center mx-2 min-w-0">
+
+              {/* Mobile Row 1 Quick Controls: Idioma & Tema */}
+              <div className="flex md:hidden items-center gap-1.5 shrink-0">
+                <motion.button
+                  type="button"
+                  whileHover={{ scale: 1.03 }}
+                  whileTap={{ scale: 0.96 }}
+                  onClick={() => {
+                    playSfx('tap');
+                    vibrate(10);
+                    setIsLanguageOpen(true);
+                  }}
+                  className="h-8 px-2.5 rounded-full border border-slate-200 dark:border-slate-700/80 bg-white/85 dark:bg-slate-900/75 text-slate-700 dark:text-slate-200 hover:text-emerald-600 hover:border-emerald-500/60 dark:hover:text-emerald-400 transition-colors shrink-0 cursor-pointer flex items-center gap-1.5 text-xs font-semibold shadow-sm whitespace-nowrap"
+                  aria-label={isEn ? 'Language: switch app language' : 'Idioma: mudar idioma do aplicativo'}
+                  title={isEn ? 'Language: switch app language' : 'Idioma: mudar idioma do aplicativo'}
+                  id="header-language-trigger-btn-mobile"
+                >
+                  <Globe className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                  <span>{isEn ? 'Language' : 'Idioma'}</span>
+                </motion.button>
+
+                <motion.button
+                  type="button"
+                  whileHover={{ scale: 1.03 }}
+                  whileTap={{ scale: 0.96 }}
+                  onClick={() => {
+                    window.localStorage.setItem('nutri-dark-mode-manual', 'true');
+                    markManualDarkOverride();
+                    setIsDarkMode(!isDarkMode);
+                  }}
+                  className="h-8 px-2.5 rounded-full border border-slate-200 dark:border-slate-700/80 bg-white/85 dark:bg-slate-900/75 text-slate-700 dark:text-slate-200 hover:text-amber-600 hover:border-amber-400/70 dark:hover:text-amber-300 transition-colors shrink-0 flex items-center gap-1.5 text-xs font-semibold shadow-sm cursor-pointer whitespace-nowrap"
+                  aria-label={
+                    isDarkMode
+                      ? (isEn ? 'Theme: switch to light mode' : 'Tema: alternar para modo claro')
+                      : (isEn ? 'Theme: switch to dark mode' : 'Tema: alternar para modo escuro')
+                  }
+                  title={
+                    isDarkMode
+                      ? (isEn ? 'Theme: switch to light mode' : 'Tema: alternar para modo claro')
+                      : (isEn ? 'Theme: switch to dark mode' : 'Tema: alternar para modo escuro')
+                  }
+                  id="header-theme-toggle-btn-mobile"
+                >
+                  {isDarkMode ? (
+                    <Sun className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                  ) : (
+                    <Moon className="w-3.5 h-3.5 text-slate-700 dark:text-slate-200 shrink-0" />
+                  )}
+                  <span>{isEn ? 'Theme' : 'Tema'}</span>
+                </motion.button>
+              </div>
+            </div>
+
+            {/* Global Search Bar (Tablet & Desktop single-row center) */}
+            <div className="hidden md:flex flex-1 min-w-[170px] max-w-[360px] mx-1 lg:mx-3 justify-center">
               <Suspense fallback={null}>
-                <GlobalSearch variant="desktop" activeTab={activeTab} onNavigate={navigateToTab} isDarkMode={isDarkMode} />
+                <GlobalSearch
+                  variant="desktop"
+                  showDesktopVoiceBtn={false}
+                  activeTab={activeTab}
+                  onNavigate={navigateToTab}
+                  isDarkMode={isDarkMode}
+                />
               </Suspense>
             </div>
 
-            {/* Action Buttons Cluster (Search on mobile, Feedback, Language, Dark Mode) */}
-            <div className="flex flex-wrap items-center justify-end gap-1 sm:gap-2 min-w-0 flex-1 sm:flex-initial">
-              {/* Mobile Search Trigger */}
-              <div className="md:hidden flex items-center justify-center">
+            {/* Mobile Row 2 (Buscar + Falar com a Malu) / Desktop Right Action Pills */}
+            <div className="grid grid-cols-2 gap-2 w-full md:w-auto md:flex md:items-center md:gap-2 shrink-0 min-w-0">
+              {/* Mobile Labeled Search Pill */}
+              <div className="md:hidden min-w-0 w-full">
                 <Suspense fallback={null}>
-                  <GlobalSearch variant="mobile" activeTab={activeTab} onNavigate={navigateToTab} isDarkMode={isDarkMode} />
+                  <GlobalSearch
+                    variant="mobile"
+                    showMobileVoiceBtn={false}
+                    activeTab={activeTab}
+                    onNavigate={navigateToTab}
+                    isDarkMode={isDarkMode}
+                  />
                 </Suspense>
               </div>
 
-              {/* Feedback Button */}
-              <motion.button 
-                whileHover={{ scale: 1.06, y: -0.5 }} 
-                whileTap={{ scale: 0.94 }}
-                onClick={() => {
-                  playSfx('tap');
-                  setIsFeedbackOpen(true);
-                }}
-                className="relative w-8 h-8 sm:w-10 sm:h-10 rounded-full p-[1.5px] overflow-hidden shrink-0 shadow-[0_0_12px_rgba(16,185,129,0.3)] dark:shadow-[0_0_15px_rgba(255,255,255,0.12)] focus:outline-none cursor-pointer flex items-center justify-center"
-                title={t('leave_feedback', 'Deixe sua opinião')}
-                id="header-feedback-trigger-btn"
-              >
-                {/* Sleek pulsing ambient ring */}
-                <div className="absolute inset-0 bg-gradient-to-r from-emerald-400 via-teal-300 to-emerald-400 dark:from-emerald-500 dark:via-teal-400 dark:to-emerald-500 animate-pulse" />
-                
-                {/* Perfectly centered inner icon */}
-                <div className="relative flex items-center justify-center rounded-full bg-white dark:bg-slate-900 text-emerald-600 dark:text-emerald-400 w-full h-full">
-                  <MessageSquare className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-500 shrink-0" />
-                </div>
-              </motion.button>
-
-              {/* Reading Mode (Acessibilidade e Alto Contraste) */}
-              <motion.button 
-                whileHover={{ scale: 1.06 }} 
-                whileTap={{ scale: 0.94 }}
-                onClick={() => {
-                  playSfx('crystal');
-                  vibrate(15);
-                  const next = !isReadingMode;
-                  setIsReadingMode(next);
-                  window.dispatchEvent(new CustomEvent('app:reading-mode-changed', { detail: next }));
-                }}
-                className={`relative w-8 h-8 sm:w-10 sm:h-10 rounded-full transition-all shrink-0 flex items-center justify-center cursor-pointer ${
-                  isReadingMode 
-                    ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/30 ring-2 ring-emerald-400' 
-                    : 'text-slate-600 hover:text-emerald-500 hover:bg-emerald-50 dark:text-slate-300 dark:hover:text-emerald-400 dark:hover:bg-slate-800'
+              {/* Falar com a Malu (Voice / Malu Assistant Trigger) */}
+              <motion.button
+                type="button"
+                data-testid="header-malu-voice-btn"
+                data-malu-voice-id="Aoede"
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.97 }}
+                onClick={handleToggleMaluVoice}
+                aria-pressed={isMaluActive}
+                aria-label={
+                  isMaluActive
+                    ? (isEn ? 'Talk to Malu: stop voice assistant' : 'Falar com a Malu: encerrar assistente de voz')
+                    : (isEn ? 'Talk to Malu: activate voice assistant' : 'Falar com a Malu: ativar assistente de voz')
+                }
+                title={
+                  isMaluActive
+                    ? (isEn ? 'Talk to Malu: click to stop voice assistant' : 'Falar com a Malu: clique para encerrar a assistente de voz')
+                    : (isEn ? 'Talk to Malu: activate voice command and nutrition assistant' : 'Falar com a Malu: abrir comando de voz e assistente nutricional')
+                }
+                id="header-malu-voice-btn"
+                className={`w-full md:w-auto h-10 px-3 md:px-3.5 rounded-full border transition-all shrink-0 flex items-center justify-center gap-1.5 text-xs sm:text-sm font-semibold shadow-sm cursor-pointer min-w-0 whitespace-nowrap ${
+                  isMaluActive
+                    ? 'bg-gradient-to-r from-[#16C784] to-[#10B981] text-slate-950 border-emerald-400 ring-2 ring-emerald-400/40'
+                    : 'bg-emerald-50/90 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-800/70 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 hover:border-emerald-400'
                 }`}
-                title={isReadingMode ? t('reading_mode_disable', 'Desativar Modo de Leitura') : t('reading_mode_enable', 'Ativar Modo de Leitura')}
-                id="header-reading-mode-toggle-btn"
               >
-                <BookOpen className="w-3.5 h-3.5 sm:w-5 sm:h-5" />
-                {isReadingMode && (
-                  <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 bg-amber-400 rounded-full border-2 border-white dark:border-slate-900" />
+                {isMaluActive ? (
+                  <MicOff className="w-4 h-4 shrink-0 animate-pulse" />
+                ) : (
+                  <Mic className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                 )}
+                <span className="truncate">
+                  {isMaluActive
+                    ? (isEn ? 'Listening…' : 'Ouvindo Malu')
+                    : (isEn ? 'Talk to Malu' : 'Falar com a Malu')}
+                </span>
               </motion.button>
 
-              {/* PWA Install Button */}
-              <Suspense fallback={null}>
-                <PWAInstallButton variant="header" />
-              </Suspense>
-
-              {/* Interactive Tour Button (Intro.js) */}
-              <motion.button 
-                whileHover={{ scale: 1.06 }} 
-                whileTap={{ scale: 0.94 }}
-                onClick={() => {
-                  playSfx('crystal');
-                  vibrate(15);
-                  window.dispatchEvent(new CustomEvent('app:openWelcomeTour', { detail: { mode: 'introjs' } }));
-                }}
-                className="w-8 h-8 sm:w-10 sm:h-10 rounded-full text-slate-600 hover:text-emerald-500 hover:bg-emerald-50 dark:text-slate-300 dark:hover:text-emerald-400 dark:hover:bg-slate-800 transition-colors shrink-0 cursor-pointer flex items-center justify-center"
-                title={t('start_tour', 'Iniciar Tour Interativo')}
-                id="header-tour-trigger-btn"
-              >
-                <HelpCircle className="w-3.5 h-3.5 sm:w-5 sm:h-5 text-emerald-500" />
-              </motion.button>
-
-              {/* Language Switcher Button */}
-              <motion.button 
-                whileHover={{ scale: 1.06 }} 
-                whileTap={{ scale: 0.94 }}
+              {/* Desktop Language Switcher Pill */}
+              <motion.button
+                type="button"
+                whileHover={{ scale: 1.03 }}
+                whileTap={{ scale: 0.96 }}
                 onClick={() => {
                   playSfx('tap');
                   vibrate(10);
                   setIsLanguageOpen(true);
                 }}
-                className="w-8 h-8 sm:w-10 sm:h-10 rounded-full text-slate-600 hover:text-emerald-500 hover:bg-emerald-50 dark:text-slate-300 dark:hover:text-emerald-400 dark:hover:bg-slate-800 transition-colors shrink-0 cursor-pointer flex items-center justify-center"
-                title={t('change_language', 'Mudar idioma / Change language')}
+                className="hidden md:inline-flex h-10 px-3.5 rounded-full border border-slate-200 dark:border-slate-700/80 bg-white/85 dark:bg-slate-900/75 text-slate-700 hover:text-emerald-600 hover:border-emerald-500/60 dark:text-slate-200 dark:hover:text-emerald-400 transition-colors shrink-0 cursor-pointer items-center gap-1.5 text-xs sm:text-sm font-semibold shadow-sm whitespace-nowrap"
+                aria-label={isEn ? 'Language: switch app language' : 'Idioma: mudar idioma do aplicativo'}
+                title={isEn ? 'Language: switch app language' : 'Idioma: mudar idioma do aplicativo'}
                 id="header-language-trigger-btn"
               >
-                <Globe className="w-3.5 h-3.5 sm:w-5 sm:h-5" />
+                <Globe className="w-4 h-4 text-emerald-500 shrink-0" />
+                <span>{isEn ? 'Language' : 'Idioma'}</span>
               </motion.button>
 
-              {/* Rest Mode (Modo Descanso) Quick Control */}
-              <div className="relative">
-                <motion.button
-                  whileHover={{ scale: 1.06 }}
-                  whileTap={{ scale: 0.94 }}
-                  type="button"
-                  id="header-rest-mode-btn"
-                  data-testid="header-rest-mode-btn"
-                  onClick={() => {
-                    playSfx('tap');
-                    vibrate(10);
-                    setIsRestMenuOpen((prev) => !prev);
-                  }}
-                  className={`relative w-8 h-8 sm:w-10 sm:h-10 rounded-full transition-all shrink-0 flex items-center justify-center cursor-pointer ${
-                    restModeEval.isEffectiveActive
-                      ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/30 ring-2 ring-indigo-400'
-                      : restModeConfig.enabled
-                      ? 'text-indigo-600 bg-indigo-50 hover:bg-indigo-100 dark:text-indigo-400 dark:bg-indigo-950/50 dark:hover:bg-indigo-900/60'
-                      : 'text-slate-600 hover:text-indigo-500 hover:bg-indigo-50 dark:text-slate-300 dark:hover:text-indigo-400 dark:hover:bg-slate-800'
-                  }`}
-                  title={t('rest_mode_header_title', 'Modo Descanso Agendado')}
-                >
-                  <BedDouble className="w-3.5 h-3.5 sm:w-5 sm:h-5" />
-                  {(restModeConfig.enabled || restModeEval.isEffectiveActive) && (
-                    <span
-                      className={`absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-white dark:border-slate-900 ${
-                        restModeEval.isEffectiveActive ? 'bg-amber-400 animate-pulse' : 'bg-indigo-500'
-                      }`}
-                    />
-                  )}
-                </motion.button>
-
-                {isRestMenuOpen && (
-                  <div
-                    data-testid="header-rest-mode-popover"
-                    className="absolute right-0 mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl p-4 z-50 space-y-3 text-left"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <BedDouble className="w-4 h-4 text-indigo-500" />
-                        <span className="text-xs font-extrabold text-slate-800 dark:text-slate-100">
-                          {t('rest_mode_title', 'Modo Descanso')}
-                        </span>
-                      </div>
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-600 dark:text-indigo-300">
-                        {restModeEval.isEffectiveActive
-                          ? `${t('rest_mode_active_short', 'Ativo')} • ${restModeEval.brightnessPercent}%`
-                          : restModeConfig.enabled
-                          ? `${restModeConfig.startTime} – ${restModeConfig.endTime}`
-                          : t('rest_mode_off_short', 'Desativado')}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-300 pt-1 border-t border-slate-100 dark:border-slate-800">
-                      <span>{t('rest_mode_auto_schedule', 'Agendamento automático')}</span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const next = saveLocalRestModeConfig({
-                            ...restModeConfig,
-                            enabled: !restModeConfig.enabled,
-                            pausedCycleKey: undefined,
-                            updatedAt: new Date().toISOString(),
-                          });
-                          window.dispatchEvent(new CustomEvent('nutri:rest-mode-updated', { detail: next }));
-                          updateProfile((prev) => (prev ? { ...prev, restModeConfig: next } : prev));
-                        }}
-                        className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${
-                          restModeConfig.enabled ? 'bg-indigo-600' : 'bg-slate-300 dark:bg-slate-600'
-                        }`}
-                      >
-                        <span
-                          className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition ${
-                            restModeConfig.enabled ? 'translate-x-5' : 'translate-x-0'
-                          }`}
-                        />
-                      </button>
-                    </div>
-
-                    <div className="flex flex-col gap-1.5 pt-1">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          toggleRestPreview();
-                        }}
-                        className="w-full px-3 py-2 rounded-xl text-xs font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 transition-colors cursor-pointer border border-indigo-200/70 dark:border-indigo-800/60"
-                      >
-                        {isRestPreview
-                          ? t('rest_mode_stop_preview', 'Encerrar Prévia')
-                          : t('rest_mode_test_now', 'Testar Modo Descanso Agora')}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setIsRestMenuOpen(false);
-                          setActiveTab('profile');
-                        }}
-                        className="w-full px-3 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer border-none"
-                      >
-                        {t('rest_mode_configure_hours', 'Configurar Horários e Brilho')}
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Dark Mode Toggle Button */}
-              <motion.button 
-                whileHover={{ scale: 1.06 }} 
-                whileTap={{ scale: 0.94 }}
+              {/* Desktop Dark/Light Theme Toggle Pill */}
+              <motion.button
+                type="button"
+                whileHover={{ scale: 1.03 }}
+                whileTap={{ scale: 0.96 }}
                 onClick={() => {
                   window.localStorage.setItem('nutri-dark-mode-manual', 'true');
                   markManualDarkOverride();
                   setIsDarkMode(!isDarkMode);
                 }}
-                className="w-8 h-8 sm:w-10 sm:h-10 rounded-full text-slate-600 hover:text-amber-500 hover:bg-amber-50 dark:text-slate-300 dark:hover:text-amber-300 dark:hover:bg-slate-800 transition-colors shrink-0 flex items-center justify-center cursor-pointer"
-                title={isDarkMode ? t('switch_light_mode', 'Mudar para modo claro') : t('switch_dark_mode', 'Mudar para modo escuro')}
+                className="hidden md:inline-flex h-10 px-3.5 rounded-full border border-slate-200 dark:border-slate-700/80 bg-white/85 dark:bg-slate-900/75 text-slate-700 hover:text-amber-600 hover:border-amber-400/70 dark:text-slate-200 dark:hover:text-amber-300 transition-colors shrink-0 items-center gap-1.5 text-xs sm:text-sm font-semibold shadow-sm cursor-pointer whitespace-nowrap"
+                aria-label={
+                  isDarkMode
+                    ? (isEn ? 'Theme: switch to light mode' : 'Tema: alternar para modo claro')
+                    : (isEn ? 'Theme: switch to dark mode' : 'Tema: alternar para modo escuro')
+                }
+                title={
+                  isDarkMode
+                    ? (isEn ? 'Theme: switch to light mode' : 'Tema: alternar para modo claro')
+                    : (isEn ? 'Theme: switch to dark mode' : 'Tema: alternar para modo escuro')
+                }
+                id="header-theme-toggle-btn"
               >
                 {isDarkMode ? (
-                  <Sun className="w-3.5 h-3.5 sm:w-5 sm:h-5 text-amber-400" />
+                  <Sun className="w-4 h-4 text-amber-400 shrink-0" />
                 ) : (
-                  <Moon className="w-3.5 h-3.5 sm:w-5 sm:h-5 text-slate-700" />
+                  <Moon className="w-4 h-4 text-slate-700 dark:text-slate-200 shrink-0" />
                 )}
+                <span>{isEn ? 'Theme' : 'Tema'}</span>
               </motion.button>
+
+              {/* Extra topbar controls hidden cleanly when SHOW_EXTRAS is false */}
+              {SHOW_EXTRAS && (
+                <>
+                  {/* Feedback Button */}
+                  <motion.button
+                    whileHover={{ scale: 1.06, y: -0.5 }}
+                    whileTap={{ scale: 0.94 }}
+                    onClick={() => {
+                      playSfx('tap');
+                      setIsFeedbackOpen(true);
+                    }}
+                    className="relative w-8 h-8 sm:w-10 sm:h-10 rounded-full p-[1.5px] overflow-hidden shrink-0 shadow-[0_0_12px_rgba(16,185,129,0.3)] dark:shadow-[0_0_15px_rgba(255,255,255,0.12)] focus:outline-none cursor-pointer flex items-center justify-center"
+                    title={t('leave_feedback', 'Deixe sua opinião')}
+                    id="header-feedback-trigger-btn"
+                  >
+                    <div className="absolute inset-0 bg-gradient-to-r from-emerald-400 via-teal-300 to-emerald-400 dark:from-emerald-500 dark:via-teal-400 dark:to-emerald-500 animate-pulse" />
+                    <div className="relative flex items-center justify-center rounded-full bg-white dark:bg-slate-900 text-emerald-600 dark:text-emerald-400 w-full h-full">
+                      <MessageSquare className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-500 shrink-0" />
+                    </div>
+                  </motion.button>
+
+                  {/* Reading Mode */}
+                  <motion.button
+                    whileHover={{ scale: 1.06 }}
+                    whileTap={{ scale: 0.94 }}
+                    onClick={() => {
+                      playSfx('crystal');
+                      vibrate(15);
+                      const next = !isReadingMode;
+                      setIsReadingMode(next);
+                      window.dispatchEvent(new CustomEvent('app:reading-mode-changed', { detail: next }));
+                    }}
+                    className={`relative w-8 h-8 sm:w-10 sm:h-10 rounded-full transition-all shrink-0 flex items-center justify-center cursor-pointer ${
+                      isReadingMode
+                        ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/30 ring-2 ring-emerald-400'
+                        : 'text-slate-600 hover:text-emerald-500 hover:bg-emerald-50 dark:text-slate-300 dark:hover:text-emerald-400 dark:hover:bg-slate-800'
+                    }`}
+                    title={isReadingMode ? t('reading_mode_disable', 'Desativar Modo de Leitura') : t('reading_mode_enable', 'Ativar Modo de Leitura')}
+                    id="header-reading-mode-toggle-btn"
+                  >
+                    <BookOpen className="w-3.5 h-3.5 sm:w-5 sm:h-5" />
+                    {isReadingMode && (
+                      <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 bg-amber-400 rounded-full border-2 border-white dark:border-slate-900" />
+                    )}
+                  </motion.button>
+
+                  {/* PWA Install Button */}
+                  <Suspense fallback={null}>
+                    <PWAInstallButton variant="header" />
+                  </Suspense>
+
+                  {/* Interactive Tour Button */}
+                  <motion.button
+                    whileHover={{ scale: 1.06 }}
+                    whileTap={{ scale: 0.94 }}
+                    onClick={() => {
+                      playSfx('crystal');
+                      vibrate(15);
+                      window.dispatchEvent(new CustomEvent('app:openWelcomeTour', { detail: { mode: 'introjs' } }));
+                    }}
+                    className="w-8 h-8 sm:w-10 sm:h-10 rounded-full text-slate-600 hover:text-emerald-500 hover:bg-emerald-50 dark:text-slate-300 dark:hover:text-emerald-400 dark:hover:bg-slate-800 transition-colors shrink-0 cursor-pointer flex items-center justify-center"
+                    title={t('start_tour', 'Iniciar Tour Interativo')}
+                    id="header-tour-trigger-btn"
+                  >
+                    <HelpCircle className="w-3.5 h-3.5 sm:w-5 sm:h-5 text-emerald-500" />
+                  </motion.button>
+
+                  {/* Rest Mode */}
+                  <div className="relative">
+                    <motion.button
+                      whileHover={{ scale: 1.06 }}
+                      whileTap={{ scale: 0.94 }}
+                      type="button"
+                      id="header-rest-mode-btn"
+                      data-testid="header-rest-mode-btn"
+                      onClick={() => {
+                        playSfx('tap');
+                        vibrate(10);
+                        setIsRestMenuOpen((prev) => !prev);
+                      }}
+                      className={`relative w-8 h-8 sm:w-10 sm:h-10 rounded-full transition-all shrink-0 flex items-center justify-center cursor-pointer ${
+                        restModeEval.isEffectiveActive
+                          ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/30 ring-2 ring-indigo-400'
+                          : restModeConfig.enabled
+                          ? 'text-indigo-600 bg-indigo-50 hover:bg-indigo-100 dark:text-indigo-400 dark:bg-indigo-950/50 dark:hover:bg-indigo-900/60'
+                          : 'text-slate-600 hover:text-indigo-500 hover:bg-indigo-50 dark:text-slate-300 dark:hover:text-indigo-400 dark:hover:bg-slate-800'
+                      }`}
+                      title={t('rest_mode_header_title', 'Modo Descanso Agendado')}
+                    >
+                      <BedDouble className="w-3.5 h-3.5 sm:w-5 sm:h-5" />
+                      {(restModeConfig.enabled || restModeEval.isEffectiveActive) && (
+                        <span
+                          className={`absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-white dark:border-slate-900 ${
+                            restModeEval.isEffectiveActive ? 'bg-amber-400 animate-pulse' : 'bg-indigo-500'
+                          }`}
+                        />
+                      )}
+                    </motion.button>
+
+                    {isRestMenuOpen && (
+                      <div
+                        data-testid="header-rest-mode-popover"
+                        className="absolute right-0 mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl p-4 z-50 space-y-3 text-left"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <BedDouble className="w-4 h-4 text-indigo-500" />
+                            <span className="text-xs font-extrabold text-slate-800 dark:text-slate-100">
+                              {t('rest_mode_title', 'Modo Descanso')}
+                            </span>
+                          </div>
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-600 dark:text-indigo-300">
+                            {restModeEval.isEffectiveActive
+                              ? `${t('rest_mode_active_short', 'Ativo')} • ${restModeEval.brightnessPercent}%`
+                              : restModeConfig.enabled
+                              ? `${restModeConfig.startTime} – ${restModeConfig.endTime}`
+                              : t('rest_mode_off_short', 'Desativado')}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-300 pt-1 border-t border-slate-100 dark:border-slate-800">
+                          <span>{t('rest_mode_auto_schedule', 'Agendamento automático')}</span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const next = saveLocalRestModeConfig({
+                                ...restModeConfig,
+                                enabled: !restModeConfig.enabled,
+                                pausedCycleKey: undefined,
+                                updatedAt: new Date().toISOString(),
+                              });
+                              window.dispatchEvent(new CustomEvent('nutri:rest-mode-updated', { detail: next }));
+                              updateProfile((prev) => (prev ? { ...prev, restModeConfig: next } : prev));
+                            }}
+                            className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${
+                              restModeConfig.enabled ? 'bg-indigo-600' : 'bg-slate-300 dark:bg-slate-600'
+                            }`}
+                          >
+                            <span
+                              className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition ${
+                                restModeConfig.enabled ? 'translate-x-5' : 'translate-x-0'
+                              }`}
+                            />
+                          </button>
+                        </div>
+
+                        <div className="flex flex-col gap-1.5 pt-1">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              toggleRestPreview();
+                            }}
+                            className="w-full px-3 py-2 rounded-xl text-xs font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 transition-colors cursor-pointer border border-indigo-200/70 dark:border-indigo-800/60"
+                          >
+                            {isRestPreview
+                              ? t('rest_mode_stop_preview', 'Encerrar Prévia')
+                              : t('rest_mode_test_now', 'Testar Modo Descanso Agora')}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setIsRestMenuOpen(false);
+                              setActiveTab('profile');
+                            }}
+                            className="w-full px-3 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer border-none"
+                          >
+                            {t('rest_mode_configure_hours', 'Configurar Horários e Brilho')}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </>
+              )}
             </div>
           </div>
         </header>
 
-      <div className="sticky top-[60px] z-[15] w-full">
-        <DraggableNav activeTab={activeTab} onTabChange={navigateToTab} />
-      </div>
+        <div className="relative z-[15] w-full">
+          <DraggableNav activeTab={activeTab} onTabChange={navigateToTab} />
+        </div>
+        </div>
 
       {/* PartnerBanner removed */}
 
