@@ -1495,8 +1495,8 @@ startListeningRef.current = startListening;
 
   return (
     <div 
-      className="fixed bottom-4 left-4 sm:bottom-5 sm:left-5 z-50 flex items-center gap-2 sm:gap-3 max-w-[calc(100vw-5.75rem)] sm:max-w-[calc(100vw-7rem)] select-none"
-      style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
+      className="fixed left-4 sm:left-5 z-50 flex items-center gap-2 sm:gap-3 max-w-[calc(100vw-5.75rem)] sm:max-w-[calc(100vw-7rem)] select-none"
+      style={{ bottom: 'calc(1rem + env(safe-area-inset-bottom, 0px))' }}
     >
       {/* Central Voice Button with High-Fidelity Circular Neon Halo Ring */}
       <div className="relative group p-1 flex items-center justify-center">

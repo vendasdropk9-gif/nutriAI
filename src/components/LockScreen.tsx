@@ -73,7 +73,7 @@ export function LockScreen({
   };
 
   return (
-    <div className="relative min-h-screen flex flex-col items-center justify-center p-6 bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-white transition-colors duration-500 overflow-hidden">
+    <div className="relative min-h-screen min-h-[100dvh] flex flex-col items-center justify-center p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-white transition-colors duration-500 overflow-x-clip">
       {/* Mesh Gradient Background */}
       <div className="absolute inset-0 z-0 pointer-events-none">
         <div className="absolute top-[-10%] left-[-10%] w-[50%] h-[50%] rounded-full bg-emerald-200/20 dark:bg-emerald-950/15 blur-[100px]" />

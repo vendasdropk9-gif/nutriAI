@@ -95,7 +95,7 @@ export function VerifyEmailScreen({ user, onVerified }: { user: any; onVerified:
   }, [secondsLeft]);
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-6 bg-[#f4f9f6] dark:bg-slate-950 font-sans relative overflow-hidden">
+    <div className="min-h-screen min-h-[100dvh] flex items-center justify-center p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] bg-[#f4f9f6] dark:bg-slate-950 font-sans relative overflow-x-clip">
       {/* Background decorations */}
       <div className="absolute top-[-10%] left-[-10%] w-[50%] h-[50%] rounded-full bg-teal-200/20 dark:bg-teal-900/10 blur-[120px] pointer-events-none" />
       <div className="absolute bottom-[-10%] right-[-10%] w-[60%] h-[60%] rounded-full bg-emerald-100/30 dark:bg-emerald-900/10 blur-[150px] pointer-events-none" />

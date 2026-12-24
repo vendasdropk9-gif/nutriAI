@@ -794,10 +794,21 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
   };
 
   useEffect(() => {
+    const themeColor = isDarkMode ? '#08111d' : '#f4f9f6';
     if (isDarkMode) {
       document.documentElement.classList.add('dark');
+      document.documentElement.style.colorScheme = 'dark';
     } else {
       document.documentElement.classList.remove('dark');
+      document.documentElement.style.colorScheme = 'light';
+    }
+    const themeMeta = document.querySelector('meta[name="theme-color"]');
+    if (themeMeta) {
+      themeMeta.setAttribute('content', themeColor);
+    }
+    const appleMeta = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');
+    if (appleMeta) {
+      appleMeta.setAttribute('content', isDarkMode ? 'black-translucent' : 'default');
     }
   }, [isDarkMode]);
 
@@ -954,7 +965,7 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
   const renderContent = () => {
     if (effectiveAuthLoading) {
       return (
-        <div className="w-full min-h-dvh bg-[#f4f9f6] dark:bg-[#08111d] flex flex-col items-center justify-center px-4 box-border overflow-hidden">
+        <div className="w-full min-h-screen min-h-[100dvh] pb-[env(safe-area-inset-bottom,0px)] bg-[#f4f9f6] dark:bg-[#08111d] flex flex-col items-center justify-center px-4 box-border overflow-x-clip">
           {!showSplash && <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-emerald-500"></div>}
         </div>
       );
@@ -996,7 +1007,7 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
     const isProfileReadyForUser = Boolean(profile && (!user.uid || profile.id === user.uid));
     if (!isProfileReadyForUser && (!profileWaitTimedOut || isSyncing)) {
       return (
-        <div className="w-full min-h-dvh bg-[#f4f9f6] dark:bg-[#08111d] flex flex-col items-center justify-center gap-3 px-4 box-border overflow-hidden text-center">
+        <div className="w-full min-h-screen min-h-[100dvh] pb-[env(safe-area-inset-bottom,0px)] bg-[#f4f9f6] dark:bg-[#08111d] flex flex-col items-center justify-center gap-3 px-4 box-border overflow-x-clip text-center">
           <div className="animate-spin rounded-full h-9 w-9 border-b-2 border-emerald-500"></div>
           <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
             {isEn ? 'Loading your profile...' : 'Carregando seu perfil...'}
@@ -1039,7 +1050,7 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
         updatedAt: new Date().toISOString(),
       };
       return (
-        <div className="w-full min-h-dvh bg-[#f4f9f6] dark:bg-[#08111d] flex flex-col items-center justify-center px-4 box-border overflow-hidden">
+        <div className="w-full min-h-screen min-h-[100dvh] pb-[env(safe-area-inset-bottom,0px)] bg-[#f4f9f6] dark:bg-[#08111d] flex flex-col items-center justify-center px-4 box-border overflow-x-clip">
           <OnboardingModal
             isOpen={true}
             initialProfile={zeroedDraftProfile}
@@ -1067,9 +1078,9 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
     }
 
     return (
-      <div className="w-full h-[100vh] flex flex-col bg-[#f4f9f6] dark:bg-[#08111d] overflow-hidden box-border text-slate-800 dark:text-slate-100 font-sans relative selection:bg-emerald-500/20 selection:text-emerald-400 transition-colors duration-500">
+      <div className="w-full min-h-screen min-h-[100dvh] flex flex-col bg-[#f4f9f6] dark:bg-[#08111d] overflow-x-clip box-border text-slate-800 dark:text-slate-100 font-sans relative selection:bg-emerald-500/20 selection:text-emerald-400 transition-colors duration-500">
         <motion.div 
-          className="flex-1 flex flex-col h-full min-w-0 max-w-full overflow-y-auto overflow-x-hidden no-scrollbar"
+          className="flex-1 flex flex-col w-full min-h-0 min-w-0 max-w-full"
           initial={{ opacity: 0 }}
           animate={{ opacity: showSplash ? 0 : 1 }}
           transition={{ duration: 1, ease: "easeOut" }}
@@ -1499,10 +1510,10 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
 
       <main className={`relative z-10 flex-1 flex flex-col min-h-0 min-w-0 w-full mx-auto transition-all duration-500 ${
         activeTab === 'frescor' 
-        ? 'max-w-none px-0 py-0' 
+        ? 'max-w-none px-0 py-0 pb-[env(safe-area-inset-bottom,0px)]' 
         : activeTab === 'partner'
-        ? 'w-full max-w-full md:max-w-[780px] lg:max-w-[1040px] xl:max-w-[1160px] px-4 sm:px-6 py-0 md:py-12 pb-24'
-        : 'w-full max-w-full md:max-w-[780px] lg:max-w-[1040px] xl:max-w-[1160px] px-4 sm:px-6 py-6 md:py-10 pb-24'
+        ? 'w-full max-w-full md:max-w-[780px] lg:max-w-[1040px] xl:max-w-[1160px] px-4 sm:px-6 py-0 md:py-12 pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))]'
+        : 'w-full max-w-full md:max-w-[780px] lg:max-w-[1040px] xl:max-w-[1160px] px-4 sm:px-6 py-6 md:py-10 pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))]'
       }`}>
         <LayoutAnimationProvider animationKey={`${activeTab}-${currentAppLang}`}>
           <ErrorBoundary>

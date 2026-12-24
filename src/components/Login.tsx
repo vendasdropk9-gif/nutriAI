@@ -390,7 +390,7 @@ export function Login() {
     }
   };
 
-  useEffect(() => { const h = document.documentElement; const ph = h.style.backgroundColor; const pb = document.body.style.backgroundColor; h.style.backgroundColor = '#0B0F14'; document.body.style.backgroundColor = '#0B0F14'; return () => { h.style.backgroundColor = ph; document.body.style.backgroundColor = pb; }; }, []); return (<div className="w-full min-h-dvh flex items-center justify-center bg-[#0B0F14] text-slate-100 font-sans relative px-4 py-6 sm:p-6 overflow-x-hidden selection:bg-emerald-500/30 selection:text-emerald-300">
+  useEffect(() => { const h = document.documentElement; const ph = h.style.backgroundColor; const pb = document.body.style.backgroundColor; h.style.backgroundColor = '#0B0F14'; document.body.style.backgroundColor = '#0B0F14'; return () => { h.style.backgroundColor = ph; document.body.style.backgroundColor = pb; }; }, []); return (<div className="w-full min-h-screen min-h-[100dvh] flex items-center justify-center bg-[#0B0F14] text-slate-100 font-sans relative px-4 pt-6 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] sm:p-6 overflow-x-clip selection:bg-emerald-500/30 selection:text-emerald-300">
       
       {/* Premium Ambient Lights */}
       <div className="fixed top-[-10%] left-[-10%] w-[500px] h-[500px] bg-emerald-500/10 rounded-full blur-[140px] pointer-events-none" />

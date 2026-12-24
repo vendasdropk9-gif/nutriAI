@@ -6,9 +6,9 @@
     <title>NutriAI</title>
     
     <!-- PWA & Mobile Optimization Meta Tags -->
-    <meta name="theme-color" content="#10b981" />
+    <meta id="nutri-theme-color-meta" name="theme-color" content="#08111d" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta id="nutri-apple-status-bar-meta" name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="NutriAI" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="application-name" content="NutriAI" />
@@ -56,6 +56,22 @@
           document.documentElement.lang = 'pt-BR';
           window.__NUTRI_INITIAL_LOCALE__ = 'pt-BR';
         }
+        try {
+          var savedDark = localStorage.getItem('nutri-dark-mode');
+          var isDarkInit = savedDark === 'true';
+          var themeColor = isDarkInit ? '#08111d' : '#f4f9f6';
+          if (isDarkInit) {
+            document.documentElement.classList.add('dark');
+            document.documentElement.style.colorScheme = 'dark';
+          } else {
+            document.documentElement.classList.remove('dark');
+            document.documentElement.style.colorScheme = 'light';
+          }
+          var themeMeta = document.getElementById('nutri-theme-color-meta');
+          if (themeMeta) themeMeta.setAttribute('content', themeColor);
+          var appleMeta = document.getElementById('nutri-apple-status-bar-meta');
+          if (appleMeta) appleMeta.setAttribute('content', isDarkInit ? 'black-translucent' : 'default');
+        } catch(e) {}
       })();
       // Intercept and handle benign internal Firestore gRPC idle stream disconnection lifecycle notices
       (function() {
@@ -160,9 +176,9 @@
       }, 2500);
     </script>
   </head>
-  <body style="background-color: #FAFBFC; color: #1E293B; margin: 0; padding: 0;">
+  <body>
     <div id="root">
-      <div id="initial-loading" style="display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; width: 100vw; background-color: #0B0F14; font-family: 'Poppins', 'Inter', sans-serif; padding: 20px; box-sizing: border-box;">
+      <div id="initial-loading" style="display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; min-height: 100dvh; width: 100%; background-color: #0B0F14; font-family: 'Poppins', 'Inter', sans-serif; padding: 20px; box-sizing: border-box;">
         <div style="width: 56px; height: 56px; border: 3px solid rgba(22, 199, 132, 0.15); border-top-color: #16C784; border-radius: 50%; animation: spin 0.8s cubic-bezier(0.4, 0, 0.2, 1) infinite; margin-bottom: 20px;"></div>
         <h1 style="font-size: 26px; font-weight: 700; color: #FFFFFF; margin: 0 0 6px 0; letter-spacing: -0.5px; font-family: 'Poppins', sans-serif;">Nutri<span style="color: #16C784;">AI</span></h1>
         <p id="initial-loading-subtitle" style="font-size: 13px; color: #B5BDC9; margin: 0 0 20px 0; font-weight: 500;">Carregando Experiência Premium...</p>
