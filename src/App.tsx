@@ -28,6 +28,7 @@ import {
   sanitizeUserAvatarUrl,
 } from './lib/maluAvatar';
 import { avatarGlobalStore } from './lib/avatarGlobalState';
+import { unlockAudio } from './lib/speech';
 
 function safeLazy<T extends React.ComponentType<any>>(
   importFn: () => Promise<{ default: T } | { [key: string]: T }>,
@@ -159,6 +160,8 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
   const [showSplash, setShowSplash] = useState(true);
   const [isIdleMounted, setIsIdleMounted] = useState(false);
   const [isMaluActive, setIsMaluActive] = useState(false);
+  const [maluStage, setMaluStage] = useState<'idle' | 'listening' | 'transcribing' | 'thinking' | 'speaking'>('idle');
+  const [pendingMaluActivation, setPendingMaluActivation] = useState(false);
   const [showLogin, setShowLogin] = useState(false);
 
   useEffect(() => {
@@ -181,6 +184,20 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
       if (detail && typeof detail.isActive === 'boolean') {
         setIsMaluActive(detail.isActive);
       }
+      if (detail?.stage) {
+        const s = detail.stage;
+        setMaluStage(
+          s === 'saudando' || s === 'falando'
+            ? 'speaking'
+            : s === 'ouvindo'
+            ? 'listening'
+            : s === 'transcrevendo'
+            ? 'transcribing'
+            : s === 'pensando'
+            ? 'thinking'
+            : 'idle'
+        );
+      }
     };
     window.addEventListener('malu:live-state', handleMaluState);
     window.dispatchEvent(new CustomEvent('malu:request-state'));
@@ -188,13 +205,12 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
   }, []);
 
   const handleToggleMaluVoice = useCallback(() => {
+    unlockAudio();
     playSfx('crystal');
     vibrate(15);
     if (!isIdleMounted) {
+      setPendingMaluActivation(true);
       setIsIdleMounted(true);
-      setTimeout(() => {
-        window.dispatchEvent(new CustomEvent('app:openLiveAssistant'));
-      }, 120);
       return;
     }
     if (isMaluActive) {
@@ -1279,7 +1295,11 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
                   <Mic className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                 )}
                 <span className="truncate">
-                  {isMaluActive
+                  {maluStage === 'speaking'
+                    ? (isEn ? 'Malu speaking…' : 'Malu falando…')
+                    : maluStage === 'transcribing' || maluStage === 'thinking'
+                    ? (isEn ? 'Thinking…' : 'Pensando…')
+                    : isMaluActive || maluStage === 'listening'
                     ? (isEn ? 'Listening…' : 'Ouvindo Malu')
                     : (isEn ? 'Talk to Malu' : 'Falar com a Malu')}
                 </span>
@@ -1522,10 +1542,10 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
 
       <main className={`relative z-10 flex-1 flex flex-col min-h-0 min-w-0 w-full mx-auto transition-all duration-500 ${
         activeTab === 'frescor' 
-        ? 'max-w-none px-0 py-0 pb-[env(safe-area-inset-bottom,0px)]' 
+        ? 'max-w-none px-0 py-0 pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))]' 
         : activeTab === 'partner'
-        ? 'w-full max-w-full md:max-w-[780px] lg:max-w-[1040px] xl:max-w-[1160px] px-4 sm:px-6 py-0 md:py-12 pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))]'
-        : 'w-full max-w-full md:max-w-[780px] lg:max-w-[1040px] xl:max-w-[1160px] px-4 sm:px-6 py-6 md:py-10 pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))]'
+        ? 'w-full max-w-full md:max-w-[780px] lg:max-w-[1040px] xl:max-w-[1160px] px-4 sm:px-6 py-0 md:py-12 pb-[calc(8.5rem+env(safe-area-inset-bottom,0px))]'
+        : 'w-full max-w-full md:max-w-[780px] lg:max-w-[1040px] xl:max-w-[1160px] px-4 sm:px-6 py-6 md:py-10 pb-[calc(8.5rem+env(safe-area-inset-bottom,0px))]'
       }`}>
         <LayoutAnimationProvider animationKey={`${activeTab}-${currentAppLang}`}>
           <ErrorBoundary>
@@ -1549,7 +1569,13 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
                   profile={profile} 
                   onNavigate={(tab) => {
                     if (tab === 'live') {
-                      window.dispatchEvent(new CustomEvent('app:openLiveAssistant'));
+                      unlockAudio();
+                      if (!isIdleMounted) {
+                        setPendingMaluActivation(true);
+                        setIsIdleMounted(true);
+                      } else {
+                        window.dispatchEvent(new CustomEvent('app:openLiveAssistant'));
+                      }
                     } else {
                       navigateToTab(tab);
                     }
@@ -1794,6 +1820,9 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
             onOpenFeedback={() => setIsFeedbackOpen(true)}
             onAwardPoints={awardPoints}
             onUpdateProfile={updateProfile}
+            onStageChange={setMaluStage}
+            autoActivatePending={pendingMaluActivation}
+            onAutoActivateConsumed={() => setPendingMaluActivation(false)}
           />
           <MagicRecipeFAB profile={profile} />
           

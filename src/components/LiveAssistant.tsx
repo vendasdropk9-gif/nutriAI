@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { useTranslation } from '../contexts/LanguageContext';
 import { 
@@ -15,7 +16,7 @@ import {
 import { UserProfile } from '../types';
 import { EXERCISE_DATABASE } from '../data/exerciseDatabase';
 import { chatWithAssistant, textToSpeech } from '../lib/gemini';
-import { speak, stopSpeech, unlockAudio } from '../lib/speech';
+import { speak, stopSpeech, unlockAudio, getSharedAudioContext } from '../lib/speech';
 import { playSfx, vibrate } from '../lib/sensory';
 import { supabase } from '../lib/supabase';
 import { useLanguage } from '../contexts/LanguageContext';
@@ -32,6 +33,9 @@ export interface LiveAssistantProps {
   onOpenFeedback?: () => void;
   onAwardPoints?: (points: number, reason: string) => void;
   onUpdateProfile?: (updater: React.SetStateAction<UserProfile | null>) => void;
+  onStageChange?: (stage: 'idle' | 'listening' | 'transcribing' | 'thinking' | 'speaking') => void;
+  autoActivatePending?: boolean;
+  onAutoActivateConsumed?: () => void;
 }
 
 // Inactivity timeout in milliseconds (12 seconds of total silence closes the continuous session)
@@ -679,171 +683,106 @@ function classifyLocalIntent(query: string, profile?: UserProfile | null): {
   return null;
 }
 
-export function LiveAssistant({ 
+export type MaluVoiceStage = 'idle' | 'saudando' | 'ouvindo' | 'transcrevendo' | 'pensando' | 'falando';
+
+const MAX_AUTO_TRANSCRIBE_RETRIES = 2;
+
+export function LiveAssistant({
   profile,
   activeTab = 'assistant360',
   onNavigate,
   onOpenLanguage,
   onOpenFeedback,
   onAwardPoints,
-  onUpdateProfile
+  onUpdateProfile,
+  onStageChange,
+  autoActivatePending = false,
+  onAutoActivateConsumed
 }: LiveAssistantProps) {
   const { language: currentLanguage, changeLanguage: setAppLanguage, t } = useLanguage();
   const isEn = String(currentLanguage || 'pt-BR').toLowerCase().startsWith('en');
 
-  const [isListening, setIsListening] = useState(false);
-  const [isProcessing, setIsProcessing] = useState(false);
-  const [isSpeaking, setIsSpeaking] = useState(false);
-  const [isSessionActive, setIsSessionActive] = useState(false);
+  const [stage, setStage] = useState<MaluVoiceStage>('idle');
   const [transcript, setTranscript] = useState('');
   const [statusText, setStatusText] = useState<string | null>(null);
-  const [statusType, setStatusType] = useState<'idle' | 'listening' | 'processing' | 'speaking' | 'error' | 'success'>('idle');
+  const [statusType, setStatusType] = useState<'idle' | 'listening' | 'processing' | 'speaking' | 'notice' | 'success'>('idle');
   const [audioVolume, setAudioVolume] = useState<number>(0);
 
   // Conversation history in memory
-  const [conversationHistory, setConversationHistory] = useState<{ role: 'user' | 'model', text: string }[]>([]);
+  const [conversationHistory, setConversationHistory] = useState<{ role: 'user' | 'model'; text: string }[]>([]);
+
+  // Derived boolean state from single state machine (prevents overlapping/stuck states)
+  const isSessionActive = stage !== 'idle';
+  const isSpeaking = stage === 'saudando' || stage === 'falando';
+  const isListening = stage === 'ouvindo';
+  const isProcessing = stage === 'transcrevendo' || stage === 'pensando';
 
   // References
+  const stageRef = useRef<MaluVoiceStage>('idle');
+  const sessionTokenRef = useRef<number>(0);
+  const retryCountRef = useRef<number>(0);
+  const retryTimerRef = useRef<any>(null);
   const recognitionRef = useRef<any>(null);
   const statusTimerRef = useRef<any>(null);
   const inactivityTimerRef = useRef<any>(null);
-  const isListeningRef = useRef(false);
-  const isSpeakingRef = useRef(false);
-  const isProcessingRef = useRef(false);
-  const isSessionActiveRef = useRef(false);
-  const isAssistantActiveRef = useRef(false);
+  const activeStreamRef = useRef<MediaStream | null>(null);
   const latestTranscriptRef = useRef<string>('');
-
-  // Audio Analysis References
-  const audioContextRef = useRef<AudioContext | null>(null);
-  const analyserRef = useRef<AnalyserNode | null>(null);
-  const mediaStreamRef = useRef<MediaStream | null>(null);
   const animFrameIdRef = useRef<number | null>(null);
 
-  // Check and request explicit microphone permission on user interaction
-  const checkAndRequestMicPermission = useCallback(async (): Promise<{ granted: boolean; isDeviceNotFound?: boolean }> => {
-    console.log('[NutriAI Mic] Probing microphone permissions...');
-    if (typeof window === 'undefined' || !navigator?.mediaDevices) {
-      console.warn('[NutriAI Mic] navigator.mediaDevices unavailable in this environment');
-      return { granted: true }; // Fallback to SpeechRecognition attempt
+  const setVoiceStage = useCallback((next: MaluVoiceStage) => {
+    stageRef.current = next;
+    setStage(next);
+    if (onStageChange) {
+      const mapped =
+        next === 'saudando' || next === 'falando'
+          ? 'speaking'
+          : next === 'ouvindo'
+          ? 'listening'
+          : next === 'transcrevendo'
+          ? 'transcribing'
+          : next === 'pensando'
+          ? 'thinking'
+          : 'idle';
+      onStageChange(mapped);
     }
+  }, [onStageChange]);
 
-    // Check device enumeration first if available
-    try {
-      if (typeof navigator.mediaDevices.enumerateDevices === 'function') {
-        const devices = await navigator.mediaDevices.enumerateDevices().catch(() => []);
-        const audioInputs = devices.filter(d => d.kind === 'audioinput');
-        // If device enumeration lists devices and no audioinput exists, mic hardware is absent
-        if (devices.length > 0 && audioInputs.length === 0) {
-          console.warn('[NutriAI Mic] No audioinput devices detected on this system');
-          return { granted: false, isDeviceNotFound: true };
-        }
-      }
-    } catch {
-      // Ignore enumeration error and proceed
-    }
-
-    if (typeof navigator.mediaDevices.getUserMedia !== 'function') {
-      return { granted: true };
-    }
-
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const tracks = stream.getAudioTracks();
-      console.log(`[NutriAI Mic] Microphone permission granted! Active tracks: ${tracks.length}`);
-      // Clean up probe tracks immediately so Web Speech API has exclusive access
-      tracks.forEach(track => {
-        try { track.stop(); } catch {}
-      });
-      return { granted: true };
-    } catch (err: any) {
-      const isNotFound = err?.name === 'NotFoundError' || 
-                         err?.name === 'DevicesNotFoundError' || 
-                         (typeof err?.message === 'string' && (
-                           err.message.toLowerCase().includes('not found') ||
-                           err.message.toLowerCase().includes('requested device') ||
-                           err.message.toLowerCase().includes('device')
-                         ));
-      console.warn('[NutriAI Mic] Microphone probe notice:', err?.name || 'Error', err?.message || 'Device notice');
-      return { granted: false, isDeviceNotFound: isNotFound };
-    }
-  }, []);
-
-  // Stop audio visualizer
   const stopAudioVisualizer = useCallback(() => {
     if (animFrameIdRef.current) {
       cancelAnimationFrame(animFrameIdRef.current);
       animFrameIdRef.current = null;
     }
-    if (mediaStreamRef.current) {
-      mediaStreamRef.current.getTracks().forEach(track => track.stop());
-      mediaStreamRef.current = null;
-    }
-    if (audioContextRef.current && audioContextRef.current.state !== 'closed') {
-      try {
-        audioContextRef.current.close();
-      } catch (e) {}
-      audioContextRef.current = null;
-    }
     setAudioVolume(0);
   }, []);
 
-  // Start real-time audio volume analyzer without locking exclusive mic stream
-  const startAudioVisualizer = useCallback(async () => {
-    try {
-      stopAudioVisualizer();
-      // Animate volume pulses when listening without stealing microphone from SpeechRecognition
-      let step = 0;
-      const pulseLoop = () => {
-        if (!isListeningRef.current) {
-          setAudioVolume(0);
-          return;
-        }
-        step += 0.1;
-        const base = Math.sin(step) * 0.3 + 0.4;
-        setAudioVolume(base);
-        animFrameIdRef.current = requestAnimationFrame(pulseLoop);
-      };
-      animFrameIdRef.current = requestAnimationFrame(pulseLoop);
-    } catch {
-      // Audio visualizer fallback handled silently
-    }
-  }, [stopAudioVisualizer]);
-
-  // Synchronize audio visualizer with listening state
   useEffect(() => {
-    if (isListening) {
-      startAudioVisualizer();
-    } else {
+    if (!isListening) {
       stopAudioVisualizer();
     }
     return () => {
       stopAudioVisualizer();
     };
-  }, [isListening, startAudioVisualizer, stopAudioVisualizer]);
+  }, [isListening, stopAudioVisualizer]);
 
-  // Synchronize ref flags
-  useEffect(() => {
-    isListeningRef.current = isListening;
-    isSpeakingRef.current = isSpeaking;
-    isProcessingRef.current = isProcessing;
-    isSessionActiveRef.current = isSessionActive;
-    isAssistantActiveRef.current = isSessionActive || isListening || isSpeaking || isProcessing;
-  }, [isListening, isSpeaking, isProcessing, isSessionActive]);
+  const showStatus = useCallback(
+    (
+      text: string,
+      type: 'idle' | 'listening' | 'processing' | 'speaking' | 'notice' | 'success' = 'idle',
+      autoHideMs = 4000
+    ) => {
+      setStatusText(text);
+      setStatusType(type);
+      if (statusTimerRef.current) clearTimeout(statusTimerRef.current);
+      if (autoHideMs > 0) {
+        statusTimerRef.current = setTimeout(() => {
+          setStatusText(null);
+          setStatusType('idle');
+        }, autoHideMs);
+      }
+    },
+    []
+  );
 
-  const showStatus = useCallback((text: string, type: 'idle' | 'listening' | 'processing' | 'speaking' | 'error' | 'success' = 'idle', autoHideMs = 4000) => {
-    setStatusText(text);
-    setStatusType(type);
-    if (statusTimerRef.current) clearTimeout(statusTimerRef.current);
-    if (autoHideMs > 0) {
-      statusTimerRef.current = setTimeout(() => {
-        setStatusText(null);
-        setStatusType('idle');
-      }, autoHideMs);
-    }
-  }, []);
-
-  // Clear inactivity timer
   const clearInactivityTimer = useCallback(() => {
     if (inactivityTimerRef.current) {
       clearTimeout(inactivityTimerRef.current);
@@ -851,36 +790,59 @@ export function LiveAssistant({
     }
   }, []);
 
-  // Stop everything immediately
-  const stopAll = useCallback((options?: { silent?: boolean; goodbye?: boolean }) => {
-    isSessionActiveRef.current = false;
-    setIsSessionActive(false);
-    clearInactivityTimer();
-    stopSpeech();
-    setIsSpeaking(false);
-    setIsListening(false);
-    setIsProcessing(false);
-
-    if (recognitionRef.current) {
-      try { recognitionRef.current.abort(); } catch (e) {}
+  const clearRetryTimer = useCallback(() => {
+    if (retryTimerRef.current) {
+      clearTimeout(retryTimerRef.current);
+      retryTimerRef.current = null;
     }
+  }, []);
 
-    const locStrings = getLocalizedAssistantStrings(currentLanguage);
+  const releaseActiveMicStream = useCallback(() => {
+    if (activeStreamRef.current) {
+      try {
+        activeStreamRef.current.getTracks().forEach((track) => {
+          try { track.stop(); } catch {}
+        });
+      } catch {}
+      activeStreamRef.current = null;
+    }
+  }, []);
 
-    if (options?.goodbye) {
-      const goodbyeMsg = t('malu_goodbye', locStrings.goodbye);
-      showStatus(goodbyeMsg, 'speaking', 4000);
-      speak(goodbyeMsg, {
-        lang: currentLanguage,
-        voice: 'Aoede',
-        onEnded: () => {
-          showStatus("Malu", 'idle', 2000);
+  // Stop everything immediately and settle cleanly back to idle
+  const stopAll = useCallback(
+    (options?: { silent?: boolean; goodbye?: boolean }) => {
+      sessionTokenRef.current += 1;
+      retryCountRef.current = 0;
+      clearInactivityTimer();
+      clearRetryTimer();
+
+      if (recognitionRef.current) {
+        const ctrl = recognitionRef.current;
+        recognitionRef.current = null;
+        try { ctrl.abort?.(); } catch {}
+      }
+
+      releaseActiveMicStream();
+      stopSpeech();
+      stopAudioVisualizer();
+      setVoiceStage('idle');
+
+      if (!options?.silent) {
+        const locStrings = getLocalizedAssistantStrings(currentLanguage);
+        if (options?.goodbye) {
+          const goodbyeMsg = t('malu_goodbye', locStrings.goodbye);
+          showStatus(goodbyeMsg, 'idle', 2500);
+        } else {
+          setStatusText(null);
+          setStatusType('idle');
         }
-      });
-    } else if (!options?.silent) {
-      showStatus("Malu", 'idle', 2000);
-    }
-  }, [clearInactivityTimer, currentLanguage, showStatus, t]);
+      } else {
+        setStatusText(null);
+        setStatusType('idle');
+      }
+    },
+    [clearInactivityTimer, clearRetryTimer, currentLanguage, releaseActiveMicStream, setVoiceStage, showStatus, stopAudioVisualizer, t]
+  );
 
   // Execute navigation or actions safely
   const executeAppAction = useCallback((action: string, actionData?: any) => {
@@ -932,471 +894,731 @@ export function LiveAssistant({
   }, [onNavigate, onOpenLanguage, onOpenFeedback, onUpdateProfile, profile?.id, setAppLanguage]);
 
   // Forward declaration of startListening
-  const startListeningRef = useRef<() => void>(() => {});
+  const startListeningRef = useRef<(token?: number) => void>(() => {});
 
-  // Send user query to Malu (Gemini with zero-latency local shortcut fallback) and speak reply
-  const handleUserQuery = useCallback(async (queryText: string) => {
-    const cleanQuery = queryText.trim();
-    console.log(`[NutriAI Query] Preparing to process user query: "${cleanQuery}"`);
-    if (!cleanQuery || isProcessingRef.current) return;
+  // Send user query to Malu (local fast shortcut or Gemini) and automatically speak reply with Aoede voice
+  const handleUserQuery = useCallback(
+    async (queryText: string, activeToken?: number) => {
+      const token = activeToken ?? sessionTokenRef.current;
+      const cleanQuery = queryText.trim();
+      if (!cleanQuery || sessionTokenRef.current !== token) return;
 
-    latestTranscriptRef.current = '';
-    setTranscript('');
-    clearInactivityTimer();
-    stopSpeech();
-    setIsSpeaking(false);
-    setIsListening(false);
-    setIsProcessing(true);
-    setIsSessionActive(true);
-    isSessionActiveRef.current = true;
-
-    const locStrings = getLocalizedAssistantStrings(currentLanguage);
-    showStatus((currentLanguage === 'en-US' ? 'You said: “' : 'Você disse: “') + cleanQuery + (currentLanguage === 'en-US' ? '” — thinking...' : '” — pensando...'), 'processing', 0);
-
-    // Add user query to conversation history
-    const updatedHistory = [...conversationHistory, { role: 'user' as const, text: cleanQuery }];
-    setConversationHistory(updatedHistory);
-
-    try {
-      // 1. Fast local classification check for instant, flawless app navigation (PT only or fallback)
-      const isPt = currentLanguage.toLowerCase().startsWith('pt');
-      const appQ = cleanQuery.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); const en = currentLanguage === 'en-US'; let appFaq: string | null = null; if (/(cancel|unsubscribe|encerrar.*assinatura)/.test(appQ)) appFaq = en ? 'To cancel, open Profile, then Subscription, and confirm cancellation. You keep access until the end of the paid cycle. Support: vendasdropk9@gmail.com.' : 'Para cancelar, abra Perfil, depois Assinatura e confirme o cancelamento. Você mantém o acesso até o fim do ciclo já pago.'; else if (/(quanto custa|preco|valor|price|cost|how much)/.test(appQ) || /(plano|plan|assinatura|subscription)/.test(appQ) && /(pro|essencial|elite|mensal|anual|monthly|annual|assinar|subscribe)/.test(appQ)) appFaq = en ? 'Plans: Essential R$ 19.90/month, Pro R$ 34.90/month and Elite R$ 54.90/month, first month R$ 5.90. Annual: R$ 199, R$ 349 and R$ 549. Monthly limits: Pro, up to 100 Chef Malu messages and 60 plate photos; Elite, up to 300 messages and 200 photos; Essential, 4 plan adjustments per month.' : 'Os planos são: Essencial, 19 reais e 90 por mês; Pro, 34 reais e 90 por mês; e Elite, 54 reais e 90 por mês, com o primeiro mês por 5 reais e 90. No anual: 199, 349 e 549 reais. Limites mensais: Pro, até 100 mensagens da Chef Malu e 60 fotos do analisador; Elite, até 300 mensagens e 200 fotos; Essencial, 4 ajustes de plano por mês.'; else if (/(prato|plate|foto da comida|meal photo|analis.*foto|scan.*meal)/.test(appQ)) appFaq = en ? 'Open the Plate Analyzer tab at the top, take or upload a photo of your plate, and I will estimate calories and macros.' : 'Abra a aba Analisador de prato, no topo do app, tire ou envie a foto do seu prato e eu estimo calorias e macros.'; else if (/(avatar|evolui|evolve|level up)/.test(appQ)) appFaq = en ? 'Your avatar, man or woman and customizable, evolves in Workout and Evolution as you train, log meals and keep your streak: it gains levels and changes appearance with your progress.' : 'Seu avatar, homem ou mulher e personalizável, evolui nas abas Treino e Evolução conforme você treina, registra refeições e mantém a sequência: ele ganha níveis e muda de aparência com o seu progresso.'; else if (/(garantia|reembolso|refund|guarantee|suporte|support|nao liberou|liberar|unlock)/.test(appQ)) appFaq = en ? 'You have a 7-day guarantee. Buy with the same email as your account so access unlocks automatically. Support: vendasdropk9@gmail.com.' : 'Você tem 7 dias de garantia. Compre com o mesmo e-mail da sua conta para liberar automaticamente. Suporte: vendasdropk9@gmail.com.'; else if (/(medico|nutricionista|doctor|dietitian)/.test(appQ)) appFaq = en ? 'I help with recipes and habits, but AI does not replace a doctor or registered dietitian.' : 'Eu ajudo com receitas e hábitos, mas a IA não substitui médico nem nutricionista.'; else if (/(abas|tabs|recursos|features|o que.*app|what.*app|desafios|challenges)/.test(appQ)) appFaq = en ? 'The app has Plan, Chef Malu AI, Plate Analyzer, Workout with a customizable evolving avatar, Evolution, Challenges and More. Ask me about prices, cancellation or any tab.' : 'O app tem Plano, Chef Malu IA, Analisador de prato, Treino com avatar personalizável e evolutivo, Evolução, Desafios e Mais. Pode me perguntar preços, cancelamento ou qualquer aba.'; const localMatch: any = appFaq ? { text: appFaq, action: 'NONE', actionData: undefined } : (isPt ? classifyLocalIntent(cleanQuery, profile) : null);
-
-      let replyText = "";
-      let actionToRun = "NONE";
-      let actionDataToRun: any = undefined;
-      let geminiRes: any = null;
-
-      if (localMatch) {
-        console.log(`[NutriAI Query] Local intent matched:`, localMatch);
-        replyText = localMatch.text;
-        actionToRun = localMatch.action;
-        actionDataToRun = localMatch.actionData;
-      } else {
-        console.log(`[NutriAI Query] Sending query to Gemini backend: "${cleanQuery}"`);
-        // 2. Call Gemini Assistant backend with full app awareness, profile, and current language context
-        const defaultProfile: UserProfile = profile || {
-          name: isPt ? 'Amigo(a)' : 'Friend',
-          age: 30,
-          gender: isPt ? 'Outro' : 'Other',
-          weight: 70,
-          height: 170,
-          activityLevel: isPt ? 'Moderado' : 'Moderate',
-          goals: isPt ? 'Alimentação saudável e energia' : 'Healthy eating and energy',
-          routine: isPt ? 'Rotina ativa' : 'Active routine',
-          restrictions: [],
-          allergies: [],
-          equipment: [],
-          waterGoal: resolveUnifiedDailyGoals(null).waterMl,
-          targetWeight: 68,
-          points: 0,
-          badges: []
-        };
-
-        const effectiveProfile = {
-          ...defaultProfile,
-          language: currentLanguage
-        };
-
-        geminiRes = await chatWithAssistant(effectiveProfile, conversationHistory, 'CONTEXTO MODO VOZ: responda curto e direto, falado, no idioma escolhido (pt-BR ou inglês). Você também responde sobre o app NutriAI: abas Plano, Chef Malu IA, Analisador de prato, Treino com avatar Homem/Mulher personalizável e evolutivo, Evolução, Desafios e Mais. Planos: Essencial R$ 19,90/mês, Pro R$ 34,90/mês, Elite R$ 54,90/mês, primeiro mês R$ 5,90, anual R$ 199/349/549, limites mensais de IA: Essencial 4 ajustes de plano/mês; Pro até 100 mensagens Chef Malu e 60 fotos do analisador/mês; Elite até 300 mensagens e 200 fotos/mês. Comprar com o mesmo e-mail da conta libera automático. Cancelar mantém acesso até o fim do ciclo pago. Garantia de 7 dias. Suporte vendasdropk9@gmail.com. IA não substitui médico/nutricionista. Pergunta do usuário: ' + cleanQuery);
-        console.log(`[NutriAI Query] Received response from Gemini backend:`, geminiRes);
-        replyText = geminiRes?.text || (isPt 
-          ? "Estou aqui com você! Como posso te ajudar na sua alimentação hoje?" 
-          : "I'm right here with you! How can I help you with your nutrition today?");
-        actionToRun = geminiRes?.action || "NONE";
-        actionDataToRun = geminiRes?.actionData;
-      }
-
-      // Detect emotional state from Gemini tone or semantic keywords
-      const detectedEmotion = geminiRes?.emotion || detectMaluEmotionFromText(replyText);
-      avatarGlobalStore.setMaluEmotion(detectedEmotion);
-
-      // Execute action immediately in the app
-      if (actionToRun && actionToRun !== 'NONE') {
-        executeAppAction(actionToRun, actionDataToRun);
-      }
-
-      // Update history with model response
-      setConversationHistory([...updatedHistory, { role: 'model', text: replyText }]);
-
-      if (typeof window !== 'undefined') {
-        window.dispatchEvent(new CustomEvent('malu:command', {
-          detail: {
-            query: cleanQuery,
-            response: replyText,
-            action: actionToRun,
-            actionData: actionDataToRun,
-            emotion: detectedEmotion,
-            timestamp: Date.now()
-          }
-        }));
-      }
-
-      setIsProcessing(false);
-      setIsSpeaking(true);
-      setIsSessionActive(true);
-      isSessionActiveRef.current = true;
-      showStatus(replyText, 'speaking', 0);
-
-      // Play voice in the current active language using Aoede and detected emotional tone
-      await speak(replyText, {
-        lang: currentLanguage,
-        voice: 'Aoede',
-        emotion: detectedEmotion,
-        onEnded: () => {
-          console.log('[NutriAI Query] Malu voice playback completed. Session remains active. Opening microphone for next user response...');
-          setIsSpeaking(false);
-          setIsSessionActive(true);
-          isSessionActiveRef.current = true;
-          showStatus(t('malu_listening', locStrings.listening), 'listening', 0);
-          setTimeout(() => {
-            if (isSessionActiveRef.current && !isSpeakingRef.current && !isProcessingRef.current) {
-              startListeningRef.current();
-            }
-          }, 150);
-        },
-        onError: (err) => { setIsSpeaking(false); setIsSessionActive(false); isSessionActiveRef.current = false; setTimeout(() => showStatus(currentLanguage === 'en-US' ? 'Natural voice failed. Tap the microphone to try again.' : 'A voz natural falhou. Toque no microfone para tentar novamente.', 'error', 7000), 900); return;
-          console.warn('[NutriAI Query] Malu voice playback error:', err);
-          setIsSpeaking(false);
-          setIsSessionActive(true);
-          isSessionActiveRef.current = true;
-          showStatus(t('malu_listening', locStrings.listening), 'listening', 0);
-          setTimeout(() => {
-            if (isSessionActiveRef.current && !isSpeakingRef.current && !isProcessingRef.current) {
-              startListeningRef.current();
-            }
-          }, 150);
-        }
-      });
-
-    } catch (err: any) {
-      console.warn("Malu voice processing error:", err);
-      setIsProcessing(false);
-      setIsSpeaking(false);
-      showStatus(t('malu_try_again', locStrings.tryAgain), 'error', 3000);
-      // Restart listening after brief pause if session was active
-      setTimeout(() => {
-        if (isSessionActiveRef.current || isAssistantActiveRef.current) {
-          setIsSessionActive(true);
-          isSessionActiveRef.current = true;
-          startListeningRef.current();
-        }
-      }, 1500);
-    }
-  }, [clearInactivityTimer, conversationHistory, currentLanguage, executeAppAction, profile, showStatus, t]);
-
-  // Handler for inactivity timeout
-  const handleInactivityTimeout = useCallback(() => {
-    console.log('[NutriAI LiveAssistant] Inactivity timeout reached (silence)');
-    if (isSessionActiveRef.current || isListeningRef.current) {
-      isSessionActiveRef.current = false;
-      setIsSessionActive(false);
-      if (recognitionRef.current) {
-        try { recognitionRef.current.stop(); } catch (e) {}
-      }
-      setIsListening(false);
-      const locStrings = getLocalizedAssistantStrings(currentLanguage);
-      const goodbyeMsg = t('malu_goodbye', locStrings.goodbye);
-      showStatus(goodbyeMsg, 'speaking', 3500);
-      speak(goodbyeMsg, {
-        lang: currentLanguage,
-        voice: 'Aoede',
-        onEnded: () => {
-          showStatus('Malu', 'idle', 1500);
-        }
-      });
-      playSfx('pop');
-    }
-  }, [currentLanguage, showStatus, t]);
-
-  // Start or reset the inactivity timer
-  const resetInactivityTimer = useCallback(() => {
-    clearInactivityTimer();
-    inactivityTimerRef.current = setTimeout(() => {
-      handleInactivityTimeout();
-    }, INACTIVITY_TIMEOUT_MS);
-  }, [clearInactivityTimer, handleInactivityTimeout]);
-
-  // Web Speech Recognition setup
-  const initSpeechRecognition = useCallback(() => {
-    if (typeof window === 'undefined') return null;
-    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-    if (!SpeechRecognition) {
-      console.warn('[NutriAI SpeechRecognition] Web Speech API SpeechRecognition is NOT supported in this browser environment');
-      return null;
-    }
-
-    try {
-      const recognition = new SpeechRecognition();
-      recognition.lang = currentLanguage;
-      recognition.continuous = false;
-      recognition.interimResults = true;
-      recognition.maxAlternatives = 1;
+      latestTranscriptRef.current = '';
+      setTranscript('');
+      clearInactivityTimer();
+      clearRetryTimer();
+      releaseActiveMicStream();
+      stopSpeech();
+      setVoiceStage('pensando');
 
       const locStrings = getLocalizedAssistantStrings(currentLanguage);
+      showStatus(
+        (isEn ? 'You said: “' : 'Você disse: “') +
+          cleanQuery +
+          (isEn ? '” — thinking...' : '” — pensando...'),
+        'processing',
+        0
+      );
 
-      recognition.onstart = () => {
-        console.log(`[NutriAI SpeechRecognition] Listening started (language: ${currentLanguage})`);
-        setIsListening(true);
-        showStatus(t('malu_listening', locStrings.listening), 'listening', 0);
-        latestTranscriptRef.current = '';
-        setTranscript('');
-        resetInactivityTimer();
-      };
+      const updatedHistory = [...conversationHistory, { role: 'user' as const, text: cleanQuery }];
+      setConversationHistory(updatedHistory);
 
-      recognition.onspeechstart = () => {
-        console.log('[NutriAI SpeechRecognition] User voice detected in mic stream!');
-      };
+      try {
+        const isPt = currentLanguage.toLowerCase().startsWith('pt');
+        const appQ = cleanQuery
+          .toLowerCase()
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '');
+        const en = isEn;
+        let appFaq: string | null = null;
+        if (/(cancel|unsubscribe|encerrar.*assinatura)/.test(appQ))
+          appFaq = en
+            ? 'To cancel, open Profile, then Subscription, and confirm cancellation. You keep access until the end of the paid cycle. Support: vendasdropk9@gmail.com.'
+            : 'Para cancelar, abra Perfil, depois Assinatura e confirme o cancelamento. Você mantém o acesso até o fim do ciclo já pago.';
+        else if (
+          /(quanto custa|preco|valor|price|cost|how much)/.test(appQ) ||
+          (/(plano|plan|assinatura|subscription)/.test(appQ) &&
+            /(pro|essencial|elite|mensal|anual|monthly|annual|assinar|subscribe)/.test(appQ))
+        )
+          appFaq = en
+            ? 'Plans: Essential R$ 19.90/month, Pro R$ 34.90/month and Elite R$ 54.90/month, first month R$ 5.90. Annual: R$ 199, R$ 349 and R$ 549. Monthly limits: Pro, up to 100 Chef Malu messages and 60 plate photos; Elite, up to 300 messages and 200 photos; Essential, 4 plan adjustments per month.'
+            : 'Os planos são: Essencial, 19 reais e 90 por mês; Pro, 34 reais e 90 por mês; e Elite, 54 reais e 90 por mês, com o primeiro mês por 5 reais e 90. No anual: 199, 349 e 549 reais. Limites mensais: Pro, até 100 mensagens da Chef Malu e 60 fotos do analisador; Elite, até 300 mensagens e 200 fotos; Essencial, 4 ajustes de plano por mês.';
+        else if (/(prato|plate|foto da comida|meal photo|analis.*foto|scan.*meal)/.test(appQ))
+          appFaq = en
+            ? 'Open the Plate Analyzer tab at the top, take or upload a photo of your plate, and I will estimate calories and macros.'
+            : 'Abra a aba Analisador de prato, no topo do app, tire ou envie a foto do seu prato e eu estimo calorias e macros.';
+        else if (/(avatar|evolui|evolve|level up)/.test(appQ))
+          appFaq = en
+            ? 'Your avatar, man or woman and customizable, evolves in Workout and Evolution as you train, log meals and keep your streak: it gains levels and changes appearance with your progress.'
+            : 'Seu avatar, homem ou mulher e personalizável, evolui nas abas Treino e Evolução conforme você treina, registra refeições e mantém a sequência: ele ganha níveis e muda de aparência com o seu progresso.';
+        else if (/(garantia|reembolso|refund|guarantee|suporte|support|nao liberou|liberar|unlock)/.test(appQ))
+          appFaq = en
+            ? 'You have a 7-day guarantee. Buy with the same email as your account so access unlocks automatically. Support: vendasdropk9@gmail.com.'
+            : 'Você tem 7 dias de garantia. Compre com o mesmo e-mail da sua conta para liberar automaticamente. Suporte: vendasdropk9@gmail.com.';
+        else if (/(medico|nutricionista|doctor|dietitian)/.test(appQ))
+          appFaq = en
+            ? 'I help with recipes and habits, but AI does not replace a doctor or registered dietitian.'
+            : 'Eu ajudo com receitas e hábitos, mas a IA não substitui médico nem nutricionista.';
+        else if (/(abas|tabs|recursos|features|o que.*app|what.*app|desafios|challenges)/.test(appQ))
+          appFaq = en
+            ? 'The app has Plan, Chef Malu AI, Plate Analyzer, Workout with a customizable evolving avatar, Evolution, Challenges and More. Ask me about prices, cancellation or any tab.'
+            : 'O app tem Plano, Chef Malu IA, Analisador de prato, Treino com avatar personalizável e evolutivo, Evolução, Desafios e Mais. Pode me perguntar preços, cancelamento ou qualquer aba.';
 
-      let speechEndDebounceTimer: any = null;
+        const localMatch: any = appFaq
+          ? { text: appFaq, action: 'NONE', actionData: undefined }
+          : isPt
+          ? classifyLocalIntent(cleanQuery, profile)
+          : null;
 
-      recognition.onresult = (event: any) => {
-        // If speaking, user spoke: interrupt speech and prioritize user input
-        if (isSpeakingRef.current) {
-          stopSpeech();
-          setIsSpeaking(false);
+        let replyText = '';
+        let actionToRun = 'NONE';
+        let actionDataToRun: any = undefined;
+        let geminiRes: any = null;
+
+        if (localMatch) {
+          replyText = localMatch.text;
+          actionToRun = localMatch.action;
+          actionDataToRun = localMatch.actionData;
+        } else {
+          const defaultProfile: UserProfile = profile || {
+            name: isPt ? 'Amigo(a)' : 'Friend',
+            age: 30,
+            gender: isPt ? 'Outro' : 'Other',
+            weight: 70,
+            height: 170,
+            activityLevel: isPt ? 'Moderado' : 'Moderate',
+            goals: isPt ? 'Alimentação saudável e energia' : 'Healthy eating and energy',
+            routine: isPt ? 'Rotina ativa' : 'Active routine',
+            restrictions: [],
+            allergies: [],
+            equipment: [],
+            waterGoal: resolveUnifiedDailyGoals(null).waterMl,
+            targetWeight: 68,
+            points: 0,
+            badges: []
+          };
+
+          const effectiveProfile = {
+            ...defaultProfile,
+            language: currentLanguage
+          };
+
+          geminiRes = await chatWithAssistant(
+            effectiveProfile,
+            conversationHistory,
+            'CONTEXTO MODO VOZ: responda curto e direto (2 a 4 frases naturais para fala, sem markdown), no idioma escolhido (pt-BR ou inglês). Você também responde sobre o app NutriAI: abas Plano, Chef Malu IA, Analisador de prato, Treino com avatar Homem/Mulher personalizável e evolutivo, Evolução, Desafios e Mais. Planos: Essencial R$ 19,90/mês, Pro R$ 34,90/mês, Elite R$ 54,90/mês, primeiro mês R$ 5,90, anual R$ 199/349/549, limites mensais de IA: Essencial 4 ajustes de plano/mês; Pro até 100 mensagens Chef Malu e 60 fotos do analisador/mês; Elite até 300 mensagens e 200 fotos/mês. Comprar com o mesmo e-mail da conta libera automático. Cancelar mantém acesso até o fim do ciclo pago. Garantia de 7 dias. Suporte vendasdropk9@gmail.com. IA não substitui médico/nutricionista. Pergunta do usuário: ' +
+              cleanQuery
+          );
+
+          if (sessionTokenRef.current !== token) return;
+
+          replyText =
+            geminiRes?.text ||
+            (isPt
+              ? 'Estou aqui com você! Como posso te ajudar na sua alimentação hoje?'
+              : "I'm right here with you! How can I help you with your nutrition today?");
+          actionToRun = geminiRes?.action || 'NONE';
+          actionDataToRun = geminiRes?.actionData;
         }
 
-        resetInactivityTimer();
-        let currentTranscript = '';
-        let hasFinalResult = false;
+        if (sessionTokenRef.current !== token) return;
 
-        for (let i = 0; i < event.results.length; i++) {
-          const res = event.results[i];
-          currentTranscript += res[0].transcript;
-          if (res.isFinal) {
-            hasFinalResult = true;
-          }
+        const detectedEmotion = geminiRes?.emotion || detectMaluEmotionFromText(replyText);
+        avatarGlobalStore.setMaluEmotion(detectedEmotion);
+
+        if (actionToRun && actionToRun !== 'NONE') {
+          executeAppAction(actionToRun, actionDataToRun);
         }
 
-        console.log(`[NutriAI SpeechRecognition] Result captured: "${currentTranscript}" (final: ${hasFinalResult})`);
-        latestTranscriptRef.current = currentTranscript;
-        setTranscript(currentTranscript);
-        setAudioVolume(0.85);
+        setConversationHistory([...updatedHistory, { role: 'model', text: replyText }]);
 
         if (typeof window !== 'undefined') {
-          window.dispatchEvent(new CustomEvent('malu:transcript', {
-            detail: {
-              text: currentTranscript,
-              isFinal: hasFinalResult,
-              timestamp: Date.now()
-            }
-          }));
-        }
-
-        if (speechEndDebounceTimer) {
-          clearTimeout(speechEndDebounceTimer);
-          speechEndDebounceTimer = null;
-        }
-
-        const clean = currentTranscript.trim();
-        if (clean.length > 0) {
-          // If browser tagged as final, or after 1.1s of quiet pause, trigger query immediately!
-          const delay = hasFinalResult ? 350 : 1100;
-          speechEndDebounceTimer = setTimeout(() => {
-            if (latestTranscriptRef.current.trim() && !isProcessingRef.current) {
-              const textToSend = latestTranscriptRef.current.trim();
-              console.log(`[NutriAI SpeechRecognition] Auto-triggering query after speech pause: "${textToSend}"`);
-              try { recognition.stop(); } catch (e) {}
-              setIsListening(false);
-              handleUserQuery(textToSend);
-            }
-          }, delay);
-        }
-      };
-
-      recognition.onerror = (event: any) => {
-        console.warn(`[NutriAI SpeechRecognition] Recognition event notice: "${event?.error}"`, event);
-        if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
-          isSessionActiveRef.current = false;
-          setIsSessionActive(false);
-          clearInactivityTimer();
-          showStatus(t('malu_mic_error', locStrings.micError), 'error', 4500);
-        } else if (event.error === 'audio-capture') {
-          isSessionActiveRef.current = false;
-          setIsSessionActive(false);
-          clearInactivityTimer();
-          showStatus(t('malu_no_mic', locStrings.noMic), 'error', 4500);
-        } else if (event.error === 'no-speech') {
-          console.log('[NutriAI SpeechRecognition] No speech detected in listening window. Keeping session and mic active for user response...');
-          if (isSessionActiveRef.current && !isProcessingRef.current && !isSpeakingRef.current) {
-            setTimeout(() => {
-              if (isSessionActiveRef.current && !isProcessingRef.current && !isSpeakingRef.current && !isListeningRef.current) {
-                startListeningRef.current();
+          window.dispatchEvent(
+            new CustomEvent('malu:command', {
+              detail: {
+                query: cleanQuery,
+                response: replyText,
+                action: actionToRun,
+                actionData: actionDataToRun,
+                emotion: detectedEmotion,
+                timestamp: Date.now()
               }
-            }, 200);
-          }
-        } else if (event.error !== 'aborted') {
-          if (isSessionActiveRef.current && !isProcessingRef.current && !isSpeakingRef.current) {
-            setTimeout(() => {
-              if (isSessionActiveRef.current && !isProcessingRef.current && !isSpeakingRef.current && !isListeningRef.current) {
-                startListeningRef.current();
+            })
+          );
+        }
+
+        // Transition strictly to speaking; microphone remains OFF until speech ends
+        setVoiceStage('falando');
+        showStatus(replyText, 'speaking', 0);
+
+        await speak(replyText, {
+          lang: currentLanguage,
+          voice: 'Aoede',
+          emotion: detectedEmotion,
+          onEnded: () => {
+            if (sessionTokenRef.current !== token) return;
+            showStatus(t('malu_listening', locStrings.listening), 'listening', 0);
+            retryTimerRef.current = setTimeout(() => {
+              if (sessionTokenRef.current === token) {
+                startListeningRef.current(token);
               }
-            }, 300);
+            }, 250);
+          },
+          onError: (err) => {
+            console.warn('[Malu voz] Falha ao reproduzir resposta falada:', err);
+            if (sessionTokenRef.current !== token) return;
+            setVoiceStage('idle');
+            showStatus(
+              isEn
+                ? 'Tap the microphone to continue talking with Malu.'
+                : 'Toque no microfone para continuar falando com a Malu.',
+              'notice',
+              5000
+            );
           }
-        }
-        setIsListening(false);
-      };
-
-      recognition.onend = () => {
-        console.log(`[NutriAI SpeechRecognition] Recognition turn ended. Captured transcript: "${latestTranscriptRef.current}"`);
-        setIsListening(false);
-
-        const textToProcess = latestTranscriptRef.current.trim();
-        if (textToProcess && !isProcessingRef.current) {
-          console.log(`[NutriAI SpeechRecognition] Processing captured transcript on recognition end: "${textToProcess}"`);
-          handleUserQuery(textToProcess);
-        } else if (isSessionActiveRef.current && !isProcessingRef.current && !isSpeakingRef.current) {
-          // Continuous session active: keep mic open waiting for user answer!
-          console.log('[NutriAI SpeechRecognition] Continuous session active. Keeping mic open for user response...');
-          setTimeout(() => {
-            if (isSessionActiveRef.current && !isProcessingRef.current && !isSpeakingRef.current && !isListeningRef.current) {
-              startListeningRef.current();
-            }
-          }, 150);
-        }
-      };
-
-      return recognition;
-    } catch (e) {
-      console.warn('[NutriAI SpeechRecognition] Init error:', e);
-      return null;
-    }
-  }, [clearInactivityTimer, currentLanguage, handleUserQuery, resetInactivityTimer, showStatus, t]);
-
-  // Start listening
-  const startListeningLegacy = useCallback(() => {
-    console.log('[NutriAI LiveAssistant] startListening invoked');
-    if (isListeningRef.current) {
-      console.log('[NutriAI LiveAssistant] startListening: already listening');
-      return;
-    }
-    clearInactivityTimer();
-    stopSpeech();
-    setIsSpeaking(false);
-
-    if (!recognitionRef.current) {
-      recognitionRef.current = initSpeechRecognition();
-    }
-
-    const locStrings = getLocalizedAssistantStrings(currentLanguage);
-
-    if (recognitionRef.current) {
-      try {
-        latestTranscriptRef.current = '';
-        setTranscript('');
-        recognitionRef.current.lang = currentLanguage;
-        recognitionRef.current.start();
-        playSfx('pop');
-        vibrate(15);
-        resetInactivityTimer();
+        });
       } catch (err: any) {
-        console.warn('[NutriAI SpeechRecognition] Restarting recognition on error:', err?.message || err);
-        recognitionRef.current = initSpeechRecognition();
-        try {
-          if (recognitionRef.current) {
-            latestTranscriptRef.current = '';
-            recognitionRef.current.lang = currentLanguage;
-            recognitionRef.current.start();
+        console.warn('[Malu voz] Erro ao processar resposta:', err);
+        if (sessionTokenRef.current !== token) return;
+        setVoiceStage('idle');
+        showStatus(
+          isEn
+            ? 'Could not respond right now. Tap the microphone to try again.'
+            : 'Não consegui responder agora. Toque no microfone para tentar de novo.',
+          'notice',
+          5000
+        );
+      }
+    },
+    [
+      clearInactivityTimer,
+      clearRetryTimer,
+      conversationHistory,
+      currentLanguage,
+      executeAppAction,
+      isEn,
+      profile,
+      releaseActiveMicStream,
+      setVoiceStage,
+      showStatus,
+      t
+    ]
+  );
+
+  const blobToBase64 = (blob: Blob): Promise<string> =>
+    new Promise((resolve, reject) => {
+      const r = new FileReader();
+      r.onloadend = () => resolve(String(r.result || '').split(',')[1] || '');
+      r.onerror = reject;
+      r.readAsDataURL(blob);
+    });
+
+  const normalizeClientAudioMime = (raw?: string): string => {
+    const base = String(raw || '').split(';')[0].trim().toLowerCase();
+    if (!base) return 'audio/webm';
+    if (base === 'audio/x-m4a' || base === 'audio/m4a' || base === 'video/mp4') return 'audio/mp4';
+    if (base === 'audio/x-wav' || base === 'audio/wave') return 'audio/wav';
+    if (base === 'audio/opus') return 'audio/ogg';
+    return base;
+  };
+
+  const audioBlobToUploadPayload = async (
+    blob: Blob,
+    fallbackMime?: string
+  ): Promise<{ base64: string; mimeType: string }> => {
+    const cleanMime = normalizeClientAudioMime(blob.type || fallbackMime || 'audio/webm');
+    const nativelySupported = new Set([
+      'audio/webm',
+      'audio/mp4',
+      'audio/aac',
+      'audio/ogg',
+      'audio/wav',
+      'audio/mp3',
+      'audio/mpeg',
+      'audio/flac'
+    ]);
+
+    // Send native compressed audio (e.g. webm/opus or mp4/aac) directly — avoids flaky WebKit decodeAudioData and keeps upload fast on 4G
+    if (nativelySupported.has(cleanMime)) {
+      return { base64: await blobToBase64(blob), mimeType: cleanMime };
+    }
+
+    // Only convert exotic containers to 16kHz mono WAV using the shared AudioContext
+    try {
+      const ctx = getSharedAudioContext();
+      if (ctx) {
+        const buf = await ctx.decodeAudioData(await blob.arrayBuffer());
+        const rate = 16000;
+        const len = Math.max(1, Math.floor(buf.duration * rate));
+        const off = new OfflineAudioContext(1, len, rate);
+        const src = off.createBufferSource();
+        src.buffer = buf;
+        src.connect(off.destination);
+        src.start();
+        const rendered = await off.startRendering();
+        const samples = rendered.getChannelData(0);
+        const wav = new ArrayBuffer(44 + samples.length * 2);
+        const v = new DataView(wav);
+        const ws = (o: number, s: string) => {
+          for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i));
+        };
+        ws(0, 'RIFF');
+        v.setUint32(4, 36 + samples.length * 2, true);
+        ws(8, 'WAVEfmt ');
+        v.setUint32(16, 16, true);
+        v.setUint16(20, 1, true);
+        v.setUint16(22, 1, true);
+        v.setUint32(24, rate, true);
+        v.setUint32(28, rate * 2, true);
+        v.setUint16(32, 2, true);
+        v.setUint16(34, 16, true);
+        ws(36, 'data');
+        v.setUint32(40, samples.length * 2, true);
+        for (let i = 0; i < samples.length; i++) {
+          const s = Math.max(-1, Math.min(1, samples[i]));
+          v.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+        }
+        return { base64: await blobToBase64(new Blob([wav], { type: 'audio/wav' })), mimeType: 'audio/wav' };
+      }
+    } catch {
+      // Fall back to raw blob if decodeAudioData fails
+    }
+
+    return { base64: await blobToBase64(blob), mimeType: cleanMime };
+  };
+
+  // Discreet auto-retry handler (up to 2 automatic retries without giant red error box)
+  const handleRetryableCaptureFailure = useCallback(
+    (token: number) => {
+      if (sessionTokenRef.current !== token) return;
+      clearRetryTimer();
+
+      if (retryCountRef.current < MAX_AUTO_TRANSCRIBE_RETRIES) {
+        retryCountRef.current += 1;
+        setVoiceStage('ouvindo');
+        showStatus(
+          isEn ? "Didn't catch that — trying again…" : 'Não ouvi bem — tentando de novo…',
+          'notice',
+          0
+        );
+        retryTimerRef.current = setTimeout(() => {
+          if (sessionTokenRef.current === token) {
+            startListeningRef.current(token);
           }
-          resetInactivityTimer();
-        } catch (e) {
-          showStatus(t('malu_listening', locStrings.listening), 'listening', 2000);
+        }, 650);
+      } else {
+        retryCountRef.current = 0;
+        setVoiceStage('idle');
+        showStatus(
+          isEn
+            ? "Couldn't hear clearly. Tap the microphone to try again."
+            : 'Não ouvi bem. Toque no microfone para tentar de novo.',
+          'notice',
+          5000
+        );
+      }
+    },
+    [clearRetryTimer, isEn, setVoiceStage, showStatus]
+  );
+
+  const transcribeAndHandle = useCallback(
+    async (blob: Blob, fallbackMime: string, token: number) => {
+      if (sessionTokenRef.current !== token) return;
+
+      setVoiceStage('transcrevendo');
+      showStatus(
+        isEn ? 'Understanding what you said…' : 'Entendendo o que você disse…',
+        'processing',
+        0
+      );
+
+      try {
+        const { base64, mimeType } = await audioBlobToUploadPayload(blob, fallbackMime);
+        if (sessionTokenRef.current !== token) return;
+        if (!base64 || base64.length < 120) {
+          handleRetryableCaptureFailure(token);
+          return;
+        }
+
+        const ctrl = new AbortController();
+        const to = setTimeout(() => ctrl.abort(), 30000);
+        const res = await fetch('/api/gemini', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-app-language': currentLanguage
+          },
+          body: JSON.stringify({
+            functionName: 'transcribeAudio',
+            args: [base64, mimeType, currentLanguage],
+            language: currentLanguage
+          }),
+          signal: ctrl.signal
+        });
+        clearTimeout(to);
+
+        if (sessionTokenRef.current !== token) return;
+
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || data?.error || data?.fallback) {
+          console.warn('[Malu voz] Transcrição falhou, tentando novamente:', data?.error || res.status);
+          handleRetryableCaptureFailure(token);
+          return;
+        }
+
+        const text = String(data?.result?.text ?? data?.text ?? '').trim();
+        if (!text) {
+          handleRetryableCaptureFailure(token);
+          return;
+        }
+
+        retryCountRef.current = 0;
+        setTranscript(text);
+        await handleUserQuery(text, token);
+      } catch (err: any) {
+        console.warn('[Malu voz] Erro na transcrição:', err?.message || err);
+        handleRetryableCaptureFailure(token);
+      }
+    },
+    [currentLanguage, handleRetryableCaptureFailure, handleUserQuery, isEn, setVoiceStage, showStatus]
+  );
+
+  // Start microphone listening ONLY AFTER Malu finishes speaking
+  const startListening = useCallback(
+    async (explicitToken?: number) => {
+      const token = explicitToken ?? sessionTokenRef.current;
+      if (sessionTokenRef.current !== token) return;
+      if (stageRef.current === 'ouvindo' || stageRef.current === 'transcrevendo' || stageRef.current === 'pensando') {
+        return;
+      }
+
+      clearInactivityTimer();
+      clearRetryTimer();
+      stopSpeech();
+      releaseActiveMicStream();
+
+      if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+        setVoiceStage('idle');
+        showStatus(
+          isEn
+            ? 'Voice recording is unavailable in this browser.'
+            : 'Gravação de voz indisponível neste navegador.',
+          'notice',
+          5000
+        );
+        return;
+      }
+
+      let stream: MediaStream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+        });
+      } catch (err: any) {
+        console.warn('[Malu voz] Microfone bloqueado/indisponível:', err?.name || err);
+        if (sessionTokenRef.current !== token) return;
+        setVoiceStage('idle');
+        showStatus(
+          isEn
+            ? 'Allow microphone access in your browser to talk with Malu.'
+            : 'Permita o acesso ao microfone no navegador para falar com a Malu.',
+          'notice',
+          6000
+        );
+        return;
+      }
+
+      if (sessionTokenRef.current !== token) {
+        stream.getTracks().forEach((t) => {
+          try { t.stop(); } catch {}
+        });
+        return;
+      }
+
+      activeStreamRef.current = stream;
+
+      const preferredMime = [
+        'audio/webm;codecs=opus',
+        'audio/webm',
+        'audio/ogg;codecs=opus',
+        'audio/mp4',
+        'audio/mp4;codecs=mp4a.40.2',
+        'audio/aac'
+      ].find((m) => {
+        try {
+          return typeof MediaRecorder.isTypeSupported === 'function' && MediaRecorder.isTypeSupported(m);
+        } catch {
+          return false;
+        }
+      });
+
+      let recorder: MediaRecorder;
+      try {
+        recorder = preferredMime ? new MediaRecorder(stream, { mimeType: preferredMime }) : new MediaRecorder(stream);
+      } catch {
+        recorder = new MediaRecorder(stream);
+      }
+
+      const chunks: Blob[] = [];
+      let finished = false;
+      let vadTimer: any = null;
+      let vadTimeoutTimer: any = null;
+      let sourceNode: MediaStreamAudioSourceNode | null = null;
+      const startedAt = Date.now();
+      let speechDetected = false;
+      let loudFrameCount = 0;
+      let baselineSum = 0;
+      let baselineCount = 0;
+      let lastLoudAt = startedAt;
+
+      const cleanupRecorderResources = () => {
+        if (vadTimer) {
+          clearInterval(vadTimer);
+          vadTimer = null;
+        }
+        if (vadTimeoutTimer) {
+          clearTimeout(vadTimeoutTimer);
+          vadTimeoutTimer = null;
+        }
+        if (sourceNode) {
+          try { sourceNode.disconnect(); } catch {}
+          sourceNode = null;
+        }
+        releaseActiveMicStream();
+        setAudioVolume(0);
+      };
+
+      const finish = (mode: 'send' | 'cancel' | 'retry') => {
+        if (finished) return;
+        finished = true;
+
+        const onStop = async () => {
+          cleanupRecorderResources();
+          if (recognitionRef.current?.isCurrent) {
+            recognitionRef.current = null;
+          }
+          if (mode === 'cancel' || sessionTokenRef.current !== token) {
+            if (sessionTokenRef.current === token) {
+              setVoiceStage('idle');
+              setStatusText(null);
+            }
+            return;
+          }
+
+          const elapsedMs = Date.now() - startedAt;
+          const actualMime = recorder.mimeType || preferredMime || chunks[0]?.type || 'audio/webm';
+          const blob = new Blob(chunks, { type: actualMime });
+
+          if (mode === 'retry' || !speechDetected || blob.size < 1600 || elapsedMs < 400) {
+            handleRetryableCaptureFailure(token);
+            return;
+          }
+
+          await transcribeAndHandle(blob, actualMime, token);
+        };
+
+        recorder.onstop = () => {
+          void onStop();
+        };
+
+        try {
+          if (recorder.state !== 'inactive') {
+            recorder.stop();
+          } else {
+            void onStop();
+          }
+        } catch {
+          void onStop();
+        }
+      };
+
+      recognitionRef.current = {
+        isCurrent: true,
+        send: () => {
+          // Manual send assumes the user spoke even if room RMS was low
+          speechDetected = true;
+          finish('send');
+        },
+        cancel: () => finish('cancel'),
+        stop: () => {
+          speechDetected = true;
+          finish('send');
+        },
+        abort: () => finish('cancel')
+      };
+
+      recorder.ondataavailable = (e: BlobEvent) => {
+        if (e.data && e.data.size > 0) {
+          chunks.push(e.data);
+        }
+      };
+      recorder.onerror = () => finish('retry');
+
+      setTranscript('');
+      setVoiceStage('ouvindo');
+      showStatus(isEn ? 'Listening… you can speak' : 'Ouvindo… pode falar', 'listening', 0);
+      playSfx('pop');
+      vibrate(15);
+
+      try {
+        recorder.start(250);
+      } catch {
+        try {
+          recorder.start();
+        } catch {
+          cleanupRecorderResources();
+          handleRetryableCaptureFailure(token);
+          return;
         }
       }
-    } else {
-      console.warn('[NutriAI SpeechRecognition] Unable to initialize speech recognition');
-      showStatus(t('malu_unsupported', locStrings.unsupported), 'error', 3500);
+
+      // Adaptive VAD + live waveform using shared AudioContext (safe on mobile)
+      try {
+        const ctx = getSharedAudioContext();
+        if (ctx) {
+          const analyser = ctx.createAnalyser();
+          analyser.fftSize = 1024;
+          sourceNode = ctx.createMediaStreamSource(stream);
+          sourceNode.connect(analyser);
+          const data = new Uint8Array(analyser.fftSize);
+
+          vadTimer = setInterval(() => {
+            if (finished || sessionTokenRef.current !== token) return;
+            analyser.getByteTimeDomainData(data);
+            let sum = 0;
+            for (let i = 0; i < data.length; i++) {
+              const x = (data[i] - 128) / 128;
+              sum += x * x;
+            }
+            const rms = Math.sqrt(sum / data.length);
+            const now = Date.now();
+            const elapsed = now - startedAt;
+
+            setAudioVolume(Math.min(1, rms * 8));
+
+            if (elapsed < 350) {
+              baselineSum += rms;
+              baselineCount += 1;
+            }
+            const baseline = baselineCount > 0 ? baselineSum / baselineCount : 0.006;
+            const threshold = Math.max(0.011, Math.min(0.045, baseline * 2.1));
+
+            if (rms > threshold) {
+              loudFrameCount += 1;
+              lastLoudAt = now;
+              if (loudFrameCount >= 2) {
+                speechDetected = true;
+              }
+            }
+
+            if (speechDetected && now - lastLoudAt > 1550 && elapsed > 700) {
+              finish('send');
+            } else if (!speechDetected && elapsed > 8500) {
+              finish('retry');
+            } else if (elapsed > 20000) {
+              finish('send');
+            }
+          }, 110);
+        } else {
+          // If AudioContext is unavailable, record a 7s turn and let user tap send or auto-finish
+          speechDetected = true;
+          vadTimeoutTimer = setTimeout(() => finish('send'), 8000);
+        }
+      } catch {
+        speechDetected = true;
+        vadTimeoutTimer = setTimeout(() => finish('send'), 8000);
+      }
+    },
+    [
+      clearInactivityTimer,
+      clearRetryTimer,
+      handleRetryableCaptureFailure,
+      isEn,
+      releaseActiveMicStream,
+      setVoiceStage,
+      showStatus,
+      transcribeAndHandle
+    ]
+  );
+
+  const runVoiceTest = async (question: string) => {
+    const token = ++sessionTokenRef.current;
+    retryCountRef.current = 0;
+    setVoiceStage('transcrevendo');
+    showStatus(isEn ? 'Generating test audio...' : 'Gerando áudio de teste...', 'processing', 0);
+    try {
+      const audio: any = await textToSpeech(question, currentLanguage, { voiceName: 'Aoede' });
+      if (!audio) throw new Error('tts-empty');
+      const audioStr = String(audio);
+      const blob =
+        audioStr.startsWith('data:') || audioStr.startsWith('http') || audioStr.startsWith('blob:')
+          ? await (await fetch(audioStr)).blob()
+          : new Blob([Uint8Array.from(atob(audioStr.replace(/^data:[^;]+;base64,/, '')), (c) => c.charCodeAt(0))], {
+              type: 'audio/wav'
+            });
+      await transcribeAndHandle(blob, 'audio/wav', token);
+    } catch (err) {
+      console.error('[Malu voz] teste falhou', err);
+      handleRetryableCaptureFailure(token);
     }
-  }, [clearInactivityTimer, currentLanguage, initSpeechRecognition, resetInactivityTimer, showStatus, t]);
+  };
 
-  const blobToBase64 = (blob: Blob): Promise<string> => new Promise((resolve, reject) => { const r = new FileReader(); r.onloadend = () => resolve(String(r.result || '').split(',')[1] || ''); r.onerror = reject; r.readAsDataURL(blob); });
-const audioBlobToWavBase64 = async (blob: Blob): Promise<{ base64: string; mimeType: string }> => { try { const AC: any = (window as any).AudioContext || (window as any).webkitAudioContext; const ctx = new AC(); const buf = await ctx.decodeAudioData(await blob.arrayBuffer()); const rate = 16000; const len = Math.max(1, Math.floor(buf.duration * rate)); const off = new OfflineAudioContext(1, len, rate); const src = off.createBufferSource(); src.buffer = buf; src.connect(off.destination); src.start(); const rendered = await off.startRendering(); const samples = rendered.getChannelData(0); const wav = new ArrayBuffer(44 + samples.length * 2); const v = new DataView(wav); const ws = (o: number, s: string) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); }; ws(0, 'RIFF'); v.setUint32(4, 36 + samples.length * 2, true); ws(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); ws(36, 'data'); v.setUint32(40, samples.length * 2, true); for (let i = 0; i < samples.length; i++) { const s = Math.max(-1, Math.min(1, samples[i])); v.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true); } try { await ctx.close(); } catch {} return { base64: await blobToBase64(new Blob([wav], { type: 'audio/wav' })), mimeType: 'audio/wav' }; } catch { return { base64: await blobToBase64(blob), mimeType: blob.type || 'audio/webm' }; } };
-const transcribeAndHandle = async (blob: Blob) => { const en = currentLanguage === 'en-US'; setIsProcessing(true); isProcessingRef.current = true; showStatus(en ? 'Transcribing your speech...' : 'Transcrevendo sua fala...', 'processing', 0); try { const { base64, mimeType } = await audioBlobToWavBase64(blob); const ctrl = new AbortController(); const to = setTimeout(() => ctrl.abort(), 35000); const res = await fetch('/api/gemini', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ functionName: 'transcribeAudio', args: [base64, mimeType, currentLanguage] }), signal: ctrl.signal }); clearTimeout(to); const data = await res.json().catch(() => ({})); if (!res.ok) throw new Error(data?.error || ('HTTP ' + res.status)); const text = String(data?.result?.text ?? data?.text ?? '').trim(); if (!text) throw new Error('empty-transcript'); setTranscript(text); showStatus((en ? 'You said: “' : 'Você disse: “') + text + '”', 'processing', 0); setIsProcessing(false); isProcessingRef.current = false; await handleUserQuery(text); } catch (err: any) { console.error('[Malu voz] transcrição falhou', err); setIsProcessing(false); isProcessingRef.current = false; showStatus(en ? 'I could not transcribe that. Tap the microphone and try again, speaking close to the phone.' : 'Não consegui transcrever. Toque no microfone e tente de novo, falando perto do aparelho.', 'error', 7000); if (isSessionActiveRef.current) setTimeout(() => { if (isSessionActiveRef.current && !isSpeakingRef.current) startListeningRef.current?.(); }, 2500); } };
-const startListening = useCallback(async () => { const en = currentLanguage === 'en-US'; if (isListeningRef.current || isProcessingRef.current || isSpeakingRef.current) return; if (inactivityTimerRef.current) clearTimeout(inactivityTimerRef.current); if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') { showStatus(en ? 'Recording is not available in this browser. Try Chrome or Safari updated.' : 'Gravação não disponível neste navegador. Tente o Chrome ou Safari atualizado.', 'error', 8000); setIsSessionActive(false); isSessionActiveRef.current = false; return; } let stream: MediaStream; try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); } catch (err: any) { console.error('[Malu voz] microfone negado/indisponível', err); showStatus(en ? 'Microphone blocked or unavailable. Allow microphone permission for this site and tap again.' : 'Microfone bloqueado ou indisponível. Permita o microfone para este site nas configurações do navegador e toque de novo.', 'error', 9000); setIsSessionActive(false); isSessionActiveRef.current = false; return; } const mimeType = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'].find((m) => { try { return MediaRecorder.isTypeSupported(m); } catch { return false; } }); const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined); const chunks: Blob[] = []; let finished = false; let vadTimer: any = null; let audioCtx: any = null; const startedAt = Date.now(); let speechDetected = false; let lastLoudAt = startedAt; const cleanup = () => { if (vadTimer) clearInterval(vadTimer); try { audioCtx?.close(); } catch {} stream.getTracks().forEach((t) => t.stop()); setIsListening(false); isListeningRef.current = false; }; const finish = (send: boolean) => { if (finished) return; finished = true; const onStop = async () => { cleanup(); if (!send) { showStatus(en ? 'Recording cancelled. Tap the microphone to talk.' : 'Gravação cancelada. Toque no microfone para falar.', 'idle', 4000); return; } const blob = new Blob(chunks, { type: recorder.mimeType || mimeType || 'audio/webm' }); if (!speechDetected && blob.size < 6000) { showStatus(en ? 'I did not hear anything. Tap the microphone and speak close to the phone.' : 'Não ouvi nada. Toque no microfone e fale perto do aparelho.', 'error', 7000); if (isSessionActiveRef.current) setTimeout(() => { if (isSessionActiveRef.current && !isSpeakingRef.current) startListeningRef.current?.(); }, 2500); return; } await transcribeAndHandle(blob); }; recorder.onstop = onStop; try { if (recorder.state !== 'inactive') recorder.stop(); else void onStop(); } catch { void onStop(); } }; recognitionRef.current = { send: () => finish(true), cancel: () => finish(false), stop: () => finish(true), abort: () => finish(false) }; recorder.ondataavailable = (e: any) => { if (e.data && e.data.size > 0) chunks.push(e.data); }; recorder.onerror = () => finish(false); setIsSessionActive(true); isSessionActiveRef.current = true; setTranscript(''); showStatus(en ? 'Listening... you can speak' : 'Ouvindo... pode falar', 'listening', 0); setIsListening(true); isListeningRef.current = true; try { recorder.start(250); } catch { cleanup(); showStatus(en ? 'Could not start recording. Tap the microphone to try again.' : 'Não consegui começar a gravar. Toque no microfone para tentar de novo.', 'error', 7000); return; } try { const AC: any = (window as any).AudioContext || (window as any).webkitAudioContext; audioCtx = new AC(); const analyser = audioCtx.createAnalyser(); analyser.fftSize = 2048; audioCtx.createMediaStreamSource(stream).connect(analyser); const data = new Uint8Array(analyser.fftSize); vadTimer = setInterval(() => { analyser.getByteTimeDomainData(data); let sum = 0; for (let i = 0; i < data.length; i++) { const x = (data[i] - 128) / 128; sum += x * x; } const rms = Math.sqrt(sum / data.length); const now = Date.now(); if (rms > 0.018) { speechDetected = true; lastLoudAt = now; } if (speechDetected && now - lastLoudAt > 1800 && now - startedAt > 1200) finish(true); else if (!speechDetected && now - startedAt > 10000) finish(true); else if (now - startedAt > 20000) finish(true); }, 120); } catch { vadTimer = setTimeout(() => finish(true), 20000); } }, [currentLanguage, showStatus]);
-const runVoiceTest = async (question: string) => { const en = currentLanguage === 'en-US'; setIsSessionActive(true); isSessionActiveRef.current = true; showStatus(en ? 'Generating test audio...' : 'Gerando áudio de teste...', 'processing', 0); try { const audio: any = await textToSpeech(question, currentLanguage, { voiceName: 'Aoede' }); if (!audio) throw new Error('tts-empty'); const audioStr = String(audio); const blob = (audioStr.startsWith('data:') || audioStr.startsWith('http') || audioStr.startsWith('blob:')) ? await (await fetch(audioStr)).blob() : new Blob([Uint8Array.from(atob(audioStr.replace(/^data:[^;]+;base64,/, '')), (c) => c.charCodeAt(0))], { type: 'audio/wav' }); await transcribeAndHandle(blob); } catch (err) { console.error('[Malu voz] teste falhou', err); showStatus(en ? 'Voice test failed. Tap the microphone to try again.' : 'Teste de voz falhou. Toque no microfone para tentar de novo.', 'error', 7000); } };
-startListeningRef.current = startListening;
+  startListeningRef.current = startListening;
 
-  // Greet user on first tap, speak greeting with Malu voice, then keep session active and open mic for user response
+  // Step 1 on tap: Malu speaks greeting FIRST (Aoede voice), and ONLY starts listening AFTER greeting finishes
   const activateAssistantWithGreeting = useCallback(async () => {
-    console.log('[NutriAI LiveAssistant] Activating Malu with greeting...');
+    if (stageRef.current === 'saudando') return;
+    unlockAudio();
     clearInactivityTimer();
-    setIsSessionActive(true);
-    isSessionActiveRef.current = true;
-    setIsProcessing(false);
-    setIsListening(false);
-    setIsSpeaking(true);
+    clearRetryTimer();
+    releaseActiveMicStream();
+    stopSpeech();
+
+    const token = ++sessionTokenRef.current;
+    retryCountRef.current = 0;
+    setVoiceStage('saudando');
 
     const { spoken, display } = getTimeGreeting(profile, currentLanguage);
-    const locStrings = getLocalizedAssistantStrings(currentLanguage);
-    showStatus(display, 'speaking', 0); const micPromise = checkAndRequestMicPermission();
+    showStatus(display, 'speaking', 0);
     playSfx('crystal');
     vibrate([20, 40, 20]);
 
-    await speak(spoken, { 
+    await speak(spoken, {
       lang: currentLanguage,
       voice: 'Aoede',
       onEnded: () => {
-        console.log('[NutriAI LiveAssistant] Greeting ended.'); void micPromise.then((micResult) => { if (!micResult.granted) { const msg = micResult.isDeviceNotFound ? t('malu_no_mic', locStrings.noMic) : t('malu_mic_error', locStrings.micError); showStatus(msg, 'error', 5000); isSessionActiveRef.current = false; setIsSessionActive(false); setTimeout(() => speak(msg, { lang: currentLanguage, instant: true }), 700); } });
-        setIsSpeaking(false);
-        setIsSessionActive(true);
-        isSessionActiveRef.current = true;
-        showStatus(t('malu_listening', locStrings.listening), 'listening', 0);
-        setTimeout(() => {
-          if (isSessionActiveRef.current && !isSpeakingRef.current && !isProcessingRef.current) {
-            startListening();
+        if (sessionTokenRef.current !== token) return;
+        retryTimerRef.current = setTimeout(() => {
+          if (sessionTokenRef.current === token) {
+            void startListening(token);
           }
-        }, 150);
+        }, 180);
       },
-      onError: (err) => { setIsSpeaking(false); setIsSessionActive(false); isSessionActiveRef.current = false; setTimeout(() => showStatus(currentLanguage === 'en-US' ? 'Natural voice failed. Tap the microphone to try again.' : 'A voz natural falhou. Toque no microfone para tentar novamente.', 'error', 7000), 900); return;
-        console.warn('[NutriAI LiveAssistant] Greeting speech error:', err);
-        setIsSpeaking(false);
-        setIsSessionActive(true);
-        isSessionActiveRef.current = true;
-        showStatus(t('malu_listening', locStrings.listening), 'listening', 0);
-        setTimeout(() => {
-          if (isSessionActiveRef.current && !isSpeakingRef.current && !isProcessingRef.current) {
-            startListening();
+      onError: (err) => {
+        console.warn('[NutriAI LiveAssistant] Greeting voice notice:', err);
+        if (sessionTokenRef.current !== token) return;
+        retryTimerRef.current = setTimeout(() => {
+          if (sessionTokenRef.current === token) {
+            void startListening(token);
           }
-        }, 150);
+        }, 180);
       }
     });
-  }, [checkAndRequestMicPermission, clearInactivityTimer, currentLanguage, profile, showStatus, startListening, t]);
+  }, [clearInactivityTimer, clearRetryTimer, currentLanguage, profile, releaseActiveMicStream, setVoiceStage, showStatus, startListening]);
 
-  // Toggle button click (1st touch: Activate with greeting, 2nd touch: Deactivate with goodbye)
-  const handleToggleClick = async () => {
-    console.log('[NutriAI LiveAssistant] Mic button toggled by user');
+  // Toggle button click: Tap when idle -> greet first then listen; Tap while active -> stop/cancel cleanly
+  const handleToggleClick = () => {
     unlockAudio();
     playSfx('tap');
     vibrate(20);
 
-    const isCurrentlyActive = isSessionActive || isListening || isSpeaking || isProcessing;
-
-    if (isCurrentlyActive) {
-      console.log('[NutriAI LiveAssistant] Deactivating Malu session...');
-      // 2nd Tap: Deactivate Malu with warm farewell
-      stopAll({ goodbye: true });
+    if (stageRef.current !== 'idle') {
+      stopAll({ silent: true });
     } else {
-      console.log('[NutriAI LiveAssistant] Requesting mic access on user click...');
-      const micResult = { granted: true, isDeviceNotFound: false };
-      if (!micResult.granted) {
-        console.warn('[NutriAI LiveAssistant] Microphone access not granted or device not found');
-        const locStrings = getLocalizedAssistantStrings(currentLanguage);
-        if (micResult.isDeviceNotFound) {
-          const noMicMsg = t('malu_no_mic', locStrings.noMic);
-          showStatus(noMicMsg, 'error', 5000);
-          speak(noMicMsg, { lang: currentLanguage, voice: 'Aoede' });
-        } else {
-          showStatus(t('malu_mic_error', locStrings.micError), 'error', 5000);
-        }
-        return;
-      }
-      // 1st Tap: Activate Malu immediately with time-based greeting, keeping session active
-      activateAssistantWithGreeting();
+      void activateAssistantWithGreeting();
     }
   };
 
-  // Keyboard navigation support
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
@@ -1404,83 +1626,80 @@ startListeningRef.current = startListening;
     }
   };
 
+  // Auto-activate if mounted lazily from a header tap
+  useEffect(() => {
+    if (autoActivatePending) {
+      onAutoActivateConsumed?.();
+      if (stageRef.current === 'idle') {
+        void activateAssistantWithGreeting();
+      }
+    }
+  }, [autoActivatePending, onAutoActivateConsumed, activateAssistantWithGreeting]);
+
   // Listen for custom app open event
   useEffect(() => {
-    const handleOpen = async () => {
-      const micResult = { granted: true, isDeviceNotFound: false };
-      if (!micResult.granted) {
-        console.warn('[NutriAI LiveAssistant] Microphone access not granted or device not found');
-        const locStrings = getLocalizedAssistantStrings(currentLanguage);
-        if (micResult.isDeviceNotFound) {
-          const noMicMsg = t('malu_no_mic', locStrings.noMic);
-          showStatus(noMicMsg, 'error', 5000);
-          speak(noMicMsg, { lang: currentLanguage, voice: 'Aoede' });
-        } else {
-          showStatus(t('malu_mic_error', locStrings.micError), 'error', 5000);
-        }
-        return;
+    const handleOpen = () => {
+      unlockAudio();
+      if (stageRef.current === 'idle') {
+        void activateAssistantWithGreeting();
       }
-      activateAssistantWithGreeting();
     };
     window.addEventListener('app:openLiveAssistant', handleOpen);
     return () => {
       window.removeEventListener('app:openLiveAssistant', handleOpen);
       stopAll({ silent: true });
     };
-  }, [activateAssistantWithGreeting, checkAndRequestMicPermission, currentLanguage, showStatus, stopAll, t]);
-
-  // Process transcript automatically when user finishes speaking
-  useEffect(() => {
-    if (!isListening && transcript.trim() && !isProcessing) {
-      const timer = setTimeout(() => {
-        handleUserQuery(transcript);
-      }, 350);
-      return () => clearTimeout(timer);
-    }
-  }, [isListening, transcript, isProcessing, handleUserQuery]);
+  }, [activateAssistantWithGreeting, stopAll]);
 
   // Clean up on unmount
   useEffect(() => {
     return () => {
       clearInactivityTimer();
+      clearRetryTimer();
+      releaseActiveMicStream();
       stopSpeech();
     };
-  }, [clearInactivityTimer]);
+  }, [clearInactivityTimer, clearRetryTimer, releaseActiveMicStream]);
 
-  // Broadcast Malu live state globally for dashboard floating widgets and transcript inspectors
+  // Broadcast Malu live state globally for header & widgets
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const detail = {
+      stage,
       isListening,
       isProcessing,
       isSpeaking,
       isSessionActive,
-      isActive: isListening || isProcessing || isSpeaking || isSessionActive,
+      isActive: isSessionActive,
       statusText,
       statusType,
       audioVolume,
       transcript
     };
     window.dispatchEvent(new CustomEvent('malu:live-state', { detail }));
-  }, [isListening, isProcessing, isSpeaking, isSessionActive, statusText, statusType, audioVolume, transcript]);
+  }, [stage, isListening, isProcessing, isSpeaking, isSessionActive, statusText, statusType, audioVolume, transcript]);
 
   // Support on-demand state polling and external stop controls
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const handleRequest = () => {
-      window.dispatchEvent(new CustomEvent('malu:live-state', {
-        detail: {
-          isListening: isListeningRef.current,
-          isProcessing: isProcessingRef.current,
-          isSpeaking: isSpeakingRef.current,
-          isSessionActive: isSessionActiveRef.current,
-          isActive: isListeningRef.current || isProcessingRef.current || isSpeakingRef.current || isSessionActiveRef.current,
-          statusText,
-          statusType,
-          audioVolume,
-          transcript: latestTranscriptRef.current
-        }
-      }));
+      const cur = stageRef.current;
+      window.dispatchEvent(
+        new CustomEvent('malu:live-state', {
+          detail: {
+            stage: cur,
+            isListening: cur === 'ouvindo',
+            isProcessing: cur === 'transcrevendo' || cur === 'pensando',
+            isSpeaking: cur === 'saudando' || cur === 'falando',
+            isSessionActive: cur !== 'idle',
+            isActive: cur !== 'idle',
+            statusText,
+            statusType,
+            audioVolume,
+            transcript: latestTranscriptRef.current
+          }
+        })
+      );
     };
     const handleStop = () => stopAll({ silent: true });
     window.addEventListener('malu:request-state', handleRequest);
@@ -1491,15 +1710,89 @@ startListeningRef.current = startListening;
     };
   }, [audioVolume, statusText, statusType, stopAll]);
 
-  const isActive = isSessionActive || isListening || isSpeaking || isProcessing;
+  const isActive = isSessionActive;
 
-  return (
+  const floatingMaluContent = (
     <div 
-      className="fixed left-4 sm:left-5 z-50 flex items-center gap-2 sm:gap-3 max-w-[calc(100vw-5.75rem)] sm:max-w-[calc(100vw-7rem)] select-none"
-      style={{ bottom: 'calc(1rem + env(safe-area-inset-bottom, 0px))' }}
+      id="malu-voice-floating-wrapper"
+      className="fixed inset-x-0 bottom-0 z-[60] flex flex-col items-center justify-end gap-2.5 pointer-events-none select-none px-4"
+      style={{ paddingBottom: 'calc(1rem + env(safe-area-inset-bottom, 0px))' }}
     >
+      {/* Discreet Floating Status Pill centered above the circular button */}
+      <AnimatePresence>
+        {statusText && (
+          <motion.div
+            initial={{ opacity: 0, y: 8, scale: 0.94 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 6, scale: 0.95 }}
+            transition={{ duration: 0.2 }}
+            className={`pointer-events-auto min-w-0 max-w-[min(88vw,21rem)] mx-auto px-3.5 py-2 rounded-2xl text-xs font-medium shadow-xl border backdrop-blur-md flex flex-wrap items-center justify-center gap-2 text-center ${
+              statusType === 'speaking'
+                ? 'bg-emerald-950/90 border-emerald-500/50 text-emerald-100'
+                : statusType === 'processing'
+                ? 'bg-cyan-950/90 border-cyan-500/50 text-cyan-100'
+                : statusType === 'listening'
+                ? 'bg-teal-950/90 border-teal-500/50 text-teal-100'
+                : 'bg-slate-900/95 border-slate-700/70 text-slate-200'
+            }`}
+          >
+            {statusType === 'notice' && (
+              <Sparkles className="w-3.5 h-3.5 text-teal-400 shrink-0" />
+            )}
+            {statusType === 'processing' && (
+              <Loader2 className="w-3.5 h-3.5 animate-spin text-cyan-400 shrink-0" />
+            )}
+            {statusType === 'speaking' && (
+              <Volume2 className="w-3.5 h-3.5 animate-pulse text-emerald-400 shrink-0" />
+            )}
+            {statusType === 'listening' && (
+              <Mic className="w-3.5 h-3.5 animate-pulse text-teal-400 shrink-0" />
+            )}
+            <span className="truncate max-w-[min(72vw,14.5rem)]">{statusText}</span>
+            {isListening && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => recognitionRef.current?.send?.()}
+                  className="shrink-0 rounded-full bg-emerald-500 px-3 py-1 text-xs font-bold text-white cursor-pointer"
+                >
+                  {isEn ? 'Send' : 'Enviar'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => recognitionRef.current?.cancel?.()}
+                  className="shrink-0 rounded-full bg-white/15 px-3 py-1 text-xs font-bold text-white cursor-pointer"
+                >
+                  {isEn ? 'Cancel' : 'Cancelar'}
+                </button>
+              </>
+            )}
+            {typeof window !== 'undefined' &&
+              new URLSearchParams(window.location.search).has('maluVoiceTest') &&
+              !isListening && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => void runVoiceTest('Quanto custa o plano Pro?')}
+                    className="shrink-0 rounded-full bg-amber-500 px-3 py-1 text-xs font-bold text-white"
+                  >
+                    Testar voz: plano Pro
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void runVoiceTest('Me passa uma receita simples de omelete proteica')}
+                    className="shrink-0 rounded-full bg-amber-500 px-3 py-1 text-xs font-bold text-white"
+                  >
+                    Testar voz: receita
+                  </button>
+                </>
+              )}
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* Central Voice Button with High-Fidelity Circular Neon Halo Ring */}
-      <div className="relative group p-1 flex items-center justify-center">
+      <div className="pointer-events-auto relative group p-1 flex items-center justify-center mx-auto shrink-0">
         {/* Ambient Neon Glow behind the button */}
         <motion.div
           animate={{ rotate: 360 }}
@@ -1663,7 +1956,6 @@ startListeningRef.current = startListening;
           whileTap={{ scale: 0.92 }}
           onClick={handleToggleClick}
           onKeyDown={handleKeyDown}
-          disabled={isProcessing}
           className={`relative z-10 w-14 h-14 sm:w-16 sm:h-16 rounded-full flex items-center justify-center transition-colors duration-300 cursor-pointer outline-none focus:ring-2 focus:ring-cyan-400 focus:ring-offset-2 ${
             isListening
               ? 'bg-gradient-to-tr from-cyan-600 via-teal-500 to-emerald-400 text-white ring-2 ring-cyan-300/80'
@@ -1676,10 +1968,10 @@ startListeningRef.current = startListening;
           title={
             isEn
               ? (isActive
-                  ? 'Tap to deactivate Malu'
+                  ? 'Tap to stop Malu'
                   : 'Tap to talk with Malu (Voice Assistant)')
               : (isActive
-                  ? 'Toque para desativar a Malu'
+                  ? 'Toque para encerrar a Malu'
                   : 'Toque para falar com a Malu (Assistente de Voz)')
           }
         >
@@ -1706,43 +1998,11 @@ startListeningRef.current = startListening;
           )}
         </motion.button>
       </div>
-
-      {/* Floating Status Pill / Feedback Bubble */}
-      <AnimatePresence>
-        {statusText && (
-          <motion.div
-            initial={{ opacity: 0, x: -10, scale: 0.92 }}
-            animate={{ opacity: 1, x: 0, scale: 1 }}
-            exit={{ opacity: 0, x: -8, scale: 0.95 }}
-            transition={{ duration: 0.2 }}
-            className={`min-w-0 max-w-full sm:max-w-sm px-3.5 py-2 rounded-2xl text-xs font-medium shadow-xl border backdrop-blur-md flex flex-wrap items-center gap-2 ${
-              statusType === 'error'
-                ? 'bg-rose-950/90 border-rose-500/50 text-rose-200'
-                : statusType === 'speaking'
-                ? 'bg-emerald-950/90 border-emerald-500/50 text-emerald-200'
-                : statusType === 'processing'
-                ? 'bg-cyan-950/90 border-cyan-500/50 text-cyan-200'
-                : statusType === 'listening'
-                ? 'bg-teal-950/90 border-teal-500/50 text-teal-200'
-                : 'bg-slate-900/90 border-slate-700/60 text-slate-200'
-            }`}
-          >
-            {statusType === 'error' && (
-              <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
-            )}
-            {statusType === 'processing' && (
-              <Loader2 className="w-3.5 h-3.5 animate-spin text-cyan-400 shrink-0" />
-            )}
-            {statusType === 'speaking' && (
-              <Volume2 className="w-3.5 h-3.5 animate-pulse text-emerald-400 shrink-0" />
-            )}
-            {statusType === 'listening' && (
-              <Mic className="w-3.5 h-3.5 animate-pulse text-teal-400 shrink-0" />
-            )}
-            <span className="truncate">{statusText}</span>{isListening && (<><button type="button" onClick={() => recognitionRef.current?.send?.()} className="shrink-0 rounded-full bg-emerald-500 px-3 py-1 text-xs font-bold text-white">Parar e enviar</button><button type="button" onClick={() => recognitionRef.current?.cancel?.()} className="shrink-0 rounded-full bg-white/15 px-3 py-1 text-xs font-bold text-white">Cancelar</button></>)}{typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('maluVoiceTest') && !isListening && (<><button type="button" onClick={() => void runVoiceTest('Quanto custa o plano Pro?')} className="shrink-0 rounded-full bg-amber-500 px-3 py-1 text-xs font-bold text-white">Testar voz: plano Pro</button><button type="button" onClick={() => void runVoiceTest('Me passa uma receita simples de omelete proteica')} className="shrink-0 rounded-full bg-amber-500 px-3 py-1 text-xs font-bold text-white">Testar voz: receita</button></>)}
-          </motion.div>
-        )}
-      </AnimatePresence>
     </div>
   );
+
+  if (typeof document !== 'undefined') {
+    return createPortal(floatingMaluContent, document.body);
+  }
+  return floatingMaluContent;
 }

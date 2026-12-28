@@ -94,8 +94,18 @@ export function attachAudioLipSync(audio: HTMLAudioElement) {
   avatarGlobalStore.setSpeaking(true);
   avatarGlobalStore.setMaluLipSync({ isSpeaking: true });
 
+  const isIosWebKit =
+    typeof navigator !== 'undefined' &&
+    (/iPad|iPhone|iPod/i.test(navigator.userAgent || '') ||
+      (navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1));
+
+  if (isIosWebKit) {
+    startProceduralFallback(audio);
+    return;
+  }
+
   const ctx = getAudioContext();
-  if (!ctx) {
+  if (!ctx || ctx.state !== 'running') {
     startProceduralFallback(audio);
     return;
   }

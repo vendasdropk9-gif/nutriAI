@@ -422,6 +422,50 @@ export const textToSpeech = async (
           ttsServerCache.set(cacheKey, liveAudio);
           return liveAudio;
         }
+
+        // Fallback via v1beta Interactions API (gemini-3.8-flash-lite-tts) preserving Aoede voice
+        try {
+          const audioAi = new GoogleGenAI({
+            apiKey,
+            apiVersion: "v1beta",
+            httpOptions: { headers: { "User-Agent": "aistudio-build" } },
+          });
+          if ((audioAi as any)?.interactions?.create) {
+            const interaction: any = await (audioAi as any).interactions.create({
+              model: "gemini-3.8-flash-lite-tts",
+              input: [
+                {
+                  type: "text",
+                  text: spokenText,
+                  annotations: [{ type: "speech_metadata", style: voiceStyle }],
+                },
+              ],
+              response_format: { type: "audio" },
+              generation_config: {
+                speech_config: [
+                  {
+                    language: isPt ? "pt-BR" : "en-US",
+                    voice: targetVoiceName,
+                  },
+                ],
+              },
+              store: false,
+            });
+            const b64Out = interaction?.output_audio?.data;
+            if (b64Out) {
+              const outBuf = Buffer.from(b64Out, "base64");
+              const wavBuf =
+                outBuf.slice(0, 4).toString("ascii") === "RIFF"
+                  ? outBuf
+                  : wrapPcmInWavBuffer(b64Out, 24000);
+              const dataUrl = `data:audio/wav;base64,${wavBuf.toString("base64")}`;
+              ttsServerCache.set(cacheKey, dataUrl);
+              return dataUrl;
+            }
+          }
+        } catch (v1betaErr: any) {
+          console.info("[TTS Engine] v1beta interactions fallback notice:", v1betaErr?.message || v1betaErr);
+        }
       } catch (error: any) {
         console.warn("[TTS Engine] Gemini TTS pipeline error:", error?.message || error);
       }

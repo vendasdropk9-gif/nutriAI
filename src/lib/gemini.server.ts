@@ -123,7 +123,123 @@ export const generateSingleTip = async (lang: string = "pt-BR"): Promise<string>
   return response.text || (activeLang === 'pt-BR' ? "Mantenha uma dieta equilibrada." : "Keep a balanced diet.");
 };
 
-export const transcribeAudio = async (base64Audio: string, mimeType: string = 'audio/wav', lang: string = 'pt-BR'): Promise<{ text: string }> => { const ai = getGenAI(); if (!ai) throw new Error('Gemini API key não configurada no servidor.'); const clean = String(base64Audio || '').replace(/^data:[^;]+;base64,/, ''); if (!clean) throw new Error('Áudio vazio para transcrição.'); const isEn = String(lang).toLowerCase().startsWith('en'); const result: any = await callWithModelFallback(ai, { contents: [{ role: 'user', parts: [{ inlineData: { mimeType: mimeType || 'audio/wav', data: clean } }, { text: isEn ? 'Transcribe exactly what the person says in this audio, in English. Reply with only the transcription, no quotes or explanation. If there is no speech, reply with an empty string.' : 'Transcreva exatamente o que a pessoa fala neste áudio, em português brasileiro. Responda só com a transcrição, sem aspas nem explicação. Se não houver fala, responda vazio.' }] }], config: { temperature: 0, maxOutputTokens: 300 } }); return { text: String(result?.text || '').trim() }; };
+const normalizeAudioMimeType = (rawMime?: string): string => {
+  const base = String(rawMime || 'audio/wav').split(';')[0].trim().toLowerCase();
+  if (!base) return 'audio/wav';
+  if (base === 'audio/x-m4a' || base === 'audio/m4a' || base === 'video/mp4') return 'audio/mp4';
+  if (base === 'audio/x-wav' || base === 'audio/wave') return 'audio/wav';
+  if (base === 'audio/opus') return 'audio/ogg';
+  const supported = new Set([
+    'audio/wav',
+    'audio/mp3',
+    'audio/mpeg',
+    'audio/webm',
+    'audio/mp4',
+    'audio/aac',
+    'audio/ogg',
+    'audio/flac',
+  ]);
+  return supported.has(base) ? base : 'audio/webm';
+};
+
+const sanitizeTranscriptText = (raw: string): string => {
+  const cleaned = String(raw || '')
+    .trim()
+    .replace(/^["'“”«»]+|["'“”«»]+$/g, '')
+    .trim();
+  if (!cleaned) return '';
+  const lower = cleaned.toLowerCase();
+  if (
+    lower === 'vazio' ||
+    lower === 'empty' ||
+    lower === 'silence' ||
+    lower === 'silêncio' ||
+    lower === 'inaudível' ||
+    lower === 'inaudivel' ||
+    lower === 'inaudible' ||
+    /^[\[\(].*(sil[eê]nc|inaud|empty|noise|ru[ií]do|none|n\/a).*[\]\)]$/i.test(cleaned) ||
+    /^[.\s…\-_]+$/.test(cleaned)
+  ) {
+    return '';
+  }
+  return cleaned;
+};
+
+export const transcribeAudio = async (
+  base64Audio: string,
+  mimeType: string = 'audio/wav',
+  lang: string = 'pt-BR'
+): Promise<{ text: string }> => {
+  const apiKey = getGeminiApiKey();
+  if (!apiKey) throw new Error('Gemini API key não configurada no servidor.');
+
+  const clean = String(base64Audio || '').replace(/^data:[^;]+;base64,/, '').trim();
+  if (!clean || clean.length < 120) {
+    return { text: '' };
+  }
+
+  const normalizedMime = normalizeAudioMimeType(mimeType);
+  const isEn = String(lang || 'pt-BR').toLowerCase().startsWith('en');
+  const promptText = isEn
+    ? 'Transcribe exactly what the person says in this audio in natural English (or Portuguese if spoken in Portuguese). Reply ONLY with the spoken words, without quotes or explanations. If there is no intelligible speech, reply with an empty string.'
+    : 'Transcreva exatamente o que a pessoa fala neste áudio, em português brasileiro. Responda APENAS com as palavras faladas, sem aspas nem explicação. Se não houver fala inteligível, responda vazio.';
+
+  // 1. Try dedicated gemini-3.5-transcribe on v1beta Interactions API
+  try {
+    const audioAi = new GoogleGenAI({
+      apiKey,
+      apiVersion: 'v1beta',
+      httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+    });
+    if ((audioAi as any)?.interactions?.create) {
+      const interaction: any = await (audioAi as any).interactions.create({
+        model: 'gemini-3.5-transcribe',
+        input: [
+          {
+            type: 'audio',
+            data: clean,
+            mime_type: normalizedMime,
+          },
+          {
+            type: 'text',
+            text: promptText,
+          },
+        ],
+        store: false,
+      });
+      const text = sanitizeTranscriptText(interaction?.output_text || '');
+      if (text) {
+        return { text };
+      }
+    }
+  } catch (err: any) {
+    console.info('[transcribeAudio] v1beta interactions fallback:', err?.message || err);
+  }
+
+  // 2. Fallback to multimodal generateContent model chain
+  const ai = getGenAI(apiKey);
+  if (!ai) throw new Error('Gemini API key não configurada no servidor.');
+
+  const result: any = await callWithModelFallback(ai, {
+    contents: [
+      {
+        role: 'user',
+        parts: [
+          { inlineData: { mimeType: normalizedMime, data: clean } },
+          { text: promptText },
+        ],
+      },
+    ],
+    config: {
+      systemInstruction:
+        'You are a precise speech-to-text transcription engine. Output ONLY the exact spoken words verbatim, or an empty string if there is no intelligible speech.',
+      temperature: 0,
+      maxOutputTokens: 300,
+    },
+  });
+
+  return { text: sanitizeTranscriptText(result?.text || '') };
+};
 export const GEMINI_FALLBACK_MODELS = [
   "gemini-3.8-flash",
   "gemini-3.1-flash-lite",

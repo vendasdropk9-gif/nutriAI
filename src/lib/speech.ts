@@ -100,26 +100,79 @@ export const resolveAutoLocale = (requestedLang?: string): string => {
 };
 
 let activeAudio: HTMLAudioElement | null = null;
+let persistentAudioEl: HTMLAudioElement | null = null;
+let sharedAudioContext: AudioContext | null = null;
+let isPrimingSilentAudio = false;
 let currentSpeechId = 0;
+const sessionTtsMemoryCache = new Map<string, string>();
+const SILENT_WAV_DATA_URI =
+  'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
 
-// Pre-unlock HTML5 Audio on user click for iOS/Safari/Chrome autoplay restrictions
+export const getSharedAudioContext = (): AudioContext | null => {
+  if (typeof window === 'undefined') return null;
+  const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
+  if (!AudioContextClass) return null;
+  if (!sharedAudioContext || sharedAudioContext.state === 'closed') {
+    try {
+      sharedAudioContext = new AudioContextClass();
+    } catch {
+      return null;
+    }
+  }
+  if (sharedAudioContext.state === 'suspended') {
+    sharedAudioContext.resume().catch(() => {});
+  }
+  return sharedAudioContext;
+};
+
+const getOrCreatePersistentAudio = (): HTMLAudioElement | null => {
+  if (typeof window === 'undefined' || typeof Audio === 'undefined') return null;
+  if (!persistentAudioEl) {
+    persistentAudioEl = new Audio();
+    persistentAudioEl.preload = 'auto';
+    try {
+      (persistentAudioEl as any).playsInline = true;
+      persistentAudioEl.setAttribute('playsinline', '');
+      persistentAudioEl.setAttribute('webkit-playsinline', '');
+    } catch {}
+  }
+  return persistentAudioEl;
+};
+
+// Pre-unlock shared AudioContext + persistent HTMLAudioElement synchronously inside user tap gesture for iOS Safari / Android Chrome
 export const unlockAudio = () => {
   try {
-    if (typeof window !== 'undefined') {
-      const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
-      if (AudioContextClass) {
-        const ctx = new AudioContextClass();
-        if (ctx.state === 'suspended') {
-          ctx.resume();
-        }
-      }
-      const dummyAudio = new Audio('data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA');
-      dummyAudio.volume = 0.01;
-      dummyAudio.play().then(() => {
-        dummyAudio.pause();
-      }).catch(() => {});
+    if (typeof window === 'undefined') return;
+    getSharedAudioContext();
+
+    const audio = getOrCreatePersistentAudio();
+    if (!audio) return;
+
+    // Do not interrupt active Malu speech if already playing real audio
+    if (activeAudio === audio && !audio.paused && !isPrimingSilentAudio) {
+      return;
     }
-  } catch (e) {}
+
+    isPrimingSilentAudio = true;
+    audio.volume = 0.01;
+    audio.src = SILENT_WAV_DATA_URI;
+    const playPromise = audio.play();
+    if (playPromise && typeof playPromise.then === 'function') {
+      playPromise
+        .then(() => {
+          if (isPrimingSilentAudio && audio.src.startsWith('data:audio/wav;base64,UklGRig')) {
+            audio.pause();
+            audio.currentTime = 0;
+          }
+          isPrimingSilentAudio = false;
+        })
+        .catch(() => {
+          isPrimingSilentAudio = false;
+        });
+    } else {
+      isPrimingSilentAudio = false;
+    }
+  } catch {}
 };
 
 /**
@@ -127,6 +180,7 @@ export const unlockAudio = () => {
  */
 export const stopSpeech = () => {
   currentSpeechId++;
+  isPrimingSilentAudio = false;
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
     try {
       window.speechSynthesis.cancel();
@@ -147,7 +201,7 @@ export const stopSpeech = () => {
 
 /**
  * Web Speech API browser-native speech synthesis engine.
- * Reads recipe instructions and steps aloud in real-time, respecting the user's selected language.
+ * Kept only for utility callers; Malu primary voice always uses Gemini Aoede TTS.
  */
 export const speakWithWebSpeech = (text: string, options?: SpeechOptions): boolean => {
   if (typeof window === 'undefined' || !('speechSynthesis' in window) || !text || !text.trim()) {
@@ -168,7 +222,6 @@ export const speakWithWebSpeech = (text: string, options?: SpeechOptions): boole
     const utterance = new SpeechSynthesisUtterance(textToSpeak);
     utterance.lang = activeLang;
 
-    // Pick a voice that matches target language (e.g. en-US, en-GB, en-AU, pt-BR)
     const voices = window.speechSynthesis.getVoices();
     if (voices && voices.length > 0) {
       if (isPt) {
@@ -203,26 +256,33 @@ export const speakWithWebSpeech = (text: string, options?: SpeechOptions): boole
     utterance.onerror = (e) => {
       console.warn("Web Speech API synthesis error:", e);
       if (speechId === currentSpeechId) {
-        options?.onError?.(e);
-        options?.onEnded?.();
+        if (options?.onError) options.onError(e);
+        else options?.onEnded?.();
       }
     };
 
     startSpeechUtteranceLipSync(utterance);
-    window.speechSynthesis.speak(utterance); try { window.speechSynthesis.resume(); } catch {} setTimeout(() => { if (speechId === currentSpeechId) { try { window.speechSynthesis.cancel(); } catch {} options?.onEnded?.(); } }, Math.min(30000, 4000 + text.length * 140));
+    window.speechSynthesis.speak(utterance);
+    try { window.speechSynthesis.resume(); } catch {}
+    setTimeout(() => {
+      if (speechId === currentSpeechId) {
+        try { window.speechSynthesis.cancel(); } catch {}
+        options?.onEnded?.();
+      }
+    }, Math.min(30000, 4000 + text.length * 140));
     return true;
   } catch (err) {
     detachAudioLipSync();
     console.warn("Web Speech API speak exception:", err);
-    options?.onError?.(err);
-    options?.onEnded?.();
+    if (options?.onError) options.onError(err);
+    else options?.onEnded?.();
     return false;
   }
 };
 
 /**
- * Centralized Voice Synthesis engine powered exclusively by gemini-3.8-flash-tts.
- * Automatically resolves browser locale and synthesizes high-fidelity 24kHz audio.
+ * Centralized Voice Synthesis engine powered exclusively by Gemini Aoede TTS.
+ * Automatically resolves locale, synthesizes high-fidelity audio, and reuses the gesture-unlocked HTMLAudioElement.
  */
 export const speak = async (text: string, options?: SpeechOptions) => {
   if (!text || !text.trim()) {
@@ -249,34 +309,46 @@ export const speak = async (text: string, options?: SpeechOptions) => {
 
   currentSpeechId++;
   const speechId = currentSpeechId;
+  const voiceToUse = options?.voice || MALU_VOICE_ID || 'Aoede';
 
   try {
     let audioUrl: string | null = null;
     const cleanLower = lower.replace(/[!.,?]/g, '').trim();
+    const memCacheKey = `${activeLang}::${voiceToUse}::${textToSpeak}`;
 
     // Standalone brand sound audio
     if (isPt && (cleanLower === 'nutri ai' || cleanLower === 'nutriai')) {
       audioUrl = '/audio/nutri_ai_malu.wav';
+    } else if (sessionTtsMemoryCache.has(memCacheKey)) {
+      audioUrl = sessionTtsMemoryCache.get(memCacheKey)!;
     } else {
-      // Synthesize through centralized Gemini 3.8 TTS engine with Malu's canonical female Aoede voice
-      if (false) /* nunca speechSynthesis robótico */ { const okInstant = speakWithWebSpeech(textToSpeak, options); if (okInstant) return { method: 'webspeech' as const }; } const voiceToUse = options?.voice || MALU_VOICE_ID;
+      audioUrl = await Promise.race([
+        textToSpeech(textToSpeak, activeLang, {
+          model: options?.model || 'gemini-3.8-flash-tts',
+          voiceName: voiceToUse,
+          isElevenLabs: false,
+          emotion: options?.emotion || detectedEmotion,
+          style: options?.style,
+        }),
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), 20000)),
+      ]);
 
-      audioUrl = await Promise.race([textToSpeech(textToSpeak, activeLang, {
-        model: options?.model || 'gemini-3.8-flash-tts',
-        voiceName: (options?.voice || MALU_VOICE_ID),
-        isElevenLabs: false,
-        emotion: options?.emotion || detectedEmotion,
-        style: options?.style }), new Promise<null>((resolve) => setTimeout(() => resolve(null), 20000))]).then((v) => { return v;
-      });
+      if (audioUrl && textToSpeak.length <= 180) {
+        if (sessionTtsMemoryCache.size >= 25) {
+          const firstKey = sessionTtsMemoryCache.keys().next().value;
+          if (firstKey) sessionTtsMemoryCache.delete(firstKey);
+        }
+        sessionTtsMemoryCache.set(memCacheKey, audioUrl);
+      }
     }
-    
-    // Abort if another speech request arrived in the meantime
+
+    // Abort if another speech request or stopSpeech arrived in the meantime
     if (speechId !== currentSpeechId) return { method: 'none' as const };
 
     if (audioUrl) {
       let url = audioUrl;
       const isBase64 = !url.startsWith('data:') && !url.startsWith('blob:') && !url.startsWith('http') && !(url.startsWith('/') && url.length < 200);
-      
+
       if (isBase64) {
         if (url.startsWith('SUQz') || url.startsWith('//') || url.startsWith('/+')) {
           url = `data:audio/mp3;base64,${url}`;
@@ -285,74 +357,103 @@ export const speak = async (text: string, options?: SpeechOptions) => {
         }
       }
 
-      const audio = new Audio(url);
+      isPrimingSilentAudio = false;
+      const audio = getOrCreatePersistentAudio() || new Audio();
+      audio.onended = null;
+      audio.onerror = null;
+      audio.src = url;
+      try { audio.currentTime = 0; } catch {}
       activeAudio = audio;
 
-      const targetVolume = typeof options?.volume === 'number' 
-        ? Math.max(0, Math.min(1, options.volume)) 
+      const targetVolume = typeof options?.volume === 'number'
+        ? Math.max(0, Math.min(1, options.volume))
         : getVoiceVolume();
       audio.volume = targetVolume;
-      
+
       if (options?.rate) {
         audio.playbackRate = options.rate;
+      } else {
+        audio.playbackRate = 1;
       }
 
-      audio.onended = () => {
+      let settled = false;
+      let safetyTimer: any = null;
+
+      const cleanupWatchers = () => {
+        if (safetyTimer) {
+          clearTimeout(safetyTimer);
+          safetyTimer = null;
+        }
         detachAudioLipSync();
         if (activeAudio === audio) {
           activeAudio = null;
         }
+        audio.onended = null;
+        audio.onerror = null;
+      };
+
+      const finishSuccess = () => {
+        if (settled || speechId !== currentSpeechId) return;
+        settled = true;
+        cleanupWatchers();
         options?.onEnded?.();
       };
 
-      audio.onerror = (e) => {
-        detachAudioLipSync();
-        console.warn("Gemini TTS audio playback error:", e);
-        if (activeAudio === audio) {
-          activeAudio = null;
+      const finishError = (err: any) => {
+        if (settled || speechId !== currentSpeechId) return;
+        settled = true;
+        cleanupWatchers();
+        if (options?.onError) {
+          options.onError(err);
+        } else {
+          options?.onEnded?.();
         }
-        options?.onError?.(e);
-        options?.onEnded?.();
       };
-      
+
+      audio.onended = finishSuccess;
+      audio.onerror = (e) => {
+        console.warn("Gemini Aoede TTS audio playback error:", e);
+        finishError(e);
+      };
+
+      // Safety timeout in case mobile OS drops 'ended' event
+      const estimatedMaxMs = Math.min(45000, Math.max(10000, textToSpeak.length * 140 + 4000));
+      safetyTimer = setTimeout(() => {
+        finishSuccess();
+      }, estimatedMaxMs);
+
       try {
         attachAudioLipSync(audio);
         await audio.play();
+        if (speechId !== currentSpeechId) {
+          try { audio.pause(); } catch {}
+          cleanupWatchers();
+          return { method: 'none' as const };
+        }
         return { method: 'gemini' as const, audio };
       } catch (playErr) {
-        detachAudioLipSync();
-        console.warn("Audio play blocked or interrupted, attempting WebSpeech fallback:", playErr);
-        if (activeAudio === audio) {
-          activeAudio = null;
-        }
-        if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-          const success = false; /* sem fallback robótico: onError mostra tentar novamente */
-          if (success) return { method: 'webspeech' as const };
-        }
-        options?.onError?.(playErr);
-        options?.onEnded?.();
+        console.warn("Gemini Aoede audio play blocked or interrupted:", playErr);
+        finishError(playErr);
         return { method: 'none' as const };
       }
     } else {
-      console.warn("Centralized TTS returned no audio, attempting WebSpeech fallback");
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        const success = false; /* sem fallback robótico: onError mostra tentar novamente */
-        if (success) return { method: 'webspeech' as const };
+      console.warn("Centralized Gemini Aoede TTS returned no audio");
+      if (options?.onError) {
+        options.onError("TTS generation failed");
+      } else {
+        options?.onEnded?.();
       }
-      options?.onError?.("TTS generation failed");
-      options?.onEnded?.();
       return { method: 'none' as const };
     }
   } catch (error) {
     detachAudioLipSync();
     if (speechId !== currentSpeechId) return { method: 'none' as const };
-    console.warn("TTS playback encountered error, trying WebSpeech fallback:", error);
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      const success = false; /* sem fallback robótico: onError mostra tentar novamente */
-      if (success) return { method: 'webspeech' as const };
+    console.warn("TTS playback encountered error:", error);
+    if (options?.onError) {
+      options.onError(error);
+    } else {
+      options?.onEnded?.();
     }
-    options?.onError?.(error);
-    options?.onEnded?.();
     return { method: 'none' as const };
   }
 };
