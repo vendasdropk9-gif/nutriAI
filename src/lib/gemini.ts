@@ -10,6 +10,7 @@ import {
   PhotoIngredientRecipeAnalysis,
 } from "./photoRecipeFilter";
 import { getActiveLocale } from "./formatters";
+import { MALU_VOICE_ID, MALU_VOICE_ATTR, sanitizeSpeechText } from "./maluVoice";
 
 const callGeminiEndpoint = async (functionName: string, args: any[], timeoutMs: number = 35000) => {
   const controller = new AbortController();
@@ -202,7 +203,6 @@ export const generateQuickDishes = async (
 };
 
 import { safeGet, safeSet } from './storage';
-import { MALU_VOICE_ID, MALU_VOICE_ATTR } from './maluVoice';
 
 export { MALU_VOICE_ID, MALU_VOICE_ATTR };
 
@@ -215,11 +215,12 @@ export interface TtsOptions {
 }
 
 export const textToSpeech = async (text: string, language?: string, options?: TtsOptions): Promise<string | null> => {
-  if (!text || !text.trim()) return null;
+  const cleanText = sanitizeSpeechText(text);
+  if (!cleanText) return null;
   const currentLang = language || getActiveLocale();
-  const resolvedVoiceName = options?.voiceName || MALU_VOICE_ID;
-  const cleanKey = text.replace(/[^a-zA-Z0-9]/g, '').substring(0, 40);
-  const cacheKey = `tts_v6_${currentLang}_${resolvedVoiceName}_${cleanKey}`;
+  const resolvedVoiceName = MALU_VOICE_ID;
+  const cleanKey = cleanText.replace(/[^a-zA-Z0-9]/g, '').substring(0, 40);
+  const cacheKey = `tts_v7_${currentLang}_${resolvedVoiceName}_${cleanKey}`;
   
   if (!options) {
     try {
@@ -241,12 +242,11 @@ export const textToSpeech = async (text: string, language?: string, options?: Tt
         'x-app-language': currentLang
       },
       body: JSON.stringify({ 
-        text, 
+        text: cleanText, 
         language: currentLang,
         model: options?.model || 'gemini-3.8-flash-tts',
         voiceName: resolvedVoiceName,
-        isElevenLabs: options?.isElevenLabs ?? false,
-        emotion: options?.emotion,
+        isElevenLabs: false,
         style: options?.style
       }),
       signal: ttsController.signal,
@@ -267,7 +267,7 @@ export const textToSpeech = async (text: string, language?: string, options?: Tt
 
   // 2. Try /api/gemini proxy fallback
   try {
-    const res = await callGeminiEndpoint('textToSpeech', [text, currentLang, { ...(options || {}), voiceName: resolvedVoiceName }], 20000);
+    const res = await callGeminiEndpoint('textToSpeech', [cleanText, currentLang, { ...(options || {}), voiceName: resolvedVoiceName }], 20000);
     const audioData = typeof res === 'string' ? res : (res?.audio || res?.audioBase64 || null);
     if (audioData) {
       if (!options) safeSet(cacheKey, audioData);

@@ -7,7 +7,13 @@ import {
   startSpeechUtteranceLipSync,
   detectMaluEmotionFromText
 } from './audioLipSync';
-import { MALU_VOICE_ID, MALU_VOICE_ATTR } from './maluVoice';
+import {
+  MALU_VOICE_ID,
+  MALU_VOICE_ATTR,
+  MALU_TTS_NEUTRAL_STYLE_PT,
+  MALU_TTS_NEUTRAL_STYLE_EN,
+  sanitizeSpeechText,
+} from './maluVoice';
 
 export { MALU_VOICE_ID, MALU_VOICE_ATTR };
 
@@ -297,24 +303,30 @@ export const speak = async (text: string, options?: SpeechOptions) => {
   const activeLang = resolveAutoLocale(options?.lang);
   const isPt = activeLang.toLowerCase().startsWith('pt');
 
-  // Translate text to target language if not Portuguese
-  const textToSpeak = isPt ? trimmedText : (translateSpeechText(trimmedText, activeLang) || trimmedText);
+  // Translate text to target language if not Portuguese, then sanitize emojis/markdown/stage cues
+  const translatedText = isPt ? trimmedText : (translateSpeechText(trimmedText, activeLang) || trimmedText);
+  const textToSpeak = sanitizeSpeechText(translatedText);
+  if (!textToSpeak) {
+    options?.onEnded?.();
+    return { method: 'none' as const };
+  }
 
   // Stop any previous speech immediately for instant interruption
   stopSpeech();
 
-  // Resolve and set Malu's emotional state
+  // Resolve and set Malu's visual avatar state (kept visual-only, never passed as TTS acting style)
   const detectedEmotion = (options?.emotion as any) || detectMaluEmotionFromText(textToSpeak);
   avatarGlobalStore.setMaluEmotion(detectedEmotion);
 
   currentSpeechId++;
   const speechId = currentSpeechId;
-  const voiceToUse = options?.voice || MALU_VOICE_ID || 'Aoede';
+  const voiceToUse = MALU_VOICE_ID;
+  const neutralStyle = isPt ? MALU_TTS_NEUTRAL_STYLE_PT : MALU_TTS_NEUTRAL_STYLE_EN;
 
   try {
     let audioUrl: string | null = null;
-    const cleanLower = lower.replace(/[!.,?]/g, '').trim();
-    const memCacheKey = `${activeLang}::${voiceToUse}::${textToSpeak}`;
+    const cleanLower = textToSpeak.toLowerCase().replace(/[!.,?]/g, '').trim();
+    const memCacheKey = `v7::${activeLang}::${voiceToUse}::${textToSpeak}`;
 
     // Standalone brand sound audio
     if (isPt && (cleanLower === 'nutri ai' || cleanLower === 'nutriai')) {
@@ -327,8 +339,7 @@ export const speak = async (text: string, options?: SpeechOptions) => {
           model: options?.model || 'gemini-3.8-flash-tts',
           voiceName: voiceToUse,
           isElevenLabs: false,
-          emotion: options?.emotion || detectedEmotion,
-          style: options?.style,
+          style: neutralStyle,
         }),
         new Promise<null>((resolve) => setTimeout(() => resolve(null), 20000)),
       ]);

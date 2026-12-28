@@ -1,6 +1,12 @@
 import fs from "fs";
 import path from "path";
 import { GoogleGenAI, Modality } from "@google/genai";
+import {
+  MALU_VOICE_ID,
+  MALU_TTS_NEUTRAL_STYLE_PT,
+  MALU_TTS_NEUTRAL_STYLE_EN,
+  sanitizeSpeechText,
+} from "./maluVoice";
 
 export const getGeminiApiKey = (customKey?: string): string => {
   return (
@@ -18,65 +24,6 @@ export const getGeminiApiKey = (customKey?: string): string => {
 };
 
 export const hasGeminiApiKey = (customKey?: string): boolean => Boolean(getGeminiApiKey(customKey));
-
-const getElevenLabsTTS = async (rawText: string): Promise<string | null> => {
-  const elevenKey =
-    process.env.ELEVENLABS_API_KEY ||
-    process.env.ELEVEN_LABS_API_KEY ||
-    process.env.VITE_ELEVENLABS_API_KEY ||
-    process.env.ELEVENLABS_KEY;
-
-  if (!elevenKey) return null;
-
-  try {
-    const cleanText = rawText
-      .replace(/[*#_~`>\[\]\(\)\{\}]/g, " ")
-      .replace(/https?:\/\/\S+/g, "")
-      .replace(
-        /[\u{1F600}-\u{1F6FF}\u{1F300}-\u{1F5FF}\u{1F680}-\u{1F6FF}\u{1F700}-\u{1F77F}\u{1F780}-\u{1F7FF}\u{1F800}-\u{1F8FF}\u{1F900}-\u{1F9FF}\u{1FA00}-\u{1FA6F}\u{1FA70}-\u{1FAFF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/gu,
-        ""
-      )
-      .replace(/\s+/g, " ")
-      .trim();
-
-    if (!cleanText) return null;
-
-    const voiceId =
-      process.env.ELEVENLABS_VOICE_ID ||
-      process.env.VITE_ELEVENLABS_VOICE_ID ||
-      "fhtZMBwha5du5OxuvexO";
-
-    const response = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voiceId}`, {
-      method: "POST",
-      headers: {
-        "xi-api-key": elevenKey,
-        "Content-Type": "application/json",
-        Accept: "audio/mpeg",
-      },
-      body: JSON.stringify({
-        text: cleanText,
-        model_id: "eleven_multilingual_v2",
-        voice_settings: {
-          stability: 0.5,
-          similarity_boost: 0.8,
-          style: 0.0,
-          use_speaker_boost: true,
-        },
-      }),
-    });
-
-    if (response.ok) {
-      const arrayBuffer = await response.arrayBuffer();
-      const base64 = Buffer.from(arrayBuffer).toString("base64");
-      return `data:audio/mp3;base64,${base64}`;
-    }
-
-    console.info(`[ElevenLabs TTS] Status ${response.status}, alternando para fallback Gemini Aoede.`);
-  } catch (error: any) {
-    console.info("[ElevenLabs TTS] Alternando para fallback de voz:", error?.message || error);
-  }
-  return null;
-};
 
 function wrapPcmInWavBuffer(pcmBase64: string, sampleRate = 24000): Buffer {
   const pcmBuffer = Buffer.from(pcmBase64, "base64");
@@ -162,9 +109,9 @@ async function synthesizeLiveAoede(
         config: {
           responseModalities: [Modality.AUDIO],
           speechConfig: {
-            voiceConfig: { prebuiltVoiceConfig: { voiceName: "Aoede" } },
+            voiceConfig: { prebuiltVoiceConfig: { voiceName: MALU_VOICE_ID } },
           },
-          systemInstruction: `You are Malu, the NutriAI virtual assistant. Speak the requested text strictly in ${language} with a smooth, friendly, expressive and natural female voice, reading all sentences and words completely to the end without adding extra words.`,
+          systemInstruction: `You are Malu, the NutriAI virtual assistant. Speak the requested text strictly in ${language} in a calm, steady, natural female voice with no laughter, no sighs, no acting, and no sound effects, reading every sentence completely without adding extra words.`,
         },
         callbacks: {
           onmessage: (msg: any) => {
@@ -196,8 +143,8 @@ async function synthesizeLiveAoede(
         const isPtPrompt = (language || 'pt-BR').toLowerCase().startsWith('pt');
         session.sendRealtimeInput({
           text: isPtPrompt
-            ? `Por favor, leia integralmente com a voz calorosa da Malu todas as frases deste texto: ${cleanText}`
-            : `Please read every sentence of this text completely in Malu's warm, natural voice: ${cleanText}`,
+            ? `Leia integralmente em voz feminina calma e natural, sem risadas e sem pausas teatrais: ${cleanText}`
+            : `Read every word completely in a calm, natural female voice, with no laughter or theatrical sighs: ${cleanText}`,
         });
       })
       .catch((err) => {
@@ -229,17 +176,18 @@ export const textToSpeech = async (
   language: string = "pt-BR",
   options?: { model?: string; voiceName?: string; emotion?: string; style?: string }
 ): Promise<string | null> => {
-  const normalized = (text || "").trim().toLowerCase();
+  const cleanText = sanitizeSpeechText(text);
+  const normalized = cleanText.toLowerCase();
   const isPt = (language || "pt-BR").toLowerCase().startsWith("pt");
-  const targetVoiceName = options?.voiceName || "Aoede";
+  const targetVoiceName = MALU_VOICE_ID;
 
-  const cacheKey = `v6_${language || "pt-BR"}_${targetVoiceName}_${options?.model || "default"}_${normalized.replace(/[^a-zA-Z0-9]/g, "").substring(0, 100)}`;
+  const cacheKey = `v7_${language || "pt-BR"}_${targetVoiceName}_${options?.model || "default"}_${normalized.replace(/[^a-zA-Z0-9]/g, "").substring(0, 100)}`;
   if (ttsServerCache.has(cacheKey)) {
     return ttsServerCache.get(cacheKey)!;
   }
 
   // Instant pre-rendered Malu brand audio for "Nutri AI"
-  if (isPt && targetVoiceName === "Aoede" && (normalized === "nutri ai" || normalized === "nutriai")) {
+  if (isPt && (normalized === "nutri ai" || normalized === "nutriai")) {
     try {
       const wavPath = resolveBrandWavPath();
       if (wavPath) {
@@ -256,16 +204,6 @@ export const textToSpeech = async (
   const apiKey = getGeminiApiKey();
 
   if (apiKey) {
-    const cleanText = text
-      .replace(/[*#_~`>\[\]\(\)\{\}]/g, " ")
-      .replace(/https?:\/\/\S+/g, "")
-      .replace(
-        /[\u{1F600}-\u{1F6FF}\u{1F300}-\u{1F5FF}\u{1F680}-\u{1F6FF}\u{1F700}-\u{1F77F}\u{1F780}-\u{1F7FF}\u{1F800}-\u{1F8FF}\u{1F900}-\u{1F9FF}\u{1FA00}-\u{1FA6F}\u{1FA70}-\u{1FAFF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/gu,
-        ""
-      )
-      .replace(/\s+/g, " ")
-      .trim();
-
     if (cleanText) {
       try {
         const ai = new GoogleGenAI({
@@ -305,12 +243,7 @@ export const textToSpeech = async (
           }
         }
 
-        const voiceStyle =
-          options?.style ||
-          options?.emotion ||
-          (isPt
-            ? "Warm, articulate, friendly, expressive and natural Brazilian female assistant speaking Brazilian Portuguese (pt-BR)"
-            : `Clear, articulate, natural, friendly and expressive spoken ${language}`);
+        const voiceStyle = isPt ? MALU_TTS_NEUTRAL_STYLE_PT : MALU_TTS_NEUTRAL_STYLE_EN;
 
         for (const model of modelsToTry) {
           const maxRetries = 2;
@@ -469,23 +402,6 @@ export const textToSpeech = async (
       } catch (error: any) {
         console.warn("[TTS Engine] Gemini TTS pipeline error:", error?.message || error);
       }
-    }
-  }
-
-  const elevenKey =
-    process.env.ELEVENLABS_API_KEY ||
-    process.env.ELEVEN_LABS_API_KEY ||
-    process.env.VITE_ELEVENLABS_API_KEY ||
-    process.env.ELEVENLABS_KEY;
-  if (elevenKey) {
-    try {
-      const elevenAudio = await getElevenLabsTTS(text);
-      if (elevenAudio) {
-        ttsServerCache.set(cacheKey, elevenAudio);
-        return elevenAudio;
-      }
-    } catch {
-      // ignore fallback error
     }
   }
 

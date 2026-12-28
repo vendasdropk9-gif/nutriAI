@@ -24,6 +24,7 @@ import avatarGlobalStore from '../lib/avatarGlobalState';
 import { detectMaluEmotionFromText } from '../lib/audioLipSync';
 import { resolveUnifiedDailyGoals } from '../lib/nutritionGoals';
 import { SHOW_EXTRAS, resolveAllowedTab } from '../config/featureFlags';
+import { MALU_VOICE_ID, sanitizeSpeechText, sanitizeValidFirstName } from '../lib/maluVoice';
 
 export interface LiveAssistantProps {
   profile: UserProfile | null;
@@ -41,75 +42,59 @@ export interface LiveAssistantProps {
 // Inactivity timeout in milliseconds (12 seconds of total silence closes the continuous session)
 const INACTIVITY_TIMEOUT_MS = 12000;
 
-// Compute time-appropriate greeting in active language (pt-BR, en-US)
+// Compute time-appropriate greeting in active language (pt-BR, en-US) without emojis or invalid usernames/IDs
 function getTimeGreeting(profile?: UserProfile | null, lang: string = 'pt-BR'): { spoken: string; display: string } {
   const currentHour = new Date().getHours();
   const normalizedLang = (lang || 'pt-BR').toLowerCase();
   const isEn = normalizedLang.startsWith('en');
   const isAu = normalizedLang.includes('au');
   const isGb = normalizedLang.includes('gb') || normalizedLang.includes('uk');
-  
-  let timeGreeting = "Boa noite";
-  let icon = "🌙";
-  let question = "O que você deseja?";
+
+  let timeGreeting = 'Boa noite';
+  let question = 'O que você deseja?';
 
   if (isEn) {
     if (isAu) {
-      question = "How can I help you today?";
+      question = 'How can I help you today?';
       if (currentHour >= 5 && currentHour < 12) {
-        timeGreeting = "Good morning";
-        icon = "☀️";
+        timeGreeting = 'Good morning';
       } else if (currentHour >= 12 && currentHour < 18) {
         timeGreeting = "G'day! Good afternoon";
-        icon = "🌤️";
       } else {
-        timeGreeting = "Good evening";
+        timeGreeting = 'Good evening';
       }
     } else if (isGb) {
-      question = "How may I help you today?";
+      question = 'How may I help you today?';
       if (currentHour >= 5 && currentHour < 12) {
-        timeGreeting = "Good morning";
-        icon = "☀️";
+        timeGreeting = 'Good morning';
       } else if (currentHour >= 12 && currentHour < 18) {
-        timeGreeting = "Good afternoon";
-        icon = "🌤️";
+        timeGreeting = 'Good afternoon';
       } else {
-        timeGreeting = "Good evening";
+        timeGreeting = 'Good evening';
       }
     } else {
-      // US English
-      question = "How can I help you today?";
+      question = 'How can I help you today?';
       if (currentHour >= 5 && currentHour < 12) {
-        timeGreeting = "Good morning";
-        icon = "☀️";
+        timeGreeting = 'Good morning';
       } else if (currentHour >= 12 && currentHour < 18) {
-        timeGreeting = "Good afternoon";
-        icon = "🌤️";
+        timeGreeting = 'Good afternoon';
       } else {
-        timeGreeting = "Good evening";
+        timeGreeting = 'Good evening';
       }
     }
   } else {
-    // pt-BR (Brazil)
     if (currentHour >= 5 && currentHour < 12) {
-      timeGreeting = "Bom dia";
-      icon = "☀️";
+      timeGreeting = 'Bom dia';
     } else if (currentHour >= 12 && currentHour < 18) {
-      timeGreeting = "Boa tarde";
-      icon = "🌤️";
+      timeGreeting = 'Boa tarde';
     }
   }
 
-  const rawName = profile?.name?.trim();
-  const firstName = rawName && !['usuário', 'usuario', 'user', 'amigo', 'amiga', 'amigo(a)', ''].includes(rawName.toLowerCase())
-    ? rawName.split(' ')[0]
-    : null;
-
+  const firstName = sanitizeValidFirstName(profile?.name, profile?.email);
   const nameGreeting = firstName ? `, ${firstName}` : '';
-  const spoken = `${timeGreeting}${nameGreeting}! ${question}`;
-  const display = `${timeGreeting}${nameGreeting}! ${icon} ${question}`;
+  const cleanText = `${timeGreeting}${nameGreeting}! ${question}`;
 
-  return { spoken, display };
+  return { spoken: cleanText, display: cleanText };
 }
 
 function getLocalizedAssistantStrings(lang: string = 'pt-BR') {
@@ -728,6 +713,7 @@ export function LiveAssistant({
   const statusTimerRef = useRef<any>(null);
   const inactivityTimerRef = useRef<any>(null);
   const activeStreamRef = useRef<MediaStream | null>(null);
+  const isRecordingActiveRef = useRef<boolean>(false);
   const latestTranscriptRef = useRef<string>('');
   const animFrameIdRef = useRef<number | null>(null);
   const onStageChangeRef = useRef(onStageChange);
@@ -824,6 +810,7 @@ export function LiveAssistant({
       sessionTokenRef.current += 1;
       retryCountRef.current = 0;
       preserveNoticeUntilRef.current = 0;
+      isRecordingActiveRef.current = false;
       clearInactivityTimer();
       clearRetryTimer();
 
@@ -1007,15 +994,18 @@ export function LiveAssistant({
             badges: []
           };
 
+          const safeName = sanitizeValidFirstName(profile?.name, profile?.email) || (isPt ? 'Visitante' : 'Guest');
           const effectiveProfile = {
             ...defaultProfile,
+            name: safeName,
+            email: '',
             language: currentLanguage
           };
 
           geminiRes = await chatWithAssistant(
             effectiveProfile,
             conversationHistory,
-            'CONTEXTO MODO VOZ: responda curto e direto (2 a 4 frases naturais para fala, sem markdown), no idioma escolhido (pt-BR ou inglês). Você também responde sobre o app NutriAI: abas Plano, Chef Malu IA, Analisador de prato, Treino com avatar Homem/Mulher personalizável e evolutivo, Evolução, Desafios e Mais. Planos: Essencial R$ 19,90/mês, Pro R$ 34,90/mês, Elite R$ 54,90/mês, primeiro mês R$ 5,90, anual R$ 199/349/549, limites mensais de IA: Essencial 4 ajustes de plano/mês; Pro até 100 mensagens Chef Malu e 60 fotos do analisador/mês; Elite até 300 mensagens e 200 fotos/mês. Comprar com o mesmo e-mail da conta libera automático. Cancelar mantém acesso até o fim do ciclo pago. Garantia de 7 dias. Suporte vendasdropk9@gmail.com. IA não substitui médico/nutricionista. Pergunta do usuário: ' +
+            'CONTEXTO MODO VOZ: responda curto e direto (2 a 4 frases naturais para fala, sem emojis, sem markdown e sem risadas). NUNCA fale username, apelido técnico, e-mail ou ID do perfil na resposta. Responda no idioma escolhido (pt-BR ou inglês). Você também responde sobre o app NutriAI: abas Plano, Chef Malu IA, Analisador de prato, Treino com avatar Homem/Mulher personalizável e evolutivo, Evolução, Desafios e Mais. Planos: Essencial R$ 19,90/mês, Pro R$ 34,90/mês, Elite R$ 54,90/mês, primeiro mês R$ 5,90, anual R$ 199/349/549, limites mensais de IA: Essencial 4 ajustes de plano/mês; Pro até 100 mensagens Chef Malu e 60 fotos do analisador/mês; Elite até 300 mensagens e 200 fotos/mês. Comprar com o mesmo e-mail da conta libera automático. Cancelar mantém acesso até o fim do ciclo pago. Garantia de 7 dias. Suporte vendasdropk9@gmail.com. IA não substitui médico/nutricionista. Pergunta do usuário: ' +
               cleanQuery
           );
 
@@ -1032,21 +1022,22 @@ export function LiveAssistant({
 
         if (sessionTokenRef.current !== token) return;
 
-        const detectedEmotion = geminiRes?.emotion || detectMaluEmotionFromText(replyText);
+        const cleanReplyForSpeech = sanitizeSpeechText(replyText) || replyText;
+        const detectedEmotion = geminiRes?.emotion || detectMaluEmotionFromText(cleanReplyForSpeech);
         avatarGlobalStore.setMaluEmotion(detectedEmotion);
 
         if (actionToRun && actionToRun !== 'NONE') {
           executeAppAction(actionToRun, actionDataToRun);
         }
 
-        setConversationHistory([...updatedHistory, { role: 'model', text: replyText }]);
+        setConversationHistory([...updatedHistory, { role: 'model', text: cleanReplyForSpeech }]);
 
         if (typeof window !== 'undefined') {
           window.dispatchEvent(
             new CustomEvent('malu:command', {
               detail: {
                 query: cleanQuery,
-                response: replyText,
+                response: cleanReplyForSpeech,
                 action: actionToRun,
                 actionData: actionDataToRun,
                 emotion: detectedEmotion,
@@ -1058,12 +1049,11 @@ export function LiveAssistant({
 
         // Transition strictly to speaking; microphone remains OFF until speech ends
         setVoiceStage('falando');
-        showStatus(replyText, 'speaking', 0);
+        showStatus(cleanReplyForSpeech, 'speaking', 0);
 
-        await speak(replyText, {
+        await speak(cleanReplyForSpeech, {
           lang: currentLanguage,
-          voice: 'Aoede',
-          emotion: detectedEmotion,
+          voice: MALU_VOICE_ID,
           onEnded: () => {
             if (sessionTokenRef.current !== token) return;
             showStatus(t('malu_listening', locStrings.listening), 'listening', 0);
@@ -1196,38 +1186,51 @@ export function LiveAssistant({
     return { base64: await blobToBase64(blob), mimeType: cleanMime };
   };
 
-  // Discreet auto-retry handler (up to 2 automatic retries without giant red error box)
+  // Discreet auto-retry handler (max 2 automatic retries per turn, then stops cleanly in idle)
   const handleRetryableCaptureFailure = useCallback(
-    (token: number) => {
+    (token: number, reason: 'no-speech' | 'transcription-failed' = 'no-speech') => {
       if (sessionTokenRef.current !== token) return;
       clearRetryTimer();
+      isRecordingActiveRef.current = false;
+      releaseActiveMicStream();
 
       if (retryCountRef.current < MAX_AUTO_TRANSCRIBE_RETRIES) {
         retryCountRef.current += 1;
-        setVoiceStage('ouvindo');
+        // Keep stage non-idle ('transcrevendo') while notice displays with mic strictly OFF
+        setVoiceStage('transcrevendo');
         showStatus(
-          isEn ? "Didn't catch that — trying again…" : 'Não ouvi bem — tentando de novo…',
+          reason === 'transcription-failed'
+            ? isEn
+              ? "Couldn't understand the audio — trying again…"
+              : 'Não consegui entender o áudio — tentando de novo…'
+            : isEn
+            ? "Didn't hear speech — trying again…"
+            : 'Não ouvi fala — tentando de novo…',
           'notice',
           0
         );
         retryTimerRef.current = setTimeout(() => {
           if (sessionTokenRef.current === token) {
-            startListeningRef.current(token);
+            void startListeningRef.current(token);
           }
-        }, 650);
+        }, 1050);
       } else {
         retryCountRef.current = 0;
         setVoiceStage('idle');
         showStatus(
-          isEn
-            ? "Couldn't hear clearly. Tap the microphone to try again."
-            : 'Não ouvi bem. Toque no microfone para tentar de novo.',
+          reason === 'transcription-failed'
+            ? isEn
+              ? "Couldn't understand clearly. Tap the microphone and try again."
+              : 'Não consegui entender sua fala. Toque no microfone e tente de novo.'
+            : isEn
+            ? "Couldn't hear you. Tap the microphone and try again."
+            : 'Não consegui te ouvir. Toque no microfone e tente de novo.',
           'notice',
-          5000
+          6000
         );
       }
     },
-    [clearRetryTimer, isEn, setVoiceStage, showStatus]
+    [clearRetryTimer, isEn, releaseActiveMicStream, setVoiceStage, showStatus]
   );
 
   const transcribeAndHandle = useCallback(
@@ -1245,7 +1248,7 @@ export function LiveAssistant({
         const { base64, mimeType } = await audioBlobToUploadPayload(blob, fallbackMime);
         if (sessionTokenRef.current !== token) return;
         if (!base64 || base64.length < 120) {
-          handleRetryableCaptureFailure(token);
+          handleRetryableCaptureFailure(token, 'transcription-failed');
           return;
         }
 
@@ -1271,13 +1274,13 @@ export function LiveAssistant({
         const data = await res.json().catch(() => ({}));
         if (!res.ok || data?.error || data?.fallback) {
           console.warn('[Malu voz] Transcrição falhou, tentando novamente:', data?.error || res.status);
-          handleRetryableCaptureFailure(token);
+          handleRetryableCaptureFailure(token, 'transcription-failed');
           return;
         }
 
         const text = String(data?.result?.text ?? data?.text ?? '').trim();
         if (!text) {
-          handleRetryableCaptureFailure(token);
+          handleRetryableCaptureFailure(token, 'transcription-failed');
           return;
         }
 
@@ -1286,7 +1289,7 @@ export function LiveAssistant({
         await handleUserQuery(text, token);
       } catch (err: any) {
         console.warn('[Malu voz] Erro na transcrição:', err?.message || err);
-        handleRetryableCaptureFailure(token);
+        handleRetryableCaptureFailure(token, 'transcription-failed');
       }
     },
     [currentLanguage, handleRetryableCaptureFailure, handleUserQuery, isEn, setVoiceStage, showStatus]
@@ -1297,16 +1300,18 @@ export function LiveAssistant({
     async (explicitToken?: number) => {
       const token = explicitToken ?? sessionTokenRef.current;
       if (sessionTokenRef.current !== token) return;
-      if (stageRef.current === 'ouvindo' || stageRef.current === 'transcrevendo' || stageRef.current === 'pensando') {
+      if (isRecordingActiveRef.current || stageRef.current === 'pensando') {
         return;
       }
 
+      isRecordingActiveRef.current = true;
       clearInactivityTimer();
       clearRetryTimer();
       stopSpeech();
       releaseActiveMicStream();
 
       if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+        isRecordingActiveRef.current = false;
         preserveNoticeUntilRef.current = 0;
         setVoiceStage('idle');
         showStatus(
@@ -1326,6 +1331,7 @@ export function LiveAssistant({
         });
       } catch (err: any) {
         console.warn('[Malu voz] Microfone bloqueado/indisponível:', err?.name || err);
+        isRecordingActiveRef.current = false;
         if (sessionTokenRef.current !== token) return;
         preserveNoticeUntilRef.current = 0;
         setVoiceStage('idle');
@@ -1340,6 +1346,7 @@ export function LiveAssistant({
       }
 
       if (sessionTokenRef.current !== token) {
+        isRecordingActiveRef.current = false;
         stream.getTracks().forEach((t) => {
           try { t.stop(); } catch {}
         });
@@ -1374,15 +1381,19 @@ export function LiveAssistant({
       let finished = false;
       let vadTimer: any = null;
       let vadTimeoutTimer: any = null;
+      let tailSendTimer: any = null;
       let sourceNode: MediaStreamAudioSourceNode | null = null;
       const startedAt = Date.now();
       let speechDetected = false;
       let loudFrameCount = 0;
+      let speechDurationMs = 0;
+      let nonZeroFrames = 0;
       let baselineSum = 0;
       let baselineCount = 0;
       let lastLoudAt = startedAt;
 
       const cleanupRecorderResources = () => {
+        isRecordingActiveRef.current = false;
         if (vadTimer) {
           clearInterval(vadTimer);
           vadTimer = null;
@@ -1390,6 +1401,10 @@ export function LiveAssistant({
         if (vadTimeoutTimer) {
           clearTimeout(vadTimeoutTimer);
           vadTimeoutTimer = null;
+        }
+        if (tailSendTimer) {
+          clearTimeout(tailSendTimer);
+          tailSendTimer = null;
         }
         if (sourceNode) {
           try { sourceNode.disconnect(); } catch {}
@@ -1399,9 +1414,21 @@ export function LiveAssistant({
         setAudioVolume(0);
       };
 
-      const finish = (mode: 'send' | 'cancel' | 'retry') => {
+      const finish = (mode: 'send' | 'cancel' | 'no-speech') => {
         if (finished) return;
         finished = true;
+        if (vadTimer) {
+          clearInterval(vadTimer);
+          vadTimer = null;
+        }
+        if (vadTimeoutTimer) {
+          clearTimeout(vadTimeoutTimer);
+          vadTimeoutTimer = null;
+        }
+        if (tailSendTimer) {
+          clearTimeout(tailSendTimer);
+          tailSendTimer = null;
+        }
 
         const onStop = async () => {
           cleanupRecorderResources();
@@ -1420,8 +1447,8 @@ export function LiveAssistant({
           const actualMime = recorder.mimeType || preferredMime || chunks[0]?.type || 'audio/webm';
           const blob = new Blob(chunks, { type: actualMime });
 
-          if (mode === 'retry' || !speechDetected || blob.size < 1600 || elapsedMs < 400) {
-            handleRetryableCaptureFailure(token);
+          if (mode === 'no-speech' || !speechDetected || blob.size < 1800 || elapsedMs < 420) {
+            handleRetryableCaptureFailure(token, 'no-speech');
             return;
           }
 
@@ -1446,7 +1473,6 @@ export function LiveAssistant({
       recognitionRef.current = {
         isCurrent: true,
         send: () => {
-          // Manual send assumes the user spoke even if room RMS was low
           speechDetected = true;
           finish('send');
         },
@@ -1463,7 +1489,7 @@ export function LiveAssistant({
           chunks.push(e.data);
         }
       };
-      recorder.onerror = () => finish('retry');
+      recorder.onerror = () => finish('no-speech');
 
       setTranscript('');
       setVoiceStage('ouvindo');
@@ -1483,27 +1509,34 @@ export function LiveAssistant({
       playSfx('pop');
       vibrate(15);
 
+      // Start recorder immediately with 200ms slices so initial speech onset (~300ms pre-buffer) is never clipped
       try {
-        recorder.start(250);
+        recorder.start(200);
       } catch {
         try {
           recorder.start();
         } catch {
           cleanupRecorderResources();
-          handleRetryableCaptureFailure(token);
+          handleRetryableCaptureFailure(token, 'no-speech');
           return;
         }
       }
 
-      // Adaptive VAD + live waveform using shared AudioContext (safe on mobile)
+      // Calibrated adaptive mobile VAD + automatic send ~1.2s after speech ends
       try {
         const ctx = getSharedAudioContext();
         if (ctx) {
+          if (ctx.state === 'suspended') {
+            await ctx.resume().catch(() => {});
+          }
+          if (finished || sessionTokenRef.current !== token) return;
+
           const analyser = ctx.createAnalyser();
           analyser.fftSize = 1024;
           sourceNode = ctx.createMediaStreamSource(stream);
           sourceNode.connect(analyser);
           const data = new Uint8Array(analyser.fftSize);
+          let fallbackScheduled = false;
 
           vadTimer = setInterval(() => {
             if (finished || sessionTokenRef.current !== token) return;
@@ -1517,39 +1550,54 @@ export function LiveAssistant({
             const now = Date.now();
             const elapsed = now - startedAt;
 
-            setAudioVolume(Math.min(1, rms * 8));
+            if (rms > 0.0002) {
+              nonZeroFrames += 1;
+            }
 
-            if (elapsed < 350) {
+            setAudioVolume(Math.min(1, rms * 10));
+
+            // Calibrate background noise ONLY on quiet frames in initial window so speech doesn't raise threshold
+            if (elapsed < 380 && rms < 0.015) {
               baselineSum += rms;
               baselineCount += 1;
             }
-            const baseline = baselineCount > 0 ? baselineSum / baselineCount : 0.006;
-            const threshold = Math.max(0.011, Math.min(0.045, baseline * 2.1));
+            const baseline = baselineCount > 0 ? Math.min(0.011, baselineSum / baselineCount) : 0.004;
+            const threshold = Math.max(0.006, Math.min(0.018, baseline * 1.65));
 
             if (rms > threshold) {
               loudFrameCount += 1;
+              speechDurationMs += 90;
               lastLoudAt = now;
-              if (loudFrameCount >= 2) {
+              if (loudFrameCount >= 2 || rms > threshold * 1.5) {
                 speechDetected = true;
               }
             }
 
-            if (speechDetected && now - lastLoudAt > 1550 && elapsed > 700) {
-              finish('send');
-            } else if (!speechDetected && elapsed > 8500) {
-              finish('retry');
-            } else if (elapsed > 20000) {
+            if (speechDetected && now - lastLoudAt >= 1200 && elapsed >= 650 && speechDurationMs >= 320) {
+              if (!tailSendTimer) {
+                clearInterval(vadTimer);
+                vadTimer = null;
+                tailSendTimer = setTimeout(() => finish('send'), 150);
+              }
+            } else if (!speechDetected && elapsed >= 2800 && nonZeroFrames === 0 && !fallbackScheduled) {
+              // Some mobile WebViews silence WebAudio analyser while MediaRecorder records; fall back safely
+              fallbackScheduled = true;
+              speechDetected = true;
+              vadTimeoutTimer = setTimeout(() => finish('send'), 5000);
+            } else if (!speechDetected && elapsed >= 8500) {
+              finish('no-speech');
+            } else if (elapsed >= 20000) {
               finish('send');
             }
-          }, 110);
+          }, 90);
         } else {
-          // If AudioContext is unavailable, record a 7s turn and let user tap send or auto-finish
+          // If AudioContext is unavailable, capture a 7s turn and auto-send
           speechDetected = true;
-          vadTimeoutTimer = setTimeout(() => finish('send'), 8000);
+          vadTimeoutTimer = setTimeout(() => finish('send'), 7000);
         }
       } catch {
         speechDetected = true;
-        vadTimeoutTimer = setTimeout(() => finish('send'), 8000);
+        vadTimeoutTimer = setTimeout(() => finish('send'), 7000);
       }
     },
     [
@@ -1570,7 +1618,7 @@ export function LiveAssistant({
     setVoiceStage('transcrevendo');
     showStatus(isEn ? 'Generating test audio...' : 'Gerando áudio de teste...', 'processing', 0);
     try {
-      const audio: any = await textToSpeech(question, currentLanguage, { voiceName: 'Aoede' });
+      const audio: any = await textToSpeech(question, currentLanguage, { voiceName: MALU_VOICE_ID });
       if (!audio) throw new Error('tts-empty');
       const audioStr = String(audio);
       const blob =
@@ -1630,7 +1678,7 @@ export function LiveAssistant({
     try {
       await speak(spoken, {
         lang: currentLanguage,
-        voice: 'Aoede',
+        voice: MALU_VOICE_ID,
         onEnded: () => {
           if (greetingHandled || sessionTokenRef.current !== token) return;
           greetingHandled = true;

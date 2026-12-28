@@ -5,7 +5,7 @@ try {
   console.warn('[SW] Could not import /sw-push-scheduler.js:', e);
 }
 
-const CACHE_NAME = 'nutriai-cache-v10-malustate-20261228';
+const CACHE_NAME = 'nutriai-cache-v11-maluvoice-20261228';
 const ASSETS_TO_CACHE = [
   '/',
   '/index.html',

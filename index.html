@@ -229,8 +229,8 @@
         navigator.serviceWorker.addEventListener('controllerchange', function () {
           if (!hadController || reloadingForSw) return;
           try {
-            if (sessionStorage.getItem('nutri_sw_reloaded_v10') === '1') return;
-            sessionStorage.setItem('nutri_sw_reloaded_v10', '1');
+            if (sessionStorage.getItem('nutri_sw_reloaded_v11') === '1') return;
+            sessionStorage.setItem('nutri_sw_reloaded_v11', '1');
           } catch (e) {}
           reloadingForSw = true;
           window.location.reload();
