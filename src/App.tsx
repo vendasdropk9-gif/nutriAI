@@ -102,6 +102,7 @@ const PhotoEvolution = safeLazy(() => import('./components/PhotoEvolution').then
 const ChallengeView = safeLazy(() => import('./components/ChallengeView').then(m => ({ default: m.ChallengeView })));
 const DiningOut = safeLazy(() => import('./components/DiningOut').then(m => ({ default: m.DiningOut })));
 const Pricing = safeLazy(() => import('./components/Pricing').then(m => ({ default: m.Pricing })));
+const PublicLandingPage = safeLazy(() => import('./components/PublicLandingPage').then(m => ({ default: m.PublicLandingPage })));
 const AdaptiveCoach = safeLazy(() => import('./components/AdaptiveCoach').then(m => ({ default: m.AdaptiveCoach })));
 const WellnessHub = safeLazy(() => import('./components/WellnessHub').then(m => ({ default: m.WellnessHub })));
 const SmartPlateCombiner = safeLazy(() => import('./components/SmartPlateCombiner').then(m => ({ default: m.SmartPlateCombiner })));
@@ -158,6 +159,11 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
   const [showSplash, setShowSplash] = useState(true);
   const [isIdleMounted, setIsIdleMounted] = useState(false);
   const [isMaluActive, setIsMaluActive] = useState(false);
+  const [showLogin, setShowLogin] = useState(false);
+
+  useEffect(() => {
+    if (user) setShowLogin(false);
+  }, [user]);
 
   // Defer mounting secondary background/floating widgets until after splash screen completes
   useEffect(() => {
@@ -976,7 +982,9 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
     }
 
     if (!user) {
-      return <Login />;
+      return showLogin
+        ? <Login onBackToLanding={() => setShowLogin(false)} />
+        : <PublicLandingPage onLogin={() => setShowLogin(true)} />;
     }
 
     // Strict email verification enforcement across all environments

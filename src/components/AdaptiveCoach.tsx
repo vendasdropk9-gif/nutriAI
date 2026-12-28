@@ -17,7 +17,7 @@ import { db } from '../lib/firebase';
 import { collection, addDoc, query, where, orderBy, limit, getDocs, onSnapshot, serverTimestamp } from '../lib/firebase';
 import { handleFirestoreError, OperationType } from '../lib/firebaseUtils';
 import { useAuth } from '../contexts/AuthContext';
-import { resolveUnifiedDailyGoals, buildLocalFallbackMasterPlan } from '../lib/nutritionGoals';
+import { resolveUnifiedDailyGoals, buildLocalFallbackMasterPlan, hasConfiguredPersonalization } from '../lib/nutritionGoals';
 import { sanitizeMaluAvatarUrl } from '../lib/maluAvatar';
 import { useLanguage } from '../contexts/LanguageContext';
 import { localizeGoal, localizeBodyType, localizeMetabolism } from '../lib/i18nHelpers';
@@ -634,11 +634,7 @@ export const AdaptiveCoach: React.FC<AdaptiveCoachProps> = ({ profile, onUpdateP
     }, 1200);
   };
 
-  const hasFinishedPersonalization =
-    Boolean(profile?.personalizationCompleted) ||
-    Boolean(profile?.bodyType && profile?.metabolism && profile?.routine);
-
-  if (!hasFinishedPersonalization) {
+  if (!hasConfiguredPersonalization(profile)) {
     return <PersonalizationWizard profile={profile} onComplete={handleWizardComplete} />;
   }
 

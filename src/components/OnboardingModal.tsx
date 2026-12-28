@@ -15,6 +15,7 @@ import {
   parseHeightInput,
   parseAgeInput,
 } from '../lib/nutritionGoals';
+import { isValidAge, isValidHeight, isValidWeight } from '../lib/profileValidation';
 
 interface OnboardingModalProps {
   isOpen: boolean;
@@ -71,9 +72,9 @@ export function OnboardingModal({
     setGoalType(
       hasExplicitGoal ? normalizeGoalType(initialProfile?.goalType, initialProfile?.goals) : ''
     );
-    setWeightInput(initialProfile?.weight && initialProfile.weight > 0 ? String(initialProfile.weight) : '');
-    setHeightInput(initialProfile?.height && initialProfile.height > 0 ? String(initialProfile.height) : '');
-    setAgeInput(initialProfile?.age && initialProfile.age > 0 ? String(initialProfile.age) : '');
+    setWeightInput(isValidWeight(initialProfile?.weight) ? String(initialProfile?.weight) : '');
+    setHeightInput(isValidHeight(initialProfile?.height) ? String(initialProfile?.height) : '');
+    setAgeInput(isValidAge(initialProfile?.age) ? String(initialProfile?.age) : '');
     setActivityLevel(
       initialProfile?.activityLevel && initialProfile.activityLevel.trim().length > 0
         ? normalizeActivityLevel(initialProfile.activityLevel)

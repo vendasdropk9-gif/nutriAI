@@ -37,6 +37,7 @@ import {
 import { resolveUnifiedDailyGoals } from '../lib/nutritionGoals';
 import { resolveAutoLocale } from '../lib/speech';
 import { useLanguage } from '../contexts/LanguageContext';
+import { isValidHeight, isValidWeight } from '../lib/profileValidation';
 
 interface JourneyAnalyticsDashboardProps {
   profile: UserProfile | null;
@@ -68,10 +69,10 @@ export function JourneyAnalyticsDashboard({
   const [waterSource, setWaterSource] = useState<'Filtrada' | 'Mineral' | 'Torneira' | 'Alcalina' | 'Coco' | 'Outra'>('Filtrada');
 
   const unifiedGoals = useMemo(() => resolveUnifiedDailyGoals(profile), [profile]);
-  const currentWeight = profile?.weight || 70;
+  const currentWeight = isValidWeight(profile?.weight) ? Number(profile?.weight) : 70;
   const targetWeight = profile?.targetWeight || (unifiedGoals.goalType === 'perder' ? currentWeight - 5 : currentWeight + 3);
   const waterGoal = unifiedGoals.waterMl; // in ml
-  const userHeight = profile?.height || 170; // in cm
+  const userHeight = isValidHeight(profile?.height) ? Number(profile?.height) : null;
 
   // Calculate BMI
   const currentBMI = useMemo(() => {
@@ -519,7 +520,9 @@ export function JourneyAnalyticsDashboard({
                 <span className="text-sm font-semibold text-slate-500 dark:text-slate-400">kg/m²</span>
               </div>
               <div className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-                Altura cadastrada: <strong className="text-slate-700 dark:text-slate-200">{userHeight} cm</strong>
+                Altura cadastrada: <strong className="text-slate-700 dark:text-slate-200">
+                  {userHeight ? `${userHeight} cm` : profile?.height != null ? 'Confirmar altura' : 'Não informada'}
+                </strong>
               </div>
             </div>
 

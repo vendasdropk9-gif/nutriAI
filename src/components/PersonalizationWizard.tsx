@@ -63,8 +63,8 @@ export function PersonalizationWizard({ profile, onComplete }: PersonalizationWi
   };
 
   const buildPayload = (): Partial<UserProfile> => ({
-    bodyType: (formData.bodyType || "Mesomorfo") as any,
-    metabolism: (formData.metabolism || "Moderado") as any,
+    bodyType: formData.bodyType as any,
+    metabolism: formData.metabolism as any,
     routine: formData.routine.trim(),
     restrictions: formData.restrictions
       .split(/[,;\n]+/)
@@ -77,6 +77,14 @@ export function PersonalizationWizard({ profile, onComplete }: PersonalizationWi
     if (isSubmitting) return;
     setValidationError(null);
     setSubmitError(null);
+    if (!formData.bodyType || !formData.metabolism) {
+      setValidationError(
+        isEn
+          ? "Select your body type and metabolism before continuing."
+          : "Selecione seu tipo de corpo e metabolismo antes de continuar."
+      );
+      return;
+    }
     setIsSubmitting(true);
 
     const payload = buildPayload();

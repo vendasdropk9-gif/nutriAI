@@ -253,4 +253,35 @@ describe('Pricing Ad-Free Experience & AdPlacement Suppression', () => {
       expect(screen.queryByTestId('ad-placement-nutri-tab-generator')).toBeNull();
     });
   });
+
+  it('shows the active plan and does not offer a new subscription for it', () => {
+    render(
+      <Pricing
+        profile={{
+          id: 'user-pricing-123',
+          name: 'Lucas Mendes',
+          restrictions: [],
+          allergies: [],
+          goals: 'Manter peso',
+          equipment: [],
+          planLevel: 'pro',
+          entitlementStatus: 'active',
+          accessUntil: '2099-01-22T00:00:00.000Z',
+        }}
+      />
+    );
+
+    expect(screen.getByTestId('current-plan-pro').textContent).toContain('Seu plano atual');
+    expect(screen.getByTestId('current-plan-pro').textContent).toContain('22/01/2099');
+    expect(screen.getByTestId('cta-plan-pro').hasAttribute('disabled')).toBe(true);
+  });
+
+  it('shows monthly introductory and renewal amounts with the monthly period selected', () => {
+    render(<Pricing profile={null} />);
+
+    fireEvent.click(screen.getByTestId('cycle-monthly-btn'));
+
+    expect(screen.getByTestId('pricing-screen').textContent).toContain('1º mês por R$ 5,90; depois R$ 34,90/mês');
+    expect(screen.getByTestId('pricing-screen').textContent).not.toContain('Cobrança anual de R$ 5,90');
+  });
 });

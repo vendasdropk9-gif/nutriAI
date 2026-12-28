@@ -11,6 +11,7 @@ import { safeGet } from '../lib/storage';
 import { playSfx, vibrate } from '../lib/sensory';
 import { isOnboardingCompleted, resolveUnifiedDailyGoals } from '../lib/nutritionGoals';
 import { resolveAutoLocale } from '../lib/speech';
+import { isValidAge, isValidHeight, isValidWeight } from '../lib/profileValidation';
 
 export interface EvolutionPhotoLog {
   id: string;
@@ -165,9 +166,10 @@ export function HealthReportExportModal({ profile, isOpen, onClose }: HealthRepo
   );
   const unifiedGoals = hasSavedCalorieGoal ? resolveUnifiedDailyGoals(profile) : null;
   const savedDailyCalories = unifiedGoals ? Math.round(unifiedGoals.kcal) : null;
-  const patientAge = profile?.age && Number(profile.age) > 0 ? Number(profile.age) : null;
-  const patientWeight = profile?.weight && Number(profile.weight) > 0 ? Number(profile.weight) : null;
-  const patientHeight = profile?.height && Number(profile.height) > 0 ? Number(profile.height) : null;
+  const patientAge = isValidAge(profile?.age) ? Number(profile?.age) : null;
+  const patientWeight = isValidWeight(profile?.weight) ? Number(profile?.weight) : null;
+  const patientHeight = isValidHeight(profile?.height) ? Number(profile?.height) : null;
+  const patientHeightLabel = profile?.height != null && !patientHeight ? 'Confirmar altura' : patientHeight ? `${patientHeight} cm` : 'Não informado';
   const patientImc = patientWeight && patientHeight ? (patientWeight / ((patientHeight / 100) ** 2)).toFixed(1) : '—';
 
   if (!isOpen) return null;
@@ -218,8 +220,14 @@ export function HealthReportExportModal({ profile, isOpen, onClose }: HealthRepo
       rows.push(['RELATÓRIO CLÍNICO INTEGRAL - NUTRIAI'].map(escape).join(';'));
       rows.push(['Gerado para compartilhamento com Nutricionistas e Médicos'].map(escape).join(';'));
       rows.push(['Data de Emissão:', new Date().toLocaleDateString(resolveAutoLocale()) + ' ' + new Date().toLocaleTimeString(resolveAutoLocale())].map(escape).join(';'));
-      rows.push(['Paciente:', profile?.name || 'Usuário NutriAI', 'Idade:', patientAge ? `${patientAge} anos` : 'Não informada', 'Gênero:', profile?.gender || 'Não informado'].map(escape).join(';'));
-      rows.push(['Peso Atual:', patientWeight ? `${patientWeight} kg` : 'Não informado', 'Altura:', patientHeight ? `${patientHeight} cm` : 'Não informado', 'IMC:', patientImc].map(escape).join(';'));
+      const gender = String(profile?.gender || '').toLowerCase();
+      const genderLabel = gender === 'female' || gender === 'feminino'
+        ? 'Feminino'
+        : gender === 'male' || gender === 'masculino'
+        ? 'Masculino'
+        : 'Não informado';
+      rows.push(['Paciente:', profile?.name || 'Usuário NutriAI', 'Idade:', patientAge ? `${patientAge} anos` : 'Não informada', 'Gênero:', genderLabel].map(escape).join(';'));
+      rows.push(['Peso Atual:', patientWeight ? `${patientWeight} kg` : 'Não informado', 'Altura:', patientHeightLabel, 'IMC:', patientImc].map(escape).join(';'));
       rows.push(['Objetivo Principal:', profile?.goals?.trim() || 'Não definido', 'Meta Calórica:', savedDailyCalories !== null ? `${savedDailyCalories} kcal / dia` : 'Meta não definida'].map(escape).join(';'));
       rows.push(['Alergias / Intolerâncias:', (profile?.allergies || []).join(', ') || 'Nenhuma informada'].map(escape).join(';'));
       rows.push(['Restrições Alimentares:', (profile?.restrictions || []).join(', ') || 'Nenhuma informada'].map(escape).join(';'));
@@ -365,7 +373,12 @@ export function HealthReportExportModal({ profile, isOpen, onClose }: HealthRepo
       });
 
       const patientName = profile?.name || 'Usuário NutriAI';
-      const patientGender = profile?.gender === 'female' ? 'Feminino' : profile?.gender === 'male' ? 'Masculino' : 'Não informado';
+      const gender = String(profile?.gender || '').toLowerCase();
+      const patientGender = gender === 'female' || gender === 'feminino'
+        ? 'Feminino'
+        : gender === 'male' || gender === 'masculino'
+        ? 'Masculino'
+        : 'Não informado';
       const today = new Date().toLocaleDateString(resolveAutoLocale(), { day: '2-digit', month: 'long', year: 'numeric' });
 
       // PAGE 1: Header, Patient Data, KPI Averages, Blood Pressure & Glucose Tables

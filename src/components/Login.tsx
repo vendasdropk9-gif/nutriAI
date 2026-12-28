@@ -19,7 +19,7 @@ import {
 } from 'firebase/auth';
 import { doc, setDoc, serverTimestamp } from '../lib/firebase';
 
-export function Login() {
+export function Login({ onBackToLanding }: { onBackToLanding?: () => void } = {}) {
   const { language, changeLanguage } = useLanguage();
   const isEn = (language || '').startsWith('en');
   const { redirectError, clearRedirectError } = useAuth();
@@ -404,7 +404,16 @@ export function Login() {
         className="w-full max-w-md sm:max-w-[460px] bg-[#151B23]/90 backdrop-blur-2xl border border-[#232C39] rounded-[28px] sm:rounded-[32px] p-5 sm:p-9 shadow-[0_20px_60px_rgba(0,0,0,0.7)] relative z-10 mx-auto my-auto"
       >
         {/* Language Selector (Português / English) */}
-        <div className="flex justify-end mb-4" translate="no">
+        <div className="flex items-center justify-between mb-4" translate="no">
+          {onBackToLanding ? (
+            <button
+              type="button"
+              onClick={onBackToLanding}
+              className="text-xs font-semibold text-slate-400 hover:text-white"
+            >
+              {isEn ? 'Back to NutriAI' : 'Voltar à apresentação'}
+            </button>
+          ) : <span />}
           <div
             role="group"
             aria-label={isEn ? 'Select language' : 'Selecionar idioma'}

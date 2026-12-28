@@ -11,6 +11,7 @@ import { HealthReportExportModal } from './HealthReportExportModal';
 import { safeGet } from '../lib/storage';
 import { isOnboardingCompleted, resolveUnifiedDailyGoals } from '../lib/nutritionGoals';
 import { useLanguage } from '../contexts/LanguageContext';
+import { isValidAge, isValidHeight, isValidWeight } from '../lib/profileValidation';
 
 const parseSafeJsonArray = (raw: string | null): any[] => {
   if (!raw) return [];
@@ -46,14 +47,18 @@ export function NutritionalReportPDF({ profile, isOpen = true, onClose }: Nutrit
   const dailyCalories = unifiedGoals ? Math.round(unifiedGoals.kcal) : null;
 
   const name = profile?.name || (isEn ? 'NutriAI User' : 'Usuário NutriAI');
-  const age = profile?.age && Number(profile.age) > 0 ? Number(profile.age) : null;
-  const gender = profile?.gender === 'female'
+  const age = isValidAge(profile?.age) ? Number(profile?.age) : null;
+  const normalizedGender = String(profile?.gender || '').toLowerCase();
+  const gender = normalizedGender === 'female' || normalizedGender === 'feminino'
     ? (isEn ? 'Female' : 'Feminino')
-    : profile?.gender === 'male'
+    : normalizedGender === 'male' || normalizedGender === 'masculino'
     ? (isEn ? 'Male' : 'Masculino')
     : (isEn ? 'Not specified' : 'Não informado');
-  const weight = profile?.weight && Number(profile.weight) > 0 ? Number(profile.weight) : null;
-  const height = profile?.height && Number(profile.height) > 0 ? Number(profile.height) : null;
+  const weight = isValidWeight(profile?.weight) ? Number(profile?.weight) : null;
+  const height = isValidHeight(profile?.height) ? Number(profile?.height) : null;
+  const heightLabel = profile?.height != null && !height
+    ? (isEn ? 'Confirm height' : 'Confirmar altura')
+    : height ? `${height} cm` : (isEn ? 'Not specified' : 'Não informada');
   const imcStr = weight && height ? (weight / ((height / 100) ** 2)).toFixed(1) : '—';
   const goal = profile?.goals?.trim() || (isEn ? 'Not set' : 'Não definido');
   const waterGoalLiters = unifiedGoals
@@ -91,7 +96,7 @@ export function NutritionalReportPDF({ profile, isOpen = true, onClose }: Nutrit
         isEn ? 'Patient:' : 'Paciente:', name,
         isEn ? 'Age:' : 'Idade:', age ? (isEn ? `${age} years` : `${age} anos`) : (isEn ? 'Not specified' : 'Não informada'),
         isEn ? 'Weight:' : 'Peso:', weight ? `${weight} kg` : (isEn ? 'Not specified' : 'Não informado'),
-        isEn ? 'Height:' : 'Altura:', height ? `${height} cm` : (isEn ? 'Not specified' : 'Não informada'),
+        isEn ? 'Height:' : 'Altura:', heightLabel,
         isEn ? 'BMI:' : 'IMC:', imcStr
       ].map(escape).join(';'));
       rows.push([
