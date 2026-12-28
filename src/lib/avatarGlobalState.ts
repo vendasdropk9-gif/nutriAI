@@ -14,6 +14,7 @@ import {
   normalizeAvatarCustomization,
   switchAvatarCustomizationGender,
 } from './avatarCustomization';
+import { isValidHeight } from './profileValidation';
 
 export type AvatarGenderType = 'male' | 'female';
 export type AvatarCameraViewType = 'front' | 'side' | 'detail' | 'back' | 'top';
@@ -164,7 +165,7 @@ function getInitialHeight(): number {
       const profileStr = localStorage.getItem('nutri-profile');
       if (profileStr) {
         const p = JSON.parse(profileStr);
-        if (p.height && !isNaN(Number(p.height))) return Number(p.height);
+        if (isValidHeight(p.height)) return Number(p.height);
       }
     } catch {}
   }

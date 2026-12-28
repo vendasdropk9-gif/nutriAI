@@ -36,6 +36,7 @@ import { SmartSubstitutionTipWidget } from './SmartSubstitutionTipWidget';
 import avatarGlobalStore, { useAvatarGlobalState, MaluEmotionType } from '../lib/avatarGlobalState';
 import { useNutritionGoals } from '../hooks/useNutritionGoals';
 import { resolveUnifiedDailyGoals } from '../lib/nutritionGoals';
+import { isValidHeight, isValidWeight } from '../lib/profileValidation';
 import { DEFAULT_MALU_AVATAR_URL, sanitizeMaluAvatarUrl } from '../lib/maluAvatar';
 import { getTodayWaterMl } from '../lib/hydrationUtils';
 import { localizeWorkoutDay } from '../lib/i18nHelpers';
@@ -658,8 +659,8 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
   const today = new Date().toISOString().split('T')[0];
 
   // Weight & BMI (honest empty state when biometrics are missing)
-  const hasWeight = Boolean(profile?.weight && profile.weight > 0);
-  const hasHeight = Boolean(profile?.height && profile.height > 0);
+  const hasWeight = isValidWeight(profile?.weight);
+  const hasHeight = isValidHeight(profile?.height);
   const currentWeight = hasWeight ? profile!.weight! : 0;
   const heightInM = hasHeight ? profile!.height! / 100 : 0;
   const bmi = hasWeight && hasHeight ? (currentWeight / (heightInM * heightInM)).toFixed(1) : '—';

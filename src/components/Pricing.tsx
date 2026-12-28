@@ -51,7 +51,7 @@ interface PricingProps {
 type PlanId = 'essencial' | 'pro' | 'elite';
 type BillingCycle = 'monthly' | 'annual';
 
-interface PlanSpec {
+export interface PlanSpec {
   id: PlanId;
   name: string;
   nameEn: string;
@@ -81,7 +81,7 @@ interface PlanSpec {
 const FIRST_MONTH_PRICE_PT = 'R$ 5,90';
 const FIRST_MONTH_PRICE_EN = 'R$ 5.90';
 
-const PLANS: PlanSpec[] = [
+export const PLANS: PlanSpec[] = [
   {
     id: 'essencial',
     name: 'NutriAI Essencial',
@@ -852,6 +852,7 @@ export function Pricing({ profile, effectiveEntitlement, onRefreshEntitlement }:
             const isExpanded = expandedPlanId === plan.id;
             const isGold = plan.accent === 'gold';
             const isEmerald = plan.accent === 'emerald';
+            const isCurrentActivePlan = isRealActiveSubscriber && activePlanLevel === plan.id;
             const planCyclePriceText = getPlanCyclePriceText(plan, billingCycle, isEn);
 
             return (
@@ -887,6 +888,19 @@ export function Pricing({ profile, effectiveEntitlement, onRefreshEntitlement }:
                       {isSelected && (
                         <span className="px-2.5 py-1 rounded-full bg-white/10 text-white text-[10px] font-bold uppercase tracking-wider">
                           {isEn ? 'Selected' : 'Selecionado'}
+                        </span>
+                      )}
+                      {isCurrentActivePlan && (
+                        <span
+                          data-testid={`current-plan-${plan.id}`}
+                          className="px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 text-[10px] font-bold uppercase tracking-wider"
+                        >
+                          {isEn ? 'Your current plan' : 'Seu plano atual'}
+                          {activeAccessUntilLabel && (
+                            <span className="ml-1 normal-case">
+                              {isEn ? ` • active until ${activeAccessUntilLabel}` : ` • ativo até ${activeAccessUntilLabel}`}
+                            </span>
+                          )}
                         </span>
                       )}
                     </div>
@@ -975,7 +989,7 @@ export function Pricing({ profile, effectiveEntitlement, onRefreshEntitlement }:
                           <p className="text-[11px] text-[#16C784] font-semibold">
                             {isEn
                               ? `First month ${firstMonthLabel}, then ${planCyclePriceText} (BRL)`
-                              : `Primeiro mês por ${firstMonthLabel}, depois ${planCyclePriceText}`}
+                              : `1º mês por ${firstMonthLabel}; depois ${planCyclePriceText}`}
                           </p>
                         </div>
                       )}
@@ -1087,19 +1101,26 @@ export function Pricing({ profile, effectiveEntitlement, onRefreshEntitlement }:
                           <button
                             type="button"
                             data-testid={`cta-plan-${plan.id}`}
-                            onClick={(e) => handleOpenCheckout(plan.id, e)}
+                            onClick={(e) => {
+                              if (!isCurrentActivePlan) handleOpenCheckout(plan.id, e);
+                            }}
+                            disabled={isCurrentActivePlan}
                             className={`w-full py-4 px-6 rounded-full font-display font-extrabold text-sm tracking-wide shadow-xl flex items-center justify-center gap-2.5 cursor-pointer transition-opacity hover:opacity-95 ${
-                              isGold
+                              isCurrentActivePlan
+                                ? 'bg-slate-700 text-slate-300 cursor-not-allowed shadow-none'
+                                : isGold
                                 ? 'bg-gradient-to-r from-[#D8B14A] via-[#F3E5AB] to-[#B8860B] text-slate-950'
                                 : 'bg-gradient-to-r from-[#16C784] to-[#10B981] text-slate-950'
                             }`}
                           >
                             <span translate="no">
-                              {billingCycle === 'annual'
+                              {isCurrentActivePlan
+                                ? (isEn ? 'Your current plan' : 'Seu plano atual')
+                                : billingCycle === 'annual'
                                 ? (isEn ? 'Subscribe to Annual Plan' : 'Assinar o anual')
-                                : (isEn ? `Start for ${firstMonthLabel}` : `Começar por ${firstMonthLabel}`)}
+                                : (isEn ? `First month ${firstMonthLabel}, then monthly` : `1º mês ${firstMonthLabel}, depois mensal`)}
                             </span>
-                            <ArrowRight className="w-4 h-4" />
+                            {!isCurrentActivePlan && <ArrowRight className="w-4 h-4" />}
                           </button>
 
                           <p className="text-[11px] sm:text-xs text-[#B5BDC9] leading-relaxed text-center sm:text-left">

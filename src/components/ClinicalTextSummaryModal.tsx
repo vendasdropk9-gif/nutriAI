@@ -13,6 +13,7 @@ import { EvolutionPhotoLog, GlucoseRecord } from './HealthReportExportModal';
 import { resolveUnifiedDailyGoals } from '../lib/nutritionGoals';
 import { resolveAutoLocale } from '../lib/speech';
 import { useLanguage } from '../contexts/LanguageContext';
+import { isValidAge, isValidHeight, isValidWeight, prepareProfileListsForDisplay } from '../lib/profileValidation';
 
 export interface ExtendedBloodPressureLog extends BloodPressureLog {
   pulse?: number;
@@ -286,9 +287,9 @@ export function ClinicalTextSummaryModal({ profile, isOpen, onClose }: ClinicalT
     const avgFastingHours = fastingSessions > 0 ? (filteredFasting.reduce((s, f) => s + f.durationHours, 0) / fastingSessions).toFixed(1) : null;
 
     // Anthropometry
-    const weightNum = parseFloat(String(profile?.weight || '0'));
+    const weightNum = isValidWeight(profile?.weight) ? Number(profile?.weight) : 0;
     const targetWeightNum = parseFloat(String(profile?.targetWeight || '0'));
-    const heightNum = parseFloat(String(profile?.height || '0'));
+    const heightNum = isValidHeight(profile?.height) ? Number(profile?.height) : 0;
     let bmi: number | null = null;
     let bmiClass = '';
 
@@ -369,10 +370,14 @@ export function ClinicalTextSummaryModal({ profile, isOpen, onClose }: ClinicalT
       lines.push('──────────────────────────────');
 
       if (includeAnamnesis) {
-        lines.push(`👤 *Perfil:* ${profile?.age || '--'} anos | ${profile?.gender || '--'} | Altura: ${profile?.height ? profile.height + 'cm' : '--'} | Peso: ${stats.weightNum ? stats.weightNum + 'kg' : '--'}${stats.bmi ? ` (IMC ${stats.bmi} - ${stats.bmiClass})` : ''}`);
+        const displayedLists = prepareProfileListsForDisplay(profile?.restrictions, profile?.allergies);
+        const ageLabel = isValidAge(profile?.age) ? `${profile?.age} anos` : 'Idade não informada';
+        const genderLabel = profile?.gender?.trim() || 'Não informado';
+        const heightLabel = isValidHeight(profile?.height) ? `${profile?.height} cm` : profile?.height != null ? 'Confirmar altura' : 'Não informada';
+        lines.push(`👤 *Perfil:* ${ageLabel} | ${genderLabel} | Altura: ${heightLabel} | Peso: ${stats.weightNum ? stats.weightNum + 'kg' : '--'}${stats.bmi ? ` (IMC ${stats.bmi} - ${stats.bmiClass})` : ''}`);
         if (profile?.goals) lines.push(`🎯 *Meta:* ${profile.goals}`);
-        if (profile?.allergies && profile.allergies.length > 0) lines.push(`⚠️ *Alergias:* ${profile.allergies.join(', ')}`);
-        if (profile?.restrictions && profile.restrictions.length > 0) lines.push(`🚫 *Restrições:* ${profile.restrictions.join(', ')}`);
+        if (displayedLists.allergies.length > 0) lines.push(`⚠️ *Alergias:* ${displayedLists.allergies.join(', ')}`);
+        if (displayedLists.restrictions.length > 0) lines.push(`🚫 *Restrições:* ${displayedLists.restrictions.join(', ')}`);
         lines.push('');
       }
 
@@ -450,7 +455,7 @@ export function ClinicalTextSummaryModal({ profile, isOpen, onClose }: ClinicalT
       lines.push(`[O] OBJETIVO (BIOMARCADORES E MEDIÇÕES COLETADAS)`);
       if (includeAnamnesis) {
         lines.push(`1. Antropometria:`);
-        lines.push(`   - Altura: ${profile?.height ? profile.height + ' cm' : 'Não informada'}`);
+        lines.push(`   - Altura: ${isValidHeight(profile?.height) ? profile?.height + ' cm' : profile?.height != null ? 'Confirmar altura' : 'Não informada'}`);
         lines.push(`   - Peso Atual: ${stats.weightNum ? stats.weightNum + ' kg' : 'Não informado'}${stats.targetWeightNum ? ` (Meta: ${stats.targetWeightNum} kg)` : ''}`);
         if (stats.bmi) lines.push(`   - IMC Calculado: ${stats.bmi} kg/m² -> Classificação: ${stats.bmiClass}`);
       }
@@ -531,8 +536,8 @@ export function ClinicalTextSummaryModal({ profile, isOpen, onClose }: ClinicalT
     if (includeAnamnesis) {
       lines.push(`[1] IDENTIFICAÇÃO E DADOS ANTROPOMÉTRICOS`);
       lines.push(`• Paciente: ${pName}`);
-      lines.push(`• Idade / Sexo: ${profile?.age ? `${profile.age} anos` : 'Não informada'} | ${profile?.gender || 'Não informado'}`);
-      lines.push(`• Altura: ${profile?.height ? `${profile.height} cm (${(parseFloat(String(profile.height))/100).toFixed(2)} m)` : 'Não informada'}`);
+      lines.push(`• Idade / Sexo: ${isValidAge(profile?.age) ? `${profile?.age} anos` : 'Não informada'} | ${profile?.gender?.trim() || 'Não informado'}`);
+      lines.push(`• Altura: ${isValidHeight(profile?.height) ? `${profile?.height} cm (${(Number(profile?.height)/100).toFixed(2)} m)` : profile?.height != null ? 'Confirmar altura' : 'Não informada'}`);
       lines.push(`• Peso Atual: ${stats.weightNum ? `${stats.weightNum} kg` : 'Não informado'}${stats.targetWeightNum ? ` | Meta Estipulada: ${stats.targetWeightNum} kg` : ''}`);
       if (stats.bmi) {
         lines.push(`• Índice de Massa Corporal (IMC): ${stats.bmi} kg/m² (${stats.bmiClass})`);

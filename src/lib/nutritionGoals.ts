@@ -1,4 +1,5 @@
 import { UserProfile, MasterPlanStrategy, MacroTargets } from '../types.js';
+import { isValidAge, isValidHeight, isValidWeight } from './profileValidation';
 
 export type ActivityLevelKey = 'sedentario' | 'leve' | 'moderado' | 'intenso';
 export type GoalTypeKey = 'perder' | 'manter' | 'ganhar';
@@ -99,9 +100,9 @@ export function calculateUnifiedDailyGoals(params: {
   goalType?: string | null;
   goalsText?: string | null;
 }): UnifiedDailyGoals {
-  const weight = Number(params.weight) > 0 ? Number(params.weight) : DEFAULT_BIOMETRICS.weight;
-  const height = Number(params.height) > 0 ? Number(params.height) : DEFAULT_BIOMETRICS.height;
-  const age = Number(params.age) > 0 ? Number(params.age) : DEFAULT_BIOMETRICS.age;
+  const weight = isValidWeight(params.weight) ? Number(params.weight) : DEFAULT_BIOMETRICS.weight;
+  const height = isValidHeight(params.height) ? Number(params.height) : DEFAULT_BIOMETRICS.height;
+  const age = isValidAge(params.age) ? Number(params.age) : DEFAULT_BIOMETRICS.age;
   const activityLevel = normalizeActivityLevel(params.activityLevel);
   const goalType = normalizeGoalType(params.goalType, params.goalsText);
 
@@ -203,11 +204,29 @@ export function isOnboardingCompleted(profile?: UserProfile | null): boolean {
   if (profile.onboardingCompleted === true) return true;
   // Backward compatibility if profile already has saved valid biometrics and dailyGoals
   const hasBiometrics =
-    Number(profile.weight) > 0 &&
-    Number(profile.height) > 0 &&
-    Number(profile.age) > 0;
+    isValidWeight(profile.weight) &&
+    isValidHeight(profile.height) &&
+    isValidAge(profile.age);
   const hasExplicitGoals = Boolean(profile.dailyGoals?.kcal && profile.dailyGoals?.proteinG && profile.dailyGoals?.waterMl);
   return hasBiometrics && hasExplicitGoals;
+}
+
+export function hasConfiguredPersonalization(
+  profile?: Pick<UserProfile, 'personalizationCompleted' | 'masterPlan' | 'mealPlan' | 'bodyType' | 'metabolism'> | null
+): boolean {
+  if (!profile) return false;
+
+  const hasConfiguredMasterPlan =
+    Number.isFinite(profile.masterPlan?.dailyCalories) &&
+    (profile.masterPlan?.dailyCalories ?? 0) > 0;
+  const hasConfiguredMealPlan = Object.values(profile.mealPlan || {}).some(
+    (day) => Boolean(day?.meals && Object.values(day.meals).some(Boolean))
+  );
+
+  return Boolean(profile.personalizationCompleted) ||
+    hasConfiguredMasterPlan ||
+    hasConfiguredMealPlan ||
+    Boolean(profile.bodyType && profile.metabolism);
 }
 
 /**
@@ -304,12 +323,12 @@ export function parseHeightInput(raw: string): number | null {
   if (!normalized || !/^\d+(\.\d+)?$/.test(normalized)) return null;
   let val = Number(normalized);
   if (!Number.isFinite(val)) return null;
-  if (val >= 1.0 && val <= 2.5) {
+  if (val >= 1.0 && val <= 2.2) {
     val = Math.round(val * 100);
   } else {
     val = Math.round(val);
   }
-  if (val < 100 || val > 250) return null;
+  if (val < 100 || val > 220) return null;
   return val;
 }
 

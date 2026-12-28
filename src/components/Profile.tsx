@@ -64,6 +64,12 @@ import { SavedRecipesSwipeList } from './SavedRecipesSwipeList';
 import { Profile3DAvatar } from './Profile3DAvatar';
 import { WorkoutCategoryNotificationSettings } from './WorkoutCategoryNotificationSettings';
 import { PushNotificationManagerModal } from './PushNotificationManagerModal';
+import {
+  isValidAge,
+  isValidHeight,
+  isValidWeight,
+  prepareProfileListsForDisplay,
+} from '../lib/profileValidation';
 import { WaterPushSchedulerPanel } from './WaterPushSchedulerPanel';
 import { ThemePaletteSelector } from './ThemePaletteSelector';
 import { HealthFocusSettingsSection } from './HealthFocusSettingsSection';
@@ -314,6 +320,8 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
 
   const initialOnboardingDone = isOnboardingCompleted(profile);
   const initialUnified = resolveUnifiedDailyGoals(profile);
+  const initialProfileLists = prepareProfileListsForDisplay(profile?.restrictions, profile?.allergies);
+  const [editedProfileLists, setEditedProfileLists] = useState({ restrictions: false, allergies: false });
 
   const [formData, setFormData] = useState({
     name: profile?.name || '',
@@ -323,10 +331,10 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
     birthDate: profile?.birthDate || '',
     gender: profile?.gender || '',
     avatarId: profile?.avatarId || 'athletic-01',
-    age: profile?.age?.toString() || '',
-    weight: profile?.weight?.toString() || '',
-    targetWeight: profile?.targetWeight?.toString() || '',
-    height: profile?.height?.toString() || '',
+    age: isValidAge(profile?.age) ? String(profile?.age) : '',
+    weight: isValidWeight(profile?.weight) ? String(profile?.weight) : '',
+    targetWeight: isValidWeight(profile?.targetWeight) ? String(profile?.targetWeight) : '',
+    height: isValidHeight(profile?.height) ? String(profile?.height) : '',
     activityLevel: profile?.activityLevel || '',
     skinTone: profile?.skinTone || '',
     hairColor: profile?.hairColor || '',
@@ -335,8 +343,8 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
     routine: profile?.routine || '',
     waterGoal: profile?.waterGoal?.toString() || (initialOnboardingDone ? String(initialUnified.waterMl) : ''),
     fiberGoal: profile?.fiberGoal?.toString() || (initialOnboardingDone ? String(initialUnified.fiberG) : ''),
-    restrictions: profile?.restrictions?.join(', ') || '',
-    allergies: profile?.allergies?.join(', ') || '',
+    restrictions: initialProfileLists.restrictions.join(', '),
+    allergies: initialProfileLists.allergies.join(', '),
     goals: profile?.goals || '',
     preferences: profile?.preferences || '',
     equipment: profile?.equipment?.join(', ') || '',
@@ -369,6 +377,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
     if (!profile) return;
     const isAccountSwitch = lastSyncedProfileIdRef.current !== profile.id;
     lastSyncedProfileIdRef.current = profile.id;
+    if (isAccountSwitch) setEditedProfileLists({ restrictions: false, allergies: false });
     const onboardingDone = isOnboardingCompleted(profile);
     const resolved = resolveUnifiedDailyGoals(profile);
 
@@ -417,10 +426,10 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
         birthDate: profile.birthDate || base.birthDate || '',
         gender: profile.gender || base.gender || '',
         avatarId: profile.avatarId || base.avatarId || 'athletic-01',
-        age: profile.age !== undefined && profile.age !== null ? profile.age.toString() : base.age,
-        weight: profile.weight !== undefined && profile.weight !== null ? profile.weight.toString() : base.weight,
-        targetWeight: profile.targetWeight !== undefined && profile.targetWeight !== null ? profile.targetWeight.toString() : base.targetWeight,
-        height: profile.height !== undefined && profile.height !== null ? profile.height.toString() : base.height,
+        age: isValidAge(profile.age) ? String(profile.age) : '',
+        weight: isValidWeight(profile.weight) ? String(profile.weight) : '',
+        targetWeight: isValidWeight(profile.targetWeight) ? String(profile.targetWeight) : '',
+        height: isValidHeight(profile.height) ? String(profile.height) : '',
         activityLevel: profile.activityLevel || base.activityLevel || '',
         skinTone: profile.skinTone || base.skinTone || '',
         hairColor: profile.hairColor || base.hairColor || '',
@@ -429,8 +438,8 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
         routine: profile.routine || base.routine || '',
         waterGoal: profile.waterGoal ? profile.waterGoal.toString() : onboardingDone ? String(resolved.waterMl) : '',
         fiberGoal: profile.fiberGoal ? profile.fiberGoal.toString() : onboardingDone ? String(resolved.fiberG) : '',
-        restrictions: profile.restrictions ? profile.restrictions.join(', ') : base.restrictions,
-        allergies: profile.allergies ? profile.allergies.join(', ') : base.allergies,
+        restrictions: prepareProfileListsForDisplay(profile.restrictions, profile.allergies).restrictions.join(', '),
+        allergies: prepareProfileListsForDisplay(profile.restrictions, profile.allergies).allergies.join(', '),
         goals: profile.goals || base.goals || '',
         preferences: profile.preferences || base.preferences || '',
         equipment: profile.equipment ? profile.equipment.join(', ') : base.equipment,
@@ -1254,13 +1263,16 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
   };
 
   const handleChange = (field: string, value: string) => {
+    if (field === 'restrictions' || field === 'allergies') {
+      setEditedProfileLists((prev) => ({ ...prev, [field]: true }));
+    }
     setFormData((prev) => {
       const next = { ...prev, [field]: value };
       if (['weight', 'height', 'age', 'activityLevel', 'goals'].includes(field)) {
         const w = Number(next.weight);
         const h = Number(next.height);
         const a = Number(next.age);
-        if (w >= 30 && h >= 100 && a >= 12) {
+        if (isValidWeight(w) && isValidHeight(h) && isValidAge(a)) {
           const recalculated = calculateUnifiedDailyGoals({
             weight: w,
             height: h,
@@ -1385,10 +1397,30 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    const invalidFields = [
+      [formData.height, isValidHeight, isEn ? 'height' : 'altura'],
+      [formData.weight, isValidWeight, isEn ? 'weight' : 'peso'],
+      [formData.age, isValidAge, isEn ? 'age' : 'idade'],
+      [formData.targetWeight, isValidWeight, isEn ? 'target weight' : 'peso-alvo'],
+    ] as const;
+    const invalidField = invalidFields.find(([value, validate]) => value.trim() !== '' && !validate(value));
+    if (invalidField) {
+      showInAppToast(
+        isEn ? 'Check your measurements' : 'Confira seus dados',
+        isEn
+          ? `Enter a valid ${invalidField[2]} before saving.`
+          : `Informe um valor válido para ${invalidField[2]} antes de salvar.`
+      );
+      return;
+    }
+
+    const validWeight = formData.weight ? Number(formData.weight) : isValidWeight(profile?.weight) ? Number(profile?.weight) : undefined;
+    const validHeight = formData.height ? Number(formData.height) : isValidHeight(profile?.height) ? Number(profile?.height) : undefined;
+    const validAge = formData.age ? Number(formData.age) : isValidAge(profile?.age) ? Number(profile?.age) : undefined;
     const resolvedUnified = calculateUnifiedDailyGoals({
-      weight: formData.weight ? Number(formData.weight) : profile?.weight,
-      height: formData.height ? Number(formData.height) : profile?.height,
-      age: formData.age ? Number(formData.age) : profile?.age,
+      weight: validWeight,
+      height: validHeight,
+      age: validAge,
       activityLevel: formData.activityLevel || profile?.activityLevel,
       goalsText: formData.goals || profile?.goals,
     });
@@ -1408,10 +1440,12 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
       birthDate: formData.birthDate || undefined,
       gender: formData.gender || undefined,
       avatarId: formData.avatarId || profile?.avatarId || 'athletic-01',
-      age: formData.age ? Number(formData.age) : undefined,
-      weight: formData.weight ? Number(formData.weight) : undefined,
-      targetWeight: formData.targetWeight ? Number(formData.targetWeight) : undefined,
-      height: formData.height ? Number(formData.height) : undefined,
+      age: validAge ?? (!formData.age ? profile?.age : undefined),
+      weight: validWeight ?? (!formData.weight ? profile?.weight : undefined),
+      targetWeight: formData.targetWeight
+        ? Number(formData.targetWeight)
+        : (!isValidWeight(profile?.targetWeight) && !formData.targetWeight ? profile?.targetWeight : undefined),
+      height: formData.height ? Number(formData.height) : (!isValidHeight(profile?.height) && !formData.height ? profile?.height : validHeight),
       activityLevel: formData.activityLevel ? normalizeActivityLevel(formData.activityLevel) : undefined,
       skinTone: formData.skinTone || undefined,
       hairColor: formData.hairColor || undefined,
@@ -1420,8 +1454,12 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
       routine: formData.routine.trim() || undefined,
       waterGoal: savedWater,
       fiberGoal: formData.fiberGoal ? Number(formData.fiberGoal) : 25,
-      restrictions: formData.restrictions.split(',').map((s) => s.trim()).filter(Boolean),
-      allergies: formData.allergies.split(',').map((s) => s.trim()).filter(Boolean),
+      restrictions: editedProfileLists.restrictions
+        ? formData.restrictions.split(',').map((s) => s.trim()).filter(Boolean)
+        : profile?.restrictions || [],
+      allergies: editedProfileLists.allergies
+        ? formData.allergies.split(',').map((s) => s.trim()).filter(Boolean)
+        : profile?.allergies || [],
       goals: formData.goals.trim() || getGoalDisplayLabel(goalTypeNormalized),
       goalType: goalTypeNormalized,
       onboardingCompleted: true,
@@ -1466,6 +1504,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
     };
     
     onSaveProfile(processedProfile);
+    setEditedProfileLists({ restrictions: false, allergies: false });
     syncSchedulesToServiceWorker(processedProfile);
     window.dispatchEvent(new CustomEvent('nutri:macro-targets-updated', { 
       detail: processedProfile.macroTargets 
@@ -1506,7 +1545,8 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
   const carbsPct = Math.round((carbsKcal / sumKcal) * 100);
   const proteinPct = Math.round((proteinKcal / sumKcal) * 100);
   const fatPct = Math.max(0, 100 - carbsPct - proteinPct);
-  const userWeight = Number(formData.weight) || (profile?.weight ? Number(profile.weight) : null);
+  const userWeight = (isValidWeight(formData.weight) ? Number(formData.weight) : null) ||
+    (isValidWeight(profile?.weight) ? Number(profile?.weight) : null);
   const proteinPerKg = userWeight && userWeight > 0 ? (numProtein / userWeight).toFixed(1) : null;
   const carbsPerKg = userWeight && userWeight > 0 ? (numCarbs / userWeight).toFixed(1) : null;
   const fatPerKg = userWeight && userWeight > 0 ? (numFat / userWeight).toFixed(1) : null;
@@ -2281,6 +2321,8 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                 type="number"
                 value={formData.age}
                 onChange={(e) => handleChange('age', e.target.value)}
+                min="12"
+                max="120"
                 placeholder={t('placeholder_years', 'Anos')}
                 className="w-full p-4 bg-white/60 dark:bg-slate-800/60 backdrop-blur-md border border-slate-200 dark:border-slate-700 rounded-2xl outline-none focus:ring-2 focus:ring-emerald-500/30 font-sans text-slate-700 dark:text-slate-200 placeholder:text-slate-400 shadow-sm transition-all"
               />
@@ -2294,6 +2336,8 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                 step="0.1"
                 value={formData.weight}
                 onChange={(e) => handleChange('weight', e.target.value)}
+                min="30"
+                max="300"
                 placeholder={t('placeholder_weight_ex', 'Ex: 72.5')}
                 className="w-full p-4 bg-white/60 dark:bg-slate-800/60 backdrop-blur-md border border-slate-200 dark:border-slate-700 rounded-2xl outline-none focus:ring-2 focus:ring-emerald-500/30 font-sans text-slate-700 dark:text-slate-200 placeholder:text-slate-400 shadow-sm transition-all"
               />
@@ -2307,6 +2351,8 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                 step="0.1"
                 value={formData.targetWeight}
                 onChange={(e) => handleChange('targetWeight', e.target.value)}
+                min="30"
+                max="300"
                 placeholder={t('placeholder_target_weight_ex', 'Ex: 65.0')}
                 className="w-full p-4 bg-white/60 dark:bg-slate-800/60 backdrop-blur-md border border-slate-200 dark:border-slate-700 rounded-2xl outline-none focus:ring-2 focus:ring-emerald-500/30 font-sans text-slate-700 dark:text-slate-200 placeholder:text-slate-400 shadow-sm transition-all"
               />
@@ -2319,9 +2365,22 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                 type="number"
                 value={formData.height}
                 onChange={(e) => handleChange('height', e.target.value)}
-                placeholder={t('placeholder_height_ex', 'Ex: 175')}
+                min="100"
+                max="220"
+                placeholder={
+                  profile?.height != null && !isValidHeight(profile.height)
+                    ? (isEn ? 'Confirm height' : 'Confirmar altura')
+                    : t('placeholder_height_ex', 'Ex: 175')
+                }
                 className="w-full p-4 bg-white/60 dark:bg-slate-800/60 backdrop-blur-md border border-slate-200 dark:border-slate-700 rounded-2xl outline-none focus:ring-2 focus:ring-emerald-500/30 font-sans text-slate-700 dark:text-slate-200 placeholder:text-slate-400 shadow-sm transition-all"
               />
+              {profile?.height != null && !isValidHeight(profile.height) && !formData.height && (
+                <p role="status" className="text-xs font-semibold text-amber-700 dark:text-amber-300">
+                  {isEn
+                    ? 'Confirm your saved height. The original value is preserved until you correct it.'
+                    : 'Confirme a altura salva. O valor original será mantido até você corrigi-lo.'}
+                </p>
+              )}
             </div>
           </div>
           
@@ -2608,6 +2667,26 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
               placeholder={isEn ? 'e.g. Peanuts, Shellfish, Cow milk' : 'Ex: Amendoim, Frutos do mar, Leite de vaca'}
               className="w-full p-4 bg-white/60 dark:bg-slate-800/60 backdrop-blur-md border border-slate-200 dark:border-slate-700 rounded-2xl outline-none focus:ring-2 focus:ring-emerald-500/30 font-sans text-slate-700 dark:text-slate-200 placeholder:text-slate-400 shadow-sm transition-all"
             />
+            {(() => {
+              const displayedLists = prepareProfileListsForDisplay(profile?.restrictions, profile?.allergies);
+              const hasLists = displayedLists.restrictions.length > 0 || displayedLists.allergies.length > 0;
+              if (!hasLists && !displayedLists.needsReview) return null;
+              return (
+                <div className="rounded-xl bg-slate-100/80 p-3 text-xs text-slate-600 dark:bg-slate-800/70 dark:text-slate-300">
+                  <p className="font-bold">{isEn ? 'Current saved entries (duplicates hidden here)' : 'Registros salvos (duplicatas ocultas nesta visualização)'}</p>
+                  <p className="mt-1">
+                    {[...displayedLists.restrictions, ...displayedLists.allergies].join(', ')}
+                  </p>
+                  {displayedLists.needsReview && (
+                    <p role="status" className="mt-2 font-semibold text-amber-700 dark:text-amber-300">
+                      {isEn
+                        ? 'Review duplicate or conflicting entries. Nothing was removed from your saved profile.'
+                        : 'Revise registros duplicados ou contraditórios. Nenhum dado foi removido do seu perfil.'}
+                    </p>
+                  )}
+                </div>
+              );
+            })()}
           </div>
 
           <div className="space-y-2">

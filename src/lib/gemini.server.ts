@@ -18,6 +18,7 @@ import {
   PhotoIngredientRecipeAnalysis,
 } from "./photoRecipeFilter.js";
 import { calculateUnifiedDailyGoals } from "./nutritionGoals.js";
+import { isValidAge, isValidHeight, isValidWeight } from "./profileValidation.js";
 import { getActiveAiLanguage, getCentralizedLanguageDirective } from "./aiLanguage.server.js";
 
 // Safe btoa and atob for server environment (Node.js)
@@ -377,7 +378,7 @@ ${getLanguagePromptDirective(profile?.language)}
 DADOS DO USUÁRIO:
 Biotipo: ${profile?.bodyType || 'Mesomorfo'}
 Metabolismo: ${profile?.metabolism || 'Moderado'}
-Peso / Altura / Idade: ${profile?.weight || 70} kg / ${profile?.height || 170} cm / ${profile?.age || 30} anos
+Peso / Altura / Idade: ${isValidWeight(profile?.weight) ? profile?.weight : 'Não informado'} kg / ${isValidHeight(profile?.height) ? profile?.height : profile?.height != null ? 'Confirmar altura' : 'Não informada'} cm / ${isValidAge(profile?.age) ? profile?.age : 'Não informada'} anos
 Nível de Atividade: ${profile?.activityLevel || 'Moderado'}
 Objetivo Principal: ${profile?.goals || 'Saúde e Emagrecimento'}
 Rotina Diária: ${profile?.routine || 'Moderada'}
@@ -1956,8 +1957,8 @@ export const generateJuiceRecipe = async (
     let profileText = "Nenhum";
     if (profile) {
       profileText = `
-Peso: ${profile.weight || 'Não informado'}kg
-Altura: ${profile.height || 'Não informada'}m
+Peso: ${isValidWeight(profile.weight) ? `${profile.weight}kg` : 'Não informado'}
+Altura: ${isValidHeight(profile.height) ? `${profile.height} cm` : profile.height != null ? 'Confirmar altura' : 'Não informada'}
 Objetivo: ${profile.goals || 'Saúde e bem-estar'}
 Restrições: ${safeJoin(profile?.restrictions)}
 Alergias: ${safeJoin(profile?.allergies)}
@@ -2622,9 +2623,9 @@ export const generateGoalPrediction = async (
   const prompt = `Analise o perfil do usuário para prever o tempo necessário para atingir o objetivo de peso.
   
 Perfil:
-- Peso Atual: ${profile.weight}kg
-- Peso Alvo: ${profile.targetWeight}kg
-- Altura: ${profile.height}cm
+- Peso Atual: ${isValidWeight(profile.weight) ? `${profile.weight}kg` : 'Não informado'}
+- Peso Alvo: ${isValidWeight(profile.targetWeight) ? `${profile.targetWeight}kg` : 'Não informado'}
+- Altura: ${isValidHeight(profile.height) ? `${profile.height}cm` : profile.height != null ? 'Confirmar altura' : 'Não informada'}
 - Nível de Atividade: ${profile.activityLevel}
 - Gênero: ${profile.gender}
 - Objetivos: ${profile.goals}

@@ -1,0 +1,68 @@
+import { describe, expect, it } from 'vitest';
+import {
+  isValidAge,
+  isValidHeight,
+  isValidWeight,
+  prepareProfileListsForDisplay,
+} from '../lib/profileValidation';
+import { calculateUnifiedDailyGoals, hasConfiguredPersonalization } from '../lib/nutritionGoals';
+
+describe('profile validation and display guards', () => {
+  it('rejects implausible height, weight, and age without changing the saved values', () => {
+    expect(isValidHeight(233)).toBe(false);
+    expect(isValidWeight(20)).toBe(false);
+    expect(isValidAge(121)).toBe(false);
+    expect(isValidHeight(175)).toBe(true);
+    expect(isValidWeight(72.5)).toBe(true);
+    expect(isValidAge(30)).toBe(true);
+  });
+
+  it('uses neutral default biometrics instead of implausible saved measurements', () => {
+    const invalidSaved = calculateUnifiedDailyGoals({ height: 233 });
+    const noMeasurements = calculateUnifiedDailyGoals({});
+    expect(invalidSaved).toEqual(noMeasurements);
+  });
+
+  it('deduplicates display lists and flags incompatible vegan preferences', () => {
+    const displayed = prepareProfileListsForDisplay(
+      ['Vegano', 'Sem lactose'],
+      ['sem Lactose', 'Ovos']
+    );
+
+    expect(displayed.restrictions).toEqual(['Vegano', 'Sem lactose']);
+    expect(displayed.allergies).toEqual(['Ovos']);
+    expect(displayed.needsReview).toBe(true);
+  });
+
+  it('does not request review for distinct, compatible entries', () => {
+    expect(prepareProfileListsForDisplay(['Vegetariano'], ['Amendoim']).needsReview).toBe(false);
+  });
+});
+
+describe('Chef Malu personalization guard', () => {
+  it('recognizes saved plans or completed profile selections', () => {
+    expect(hasConfiguredPersonalization({
+      masterPlan: {
+        dailyCalories: 1800,
+        macros: { protein: 120, carbs: 200, fat: 60 },
+        workoutFocus: 'strength',
+        nutritionFocus: 'balanced',
+        adaptiveNotes: '',
+      },
+    })).toBe(true);
+    expect(hasConfiguredPersonalization({ bodyType: 'Mesomorfo', metabolism: 'Moderado' })).toBe(true);
+  });
+
+  it('does not treat empty plan objects as completed personalization', () => {
+    expect(hasConfiguredPersonalization({
+      masterPlan: {
+        dailyCalories: 0,
+        macros: { protein: 0, carbs: 0, fat: 0 },
+        workoutFocus: '',
+        nutritionFocus: '',
+        adaptiveNotes: '',
+      },
+      mealPlan: {},
+    })).toBe(false);
+  });
+});
