@@ -127,9 +127,13 @@ export function sanitizeSpeechText(raw: string): string {
   let clean = String(raw)
     // Remove URLs
     .replace(/https?:\/\/\S+/gi, ' ')
-    // Remove bracketed/parenthetical acting directions like [risos], (ri), [laughs], [sighs]
-    .replace(/\[(?:risos?|risadas?|laughs?|laughter|giggles?|sighs?|suspiros?|efeito[^\]]*|sfx[^\]]*)\]/gi, ' ')
-    .replace(/\((?:risos?|risadas?|laughs?|laughter|giggles?|sighs?|suspiros?)\)/gi, ' ')
+    // Remove bracketed/parenthetical acting directions like [risos], (risada), [laughs], [sighs]
+    .replace(/\[(?:risos?|risadas?|risadinhas?|laughs?|laughter|giggles?|chuckles?|sighs?|suspiros?|efeito[^\]]*|sfx[^\]]*)\]/gi, ' ')
+    .replace(/\((?:risos?|risadas?|risadinhas?|laughs?|laughter|giggles?|chuckles?|sighs?|suspiros?)\)/gi, ' ')
+    // Remove standalone laugh tokens (haha, hehe, hihi, kkk, rsrs)
+    .replace(/\b(?:ha){2,}\b|\b(?:he){2,}\b|\b(?:hi){2,}\b|\b(?:k){3,}\b|\b(?:rs){2,}\b/gi, ' ')
+    // Ensure old assistant name never leaks into spoken audio
+    .replace(/\bMalu\b/gi, 'Nuci')
     // Remove markdown formatting tokens
     .replace(/[*#_~`>[\](){}]/g, ' ')
     // Remove all Unicode emojis, pictographs, dingbats, variation selectors, and ZWJ

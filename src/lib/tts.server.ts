@@ -6,7 +6,7 @@ import {
   MALU_TTS_NEUTRAL_STYLE_PT,
   MALU_TTS_NEUTRAL_STYLE_EN,
   sanitizeSpeechText,
-} from "./maluVoice";
+} from "./maluVoice.js";
 
 export const getGeminiApiKey = (customKey?: string): string => {
   return (

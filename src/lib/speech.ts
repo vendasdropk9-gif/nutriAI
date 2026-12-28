@@ -341,7 +341,7 @@ export const speak = async (text: string, options?: SpeechOptions) => {
           isElevenLabs: false,
           style: neutralStyle,
         }),
-        new Promise<null>((resolve) => setTimeout(() => resolve(null), 20000)),
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), 14000)),
       ]);
 
       if (audioUrl && textToSpeak.length <= 180) {

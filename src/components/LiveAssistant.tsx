@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { UserProfile } from '../types';
 import { EXERCISE_DATABASE } from '../data/exerciseDatabase';
-import { chatWithAssistant, textToSpeech } from '../lib/gemini';
+import { chatWithAssistant, textToSpeech, getLastTtsErrorCode } from '../lib/gemini';
 import { speak, stopSpeech, unlockAudio, getSharedAudioContext } from '../lib/speech';
 import { playSfx, vibrate } from '../lib/sensory';
 import { supabase } from '../lib/supabase';
@@ -673,6 +673,71 @@ export type MaluVoiceStage = 'idle' | 'saudando' | 'ouvindo' | 'transcrevendo' |
 
 const MAX_AUTO_TRANSCRIBE_RETRIES = 2;
 
+function normalizeForEchoCheck(text: string): string {
+  return String(text || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function isLikelyEcho(candidate: string, lastSpokenNormalized: string, lastSpokenAt: number): boolean {
+  if (!lastSpokenNormalized) return false;
+  if (Date.now() - lastSpokenAt > 4000) return false;
+  const norm = normalizeForEchoCheck(candidate);
+  if (norm.length < 3) return false;
+  if (norm === lastSpokenNormalized) return true;
+  if (norm.length >= 10 && lastSpokenNormalized.includes(norm)) return true;
+  return false;
+}
+
+function getSpeechRecognitionCtor(): any | null {
+  if (typeof window === 'undefined') return null;
+  const w = window as any;
+  return w.SpeechRecognition || w.webkitSpeechRecognition || null;
+}
+
+function getMicErrorMessage(err: any, isEn: boolean): string {
+  const isSecure =
+    typeof window !== 'undefined' &&
+    (window.isSecureContext ||
+      window.location.hostname === 'localhost' ||
+      window.location.hostname === '127.0.0.1');
+
+  if (!isSecure) {
+    return isEn
+      ? 'Microphone requires HTTPS. Open the app over a secure link.'
+      : 'O microfone exige conexão segura (HTTPS).';
+  }
+
+  const name = String(err?.name || err?.message || '').toLowerCase();
+  if (name.includes('unsupported') || (typeof navigator !== 'undefined' && !navigator.mediaDevices?.getUserMedia)) {
+    return isEn
+      ? 'This browser does not allow microphone access. Try updated Chrome, Safari or Edge.'
+      : 'Este navegador não suporta o microfone. Use Chrome, Safari ou Edge atualizado.';
+  }
+  if (name.includes('notallowed') || name.includes('permissiondenied') || name.includes('permission')) {
+    return isEn
+      ? 'Microphone blocked. Tap the lock/site settings icon in the address bar, allow Microphone, then tap Try again.'
+      : 'Microfone bloqueado. Toque no cadeado/configurações da barra de endereço, permita o microfone e toque em Tentar de novo.';
+  }
+  if (name.includes('notfound') || name.includes('devicesnotfound')) {
+    return isEn
+      ? 'No microphone found on this device.'
+      : 'Nenhum microfone encontrado neste aparelho.';
+  }
+  if (name.includes('notreadable') || name.includes('trackstart') || name.includes('busy')) {
+    return isEn
+      ? 'Microphone is busy in another app. Close it and tap Try again.'
+      : 'O microfone está em uso por outro app. Feche-o e toque em Tentar de novo.';
+  }
+  return isEn
+    ? 'Could not access the microphone. Check browser permission and tap Try again.'
+    : 'Não consegui acessar o microfone. Confira a permissão e toque em Tentar de novo.';
+}
+
 export function LiveAssistant({
   profile,
   activeTab = 'assistant360',
@@ -692,6 +757,7 @@ export function LiveAssistant({
   const [transcript, setTranscript] = useState('');
   const [statusText, setStatusText] = useState<string | null>(null);
   const [statusType, setStatusType] = useState<'idle' | 'listening' | 'processing' | 'speaking' | 'notice' | 'success'>('idle');
+  const [showRetryButton, setShowRetryButton] = useState<boolean>(false);
   const [audioVolume, setAudioVolume] = useState<number>(0);
 
   // Conversation history in memory
@@ -709,12 +775,17 @@ export function LiveAssistant({
   const retryCountRef = useRef<number>(0);
   const retryTimerRef = useRef<any>(null);
   const noticeFollowupTimerRef = useRef<any>(null);
+  const greetingFallbackTimerRef = useRef<any>(null);
   const preserveNoticeUntilRef = useRef<number>(0);
   const recognitionRef = useRef<any>(null);
   const statusTimerRef = useRef<any>(null);
   const inactivityTimerRef = useRef<any>(null);
   const activeStreamRef = useRef<MediaStream | null>(null);
   const isRecordingActiveRef = useRef<boolean>(false);
+  const speechRecUnsupportedRef = useRef<boolean>(false);
+  const speechRecNetworkErrorCountRef = useRef<number>(0);
+  const lastSpokenTextRef = useRef<string>('');
+  const lastSpokenAtRef = useRef<number>(0);
   const latestTranscriptRef = useRef<string>('');
   const animFrameIdRef = useRef<number | null>(null);
   const onStageChangeRef = useRef(onStageChange);
@@ -761,15 +832,18 @@ export function LiveAssistant({
     (
       text: string,
       type: 'idle' | 'listening' | 'processing' | 'speaking' | 'notice' | 'success' = 'idle',
-      autoHideMs = 4000
+      autoHideMs = 4000,
+      options?: { showRetry?: boolean }
     ) => {
       setStatusText(text);
       setStatusType(type);
+      setShowRetryButton(Boolean(options?.showRetry));
       if (statusTimerRef.current) clearTimeout(statusTimerRef.current);
       if (autoHideMs > 0) {
         statusTimerRef.current = setTimeout(() => {
           setStatusText(null);
           setStatusType('idle');
+          setShowRetryButton(false);
         }, autoHideMs);
       }
     },
@@ -792,6 +866,28 @@ export function LiveAssistant({
       clearTimeout(noticeFollowupTimerRef.current);
       noticeFollowupTimerRef.current = null;
     }
+    if (greetingFallbackTimerRef.current) {
+      clearTimeout(greetingFallbackTimerRef.current);
+      greetingFallbackTimerRef.current = null;
+    }
+  }, []);
+
+  const hasLiveMicStream = useCallback((): boolean => {
+    const stream = activeStreamRef.current;
+    if (!stream) return false;
+    return stream.getAudioTracks().some((track) => track.readyState === 'live');
+  }, []);
+
+  const setMicTracksEnabled = useCallback((enabled: boolean) => {
+    const stream = activeStreamRef.current;
+    if (!stream) return;
+    try {
+      stream.getAudioTracks().forEach((track) => {
+        if (track.readyState === 'live') {
+          track.enabled = enabled;
+        }
+      });
+    } catch {}
   }, []);
 
   const releaseActiveMicStream = useCallback(() => {
@@ -805,26 +901,69 @@ export function LiveAssistant({
     }
   }, []);
 
+  const abortActiveRecognition = useCallback(() => {
+    if (recognitionRef.current) {
+      const ctrl = recognitionRef.current;
+      recognitionRef.current = null;
+      try { ctrl.abort?.(); } catch {}
+    }
+    isRecordingActiveRef.current = false;
+  }, []);
+
+  const acquireMicStream = useCallback(
+    async (token: number): Promise<MediaStream | null> => {
+      if (hasLiveMicStream() && activeStreamRef.current) {
+        return activeStreamRef.current;
+      }
+
+      if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+        if (sessionTokenRef.current === token) {
+          setVoiceStage('idle');
+          showStatus(getMicErrorMessage({ name: 'unsupported' }, isEn), 'notice', 0, { showRetry: true });
+        }
+        return null;
+      }
+
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+        });
+        if (sessionTokenRef.current !== token) {
+          stream.getTracks().forEach((track) => {
+            try { track.stop(); } catch {}
+          });
+          return null;
+        }
+        activeStreamRef.current = stream;
+        return stream;
+      } catch (err: any) {
+        console.warn('[Nuci voz] Microfone bloqueado/indisponível:', err?.name || err);
+        if (sessionTokenRef.current === token) {
+          preserveNoticeUntilRef.current = 0;
+          setVoiceStage('idle');
+          showStatus(getMicErrorMessage(err, isEn), 'notice', 0, { showRetry: true });
+        }
+        return null;
+      }
+    },
+    [hasLiveMicStream, isEn, setVoiceStage, showStatus]
+  );
+
   // Stop everything immediately and settle cleanly back to idle
   const stopAll = useCallback(
     (options?: { silent?: boolean; goodbye?: boolean }) => {
       sessionTokenRef.current += 1;
       retryCountRef.current = 0;
+      speechRecNetworkErrorCountRef.current = 0;
       preserveNoticeUntilRef.current = 0;
-      isRecordingActiveRef.current = false;
       clearInactivityTimer();
       clearRetryTimer();
-
-      if (recognitionRef.current) {
-        const ctrl = recognitionRef.current;
-        recognitionRef.current = null;
-        try { ctrl.abort?.(); } catch {}
-      }
-
+      abortActiveRecognition();
       releaseActiveMicStream();
       stopSpeech();
       stopAudioVisualizer();
       setVoiceStage('idle');
+      setShowRetryButton(false);
 
       if (!options?.silent) {
         const locStrings = getLocalizedAssistantStrings(currentLanguage);
@@ -840,7 +979,7 @@ export function LiveAssistant({
         setStatusType('idle');
       }
     },
-    [clearInactivityTimer, clearRetryTimer, currentLanguage, releaseActiveMicStream, setVoiceStage, showStatus, stopAudioVisualizer, t]
+    [abortActiveRecognition, clearInactivityTimer, clearRetryTimer, currentLanguage, releaseActiveMicStream, setVoiceStage, showStatus, stopAudioVisualizer, t]
   );
 
   // Execute navigation or actions safely
@@ -906,7 +1045,8 @@ export function LiveAssistant({
       setTranscript('');
       clearInactivityTimer();
       clearRetryTimer();
-      releaseActiveMicStream();
+      abortActiveRecognition();
+      setMicTracksEnabled(false);
       stopSpeech();
       setVoiceStage('pensando');
 
@@ -1051,49 +1191,75 @@ export function LiveAssistant({
           );
         }
 
-        // Transition strictly to speaking; microphone remains OFF until speech ends
+        // Transition strictly to speaking; microphone stays muted until speech finishes (no self-echo)
+        lastSpokenTextRef.current = normalizeForEchoCheck(cleanReplyForSpeech);
+        lastSpokenAtRef.current = Date.now();
+        setMicTracksEnabled(false);
         setVoiceStage('falando');
         showStatus(cleanReplyForSpeech, 'speaking', 0);
+
+        let replySpeechHandled = false;
+        const resumeListeningAfterReply = (failed = false) => {
+          if (replySpeechHandled || sessionTokenRef.current !== token) return;
+          replySpeechHandled = true;
+          lastSpokenAtRef.current = Date.now();
+          if (greetingFallbackTimerRef.current) {
+            clearTimeout(greetingFallbackTimerRef.current);
+            greetingFallbackTimerRef.current = null;
+          }
+          if (failed) {
+            preserveNoticeUntilRef.current = Date.now() + 2600;
+            showStatus(
+              isEn
+                ? "Couldn't play voice now — go ahead, I'm listening"
+                : 'Não consegui reproduzir a voz agora — pode falar que eu ouço',
+              'notice',
+              0
+            );
+          } else {
+            showStatus(t('malu_listening', locStrings.listening), 'listening', 0);
+          }
+          retryTimerRef.current = setTimeout(() => {
+            if (sessionTokenRef.current === token) {
+              void startListeningRef.current(token);
+            }
+          }, 320);
+        };
+
+        // Safety timer so reply never gets stuck in 'falando…' on mobile networks
+        greetingFallbackTimerRef.current = setTimeout(() => {
+          if (!replySpeechHandled && sessionTokenRef.current === token && stageRef.current === 'falando') {
+            stopSpeech();
+            resumeListeningAfterReply(true);
+          }
+        }, Math.min(28000, Math.max(15000, cleanReplyForSpeech.length * 110 + 9000)));
 
         await speak(cleanReplyForSpeech, {
           lang: currentLanguage,
           voice: MALU_VOICE_ID,
-          onEnded: () => {
-            if (sessionTokenRef.current !== token) return;
-            showStatus(t('malu_listening', locStrings.listening), 'listening', 0);
-            retryTimerRef.current = setTimeout(() => {
-              if (sessionTokenRef.current === token) {
-                startListeningRef.current(token);
-              }
-            }, 250);
-          },
+          onEnded: () => resumeListeningAfterReply(false),
           onError: (err) => {
             console.warn('[Nuci voz] Falha ao reproduzir resposta falada:', err);
-            if (sessionTokenRef.current !== token) return;
-            setVoiceStage('idle');
-            showStatus(
-              isEn
-                ? 'Tap the microphone to continue talking with Nuci.'
-                : 'Toque no microfone para continuar falando com a Nuci.',
-              'notice',
-              5000
-            );
+            resumeListeningAfterReply(true);
           }
         });
       } catch (err: any) {
-        console.warn('[Malu voz] Erro ao processar resposta:', err);
+        console.warn('[Nuci voz] Erro ao processar resposta:', err);
         if (sessionTokenRef.current !== token) return;
+        setMicTracksEnabled(false);
         setVoiceStage('idle');
         showStatus(
           isEn
-            ? 'Could not respond right now. Tap the microphone to try again.'
-            : 'Não consegui responder agora. Toque no microfone para tentar de novo.',
+            ? 'Could not respond right now. Tap Try again to continue.'
+            : 'Não consegui responder agora. Toque em Tentar de novo para continuar.',
           'notice',
-          5000
+          0,
+          { showRetry: true }
         );
       }
     },
     [
+      abortActiveRecognition,
       clearInactivityTimer,
       clearRetryTimer,
       conversationHistory,
@@ -1101,7 +1267,7 @@ export function LiveAssistant({
       executeAppAction,
       isEn,
       profile,
-      releaseActiveMicStream,
+      setMicTracksEnabled,
       setVoiceStage,
       showStatus,
       t
@@ -1190,17 +1356,16 @@ export function LiveAssistant({
     return { base64: await blobToBase64(blob), mimeType: cleanMime };
   };
 
-  // Discreet auto-retry handler (max 2 automatic retries per turn, then stops cleanly in idle)
+  // Discreet auto-retry handler (max 2 automatic retries per turn, then shows clear notice with retry button)
   const handleRetryableCaptureFailure = useCallback(
     (token: number, reason: 'no-speech' | 'transcription-failed' = 'no-speech') => {
       if (sessionTokenRef.current !== token) return;
       clearRetryTimer();
       isRecordingActiveRef.current = false;
-      releaseActiveMicStream();
+      setMicTracksEnabled(false);
 
       if (retryCountRef.current < MAX_AUTO_TRANSCRIBE_RETRIES) {
         retryCountRef.current += 1;
-        // Keep stage non-idle ('transcrevendo') while notice displays with mic strictly OFF
         setVoiceStage('transcrevendo');
         showStatus(
           reason === 'transcription-failed'
@@ -1208,7 +1373,7 @@ export function LiveAssistant({
               ? "Couldn't understand the audio — trying again…"
               : 'Não consegui entender o áudio — tentando de novo…'
             : isEn
-            ? "Didn't hear speech — trying again…"
+            ? "Didn't hear speech — listening again…"
             : 'Não ouvi fala — tentando de novo…',
           'notice',
           0
@@ -1217,30 +1382,32 @@ export function LiveAssistant({
           if (sessionTokenRef.current === token) {
             void startListeningRef.current(token);
           }
-        }, 1050);
+        }, 700);
       } else {
         retryCountRef.current = 0;
         setVoiceStage('idle');
         showStatus(
           reason === 'transcription-failed'
             ? isEn
-              ? "Couldn't understand clearly. Tap the microphone and try again."
-              : 'Não consegui entender sua fala. Toque no microfone e tente de novo.'
+              ? "Couldn't understand clearly. Tap Try again to speak."
+              : 'Não consegui entender sua fala. Toque em Tentar de novo.'
             : isEn
-            ? "Couldn't hear you. Tap the microphone and try again."
-            : 'Não consegui te ouvir. Toque no microfone e tente de novo.',
+            ? "Didn't hear speech. Tap Try again and speak close to the mic."
+            : 'Não ouvi sua voz. Toque em Tentar de novo e fale perto do microfone.',
           'notice',
-          6000
+          0,
+          { showRetry: true }
         );
       }
     },
-    [clearRetryTimer, isEn, releaseActiveMicStream, setVoiceStage, showStatus]
+    [clearRetryTimer, isEn, setMicTracksEnabled, setVoiceStage, showStatus]
   );
 
   const transcribeAndHandle = useCallback(
     async (blob: Blob, fallbackMime: string, token: number) => {
       if (sessionTokenRef.current !== token) return;
 
+      setMicTracksEnabled(false);
       setVoiceStage('transcrevendo');
       showStatus(
         isEn ? 'Transcribing…' : 'Transcrevendo…',
@@ -1276,15 +1443,30 @@ export function LiveAssistant({
         if (sessionTokenRef.current !== token) return;
 
         const data = await res.json().catch(() => ({}));
+        if (data?.code === 'GEMINI_API_KEY_MISSING' || res.status === 503) {
+          console.warn('[Nuci voz] Chave GEMINI_API_KEY ausente no servidor:', data?.error || res.status);
+          retryCountRef.current = 0;
+          setMicTracksEnabled(false);
+          setVoiceStage('idle');
+          showStatus(
+            isEn
+              ? 'AI key missing on server (configure GEMINI_API_KEY).'
+              : 'Chave de IA ausente no servidor (configure GEMINI_API_KEY na Vercel).',
+            'notice',
+            0,
+            { showRetry: true }
+          );
+          return;
+        }
         if (!res.ok || data?.error || data?.fallback) {
-          console.warn('[Malu voz] Transcrição falhou, tentando novamente:', data?.error || res.status);
+          console.warn('[Nuci voz] Transcrição falhou, tentando novamente:', data?.error || res.status);
           handleRetryableCaptureFailure(token, 'transcription-failed');
           return;
         }
 
         const text = String(data?.result?.text ?? data?.text ?? '').trim();
-        if (!text) {
-          handleRetryableCaptureFailure(token, 'transcription-failed');
+        if (!text || isLikelyEcho(text, lastSpokenTextRef.current, lastSpokenAtRef.current)) {
+          handleRetryableCaptureFailure(token, 'no-speech');
           return;
         }
 
@@ -1292,72 +1474,44 @@ export function LiveAssistant({
         setTranscript(text);
         await handleUserQuery(text, token);
       } catch (err: any) {
-        console.warn('[Malu voz] Erro na transcrição:', err?.message || err);
+        console.warn('[Nuci voz] Erro na transcrição:', err?.message || err);
         handleRetryableCaptureFailure(token, 'transcription-failed');
       }
     },
-    [currentLanguage, handleRetryableCaptureFailure, handleUserQuery, isEn, setVoiceStage, showStatus]
+    [currentLanguage, handleRetryableCaptureFailure, handleUserQuery, isEn, setMicTracksEnabled, setVoiceStage, showStatus]
   );
 
-  // Start microphone listening ONLY AFTER Malu finishes speaking
-  const startListening = useCallback(
-    async (explicitToken?: number) => {
-      const token = explicitToken ?? sessionTokenRef.current;
+  // Fallback capture engine: MediaRecorder + server transcription (reuses already-open mic stream!)
+  const startMediaRecorderListening = useCallback(
+    async (token: number) => {
       if (sessionTokenRef.current !== token) return;
-      if (isRecordingActiveRef.current || stageRef.current === 'pensando') {
-        return;
-      }
+      if (isRecordingActiveRef.current || stageRef.current === 'pensando') return;
 
       isRecordingActiveRef.current = true;
       clearInactivityTimer();
       clearRetryTimer();
       stopSpeech();
-      releaseActiveMicStream();
 
-      if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      if (typeof MediaRecorder === 'undefined') {
         isRecordingActiveRef.current = false;
-        preserveNoticeUntilRef.current = 0;
         setVoiceStage('idle');
         showStatus(
           isEn
-            ? 'Allow microphone access to talk with Nuci'
-            : 'Permita o microfone para falar com a Nuci',
+            ? 'This browser cannot record voice. Try updated Chrome, Safari or Edge.'
+            : 'Este navegador não suporta gravação de voz. Use Chrome, Safari ou Edge atualizado.',
           'notice',
-          6000
+          0,
+          { showRetry: true }
         );
         return;
       }
 
-      let stream: MediaStream;
-      try {
-        stream = await navigator.mediaDevices.getUserMedia({
-          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
-        });
-      } catch (err: any) {
-        console.warn('[Nuci voz] Microfone bloqueado/indisponível:', err?.name || err);
+      const stream = await acquireMicStream(token);
+      if (!stream || sessionTokenRef.current !== token) {
         isRecordingActiveRef.current = false;
-        if (sessionTokenRef.current !== token) return;
-        preserveNoticeUntilRef.current = 0;
-        setVoiceStage('idle');
-        showStatus(
-          isEn
-            ? 'Allow microphone access to talk with Nuci'
-            : 'Permita o microfone para falar com a Nuci',
-          'notice',
-          6000
-        );
         return;
       }
-
-      if (sessionTokenRef.current !== token) {
-        isRecordingActiveRef.current = false;
-        stream.getTracks().forEach((t) => {
-          try { t.stop(); } catch {}
-        });
-        return;
-      }
-
-      activeStreamRef.current = stream;
+      setMicTracksEnabled(true);
 
       const preferredMime = [
         'audio/webm;codecs=opus',
@@ -1414,7 +1568,8 @@ export function LiveAssistant({
           try { sourceNode.disconnect(); } catch {}
           sourceNode = null;
         }
-        releaseActiveMicStream();
+        // Keep mic permission/stream alive across turns — just mute while not listening!
+        setMicTracksEnabled(false);
         setAudioVolume(0);
       };
 
@@ -1443,6 +1598,7 @@ export function LiveAssistant({
             if (sessionTokenRef.current === token) {
               setVoiceStage('idle');
               setStatusText(null);
+              setShowRetryButton(false);
             }
             return;
           }
@@ -1496,6 +1652,7 @@ export function LiveAssistant({
       recorder.onerror = () => finish('no-speech');
 
       setTranscript('');
+      latestTranscriptRef.current = '';
       setVoiceStage('ouvindo');
       const remainingNoticeMs = preserveNoticeUntilRef.current - Date.now();
       if (remainingNoticeMs > 200) {
@@ -1513,7 +1670,6 @@ export function LiveAssistant({
       playSfx('pop');
       vibrate(15);
 
-      // Start recorder immediately with 200ms slices so initial speech onset (~300ms pre-buffer) is never clipped
       try {
         recorder.start(200);
       } catch {
@@ -1526,7 +1682,6 @@ export function LiveAssistant({
         }
       }
 
-      // Calibrated adaptive mobile VAD + automatic send ~1.2s after speech ends
       try {
         const ctx = getSharedAudioContext();
         if (ctx) {
@@ -1554,13 +1709,9 @@ export function LiveAssistant({
             const now = Date.now();
             const elapsed = now - startedAt;
 
-            if (rms > 0.0002) {
-              nonZeroFrames += 1;
-            }
-
+            if (rms > 0.0002) nonZeroFrames += 1;
             setAudioVolume(Math.min(1, rms * 10));
 
-            // Calibrate background noise ONLY on quiet frames in initial window so speech doesn't raise threshold
             if (elapsed < 380 && rms < 0.015) {
               baselineSum += rms;
               baselineCount += 1;
@@ -1584,18 +1735,16 @@ export function LiveAssistant({
                 tailSendTimer = setTimeout(() => finish('send'), 150);
               }
             } else if (!speechDetected && elapsed >= 2800 && nonZeroFrames === 0 && !fallbackScheduled) {
-              // Some mobile WebViews silence WebAudio analyser while MediaRecorder records; fall back safely
               fallbackScheduled = true;
               speechDetected = true;
               vadTimeoutTimer = setTimeout(() => finish('send'), 5000);
-            } else if (!speechDetected && elapsed >= 8500) {
+            } else if (!speechDetected && elapsed >= 9000) {
               finish('no-speech');
             } else if (elapsed >= 20000) {
               finish('send');
             }
           }, 90);
         } else {
-          // If AudioContext is unavailable, capture a 7s turn and auto-send
           speechDetected = true;
           vadTimeoutTimer = setTimeout(() => finish('send'), 7000);
         }
@@ -1605,14 +1754,311 @@ export function LiveAssistant({
       }
     },
     [
+      acquireMicStream,
       clearInactivityTimer,
       clearRetryTimer,
       handleRetryableCaptureFailure,
       isEn,
-      releaseActiveMicStream,
+      setMicTracksEnabled,
       setVoiceStage,
       showStatus,
       transcribeAndHandle
+    ]
+  );
+
+  // Primary capture engine: Web SpeechRecognition (live partial transcript + instant turnaround), with automatic MediaRecorder fallback
+  const startListening = useCallback(
+    async (explicitToken?: number) => {
+      const token = explicitToken ?? sessionTokenRef.current;
+      if (sessionTokenRef.current !== token) return;
+      if (isRecordingActiveRef.current || stageRef.current === 'pensando') return;
+
+      const SpeechRecCtor = !speechRecUnsupportedRef.current ? getSpeechRecognitionCtor() : null;
+      if (!SpeechRecCtor) {
+        await startMediaRecorderListening(token);
+        return;
+      }
+
+      isRecordingActiveRef.current = true;
+      clearInactivityTimer();
+      clearRetryTimer();
+      stopSpeech();
+      // Keep mic stream alive; unmute so hardware stays warm (SpeechRecognition captures directly from OS mic)
+      setMicTracksEnabled(true);
+
+      let recognition: any;
+      try {
+        recognition = new SpeechRecCtor();
+      } catch {
+        isRecordingActiveRef.current = false;
+        speechRecUnsupportedRef.current = true;
+        await startMediaRecorderListening(token);
+        return;
+      }
+
+      recognition.lang = isEn ? 'en-US' : 'pt-BR';
+      recognition.interimResults = true;
+      recognition.continuous = false;
+      recognition.maxAlternatives = 1;
+
+      let settled = false;
+      let abortedByUser = false;
+      let silenceCommitTimer: any = null;
+      let maxListenTimer: any = null;
+      let finalAccumulated = '';
+      let latestCombined = '';
+
+      const clearTimers = () => {
+        if (silenceCommitTimer) {
+          clearTimeout(silenceCommitTimer);
+          silenceCommitTimer = null;
+        }
+        if (maxListenTimer) {
+          clearTimeout(maxListenTimer);
+          maxListenTimer = null;
+        }
+      };
+
+      const submitTranscript = (rawText: string) => {
+        if (settled || abortedByUser || sessionTokenRef.current !== token) return;
+        const clean = rawText.trim();
+        settled = true;
+        clearTimers();
+        isRecordingActiveRef.current = false;
+        if (recognitionRef.current?.isCurrent) {
+          recognitionRef.current = null;
+        }
+        try { recognition.abort(); } catch {}
+        setMicTracksEnabled(false);
+        setAudioVolume(0);
+
+        if (!clean || isLikelyEcho(clean, lastSpokenTextRef.current, lastSpokenAtRef.current)) {
+          handleRetryableCaptureFailure(token, 'no-speech');
+          return;
+        }
+
+        retryCountRef.current = 0;
+        speechRecNetworkErrorCountRef.current = 0;
+        setTranscript(clean);
+        latestTranscriptRef.current = clean;
+        void handleUserQuery(clean, token);
+      };
+
+      const fallbackToMediaRecorder = () => {
+        if (settled || abortedByUser || sessionTokenRef.current !== token) return;
+        settled = true;
+        clearTimers();
+        isRecordingActiveRef.current = false;
+        if (recognitionRef.current?.isCurrent) {
+          recognitionRef.current = null;
+        }
+        try { recognition.abort(); } catch {}
+        void startMediaRecorderListening(token);
+      };
+
+      recognitionRef.current = {
+        isCurrent: true,
+        send: () => {
+          if (latestCombined.trim()) {
+            submitTranscript(latestCombined);
+          } else {
+            try { recognition.stop(); } catch { submitTranscript(''); }
+          }
+        },
+        cancel: () => {
+          abortedByUser = true;
+          settled = true;
+          clearTimers();
+          isRecordingActiveRef.current = false;
+          recognitionRef.current = null;
+          try { recognition.abort(); } catch {}
+          setMicTracksEnabled(false);
+          setAudioVolume(0);
+          if (sessionTokenRef.current === token) {
+            setVoiceStage('idle');
+            setStatusText(null);
+            setShowRetryButton(false);
+          }
+        },
+        stop: () => {
+          if (latestCombined.trim()) {
+            submitTranscript(latestCombined);
+          } else {
+            try { recognition.stop(); } catch {}
+          }
+        },
+        abort: () => {
+          abortedByUser = true;
+          settled = true;
+          clearTimers();
+          isRecordingActiveRef.current = false;
+          try { recognition.abort(); } catch {}
+          setMicTracksEnabled(false);
+          setAudioVolume(0);
+        }
+      };
+
+      recognition.onresult = (event: any) => {
+        if (settled || abortedByUser || sessionTokenRef.current !== token) return;
+        // Strict echo guard while Nuci is speaking/thinking
+        if (stageRef.current === 'saudando' || stageRef.current === 'falando' || stageRef.current === 'pensando') {
+          return;
+        }
+
+        let interim = '';
+        let finalPart = '';
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const res = event.results[i];
+          const text = String(res?.[0]?.transcript || '');
+          if (res.isFinal) {
+            finalPart += text + ' ';
+          } else {
+            interim += text;
+          }
+        }
+        if (finalPart) {
+          finalAccumulated = `${finalAccumulated} ${finalPart}`.trim();
+        }
+        latestCombined = `${finalAccumulated} ${interim}`.trim();
+        latestTranscriptRef.current = latestCombined;
+        setTranscript(latestCombined);
+        setAudioVolume(latestCombined ? 0.55 : 0.15);
+
+        if (latestCombined) {
+          showStatus(
+            isEn ? `Listening… “${latestCombined}”` : `Ouvindo… “${latestCombined}”`,
+            'listening',
+            0
+          );
+        }
+
+        if (finalPart.trim() && !interim.trim()) {
+          submitTranscript(finalAccumulated);
+          return;
+        }
+
+        if (silenceCommitTimer) clearTimeout(silenceCommitTimer);
+        if (latestCombined) {
+          silenceCommitTimer = setTimeout(() => {
+            if (!settled && latestCombined.trim()) {
+              submitTranscript(latestCombined);
+            }
+          }, 1400);
+        }
+      };
+
+      recognition.onerror = (event: any) => {
+        if (settled || abortedByUser || sessionTokenRef.current !== token) return;
+        const errCode = String(event?.error || '').toLowerCase();
+        console.warn('[Nuci voz] SpeechRecognition error:', errCode);
+
+        if (errCode === 'aborted') {
+          return;
+        }
+        if (errCode === 'not-allowed' || errCode === 'permission-denied') {
+          settled = true;
+          clearTimers();
+          isRecordingActiveRef.current = false;
+          recognitionRef.current = null;
+          setMicTracksEnabled(false);
+          setVoiceStage('idle');
+          showStatus(getMicErrorMessage({ name: 'NotAllowedError' }, isEn), 'notice', 0, { showRetry: true });
+          return;
+        }
+        if (errCode === 'service-not-allowed' || errCode === 'language-not-supported' || errCode === 'audio-capture') {
+          speechRecUnsupportedRef.current = true;
+          fallbackToMediaRecorder();
+          return;
+        }
+        if (errCode === 'network') {
+          speechRecNetworkErrorCountRef.current += 1;
+          if (speechRecNetworkErrorCountRef.current >= 2) {
+            speechRecUnsupportedRef.current = true;
+          }
+          fallbackToMediaRecorder();
+          return;
+        }
+        if (errCode === 'no-speech') {
+          settled = true;
+          clearTimers();
+          isRecordingActiveRef.current = false;
+          if (recognitionRef.current?.isCurrent) recognitionRef.current = null;
+          setMicTracksEnabled(false);
+          handleRetryableCaptureFailure(token, 'no-speech');
+          return;
+        }
+
+        fallbackToMediaRecorder();
+      };
+
+      recognition.onend = () => {
+        if (settled || abortedByUser || sessionTokenRef.current !== token) return;
+        if (latestCombined.trim()) {
+          submitTranscript(latestCombined);
+          return;
+        }
+        // If ended without any audio result, fall back cleanly or retry within bounds
+        settled = true;
+        clearTimers();
+        isRecordingActiveRef.current = false;
+        if (recognitionRef.current?.isCurrent) recognitionRef.current = null;
+        setMicTracksEnabled(false);
+        handleRetryableCaptureFailure(token, 'no-speech');
+      };
+
+      setTranscript('');
+      latestTranscriptRef.current = '';
+      setVoiceStage('ouvindo');
+      const remainingNoticeMs = preserveNoticeUntilRef.current - Date.now();
+      if (remainingNoticeMs > 200) {
+        if (noticeFollowupTimerRef.current) clearTimeout(noticeFollowupTimerRef.current);
+        noticeFollowupTimerRef.current = setTimeout(() => {
+          if (sessionTokenRef.current === token && stageRef.current === 'ouvindo' && !latestTranscriptRef.current) {
+            preserveNoticeUntilRef.current = 0;
+            showStatus(isEn ? 'Listening… you can speak' : 'Ouvindo… pode falar', 'listening', 0);
+          }
+        }, remainingNoticeMs);
+      } else {
+        preserveNoticeUntilRef.current = 0;
+        showStatus(isEn ? 'Listening… you can speak' : 'Ouvindo… pode falar', 'listening', 0);
+      }
+      playSfx('pop');
+      vibrate(15);
+
+      maxListenTimer = setTimeout(() => {
+        if (!settled && !abortedByUser && sessionTokenRef.current === token) {
+          if (latestCombined.trim()) {
+            submitTranscript(latestCombined);
+          } else {
+            try { recognition.stop(); } catch {
+              settled = true;
+              clearTimers();
+              isRecordingActiveRef.current = false;
+              setMicTracksEnabled(false);
+              handleRetryableCaptureFailure(token, 'no-speech');
+            }
+          }
+        }
+      }, 15000);
+
+      try {
+        recognition.start();
+      } catch (startErr) {
+        console.warn('[Nuci voz] SpeechRecognition start failed, falling back:', startErr);
+        speechRecUnsupportedRef.current = true;
+        fallbackToMediaRecorder();
+      }
+    },
+    [
+      clearInactivityTimer,
+      clearRetryTimer,
+      handleRetryableCaptureFailure,
+      handleUserQuery,
+      isEn,
+      setMicTracksEnabled,
+      setVoiceStage,
+      showStatus,
+      startMediaRecorderListening
     ]
   );
 
@@ -1633,73 +2079,115 @@ export function LiveAssistant({
             });
       await transcribeAndHandle(blob, 'audio/wav', token);
     } catch (err) {
-      console.error('[Malu voz] teste falhou', err);
+      console.error('[Nuci voz] teste falhou', err);
       handleRetryableCaptureFailure(token);
     }
   };
 
   startListeningRef.current = startListening;
 
-  // Step 1 on tap: Malu speaks greeting FIRST (Aoede voice), and ONLY starts listening AFTER greeting finishes
+  // Step 1 on tap: request mic permission INSIDE the click gesture, keep stream alive (muted during greeting), speak greeting in Aoede voice, then transition straight to listening
   const activateAssistantWithGreeting = useCallback(async () => {
     if (stageRef.current === 'saudando') return;
     unlockAudio();
     clearInactivityTimer();
     clearRetryTimer();
-    releaseActiveMicStream();
+    abortActiveRecognition();
     stopSpeech();
 
     const token = ++sessionTokenRef.current;
     retryCountRef.current = 0;
+    speechRecNetworkErrorCountRef.current = 0;
     preserveNoticeUntilRef.current = 0;
+    setShowRetryButton(false);
+
+    // CRITICAL: Trigger getUserMedia synchronously inside the user click gesture (before awaiting TTS!)
+    const needsPrompt = !hasLiveMicStream();
+    if (needsPrompt) {
+      setVoiceStage('saudando');
+      showStatus(isEn ? 'Requesting microphone…' : 'Ativando microfone…', 'processing', 0);
+    }
+    const stream = await acquireMicStream(token);
+    if (!stream || sessionTokenRef.current !== token) {
+      // acquireMicStream already displayed the exact browser-specific error with Try again button
+      return;
+    }
+
+    // Mute mic while Nuci greets so she never hears her own voice
+    setMicTracksEnabled(false);
     setVoiceStage('saudando');
 
     const { spoken, display } = getTimeGreeting(profile, currentLanguage);
+    lastSpokenTextRef.current = normalizeForEchoCheck(spoken);
+    lastSpokenAtRef.current = Date.now();
     showStatus(isEn ? `Nuci speaking… ${display}` : `Nuci falando… ${display}`, 'speaking', 0);
     playSfx('crystal');
     vibrate([20, 40, 20]);
 
     let greetingHandled = false;
-    const proceedAfterGreetingFailure = (err?: any) => {
+    const proceedToListening = (failed = false, err?: any) => {
       if (greetingHandled || sessionTokenRef.current !== token) return;
       greetingHandled = true;
-      console.warn('[NutriAI LiveAssistant] Greeting voice notice:', err);
-      preserveNoticeUntilRef.current = Date.now() + 2500;
-      showStatus(
-        isEn
-          ? "Couldn't speak right now — go ahead, I'm listening"
-          : 'Não consegui falar agora — pode falar que eu ouço',
-        'notice',
-        0
-      );
+      lastSpokenAtRef.current = Date.now();
+      if (greetingFallbackTimerRef.current) {
+        clearTimeout(greetingFallbackTimerRef.current);
+        greetingFallbackTimerRef.current = null;
+      }
+      if (failed) {
+        console.warn('[NutriAI LiveAssistant] Greeting voice notice:', err);
+        const missingKey = getLastTtsErrorCode() === 'GEMINI_API_KEY_MISSING';
+        preserveNoticeUntilRef.current = Date.now() + (missingKey ? 5500 : 2600);
+        showStatus(
+          missingKey
+            ? isEn
+              ? 'AI key missing on server (configure GEMINI_API_KEY).'
+              : 'Chave de IA ausente no servidor (configure GEMINI_API_KEY na Vercel).'
+            : isEn
+            ? "Couldn't speak right now — go ahead, I'm listening"
+            : 'Não consegui falar agora — pode falar que eu ouço',
+          'notice',
+          0
+        );
+      }
       retryTimerRef.current = setTimeout(() => {
         if (sessionTokenRef.current === token) {
           void startListening(token);
         }
-      }, 220);
+      }, failed ? 260 : 320);
     };
+
+    // Safety fallback so greeting never freezes on 'Nuci falando…' if audio stalls
+    greetingFallbackTimerRef.current = setTimeout(() => {
+      if (!greetingHandled && sessionTokenRef.current === token && stageRef.current === 'saudando') {
+        stopSpeech();
+        proceedToListening(true, 'greeting-timeout');
+      }
+    }, 16000);
 
     try {
       await speak(spoken, {
         lang: currentLanguage,
         voice: MALU_VOICE_ID,
-        onEnded: () => {
-          if (greetingHandled || sessionTokenRef.current !== token) return;
-          greetingHandled = true;
-          retryTimerRef.current = setTimeout(() => {
-            if (sessionTokenRef.current === token) {
-              void startListening(token);
-            }
-          }, 180);
-        },
-        onError: (err) => {
-          proceedAfterGreetingFailure(err);
-        }
+        onEnded: () => proceedToListening(false),
+        onError: (err) => proceedToListening(true, err)
       });
     } catch (err) {
-      proceedAfterGreetingFailure(err);
+      proceedToListening(true, err);
     }
-  }, [clearInactivityTimer, clearRetryTimer, currentLanguage, isEn, profile, releaseActiveMicStream, setVoiceStage, showStatus, startListening]);
+  }, [
+    abortActiveRecognition,
+    acquireMicStream,
+    clearInactivityTimer,
+    clearRetryTimer,
+    currentLanguage,
+    hasLiveMicStream,
+    isEn,
+    profile,
+    setMicTracksEnabled,
+    setVoiceStage,
+    showStatus,
+    startListening
+  ]);
 
   const activateRef = useRef(activateAssistantWithGreeting);
   activateRef.current = activateAssistantWithGreeting;
@@ -1712,7 +2200,7 @@ export function LiveAssistant({
   const audioVolumeRef = useRef(audioVolume);
   audioVolumeRef.current = audioVolume;
 
-  // Toggle button click: Tap when idle -> greet first then listen; Tap while active -> stop/cancel cleanly
+  // Toggle button click: Tap when idle -> acquire mic in click gesture, greet, then listen; Tap while active -> stop cleanly
   const handleToggleClick = () => {
     unlockAudio();
     playSfx('tap');
@@ -1861,7 +2349,10 @@ export function LiveAssistant({
                 : 'bg-slate-900/95 border-slate-700/70 text-slate-200'
             }`}
           >
-            {statusType === 'notice' && (
+            {statusType === 'notice' && showRetryButton && (
+              <AlertCircle className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+            )}
+            {statusType === 'notice' && !showRetryButton && (
               <Sparkles className="w-3.5 h-3.5 text-teal-400 shrink-0" />
             )}
             {statusType === 'processing' && (
@@ -1874,6 +2365,33 @@ export function LiveAssistant({
               <Mic className="w-3.5 h-3.5 animate-pulse text-teal-400 shrink-0" />
             )}
             <span className="leading-snug break-words max-w-[min(78vw,19rem)]">{statusText}</span>
+            {showRetryButton && !isListening && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    unlockAudio();
+                    setShowRetryButton(false);
+                    void activateAssistantWithGreeting();
+                  }}
+                  className="shrink-0 rounded-full bg-teal-500 hover:bg-teal-400 px-3 py-1 text-xs font-bold text-slate-950 cursor-pointer"
+                >
+                  {isEn ? 'Try again' : 'Tentar de novo'}
+                </button>
+                <button
+                  type="button"
+                  aria-label={isEn ? 'Dismiss notice' : 'Fechar aviso'}
+                  onClick={() => {
+                    setStatusText(null);
+                    setStatusType('idle');
+                    setShowRetryButton(false);
+                  }}
+                  className="shrink-0 rounded-full bg-white/15 hover:bg-white/25 px-2.5 py-1 text-xs font-bold text-white cursor-pointer"
+                >
+                  {isEn ? 'Close' : 'Fechar'}
+                </button>
+              </>
+            )}
             {isListening && (
               <>
                 <button

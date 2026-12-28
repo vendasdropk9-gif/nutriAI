@@ -96,6 +96,15 @@ export const callGeminiEndpointStrict = async (functionName: string, args: any[]
     if (!response.ok) {
       const errBody = await response.json().catch(() => ({}));
       console.warn(`Endpoint /api/gemini [${functionName}] status ${response.status}:`, errBody);
+      if (errBody?.code === 'GEMINI_API_KEY_MISSING' || response.status === 503) {
+        const missingErr: any = new Error(
+          isEnErr
+            ? 'AI key missing on server (configure GEMINI_API_KEY).'
+            : 'Chave de IA ausente no servidor (configure GEMINI_API_KEY).'
+        );
+        missingErr.code = 'GEMINI_API_KEY_MISSING';
+        throw missingErr;
+      }
       throw new Error(
         isEnErr
           ? `AI server error (status ${response.status}). Please try again.`
@@ -214,7 +223,11 @@ export interface TtsOptions {
   style?: string;
 }
 
+let lastTtsErrorCode: string | null = null;
+export const getLastTtsErrorCode = (): string | null => lastTtsErrorCode;
+
 export const textToSpeech = async (text: string, language?: string, options?: TtsOptions): Promise<string | null> => {
+  lastTtsErrorCode = null;
   const cleanText = sanitizeSpeechText(text);
   if (!cleanText) return null;
   const currentLang = language || getActiveLocale();
@@ -258,6 +271,13 @@ export const textToSpeech = async (text: string, language?: string, options?: Tt
       if (audioData) {
         if (!options) safeSet(cacheKey, audioData);
         return audioData;
+      }
+    } else {
+      const errData = await response.json().catch(() => ({}));
+      if (errData?.code === 'GEMINI_API_KEY_MISSING' || response.status === 503) {
+        lastTtsErrorCode = 'GEMINI_API_KEY_MISSING';
+        console.warn("Direct /api/tts missing server API key:", errData);
+        return null;
       }
     }
   } catch (e) {
