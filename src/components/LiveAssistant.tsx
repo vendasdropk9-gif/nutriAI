@@ -722,17 +722,23 @@ export function LiveAssistant({
   const sessionTokenRef = useRef<number>(0);
   const retryCountRef = useRef<number>(0);
   const retryTimerRef = useRef<any>(null);
+  const noticeFollowupTimerRef = useRef<any>(null);
+  const preserveNoticeUntilRef = useRef<number>(0);
   const recognitionRef = useRef<any>(null);
   const statusTimerRef = useRef<any>(null);
   const inactivityTimerRef = useRef<any>(null);
   const activeStreamRef = useRef<MediaStream | null>(null);
   const latestTranscriptRef = useRef<string>('');
   const animFrameIdRef = useRef<number | null>(null);
+  const onStageChangeRef = useRef(onStageChange);
+  onStageChangeRef.current = onStageChange;
+  const onAutoActivateConsumedRef = useRef(onAutoActivateConsumed);
+  onAutoActivateConsumedRef.current = onAutoActivateConsumed;
 
   const setVoiceStage = useCallback((next: MaluVoiceStage) => {
     stageRef.current = next;
     setStage(next);
-    if (onStageChange) {
+    if (onStageChangeRef.current) {
       const mapped =
         next === 'saudando' || next === 'falando'
           ? 'speaking'
@@ -743,9 +749,9 @@ export function LiveAssistant({
           : next === 'pensando'
           ? 'thinking'
           : 'idle';
-      onStageChange(mapped);
+      onStageChangeRef.current(mapped);
     }
-  }, [onStageChange]);
+  }, []);
 
   const stopAudioVisualizer = useCallback(() => {
     if (animFrameIdRef.current) {
@@ -795,6 +801,10 @@ export function LiveAssistant({
       clearTimeout(retryTimerRef.current);
       retryTimerRef.current = null;
     }
+    if (noticeFollowupTimerRef.current) {
+      clearTimeout(noticeFollowupTimerRef.current);
+      noticeFollowupTimerRef.current = null;
+    }
   }, []);
 
   const releaseActiveMicStream = useCallback(() => {
@@ -813,6 +823,7 @@ export function LiveAssistant({
     (options?: { silent?: boolean; goodbye?: boolean }) => {
       sessionTokenRef.current += 1;
       retryCountRef.current = 0;
+      preserveNoticeUntilRef.current = 0;
       clearInactivityTimer();
       clearRetryTimer();
 
@@ -913,9 +924,7 @@ export function LiveAssistant({
 
       const locStrings = getLocalizedAssistantStrings(currentLanguage);
       showStatus(
-        (isEn ? 'You said: “' : 'Você disse: “') +
-          cleanQuery +
-          (isEn ? '” — thinking...' : '” — pensando...'),
+        isEn ? `Thinking… “${cleanQuery}”` : `Pensando… “${cleanQuery}”`,
         'processing',
         0
       );
@@ -1227,7 +1236,7 @@ export function LiveAssistant({
 
       setVoiceStage('transcrevendo');
       showStatus(
-        isEn ? 'Understanding what you said…' : 'Entendendo o que você disse…',
+        isEn ? 'Transcribing…' : 'Transcrevendo…',
         'processing',
         0
       );
@@ -1298,13 +1307,14 @@ export function LiveAssistant({
       releaseActiveMicStream();
 
       if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+        preserveNoticeUntilRef.current = 0;
         setVoiceStage('idle');
         showStatus(
           isEn
-            ? 'Voice recording is unavailable in this browser.'
-            : 'Gravação de voz indisponível neste navegador.',
+            ? 'Allow microphone access to talk with Malu'
+            : 'Permita o microfone para falar com a Malu',
           'notice',
-          5000
+          6000
         );
         return;
       }
@@ -1317,11 +1327,12 @@ export function LiveAssistant({
       } catch (err: any) {
         console.warn('[Malu voz] Microfone bloqueado/indisponível:', err?.name || err);
         if (sessionTokenRef.current !== token) return;
+        preserveNoticeUntilRef.current = 0;
         setVoiceStage('idle');
         showStatus(
           isEn
-            ? 'Allow microphone access in your browser to talk with Malu.'
-            : 'Permita o acesso ao microfone no navegador para falar com a Malu.',
+            ? 'Allow microphone access to talk with Malu'
+            : 'Permita o microfone para falar com a Malu',
           'notice',
           6000
         );
@@ -1456,7 +1467,19 @@ export function LiveAssistant({
 
       setTranscript('');
       setVoiceStage('ouvindo');
-      showStatus(isEn ? 'Listening… you can speak' : 'Ouvindo… pode falar', 'listening', 0);
+      const remainingNoticeMs = preserveNoticeUntilRef.current - Date.now();
+      if (remainingNoticeMs > 200) {
+        if (noticeFollowupTimerRef.current) clearTimeout(noticeFollowupTimerRef.current);
+        noticeFollowupTimerRef.current = setTimeout(() => {
+          if (sessionTokenRef.current === token && stageRef.current === 'ouvindo') {
+            preserveNoticeUntilRef.current = 0;
+            showStatus(isEn ? 'Listening… you can speak' : 'Ouvindo… pode falar', 'listening', 0);
+          }
+        }, remainingNoticeMs);
+      } else {
+        preserveNoticeUntilRef.current = 0;
+        showStatus(isEn ? 'Listening… you can speak' : 'Ouvindo… pode falar', 'listening', 0);
+      }
       playSfx('pop');
       vibrate(15);
 
@@ -1576,35 +1599,66 @@ export function LiveAssistant({
 
     const token = ++sessionTokenRef.current;
     retryCountRef.current = 0;
+    preserveNoticeUntilRef.current = 0;
     setVoiceStage('saudando');
 
     const { spoken, display } = getTimeGreeting(profile, currentLanguage);
-    showStatus(display, 'speaking', 0);
+    showStatus(isEn ? `Malu speaking… ${display}` : `Malu falando… ${display}`, 'speaking', 0);
     playSfx('crystal');
     vibrate([20, 40, 20]);
 
-    await speak(spoken, {
-      lang: currentLanguage,
-      voice: 'Aoede',
-      onEnded: () => {
-        if (sessionTokenRef.current !== token) return;
-        retryTimerRef.current = setTimeout(() => {
-          if (sessionTokenRef.current === token) {
-            void startListening(token);
-          }
-        }, 180);
-      },
-      onError: (err) => {
-        console.warn('[NutriAI LiveAssistant] Greeting voice notice:', err);
-        if (sessionTokenRef.current !== token) return;
-        retryTimerRef.current = setTimeout(() => {
-          if (sessionTokenRef.current === token) {
-            void startListening(token);
-          }
-        }, 180);
-      }
-    });
-  }, [clearInactivityTimer, clearRetryTimer, currentLanguage, profile, releaseActiveMicStream, setVoiceStage, showStatus, startListening]);
+    let greetingHandled = false;
+    const proceedAfterGreetingFailure = (err?: any) => {
+      if (greetingHandled || sessionTokenRef.current !== token) return;
+      greetingHandled = true;
+      console.warn('[NutriAI LiveAssistant] Greeting voice notice:', err);
+      preserveNoticeUntilRef.current = Date.now() + 2500;
+      showStatus(
+        isEn
+          ? "Couldn't speak right now — go ahead, I'm listening"
+          : 'Não consegui falar agora — pode falar que eu ouço',
+        'notice',
+        0
+      );
+      retryTimerRef.current = setTimeout(() => {
+        if (sessionTokenRef.current === token) {
+          void startListening(token);
+        }
+      }, 220);
+    };
+
+    try {
+      await speak(spoken, {
+        lang: currentLanguage,
+        voice: 'Aoede',
+        onEnded: () => {
+          if (greetingHandled || sessionTokenRef.current !== token) return;
+          greetingHandled = true;
+          retryTimerRef.current = setTimeout(() => {
+            if (sessionTokenRef.current === token) {
+              void startListening(token);
+            }
+          }, 180);
+        },
+        onError: (err) => {
+          proceedAfterGreetingFailure(err);
+        }
+      });
+    } catch (err) {
+      proceedAfterGreetingFailure(err);
+    }
+  }, [clearInactivityTimer, clearRetryTimer, currentLanguage, isEn, profile, releaseActiveMicStream, setVoiceStage, showStatus, startListening]);
+
+  const activateRef = useRef(activateAssistantWithGreeting);
+  activateRef.current = activateAssistantWithGreeting;
+  const stopAllRef = useRef(stopAll);
+  stopAllRef.current = stopAll;
+  const statusTextRef = useRef(statusText);
+  statusTextRef.current = statusText;
+  const statusTypeRef = useRef(statusType);
+  statusTypeRef.current = statusType;
+  const audioVolumeRef = useRef(audioVolume);
+  audioVolumeRef.current = audioVolume;
 
   // Toggle button click: Tap when idle -> greet first then listen; Tap while active -> stop/cancel cleanly
   const handleToggleClick = () => {
@@ -1629,29 +1683,29 @@ export function LiveAssistant({
   // Auto-activate if mounted lazily from a header tap
   useEffect(() => {
     if (autoActivatePending) {
-      onAutoActivateConsumed?.();
+      onAutoActivateConsumedRef.current?.();
       if (stageRef.current === 'idle') {
-        void activateAssistantWithGreeting();
+        void activateRef.current();
       }
     }
-  }, [autoActivatePending, onAutoActivateConsumed, activateAssistantWithGreeting]);
+  }, [autoActivatePending]);
 
-  // Listen for custom app open event
+  // Listen for custom app open event (stable [] deps so state updates never trigger stopAll cleanup)
   useEffect(() => {
     const handleOpen = () => {
       unlockAudio();
       if (stageRef.current === 'idle') {
-        void activateAssistantWithGreeting();
+        void activateRef.current();
       }
     };
     window.addEventListener('app:openLiveAssistant', handleOpen);
     return () => {
       window.removeEventListener('app:openLiveAssistant', handleOpen);
-      stopAll({ silent: true });
+      stopAllRef.current({ silent: true });
     };
-  }, [activateAssistantWithGreeting, stopAll]);
+  }, []);
 
-  // Clean up on unmount
+  // Clean up timers/streams on unmount
   useEffect(() => {
     return () => {
       clearInactivityTimer();
@@ -1693,24 +1747,43 @@ export function LiveAssistant({
             isSpeaking: cur === 'saudando' || cur === 'falando',
             isSessionActive: cur !== 'idle',
             isActive: cur !== 'idle',
-            statusText,
-            statusType,
-            audioVolume,
+            statusText: statusTextRef.current,
+            statusType: statusTypeRef.current,
+            audioVolume: audioVolumeRef.current,
             transcript: latestTranscriptRef.current
           }
         })
       );
     };
-    const handleStop = () => stopAll({ silent: true });
+    const handleStop = () => stopAllRef.current({ silent: true });
     window.addEventListener('malu:request-state', handleRequest);
     window.addEventListener('app:stopLiveAssistant', handleStop);
     return () => {
       window.removeEventListener('malu:request-state', handleRequest);
       window.removeEventListener('app:stopLiveAssistant', handleStop);
     };
-  }, [audioVolume, statusText, statusType, stopAll]);
+  }, []);
 
   const isActive = isSessionActive;
+  const stageAriaLabel = isEn
+    ? stage === 'saudando' || stage === 'falando'
+      ? 'Malu speaking…'
+      : stage === 'ouvindo'
+      ? 'Listening… you can speak'
+      : stage === 'transcrevendo'
+      ? 'Transcribing…'
+      : stage === 'pensando'
+      ? 'Thinking…'
+      : 'Activate Malu'
+    : stage === 'saudando' || stage === 'falando'
+    ? 'Malu falando…'
+    : stage === 'ouvindo'
+    ? 'Ouvindo… pode falar'
+    : stage === 'transcrevendo'
+    ? 'Transcrevendo…'
+    : stage === 'pensando'
+    ? 'Pensando…'
+    : 'Ativar Malu';
 
   const floatingMaluContent = (
     <div 
@@ -1748,7 +1821,7 @@ export function LiveAssistant({
             {statusType === 'listening' && (
               <Mic className="w-3.5 h-3.5 animate-pulse text-teal-400 shrink-0" />
             )}
-            <span className="truncate max-w-[min(72vw,14.5rem)]">{statusText}</span>
+            <span className="leading-snug break-words max-w-[min(78vw,19rem)]">{statusText}</span>
             {isListening && (
               <>
                 <button
@@ -1915,7 +1988,7 @@ export function LiveAssistant({
           data-malu-voice-id="Aoede"
           role="button"
           tabIndex={0}
-          aria-label={isEn ? (isActive ? 'Deactivate Malu' : 'Activate Malu') : (isActive ? 'Desativar Malu' : 'Ativar Malu')}
+          aria-label={stageAriaLabel}
           aria-pressed={isActive}
           animate={
             isListening
