@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   Activity,
@@ -193,6 +193,15 @@ export const PLANS: PlanSpec[] = [
   },
 ];
 
+function resolvePlanId(level: unknown): PlanId | null {
+  const normalized = String(level ?? '').trim().toLowerCase().replace(/^nutriai\s+/, '');
+  const matchingPlan = PLANS.find((plan) =>
+    [plan.id, plan.shortName, plan.name]
+      .some((label) => label.trim().toLowerCase().replace(/^nutriai\s+/, '') === normalized)
+  );
+  return matchingPlan?.id ?? null;
+}
+
 function getGoalRecommendationText(goalType: GoalTypeKey, isEn: boolean): string {
   if (isEn) {
     if (goalType === 'ganhar') {
@@ -277,6 +286,7 @@ export function Pricing({ profile, effectiveEntitlement, onRefreshEntitlement }:
 
   const recommendedPlan = PLANS[1]; // NutriAI Pro
   const activePlanLevel = effectiveEntitlement?.planLevel ?? profile?.planLevel ?? 'free';
+  const activePlanId = resolvePlanId(activePlanLevel);
   const activeStatus = effectiveEntitlement?.status ?? profile?.entitlementStatus ?? 'none';
   const activeAccessUntil = effectiveEntitlement?.accessUntil ?? profile?.accessUntil ?? null;
   const isRealActiveSubscriber =
@@ -286,7 +296,13 @@ export function Pricing({ profile, effectiveEntitlement, onRefreshEntitlement }:
       Boolean(activeAccessUntil) &&
       Date.parse(activeAccessUntil as string) > Date.now());
   const activeAccessUntilLabel = formatEntitlementDateLocalized(activeAccessUntil, isEn);
-  const activePlanLabel = getPlanLevelLabel(activePlanLevel, isEn);
+  const activePlanLabel = getPlanLevelLabel(activePlanId ?? activePlanLevel, isEn);
+
+  useEffect(() => {
+    if (!isRealActiveSubscriber || !activePlanId) return;
+    setSelectedPlanId(activePlanId);
+    setExpandedPlanId(activePlanId);
+  }, [activePlanId, isRealActiveSubscriber]);
 
   const scrollToTop = () => {
     try {
@@ -813,10 +829,15 @@ export function Pricing({ profile, effectiveEntitlement, onRefreshEntitlement }:
             </p>
           </div>
 
-          <div className="bg-[#0B0F14] p-1.5 rounded-full inline-flex items-center border border-[#232C39] self-start sm:self-auto">
+          <div
+            role="group"
+            aria-label={isEn ? 'Billing cycle' : 'Ciclo de cobrança'}
+            className="bg-[#0B0F14] p-1.5 rounded-full inline-flex items-center border border-[#232C39] self-start sm:self-auto"
+          >
             <button
               type="button"
               data-testid="cycle-monthly-btn"
+              aria-pressed={billingCycle === 'monthly'}
               onClick={() => setBillingCycle('monthly')}
               className={`px-5 py-2.5 rounded-full text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${
                 billingCycle === 'monthly'
@@ -830,6 +851,7 @@ export function Pricing({ profile, effectiveEntitlement, onRefreshEntitlement }:
             <button
               type="button"
               data-testid="cycle-annual-btn"
+              aria-pressed={billingCycle === 'annual'}
               onClick={() => setBillingCycle('annual')}
               className={`px-5 py-2.5 rounded-full text-xs font-bold uppercase tracking-wider transition-all cursor-pointer flex items-center gap-2 ${
                 billingCycle === 'annual'
@@ -852,7 +874,7 @@ export function Pricing({ profile, effectiveEntitlement, onRefreshEntitlement }:
             const isExpanded = expandedPlanId === plan.id;
             const isGold = plan.accent === 'gold';
             const isEmerald = plan.accent === 'emerald';
-            const isCurrentActivePlan = isRealActiveSubscriber && activePlanLevel === plan.id;
+            const isCurrentActivePlan = isRealActiveSubscriber && activePlanId === plan.id;
             const planCyclePriceText = getPlanCyclePriceText(plan, billingCycle, isEn);
 
             return (
@@ -1115,7 +1137,9 @@ export function Pricing({ profile, effectiveEntitlement, onRefreshEntitlement }:
                           >
                             <span translate="no">
                               {isCurrentActivePlan
-                                ? (isEn ? 'Your current plan' : 'Seu plano atual')
+                                ? activeAccessUntilLabel
+                                  ? (isEn ? `Your current plan • active until ${activeAccessUntilLabel}` : `Seu plano atual • ativo até ${activeAccessUntilLabel}`)
+                                  : (isEn ? 'Your current plan' : 'Seu plano atual')
                                 : billingCycle === 'annual'
                                 ? (isEn ? 'Subscribe to Annual Plan' : 'Assinar o anual')
                                 : (isEn ? `First month ${firstMonthLabel}, then monthly` : `1º mês ${firstMonthLabel}, depois mensal`)}

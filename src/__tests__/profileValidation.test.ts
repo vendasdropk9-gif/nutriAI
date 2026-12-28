@@ -6,6 +6,7 @@ import {
   prepareProfileListsForDisplay,
 } from '../lib/profileValidation';
 import { calculateUnifiedDailyGoals, hasConfiguredPersonalization } from '../lib/nutritionGoals';
+import type { UserProfile } from '../types';
 
 describe('profile validation and display guards', () => {
   it('rejects implausible height, weight, and age without changing the saved values', () => {
@@ -40,6 +41,24 @@ describe('profile validation and display guards', () => {
 });
 
 describe('Chef Malu personalization guard', () => {
+  it('opens the Chef for an existing plan despite incomplete biometrics or onboarding flags', () => {
+    const existingProfile: UserProfile = {
+      name: 'Pessoa existente',
+      restrictions: [],
+      allergies: [],
+      goals: 'Ganhar massa',
+      goalType: 'ganhar',
+      equipment: [],
+      height: 233,
+      gender: '',
+      onboardingCompleted: false,
+      personalizationCompleted: false,
+      dailyGoals: { kcal: 3657, proteinG: 150, waterMl: 2500 },
+    };
+
+    expect(hasConfiguredPersonalization(existingProfile)).toBe(true);
+  });
+
   it('recognizes saved plans or completed profile selections', () => {
     expect(hasConfiguredPersonalization({
       masterPlan: {
@@ -64,5 +83,10 @@ describe('Chef Malu personalization guard', () => {
       },
       mealPlan: {},
     })).toBe(false);
+  });
+
+  it('treats a paid plan and an explicitly completed onboarding as configured', () => {
+    expect(hasConfiguredPersonalization({ planLevel: 'pro' })).toBe(true);
+    expect(hasConfiguredPersonalization({ onboardingCompleted: true })).toBe(true);
   });
 });
