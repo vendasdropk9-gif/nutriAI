@@ -92,14 +92,14 @@ export function extractVoiceSearchQuery(rawTranscript: string, lang: string = 'p
 // 1. App Features/Modules definition with comprehensive keywords and description
 const appFeatures = [
   {
-    name: "Assistente de Saúde 360° (Malu AI)",
-    nameEn: "360° Health Assistant (Malu AI)",
+    name: "Assistente de Saúde 360° (Nuci AI)",
+    nameEn: "360° Health Assistant (Nuci AI)",
     description: "Visão geral de metas diárias, recomendações inteligentes e assistente por voz.",
     descriptionEn: "Overview of daily goals, smart recommendations, and voice assistant.",
     tab: "assistant360",
     icon: Globe,
     category: "feature",
-    tags: ["inicio", "home", "chat", "assistente", "malu", "dashboard", "geral", "nutriai", "dia", "rotina", "voz", "360", "assistant", "voice", "daily goals"]
+    tags: ["inicio", "home", "chat", "assistente", "nuci", "malu", "dashboard", "geral", "nutriai", "dia", "rotina", "voz", "360", "assistant", "voice", "daily goals"]
   },
   {
     name: "Pratos Rápidos & Fáceis (Até 15 min)",
@@ -282,14 +282,14 @@ const appFeatures = [
     tags: ["despensa", "scanner", "codigo de barras", "validade", "vencimento", "anti-desperdicio", "mantimentos", "ingredientes", "salvar comida", "aproveitamento", "pantry", "barcode", "expiration"]
   },
   {
-    name: "Chef Malu • Cozinha Orientada por IA",
-    nameEn: "Chef Malu • AI-Guided Kitchen",
+    name: "Chef Nuci • Cozinha Orientada por IA",
+    nameEn: "Chef Nuci • AI-Guided Kitchen",
     description: "Tire dúvidas culinárias (tempo de forno, substituições saudáveis como iogurte no lugar de creme de leite) com áudio Aoede.",
     descriptionEn: "Ask cooking questions (oven times, healthy swaps like yogurt for heavy cream) with Aoede voice guidance.",
     tab: "cooking_advisor",
     icon: ChefHat,
     category: "feature",
-    tags: ["chef", "cozinha orientada", "quanto tempo assar", "assar frango", "substituir", "creme de leite", "iogurte grego", "culinaria", "dicas de preparo", "temperatura", "forno", "nutricao", "cooking advisor", "chef malu", "substitutions"]
+    tags: ["chef", "cozinha orientada", "quanto tempo assar", "assar frango", "substituir", "creme de leite", "iogurte grego", "culinaria", "dicas de preparo", "temperatura", "forno", "nutricao", "cooking advisor", "chef nuci", "substitutions"]
   },
   {
     name: "Horta Orgânica em Casa",
@@ -1648,8 +1648,8 @@ export function GlobalSearch({
 
                     <p className="text-xs text-slate-300">
                       {isPt 
-                        ? "Exemplos: 'Malu, ver cardápio', 'Quero receita de panqueca', 'Ver compras'"
-                        : "Examples: 'Malu, show my meal plan', 'Malu, open shopping list', 'Find banana pancake recipe'"}
+                        ? "Exemplos: 'Nuci, ver cardápio', 'Quero receita de panqueca', 'Ver compras'"
+                        : "Examples: 'Nuci, show my meal plan', 'Nuci, open shopping list', 'Find banana pancake recipe'"}
                     </p>
                   </motion.div>
                 )}

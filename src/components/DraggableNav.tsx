@@ -26,7 +26,7 @@ interface DraggableNavProps {
 
 const PRIMARY_NAV_ITEMS: NavItem[] = [
   { id: 'plan', label: 'Plano', labelEn: 'Plan', icon: <CalendarDays className="w-4 h-4 sm:w-5 sm:h-5" /> },
-  { id: 'coach', label: 'Chef Malu IA', labelEn: 'Chef Malu AI', icon: <ChefHat className="w-4 h-4 sm:w-5 sm:h-5" /> },
+  { id: 'coach', label: 'Chef Nuci IA', labelEn: 'Chef Nuci AI', icon: <ChefHat className="w-4 h-4 sm:w-5 sm:h-5" /> },
   { id: 'analyzer', label: 'Analisador de prato', labelEn: 'Plate Analyzer', icon: <Camera className="w-4 h-4 sm:w-5 sm:h-5" /> },
   { id: 'trainer', label: 'Treino', labelEn: 'Workout', icon: <Dumbbell className="w-4 h-4 sm:w-5 sm:h-5" /> },
   { id: 'evolution', label: 'Evolução', labelEn: 'Progress', icon: <ImageIcon className="w-4 h-4 sm:w-5 sm:h-5" /> },
@@ -37,7 +37,7 @@ const PRIMARY_NAV_ITEMS: NavItem[] = [
 const ALL_MODULES_LIST = [
   { id: 'assistant360', label: 'Assistente 360°', labelEn: '360° Assistant', icon: <Zap className="w-5 h-5 text-indigo-400" />, desc: 'Visão holística da saúde', descEn: 'Holistic health overview' },
   { id: 'quickdishes', label: 'Pratos Rápidos', labelEn: 'Quick Recipes', icon: <Sparkles className="w-5 h-5 text-amber-400" />, desc: 'Sugestões rápidas', descEn: 'Express meal ideas' },
-  { id: 'coach', label: 'Chef Malu IA', labelEn: 'Chef Malu AI', icon: <ChefHat className="w-5 h-5 text-emerald-400" />, desc: 'Orientação personalizada', descEn: 'Personalized guidance' },
+  { id: 'coach', label: 'Chef Nuci IA', labelEn: 'Chef Nuci AI', icon: <ChefHat className="w-5 h-5 text-emerald-400" />, desc: 'Orientação personalizada', descEn: 'Personalized guidance' },
   { id: 'generator', label: 'Receitas Inteligentes', labelEn: 'Smart Recipes', icon: <Utensils className="w-5 h-5 text-teal-400" />, desc: 'Criação culinária', descEn: 'AI culinary creation' },
   { id: 'plan', label: 'Plano Alimentar', labelEn: 'Meal Plan', icon: <CalendarDays className="w-5 h-5 text-blue-400" />, desc: 'Organização de cardápios', descEn: 'Weekly menu planning' },
   { id: 'analyzer', label: 'Analisador de prato', labelEn: 'Plate Analyzer', icon: <Camera className="w-5 h-5 text-purple-400" />, desc: 'Cálculo por foto', descEn: 'Photo calorie analysis' },

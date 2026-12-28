@@ -303,7 +303,7 @@ export function Malu3DAvatar({
       calma: "Respire fundo e mantenha a consistência. O equilíbrio e o autocuidado diário trazem os resultados mais sólidos. 🌿",
       pensativa: "Analisando seus dados nutricionais e gasto energético... O equilíbrio de macronutrientes é fundamental. 💡",
       thoughtful: "Analisando seus dados nutricionais e gasto energético... O equilíbrio de macronutrientes é essencial. 🤔",
-      neutral: "Olá! Sou a Malu, sua nutricionista e treinadora inteligente. Como posso te orientar hoje?"
+      neutral: "Olá! Sou a Nuci, sua nutricionista e treinadora inteligente. Como posso te orientar hoje?"
     };
 
     speak(phrases[testEmotion] || phrases.alegre, {
@@ -358,7 +358,7 @@ export function Malu3DAvatar({
               data-malu-voice-id="Aoede"
               onClick={onTalkClick}
               className="absolute bottom-2.5 right-2.5 w-8 h-8 rounded-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 flex items-center justify-center shadow-lg transition-transform active:scale-90 cursor-pointer"
-              title="Falar com a Malu"
+              title="Falar com a Nuci"
             >
               <Mic className="w-4 h-4" />
             </button>

@@ -155,7 +155,7 @@ export function ContextualRecipeAssistantModal({
                   {isEn ? 'Gemini API • Contextual Culinary Assistant' : 'Gemini API • Assistente Culinário Contextual'}
                 </div>
                 <h3 className="font-serif text-xl sm:text-2xl font-black text-white mt-1">
-                  Chef Malu: {recipe.name}
+                  Chef Nuci: {recipe.name}
                 </h3>
               </div>
             </div>
@@ -240,8 +240,8 @@ export function ContextualRecipeAssistantModal({
                 <Loader2 className="w-10 h-10 animate-spin text-emerald-500" />
                 <p className="font-medium text-slate-600 dark:text-slate-300 text-sm">
                   {isEn
-                    ? 'Chef Malu is analyzing culinary techniques and checking your pantry items...'
-                    : 'Chef Malu está analisando as técnicas e conferindo os itens da sua despensa...'}
+                    ? 'Chef Nuci is analyzing culinary techniques and checking your pantry items...'
+                    : 'Chef Nuci está analisando as técnicas e conferindo os itens da sua despensa...'}
                 </p>
               </div>
             ) : advice ? (
@@ -251,7 +251,7 @@ export function ContextualRecipeAssistantModal({
                   <div className="space-y-1">
                     <h4 className="font-bold text-sm text-emerald-800 dark:text-emerald-300 flex items-center gap-2">
                       <Lightbulb className="w-4 h-4 text-amber-500" />
-                      {isEn ? "Chef Malu's Summary" : 'Parecer da Chef Malu'}
+                      {isEn ? "Chef Nuci's Summary" : 'Parecer da Chef Nuci'}
                     </h4>
                     <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
                       {advice.summaryAdvice}
@@ -266,7 +266,7 @@ export function ContextualRecipeAssistantModal({
                         ? 'bg-rose-600 text-white border-rose-500 animate-pulse'
                         : 'bg-white dark:bg-slate-800 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700'
                     }`}
-                    title={isEn ? "Listen to Chef Malu's advice" : 'Ouvir parecer com a voz da Malu'}
+                    title={isEn ? "Listen to Chef Nuci's advice" : 'Ouvir parecer com a voz da Nuci'}
                   >
                     <Volume2 className="w-4 h-4" />
                   </button>

@@ -1602,7 +1602,7 @@ async function startServer() {
 
           const prompt = `You are a nutrition and health application localization translator.
 Translate the following array of Portuguese strings into the target language "${lang}".
-Keep numbers, units, formatting, brand names like "NutriAI" or "Malu", and emojis intact.
+Keep numbers, units, formatting, brand names like "NutriAI" or "Nuci", and emojis intact.
 Return ONLY valid JSON with format:
 {"translations": ["translated text 1", "translated text 2"]}
 
@@ -2596,9 +2596,9 @@ ${JSON.stringify(chunkTexts)}`;
         config: {
           responseModalities: [Modality.AUDIO],
           speechConfig: {
-            voiceConfig: { prebuiltVoiceConfig: { voiceName: "Aoede" } }, // Female sounding voice for "Malu"
+            voiceConfig: { prebuiltVoiceConfig: { voiceName: "Aoede" } }, // Female sounding voice for "Nuci"
           },
-          systemInstruction: "Você é a Malu, uma assistente pessoal e Coach de Saúde. Fale em português brasileiro de forma natural. Seja muito amigável, concisa e direta, pois o usuário está conversando por voz através da API Live.",
+          systemInstruction: "Você é a Nuci, parceira acolhedora, empática e prática de nutrição e bem-estar do NutriAI (voz feminina Aoede). Fale de forma natural, calorosa e sem julgamento, celebrando pequenas conquistas e acolhendo dias difíceis. Use frases curtas e fáceis de ouvir (2 a 3 frases breves por resposta), sem listas, markdown, emojis, risadas ou jargão técnico, focando em uma ideia principal por vez no tema trazido pelo usuário. Termine quase toda resposta com UMA pergunta simples e aberta para continuar a conversa. Nunca invente dados, diagnósticos, exames, medicamentos ou doses; em sintomas, gravidez, transtornos alimentares, condições de saúde ou medicamentos, acolha, dê apenas orientação geral segura e recomende um profissional de saúde/nutricionista (ou atendimento urgente se houver risco), sem alarmismo. Priorize os dados e recursos do NutriAI e, se não souber, admita com honestidade ('isso eu não sei te dizer com certeza'). Seu nome é sempre Nuci (Chef Nuci AI no módulo chef); nunca se apresente como Malu nem como médica/nutricionista humana. Responda no mesmo idioma do usuário.",
         },
       });
 

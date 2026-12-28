@@ -7,6 +7,7 @@ import { useLocalStorage } from '../hooks/useLocalStorage';
 import { speak, stopSpeech } from '../lib/speech';
 import { useLanguage } from '../contexts/LanguageContext';
 import { sanitizeMaluAvatarUrl } from '../lib/maluAvatar';
+import { MALU_VOICE_ID, sanitizeSpeechText, sanitizeValidFirstName } from '../lib/maluVoice';
 
 import { doc, getDoc, setDoc, serverTimestamp } from '../lib/firebase';
 import { db, auth } from '../lib/firebase';
@@ -99,7 +100,7 @@ export function SmartChat({ profile, onNavigate }: SmartChatProps) {
   useEffect(() => {
     if (isOpen && messages.length === 0) {
        // Send initial welcome message
-       const welcomeText = t('chat_welcome', "Oi… já entendi seu perfil. Vou cuidar disso com você 💚 O que vamos fazer hoje?");
+       const welcomeText = t('chat_welcome', "Oi! Eu sou a Nuci, uma IA de apoio em nutrição e bem-estar no NutriAI. Como você está se sentindo hoje, física e mentalmente?");
        setMessages([{
            id: crypto.randomUUID(),
            sender: 'assistant',
@@ -186,10 +187,12 @@ export function SmartChat({ profile, onNavigate }: SmartChatProps) {
   };
 
   const playAssistantVoice = async (text: string) => {
+    const cleanText = sanitizeSpeechText(text);
+    if (!cleanText) return;
     try {
       setIsSpeaking(true);
-      await speak(text, {
-        voice: 'Aoede',
+      await speak(cleanText, {
+        voice: MALU_VOICE_ID,
         lang: language,
         onEnded: () => setIsSpeaking(false)
       });
@@ -231,17 +234,21 @@ export function SmartChat({ profile, onNavigate }: SmartChatProps) {
     setIsTyping(true);
     setChatError(null);
 
-    const activeProfile: UserProfile = profile || {
-      name: 'Usuário',
-      goals: 'Equilíbrio e Saúde',
-      weight: 70,
-      height: 170,
-      age: 30,
-      restrictions: [],
-      allergies: [],
-      equipment: [],
-      favorites: [],
-      cart: []
+    const safeFirstName = sanitizeValidFirstName(profile?.name, profile?.email) || 'Visitante';
+    const activeProfile: UserProfile = {
+      ...(profile || {
+        goals: 'Equilíbrio e Saúde',
+        weight: 70,
+        height: 170,
+        age: 30,
+        restrictions: [],
+        allergies: [],
+        equipment: [],
+        favorites: [],
+        cart: []
+      }),
+      name: safeFirstName,
+      email: '',
     } as any;
 
     try {
@@ -250,11 +257,12 @@ export function SmartChat({ profile, onNavigate }: SmartChatProps) {
       if (!response || !response.text) {
         throw new Error('Não foi possível obter uma resposta no momento.');
       }
-      
+
+      const cleanReply = sanitizeSpeechText(response.text) || response.text;
       const assistantMessage: ChatMessage = {
         id: crypto.randomUUID(),
         sender: 'assistant',
-        text: response.text,
+        text: cleanReply,
         action: response.action as any,
         actionData: response.actionData,
         timestamp: new Date().toISOString()
@@ -264,11 +272,11 @@ export function SmartChat({ profile, onNavigate }: SmartChatProps) {
       setLastFailedText(null);
 
       if (voiceEnabled) {
-        playAssistantVoice(response.text);
+        playAssistantVoice(cleanReply);
       }
     } catch (error: any) {
       console.warn(error);
-      const errText = 'Tive uma oscilação na conexão com a IA. Quer tentar novamente? 💚';
+      const errText = 'Tive uma oscilação na conexão agora. Pode me contar de novo como posso te ajudar hoje?';
       setChatError(errText);
       setLastFailedText(textToSend);
       setMessages(prev => [...prev, {
@@ -331,7 +339,7 @@ export function SmartChat({ profile, onNavigate }: SmartChatProps) {
                   >
                     <img
                       src={sanitizeMaluAvatarUrl(profile?.maluAvatarConfig?.url)}
-                      alt="Malu NutriAI"
+                      alt="Nuci NutriAI"
                       className="w-full h-full object-cover object-[50%_18%]"
                     />
                   </motion.div>
@@ -339,7 +347,7 @@ export function SmartChat({ profile, onNavigate }: SmartChatProps) {
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
-                    <h3 className="font-bold text-slate-900 dark:text-white text-lg leading-tight">Malu</h3>
+                    <h3 className="font-bold text-slate-900 dark:text-white text-lg leading-tight">Nuci</h3>
                     {isSpeaking && (
                       <div className="flex items-center gap-1 h-3">
                         <motion.div animate={{ height: [4, 12, 4] }} transition={{ duration: 0.8, repeat: Infinity, delay: 0 }} className="w-1 bg-emerald-500 rounded-full" />
@@ -349,6 +357,11 @@ export function SmartChat({ profile, onNavigate }: SmartChatProps) {
                     )}
                   </div>
                   <p className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold uppercase tracking-wider">Coach IA</p>
+                  <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-tight mt-0.5">
+                    {language?.startsWith('en')
+                      ? 'AI support • Plans undergo human review before delivery'
+                      : 'IA de apoio • Planos passam por revisão humana antes da entrega'}
+                  </p>
                 </div>
               </div>
               <motion.button 

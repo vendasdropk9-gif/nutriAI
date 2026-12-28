@@ -397,7 +397,7 @@ export function SmartMarketListOrganizer({
               }`}
             >
               {isSpeaking ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
-              <span>{isSpeaking ? 'Parar Áudio' : 'Ouvir Análise da Chef Malu'}</span>
+              <span>{isSpeaking ? 'Parar Áudio' : 'Ouvir Análise da Chef Nuci'}</span>
             </button>
           </div>
 

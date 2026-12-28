@@ -845,7 +845,7 @@ export function KitchenModeModal({
                   ) : (
                     <>
                       <Volume2 className="w-5 h-5 text-emerald-400" />
-                      <span>Ouvir este Passo (Voz Malu)</span>
+                      <span>Ouvir este Passo (Voz Nuci)</span>
                     </>
                   )}
                 </button>

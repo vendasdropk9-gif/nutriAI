@@ -386,8 +386,8 @@ export function ChallengeView({
         </h2>
         <p className="font-sans text-slate-600 dark:text-slate-300 max-w-2xl mx-auto text-sm sm:text-base leading-relaxed">
           {isEn
-            ? 'Transform your routine with weekly and monthly culinary challenges from Chef Malu. Practical recipes, smart swaps, and goals tailored to your taste.'
-            : 'Transforme sua rotina com propostas culinárias semanais e mensais da Chef Malu. Receitas práticas, substituições inteligentes e metas adaptadas ao seu paladar.'}
+            ? 'Transform your routine with weekly and monthly culinary challenges from Chef Nuci. Practical recipes, smart swaps, and goals tailored to your taste.'
+            : 'Transforme sua rotina com propostas culinárias semanais e mensais da Chef Nuci. Receitas práticas, substituições inteligentes e metas adaptadas ao seu paladar.'}
         </p>
 
         {/* User restrictions badge info */}
@@ -478,7 +478,7 @@ export function ChallengeView({
                     <VoicePlayButton
                       text={`${activeCulinaryChallenge.title}. ${activeCulinaryChallenge.description} ${isEn ? 'Challenge goal:' : 'Meta do desafio:'} ${activeCulinaryChallenge.goal}`}
                       size="sm"
-                      title={isEn ? "Listen to Chef Malu's intro" : "Ouvir apresentação da Chef Malu"}
+                      title={isEn ? "Listen to Chef Nuci's intro" : "Ouvir apresentação da Chef Nuci"}
                     />
                     <button
                       onClick={() => {
@@ -691,7 +691,7 @@ export function ChallengeView({
                   <div className="space-y-4 pt-2">
                     <div className="flex items-center gap-2">
                       <Lightbulb className="w-5 h-5 text-amber-300" />
-                      <h4 className="font-serif text-lg font-bold text-white">{isEn ? "Chef Malu's Golden Tips" : 'Dicas de Ouro da Chef Malu'}</h4>
+                      <h4 className="font-serif text-lg font-bold text-white">{isEn ? "Chef Nuci's Golden Tips" : 'Dicas de Ouro da Chef Nuci'}</h4>
                     </div>
 
                     <div className="grid sm:grid-cols-2 gap-3.5">
@@ -1109,7 +1109,7 @@ export function ChallengeView({
             <div className="space-y-2">
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-bold">
                 <Sparkles className="w-3.5 h-3.5" />
-                <span>{isEn ? 'Chef Malu AI Studio' : 'Estúdio Chef Malu IA'}</span>
+                <span>{isEn ? 'Chef Nuci AI Studio' : 'Estúdio Chef Nuci IA'}</span>
               </div>
               <h3 className="font-serif text-2xl font-bold text-slate-900 dark:text-white">
                 {isEn ? 'Generate Custom Culinary Challenge' : 'Gerar Desafio Culinário Sob Medida'}
@@ -1220,7 +1220,7 @@ export function ChallengeView({
               {isGenerating ? (
                 <>
                   <RefreshCw className="w-4 h-4 animate-spin" />
-                  <span>{isEn ? 'Chef Malu crafting custom recipes and missions...' : 'Chef Malu criando receitas e missões sob medida...'}</span>
+                  <span>{isEn ? 'Chef Nuci crafting custom recipes and missions...' : 'Chef Nuci criando receitas e missões sob medida...'}</span>
                 </>
               ) : (
                 <>
@@ -1298,7 +1298,7 @@ export function ChallengeView({
                 <VoicePlayButton
                   text={`${selectedRecipe.name}. ${selectedRecipe.description}. ${isEn ? 'Prep time:' : 'Tempo de preparo:'} ${selectedRecipe.prepTime}. ${isEn ? 'Special tip:' : 'Dica especial:'} ${selectedRecipe.tips}`}
                   size="sm"
-                  title={isEn ? "Listen to recipe with Malu's voice" : 'Ouvir receita com a voz da Malu'}
+                  title={isEn ? "Listen to recipe with Nuci's voice" : 'Ouvir receita com a voz da Nuci'}
                 />
               </div>
 
@@ -1362,7 +1362,7 @@ export function ChallengeView({
                 <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-3">
                   <Lightbulb className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
                   <div>
-                    <strong className="block text-amber-800 dark:text-amber-300 mb-0.5">{isEn ? "Chef Malu's Tip:" : 'Dica da Chef Malu:'}</strong>
+                    <strong className="block text-amber-800 dark:text-amber-300 mb-0.5">{isEn ? "Chef Nuci's Tip:" : 'Dica da Chef Nuci:'}</strong>
                     <span>{selectedRecipe.tips}</span>
                   </div>
                 </div>

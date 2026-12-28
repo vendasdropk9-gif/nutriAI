@@ -112,7 +112,7 @@ export function ScientificLibraryAdmin() {
             <Settings className="w-5 h-5" />
           </button>
         </div>
-        <p className="text-emerald-100 mt-2 text-sm">Painel Administrativo da Malu RAG</p>
+        <p className="text-emerald-100 mt-2 text-sm">Painel Administrativo da Nuci RAG</p>
       </div>
 
       <div className="px-6 mt-6 max-w-7xl mx-auto space-y-6">

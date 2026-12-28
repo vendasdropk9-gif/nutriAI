@@ -229,7 +229,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({ isOpen, on
                 <label className="flex items-center justify-between p-3 rounded-xl bg-white dark:bg-slate-850 border border-slate-200 dark:border-slate-750 cursor-pointer hover:border-emerald-500/50 transition-colors">
                   <div className="flex items-center gap-2.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
                     <Sparkles className="w-4 h-4 text-emerald-500" />
-                    <span>{isEn ? "Chef Malu's Tips" : 'Dicas da Chef Malu'}</span>
+                    <span>{isEn ? "Chef Nuci's Tips" : 'Dicas da Chef Nuci'}</span>
                   </div>
                   <input 
                     type="checkbox" 

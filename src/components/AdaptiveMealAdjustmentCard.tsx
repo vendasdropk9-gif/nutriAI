@@ -251,7 +251,7 @@ export const AdaptiveMealAdjustmentCard: React.FC<AdaptiveMealAdjustmentCardProp
           type="button"
           data-malu-voice-id="Aoede"
           onClick={handleVoiceNarration}
-          title={isSpeaking ? (isEn ? 'Stop audio' : 'Parar áudio') : (isEn ? 'Hear Chef Malu recommendation' : 'Ouvir recomendação da Chef Malu')}
+          title={isSpeaking ? (isEn ? 'Stop audio' : 'Parar áudio') : (isEn ? 'Hear Chef Nuci recommendation' : 'Ouvir recomendação da Chef Nuci')}
           className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all self-start sm:self-auto ${
             isSpeaking
               ? 'bg-purple-600 text-white animate-pulse shadow-md shadow-purple-500/30'
@@ -259,7 +259,7 @@ export const AdaptiveMealAdjustmentCard: React.FC<AdaptiveMealAdjustmentCardProp
           }`}
         >
           {isSpeaking ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
-          <span>{isSpeaking ? (isEn ? 'Stop Voice' : 'Parar Voz') : (isEn ? 'Listen to Malu' : 'Ouvir Malu')}</span>
+          <span>{isSpeaking ? (isEn ? 'Stop Voice' : 'Parar Voz') : (isEn ? 'Listen to Nuci' : 'Ouvir Nuci')}</span>
         </button>
       </div>
 

@@ -653,7 +653,7 @@ export function AdminDashboard({ profile, onNavigateTab }: AdminDashboardProps) 
           }`}
         >
           <Mic className="w-4 h-4 text-emerald-400" />
-          <span>Voz Malu & AI Studio</span>
+          <span>Voz Nuci & AI Studio</span>
           <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
         </button>
 

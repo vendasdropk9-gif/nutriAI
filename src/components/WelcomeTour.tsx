@@ -182,7 +182,7 @@ const TOUR_STEPS: TourStep[] = [
       {
         icon: <Volume2 className="w-4 h-4 text-amber-500" />,
         title: 'Comandos de Voz Mãos-Livres',
-        description: 'Peça para a Malu avançar passos enquanto você cozinha sem precisar tocar na tela.',
+        description: 'Peça para a Nuci avançar passos enquanto você cozinha sem precisar tocar na tela.',
         tagColor: 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20'
       },
       {
@@ -263,7 +263,7 @@ const TOUR_STEPS: TourStep[] = [
       },
       {
         icon: <ChefHat className="w-4 h-4 text-teal-500" />,
-        title: 'Chef Malu de Plantão',
+        title: 'Chef Nuci de Plantão',
         description: 'Tire dúvidas culinárias sobre ponto de cozimento, substituições de temperos e conservação.',
         tagColor: 'bg-teal-500/10 text-teal-600 dark:text-teal-400 border-teal-500/20'
       }
@@ -307,12 +307,12 @@ const TOUR_STEPS: TourStep[] = [
   },
   {
     id: 'voice-assistant',
-    title: 'Assistente Chef Malu & Controle de Áudio',
+    title: 'Assistente Chef Nuci & Controle de Áudio',
     subtitle: 'Voz natural Aoede em português e controle de volume independente.',
-    description: 'Observe a seta apontando para o botão de Feedback e Som no cabeçalho superior. A assistente Malu fala naturalmente, lê receitas passo a passo e permite regular o volume da síntese de voz de forma separada do som geral do seu aparelho.',
+    description: 'Observe a seta apontando para o botão de Feedback e Som no cabeçalho superior. A assistente Nuci fala naturalmente, lê receitas passo a passo e permite regular o volume da síntese de voz de forma separada do som geral do seu aparelho.',
     targetSelector: '#header-feedback-trigger-btn',
     secondaryTargetSelector: '#header-feedback-trigger-btn',
-    targetButtonName: 'Voz da Malu & Feedback',
+    targetButtonName: 'Voz da Nuci & Feedback',
     preferredArrowDirection: 'up',
     suggestedTab: 'assistant360',
     icon: <Volume2 className="w-6 h-6 text-teal-500 animate-pulse" />,
@@ -473,7 +473,7 @@ const TOUR_STEPS_EN: Record<string, {
     highlights: [
       { title: 'Filters by Goal', description: 'Weight loss, Hypertrophy, Diabetic-friendly, Low Carb, Vegetarian, Gluten-Free, and Detox.' },
       { title: 'Built-In Cooking Timers', description: 'Each step has automatic timers so you never burn a dish.' },
-      { title: 'Hands-Free Voice Commands', description: 'Ask Malu to advance steps while you cook without touching the screen.' },
+      { title: 'Hands-Free Voice Commands', description: 'Ask Nuci to advance steps while you cook without touching the screen.' },
       { title: 'Full Nutrition Table', description: 'Calories, protein, carbs, fats, fiber, and micronutrients calculated live.' },
     ],
   },
@@ -503,7 +503,7 @@ const TOUR_STEPS_EN: Record<string, {
       { title: 'Barcode Reader', description: 'Point the camera at the package and AI identifies the product, weight, and nutrients.' },
       { title: 'Zero-Waste Recipes', description: 'Discover creative dishes prioritizing ingredients closest to expiring.' },
       { title: 'Automatic Shopping List', description: 'Send missing items straight from your pantry to your list in 1 click.' },
-      { title: 'Chef Malu On Call', description: 'Ask culinary questions on doneness, seasoning swaps, and storage.' },
+      { title: 'Chef Nuci On Call', description: 'Ask culinary questions on doneness, seasoning swaps, and storage.' },
     ],
   },
   'fridge-camera': {
@@ -521,10 +521,10 @@ const TOUR_STEPS_EN: Record<string, {
     ],
   },
   'voice-assistant': {
-    title: 'Chef Malu Assistant & Audio Controls',
+    title: 'Chef Nuci Assistant & Audio Controls',
     subtitle: 'Natural Aoede voice and independent volume control.',
-    description: 'Follow the arrow pointing to the Feedback & Sound button in the top header. Malu speaks naturally, reads recipes step by step, and lets you adjust voice volume separately from your device volume.',
-    targetButtonName: 'Malu Voice & Feedback',
+    description: 'Follow the arrow pointing to the Feedback & Sound button in the top header. Nuci speaks naturally, reads recipes step by step, and lets you adjust voice volume separately from your device volume.',
+    targetButtonName: 'Nuci Voice & Feedback',
     badge: 'Real Aoede Voice',
     primaryActionLabel: 'See Reading Mode',
     proTip: 'In the feedback modal you can click "Test" to hear a quick audio calibration phrase.',
@@ -1200,8 +1200,8 @@ export function WelcomeTour({ onFinish, onNavigateTab }: WelcomeTourProps) {
                         : 'bg-slate-200 dark:bg-slate-800 text-slate-400 hover:text-slate-200'
                     }`}
                     title={isAudioEnabled
-                      ? (isEn ? "Malu's audio enabled (Click to mute)" : "Áudio da Malu Ativado (Clique para mutar)")
-                      : (isEn ? "Malu's audio muted (Click to enable)" : "Áudio da Malu Desativado (Clique para ativar)")}
+                      ? (isEn ? "Nuci's audio enabled (Click to mute)" : "Áudio da Nuci Ativado (Clique para mutar)")
+                      : (isEn ? "Nuci's audio muted (Click to enable)" : "Áudio da Nuci Desativado (Clique para ativar)")}
                   >
                     {isAudioEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
                   </button>

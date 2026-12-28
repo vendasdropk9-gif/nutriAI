@@ -137,6 +137,7 @@ import { isOnboardingCompleted } from './lib/nutritionGoals';
 import { getActiveLocale } from './lib/formatters';
 import {
   SHOW_EXTRAS,
+  SHOW_CHEF_FAB,
   DEFAULT_LANDING_TAB,
   isTabAllowed,
   resolveAllowedTab,
@@ -1263,7 +1264,7 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
                 </Suspense>
               </div>
 
-              {/* Falar com a Malu (Voice / Malu Assistant Trigger) */}
+              {/* Falar com a Nuci (Voice / Nuci Assistant Trigger) */}
               <motion.button
                 type="button"
                 data-testid="header-malu-voice-btn"
@@ -1274,13 +1275,13 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
                 aria-pressed={isMaluActive}
                 aria-label={
                   isMaluActive
-                    ? (isEn ? 'Talk to Malu: stop voice assistant' : 'Falar com a Malu: encerrar assistente de voz')
-                    : (isEn ? 'Talk to Malu: activate voice assistant' : 'Falar com a Malu: ativar assistente de voz')
+                    ? (isEn ? 'Talk to Nuci: stop voice assistant' : 'Falar com a Nuci: encerrar assistente de voz')
+                    : (isEn ? 'Talk to Nuci: activate voice assistant' : 'Falar com a Nuci: ativar assistente de voz')
                 }
                 title={
                   isMaluActive
-                    ? (isEn ? 'Talk to Malu: click to stop voice assistant' : 'Falar com a Malu: clique para encerrar a assistente de voz')
-                    : (isEn ? 'Talk to Malu: activate voice command and nutrition assistant' : 'Falar com a Malu: abrir comando de voz e assistente nutricional')
+                    ? (isEn ? 'Talk to Nuci: click to stop voice assistant' : 'Falar com a Nuci: clique para encerrar a assistente de voz')
+                    : (isEn ? 'Talk to Nuci: activate voice command and nutrition assistant' : 'Falar com a Nuci: abrir comando de voz e assistente nutricional')
                 }
                 id="header-malu-voice-btn"
                 className={`w-full md:w-auto h-10 px-3 md:px-3.5 rounded-full border transition-all shrink-0 flex items-center justify-center gap-1.5 text-xs sm:text-sm font-semibold shadow-sm cursor-pointer min-w-0 whitespace-nowrap ${
@@ -1296,12 +1297,12 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
                 )}
                 <span className="truncate">
                   {maluStage === 'speaking'
-                    ? (isEn ? 'Malu speaking…' : 'Malu falando…')
+                    ? (isEn ? 'Nuci speaking…' : 'Nuci falando…')
                     : maluStage === 'transcribing' || maluStage === 'thinking'
                     ? (isEn ? 'Thinking…' : 'Pensando…')
                     : isMaluActive || maluStage === 'listening'
-                    ? (isEn ? 'Listening…' : 'Ouvindo Malu')
-                    : (isEn ? 'Talk to Malu' : 'Falar com a Malu')}
+                    ? (isEn ? 'Listening…' : 'Ouvindo Nuci')
+                    : (isEn ? 'Talk to Nuci' : 'Falar com a Nuci')}
                 </span>
               </motion.button>
 
@@ -1824,7 +1825,8 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
             autoActivatePending={pendingMaluActivation}
             onAutoActivateConsumed={() => setPendingMaluActivation(false)}
           />
-          <MagicRecipeFAB profile={profile} />
+          {/* Flag para exibir ou ocultar o botão flutuante de receitas mágicas (Chef FAB). Mude para true para reativar facilmente. */}
+          {SHOW_CHEF_FAB && <MagicRecipeFAB profile={profile} />}
           
           <FeedbackSystem 
             profile={profile} 

@@ -5,7 +5,7 @@ import { MALU_VOICE_ID } from '../lib/maluVoice';
 
 export function MaluVoiceTestView() {
   const testPhrases = [
-    "Olá! Eu sou a Malu, sua assistente inteligente de nutrição e longevidade.",
+    "Olá! Eu sou a Nuci, sua assistente inteligente de nutrição e longevidade.",
     "Parabéns! Seu plano alimentar foi atualizado com sucesso.",
     "Lembre-se de beber água regularmente para manter sua hidratação em dia."
   ];
@@ -17,8 +17,8 @@ export function MaluVoiceTestView() {
           <Sparkles className="w-6 h-6" />
         </div>
         <div>
-          <h2 className="font-serif text-2xl font-bold text-slate-900 dark:text-white">Laboratório de Voz da Malu</h2>
-          <p className="text-slate-500 dark:text-slate-400 text-sm">Teste a voz autêntica da Malu (modelo Aoede) em português.</p>
+          <h2 className="font-serif text-2xl font-bold text-slate-900 dark:text-white">Laboratório de Voz da Nuci</h2>
+          <p className="text-slate-500 dark:text-slate-400 text-sm">Teste a voz autêntica da Nuci (modelo Aoede) em português.</p>
         </div>
       </div>
 

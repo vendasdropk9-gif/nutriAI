@@ -111,7 +111,7 @@ async function synthesizeLiveAoede(
           speechConfig: {
             voiceConfig: { prebuiltVoiceConfig: { voiceName: MALU_VOICE_ID } },
           },
-          systemInstruction: `You are Malu, the NutriAI virtual assistant. Speak the requested text strictly in ${language} in a calm, steady, natural female voice with no laughter, no sighs, no acting, and no sound effects, reading every sentence completely without adding extra words.`,
+          systemInstruction: `You are Nuci, the NutriAI virtual assistant. Speak the requested text strictly in ${language} in a calm, steady, natural female voice with no laughter, no sighs, no acting, and no sound effects, reading every sentence completely without adding extra words.`,
         },
         callbacks: {
           onmessage: (msg: any) => {
@@ -186,7 +186,7 @@ export const textToSpeech = async (
     return ttsServerCache.get(cacheKey)!;
   }
 
-  // Instant pre-rendered Malu brand audio for "Nutri AI"
+  // Instant pre-rendered Nuci brand audio for "Nutri AI"
   if (isPt && (normalized === "nutri ai" || normalized === "nutriai")) {
     try {
       const wavPath = resolveBrandWavPath();

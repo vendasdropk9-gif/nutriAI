@@ -301,8 +301,8 @@ export const AiCookingAdvisor: React.FC<AiCookingAdvisorProps> = ({
         speak(textToSpeak, { voice: 'Aoede', lang: resolveAutoLocale(), rate: voiceSpeed });
       }
     } catch (err: any) {
-      console.warn("Erro ao consultar Chef Malu:", err);
-      setAdviceError(err?.message || 'Não foi possível consultar a Chef Malu agora. Clique em tentar novamente.');
+      console.warn("Erro ao consultar Chef Nuci:", err);
+      setAdviceError(err?.message || 'Não foi possível consultar a Chef Nuci agora. Clique em tentar novamente.');
     } finally {
       setLoading(false);
     }
@@ -354,7 +354,7 @@ export const AiCookingAdvisor: React.FC<AiCookingAdvisorProps> = ({
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h2 className="text-lg font-bold tracking-tight">Chef Malu IA • Cozinha Orientada</h2>
+              <h2 className="text-lg font-bold tracking-tight">Chef Nuci IA • Cozinha Orientada</h2>
               <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-400/20 text-emerald-100 border border-emerald-300/30">
                 Modo Mãos Sujas 🤲🎙️
               </span>
@@ -434,7 +434,7 @@ export const AiCookingAdvisor: React.FC<AiCookingAdvisorProps> = ({
                 ))}
               </div>
               <p className="text-[10px] text-zinc-400">
-                Ajuste a velocidade de fala da Chef Malu para acompanhar seu ritmo na cozinha.
+                Ajuste a velocidade de fala da Chef Nuci para acompanhar seu ritmo na cozinha.
               </p>
             </div>
 
@@ -597,7 +597,7 @@ export const AiCookingAdvisor: React.FC<AiCookingAdvisorProps> = ({
                 data-malu-voice-id="Aoede"
                 onClick={handleVoiceInput}
                 disabled={loading}
-                title="Falar com a Chef Malu"
+                title="Falar com a Chef Nuci"
                 className={`p-2 rounded-lg text-xs font-medium transition ${
                   isListening 
                     ? 'bg-rose-500 text-white animate-pulse' 
@@ -666,7 +666,7 @@ export const AiCookingAdvisor: React.FC<AiCookingAdvisorProps> = ({
           <div className="p-8 text-center space-y-3 bg-emerald-50/50 dark:bg-emerald-950/20 rounded-xl border border-emerald-100 dark:border-emerald-900/30">
             <Loader2 className="w-8 h-8 text-emerald-600 animate-spin mx-auto" />
             <div className="space-y-1">
-              <p className="text-sm font-semibold text-zinc-800 dark:text-zinc-200">Chef Malu analisando técnicas e nutrição...</p>
+              <p className="text-sm font-semibold text-zinc-800 dark:text-zinc-200">Chef Nuci analisando técnicas e nutrição...</p>
               <p className="text-xs text-zinc-500">Calculando tempos térmicos, proporções e matriz nutricional.</p>
             </div>
           </div>
@@ -698,7 +698,7 @@ export const AiCookingAdvisor: React.FC<AiCookingAdvisorProps> = ({
                   id="play-malu-voice-btn"
                   data-malu-voice-id="Aoede"
                   onClick={playVoiceResponse}
-                  title="Ouvir a voz da Chef Malu (Aoede)"
+                  title="Ouvir a voz da Chef Nuci (Aoede)"
                   className="shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-white dark:bg-zinc-800 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100/50 transition shadow-sm cursor-pointer"
                 >
                   <Volume2 className="w-3.5 h-3.5 text-emerald-600" />
@@ -880,7 +880,7 @@ export const AiCookingAdvisor: React.FC<AiCookingAdvisorProps> = ({
             {/* Follow-up question chips */}
             {result.suggestedFollowUps && result.suggestedFollowUps.length > 0 && (
               <div className="space-y-1.5 pt-2">
-                <span className="text-xs text-zinc-400 font-medium">Continue perguntando à Chef Malu:</span>
+                <span className="text-xs text-zinc-400 font-medium">Continue perguntando à Chef Nuci:</span>
                 <div className="flex flex-wrap gap-1.5">
                   {result.suggestedFollowUps.map((fu, idx) => (
                     <button

@@ -984,7 +984,7 @@ export function DualAvatarWorkoutStudio() {
               }`}
             >
               {isSpeaking ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
-              {isSpeaking ? 'Pausar Áudio da Malu' : 'Ouvir Técnica com Voz Malu'}
+              {isSpeaking ? 'Pausar Áudio da Nuci' : 'Ouvir Técnica com Voz Nuci'}
             </button>
           </div>
         </div>
@@ -1266,7 +1266,7 @@ export function DualAvatarWorkoutStudio() {
             className="flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs transition-colors cursor-pointer"
           >
             <Volume2 className="w-4 h-4" />
-            Voz da Chef Malu (Aoede)
+            Voz da Chef Nuci (Aoede)
           </button>
         </div>
 

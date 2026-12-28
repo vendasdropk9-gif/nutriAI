@@ -17,6 +17,13 @@
 export const SHOW_EXTRAS = false;
 
 /**
+ * FLAG DO BOTÃO FLUTUANTE DE RECEITAS MÁGICAS (CHEF FAB)
+ * - `false` (padrão atual): oculta o botão flutuante de chapéu de chef do canto inferior direito.
+ * - Para reativar facilmente, basta mudar para `true`.
+ */
+export const SHOW_CHEF_FAB = false;
+
+/**
  * Aba inicial padrão do aplicativo quando o usuário abre ou clica na logo.
  * - Com `SHOW_EXTRAS = false`: abre diretamente em `plan` (Plano).
  * - Com `SHOW_EXTRAS = true`: abre em `assistant360` (Assistente 360°).

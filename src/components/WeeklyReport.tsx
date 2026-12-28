@@ -316,10 +316,10 @@ export function WeeklyReport({ profile, onNavigate, onUpdateProfile }: WeeklyRep
                 ? 'bg-red-500 text-white border-red-500 animate-pulse'
                 : 'bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
             }`}
-            title={isEn ? 'Listen to weekly analysis with Malu Aoede voice' : 'Ouvir análise semanal com a voz Malu Aoede'}
+            title={isEn ? 'Listen to weekly analysis with Nuci Aoede voice' : 'Ouvir análise semanal com a voz Nuci Aoede'}
           >
             <Volume2 className="w-4 h-4" />
-            <span>{isSpeaking ? t('listening_malu', isEn ? 'Stop Voice' : 'Parar Voz') : t('listen_malu_summary', isEn ? 'Listen with Malu' : 'Ouvir com Malu')}</span>
+            <span>{isSpeaking ? t('listening_malu', isEn ? 'Stop Voice' : 'Parar Voz') : t('listen_malu_summary', isEn ? 'Listen with Nuci' : 'Ouvir com Nuci')}</span>
           </motion.button>
 
           {/* Metric View Tabs */}

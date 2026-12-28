@@ -2323,7 +2323,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
               </span>
               <div>
                 <h4 className="font-bold text-sm sm:text-base leading-tight">{t('recipe_full_audio_narration', 'Narração em Áudio Completa')}</h4>
-                <p className="text-xs opacity-80 mt-0.5">{t('recipe_audio_hint', 'Ouça toda a receita narrada pela voz da NutriAI Malu')}</p>
+                <p className="text-xs opacity-80 mt-0.5">{t('recipe_audio_hint', 'Ouça toda a receita narrada pela voz da NutriAI Nuci')}</p>
               </div>
             </div>
 
@@ -3261,7 +3261,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                 }`}
               >
                 <Sparkles className="w-3.5 h-3.5 text-emerald-500" />
-                <span>{showAiAdvisor ? (isEn ? 'Close Chef Q&A' : 'Fechar Dúvidas Chef') : (isEn ? 'Ask Chef Malu' : 'Dúvidas com Chef Malu')}</span>
+                <span>{showAiAdvisor ? (isEn ? 'Close Chef Q&A' : 'Fechar Dúvidas Chef') : (isEn ? 'Ask Chef Nuci' : 'Dúvidas com Chef Nuci')}</span>
               </button>
             </div>
           </div>
@@ -3568,7 +3568,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                         data-malu-voice-id="Aoede"
                         onClick={handleReadIngredients}
                         className="px-4 py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-white/10 text-xs sm:text-sm font-bold text-slate-200 flex items-center gap-2 cursor-pointer transition-all active:scale-95"
-                        title={isEn ? "Malu reads the complete ingredients list aloud" : "Malu lê em voz alta a lista completa de ingredientes"}
+                        title={isEn ? "Nuci reads the complete ingredients list aloud" : "Nuci lê em voz alta a lista completa de ingredientes"}
                       >
                         <Utensils className="w-4 h-4 text-emerald-400" />
                         <span>{isEn ? 'Ingredients' : 'Ingredientes'}</span>
@@ -4276,7 +4276,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                           <div className="flex items-center justify-between border-b border-emerald-500/10 pb-2.5 mb-3">
                             <span className="flex items-center gap-2 text-xs uppercase tracking-wider text-emerald-600 dark:text-emerald-400 font-bold">
                               <ChefHat className="w-4 h-4" />
-                              {isEn ? "Chef Malu's Prep Tips" : 'Dicas de Preparo da Chef Malu'}
+                              {isEn ? "Chef Nuci's Prep Tips" : 'Dicas de Preparo da Chef Nuci'}
                             </span>
                             <span className="flex items-center gap-1 text-[10px] bg-emerald-500/10 dark:bg-emerald-400/10 text-emerald-600 dark:text-emerald-400 font-bold font-sans uppercase tracking-wider px-2 py-0.5 rounded-full border border-emerald-500/20">
                               <Sparkles className="w-2.5 h-2.5" />
@@ -4380,7 +4380,7 @@ _Gerado com NutriPlate App - Seu Guia Saudável_ 💚`;
                                 className="text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:underline flex items-center gap-1.5"
                               >
                                 <Sparkles className="w-3.5 h-3.5" />
-                                {isEn ? "Load Chef Malu's Prep Tips" : 'Carregar Dicas de Preparo da Chef Malu'}
+                                {isEn ? "Load Chef Nuci's Prep Tips" : 'Carregar Dicas de Preparo da Chef Nuci'}
                               </button>
                             </div>
                           )}

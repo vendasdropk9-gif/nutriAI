@@ -595,7 +595,7 @@ export function MealPlanCalorieSwapAnalyzer({
                         <VoicePlayButton
                           text={swap.assistantMessage}
                           size="sm"
-                          title={isEn ? 'Listen to advice with Malu voice' : 'Ouvir conselho com a voz da Malu'}
+                          title={isEn ? 'Listen to advice with Nuci voice' : 'Ouvir conselho com a voz da Nuci'}
                         />
                       )}
                     </div>

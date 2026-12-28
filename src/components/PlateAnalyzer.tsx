@@ -1144,7 +1144,7 @@ export function PlateAnalyzer({ profile, onUpdateProfile, onAwardPoints }: Plate
                       <VoicePlayButton
                         text={analysisResult.assistantMessage}
                         size="sm"
-                        title={isEn ? "Listen to feedback with Malu's voice" : "Ouvir parecer com a voz da Malu"}
+                        title={isEn ? "Listen to feedback with Nuci's voice" : "Ouvir parecer com a voz da Nuci"}
                       />
                     )}
                   </div>

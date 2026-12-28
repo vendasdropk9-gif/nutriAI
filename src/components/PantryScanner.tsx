@@ -1956,7 +1956,7 @@ export const PantryScanner: React.FC<PantryScannerProps> = ({ profile, onCookRec
             }`}
           >
             <ChefHat className="w-3.5 h-3.5" />
-            <span>Chef Malu (Dúvidas de Cozinha)</span>
+            <span>Chef Nuci (Dúvidas de Cozinha)</span>
           </button>
 
           <button
@@ -3760,7 +3760,7 @@ export const PantryScanner: React.FC<PantryScannerProps> = ({ profile, onCookRec
             <div className="p-10 text-center space-y-3 bg-amber-50/50 dark:bg-amber-950/20 rounded-2xl border border-amber-200 dark:border-amber-900/40">
               <Loader2 className="w-8 h-8 text-amber-600 animate-spin mx-auto" />
               <p className="text-sm font-semibold text-zinc-800 dark:text-zinc-200">
-                Chef Malu criando receitas para salvar seus ingredientes...
+                Chef Nuci criando receitas para salvar seus ingredientes...
               </p>
               <p className="text-xs text-zinc-500">
                 Priorizando alimentos com prazo iminente para zero desperdício e máxima nutrição.

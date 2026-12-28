@@ -45,7 +45,7 @@ export const HandsFreeVoiceCommandsPanel: React.FC<HandsFreeVoiceCommandsPanelPr
           variations: ['pause', 'stop', 'wait', 'hold on', 'silence', 'pausa', 'pare'],
           action: 'Stops aloud reading immediately (under 150ms response time).',
           kitchenTip: 'Ideal when oil splatters, water boils over, or you need extra time.',
-          samplePhrase: '"Malu, PAUSE!" or just "PAUSE"',
+          samplePhrase: '"Nuci, PAUSE!" or just "PAUSE"',
           badgeColor: 'bg-amber-500/20 text-amber-300 border-amber-500/40'
         },
         {
@@ -98,7 +98,7 @@ export const HandsFreeVoiceCommandsPanel: React.FC<HandsFreeVoiceCommandsPanelPr
           primary: 'REPEAT INGREDIENTS',
           simulateCmd: 'repeat ingredients',
           variations: ['repeat ingredients', 'ingredients', 'list ingredients', 'what ingredients', 'repetir ingrediente'],
-          action: 'Malu reads aloud the full recipe ingredient list and measurements.',
+          action: 'Nuci reads aloud the full recipe ingredient list and measurements.',
           kitchenTip: 'Helpful to verify seasoning proportions or check what still goes into the pan.',
           samplePhrase: '"Repeat ingredients" or "List ingredients"',
           badgeColor: 'bg-teal-500/20 text-teal-300 border-teal-500/40'
@@ -135,7 +135,7 @@ export const HandsFreeVoiceCommandsPanel: React.FC<HandsFreeVoiceCommandsPanelPr
           variations: ['pausa', 'pausar', 'pare', 'parar', 'espera', 'aguarde', 'silêncio', 'calma', 'stop', 'pause'],
           action: 'Interrompe a leitura em voz alta instantaneamente (resposta em <150ms).',
           kitchenTip: 'Ideal para quando o óleo espirrar, a água ferver ou você precisar de mais tempo.',
-          samplePhrase: '"Malu, PAUSA!" ou apenas "PAUSA"',
+          samplePhrase: '"Nuci, PAUSA!" ou apenas "PAUSA"',
           badgeColor: 'bg-amber-500/20 text-amber-300 border-amber-500/40'
         },
         {
@@ -188,7 +188,7 @@ export const HandsFreeVoiceCommandsPanel: React.FC<HandsFreeVoiceCommandsPanelPr
           primary: 'REPETIR INGREDIENTE',
           simulateCmd: 'repetir ingrediente',
           variations: ['repetir ingrediente', 'ingredientes', 'quais ingredientes', 'ler ingredientes', 'listar ingredientes'],
-          action: 'Malu lê em voz alta a lista completa de ingredientes e quantidades da receita.',
+          action: 'Nuci lê em voz alta a lista completa de ingredientes e quantidades da receita.',
           kitchenTip: 'Útil para confirmar proporções de temperos ou conferir o que ainda falta adicionar à panela.',
           samplePhrase: '"Repetir ingredientes" ou "Quais ingredientes?"',
           badgeColor: 'bg-teal-500/20 text-teal-300 border-teal-500/40'

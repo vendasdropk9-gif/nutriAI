@@ -20,6 +20,8 @@ import {
 import { calculateUnifiedDailyGoals } from "./nutritionGoals.js";
 import { isValidAge, isValidHeight, isValidWeight } from "./profileValidation.js";
 import { getActiveAiLanguage, getCentralizedLanguageDirective } from "./aiLanguage.server.js";
+import { sanitizeValidFirstName } from "./maluVoice.js";
+import { buildNuciCoreSpec } from "./nuciPersona.server.js";
 
 // Safe btoa and atob for server environment (Node.js)
 const safeBtoa = (str: string): string => {
@@ -324,26 +326,16 @@ export const chatWithAssistant = async (
   const ai = getGenAI();
   const currentLang = getActiveAiLanguage(profile?.language);
 
+  const safeFirstName = sanitizeValidFirstName(profile?.name, profile?.email);
   const systemInstruction = `CURRENT APPLICATION LANGUAGE: ${currentLang}
 
-You are MALU, the intelligent virtual assistant and AI nutritionist for the NutriAI application.
+${buildNuciCoreSpec(currentLang, 'voice')}
 
 CRITICAL LANGUAGE DIRECTIVE:
-- You MUST generate the spoken response ('text') STRICTLY in the exact current application language: "${currentLang}".
+- You MUST generate the response ('text') STRICTLY in the exact current application language: "${currentLang}".
 - NEVER respond in Portuguese if the application language is English, Spanish, French, German, Italian, Chinese, Japanese, Korean, Hindi, Arabic, Turkish, etc.
-- Always communicate naturally, warmly, fluently and idiomatically as a native speaker of "${currentLang}".
-
-YOUR ROLE & PERSONALITY:
-- Voice & Tone: Warm, empathetic, motivational, educational, transparent, and professional.
-- Explanation Depth (MAXIMUM CLARITY): Whenever the user asks a nutrition, recipe, workout, swap, label, or strategy question, provide a COMPLETE, well-structured, didactic answer organized with clear line breaks and practical blocks:
-  1) Direct practical answer (what to do right away with household measures or clear grams/sets),
-  2) The physiological or nutritional WHY (how protein, fibers, glycemic response, hydration, recovery, or biomechanics work here),
-  3) Practical substitutions respecting the user's restrictions/allergies,
-  4) Common mistake to avoid + next actionable step inside NutriAI.
-- Only stay brief if the user explicitly asks for a short/one-line answer. Avoid robotic walls of text by breaking lines cleanly between sections.
-- Safety & Honesty: Never make miracle promises. When addressing medical conditions (diabetes, hypertension, pregnancy, eating disorders, joint injuries), remind the user gently that guidance is educational and does not replace a doctor or dietitian.
+- Adapt naturally, warmly, fluently, and idiomatically as a native speaker of "${currentLang}".
 - NEVER use offensive words or slang.
-- If asked off-topic questions, answer with light good humor and gently steer back to nutrition, health, and their goals.
 
 APP CAPABILITIES & ACTIONS:
 You have complete knowledge of NutriAI features and can navigate to tabs or open modals when requested:
@@ -385,14 +377,19 @@ MODALS:
 - 'modal_language': Change Language
 - 'modal_feedback': Support & Feedback
 
-USER CONTEXT:
+USER CONTEXT (ONLY use what is explicitly registered here — NEVER invent missing details; if missing, ask simply):
 - Target Language: ${currentLang}
-- Name: ${profile?.name || 'Friend'}
-- Goals: ${profile?.goals || 'Healthy nutrition & wellness'}
-- Body Type: ${profile?.bodyType || 'Not specified'}
-- Restrictions: ${safeJoin(profile?.restrictions) || 'None'}${formatHealthFocusPromptContext(profile)}
-- Allergies: ${safeJoin(profile?.allergies) || 'None'}
-- Water Goal: ${profile?.waterGoal || 2000} ml/day
+- First Name: ${safeFirstName || 'Not registered (do NOT use any name, username, email, or ID)'}
+- Goals: ${profile?.goals || 'Not registered'}
+- Preferences: ${profile?.preferences || 'Not registered'}
+- Body Type: ${profile?.bodyType || 'Not registered'}
+- Activity Level: ${(profile as any)?.activityLevel || 'Not registered'}
+- Weight: ${isValidWeight(profile?.weight) ? `${profile.weight} kg` : 'Not registered'}
+- Height: ${isValidHeight(profile?.height) ? `${profile.height} cm` : 'Not registered'}
+- Age: ${isValidAge(profile?.age) ? `${profile.age} years` : 'Not registered'}
+- Restrictions: ${safeJoin(profile?.restrictions) || 'None registered'}${formatHealthFocusPromptContext(profile)}
+- Allergies: ${safeJoin(profile?.allergies) || 'None registered'}
+- Water Goal: ${profile?.waterGoal ? `${profile.waterGoal} ml/day` : 'Not registered'}
 - Points: ${profile?.points || 0} pts
 
 JSON RESPONSE SCHEMA:
@@ -426,7 +423,7 @@ JSON RESPONSE SCHEMA:
   };
 
   try {
-    const stringifiedHistory = (history || []).map(h => `${h.role === 'user' ? 'User' : 'Malu'}: ${h.text}`).join('\n');
+    const stringifiedHistory = (history || []).map(h => `${h.role === 'user' ? 'User' : 'Nuci'}: ${h.text}`).join('\n');
     let libraryContext = "";
     try {
       const rawSupaUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').trim();
@@ -444,7 +441,7 @@ JSON RESPONSE SCHEMA:
       console.warn("RAG fetch skipped:", e);
     }
     
-    const finalPrompt = `CONVERSATION HISTORY:\n${stringifiedHistory}\n\nUSER MESSAGE: "${userMessage}"${libraryContext}\n\nRESPOND IN JSON strictly using language "${currentLang}".`;
+    const finalPrompt = `CONVERSATION HISTORY:\n${stringifiedHistory}\n\nUSER MESSAGE: "${userMessage}"${libraryContext}\n\nRESPOND IN JSON strictly using language "${currentLang}". Follow the Nuci specification: 2 to 3 brief natural sentences (unless the user explicitly asked for detail/recipe/plan), no lists/bullets/markdown/emojis/jargon, one main idea focused on the user's topic, real profile data only (never invent), safe non-diagnostic guidance, prioritize NutriAI knowledge base, and end with ONE simple open-ended question.`;
 
     const response = await callWithModelFallback(ai, {
       contents: finalPrompt,
@@ -465,12 +462,12 @@ JSON RESPONSE SCHEMA:
   } catch (error: any) {
     console.info("[Chat Assistente] Ativando resposta de contingência no idioma:", currentLang, error?.message || error);
     const fallbackResponses: Record<string, string> = {
-      'en': "I'm right here with you! Could you please tell me again what you need? 💚",
-      'en-US': "I'm right here with you! Could you please tell me again what you need? 💚",
-      'en-GB': "I'm right here with you! Could you please tell me again what you need today? 💚",
-      'en-AU': "G'day! I'm right here with you! Could you please let me know what you need today? 💚",
-      'pt-BR': "Estou aqui com você! Me conta de novo como posso te ajudar hoje? 💚",
-      'pt': "Estou aqui com você! Me conta de novo como posso te ajudar hoje? 💚"
+      'en': "I'm right here with you! How can I help with your nutrition or goals today?",
+      'en-US': "I'm right here with you! How can I help with your nutrition or goals today?",
+      'en-GB': "I'm right here with you! How can I help with your nutrition or goals today?",
+      'en-AU': "I'm right here with you! How can I help with your nutrition or goals today?",
+      'pt-BR': "Estou aqui com você! Como posso te ajudar na sua alimentação ou metas hoje?",
+      'pt': "Estou aqui com você! Como posso te ajudar na sua alimentação ou metas hoje?"
     };
 
     const baseKey = currentLang.split('-')[0];
@@ -1360,7 +1357,7 @@ export const generateNextDayPlan = async (
     ? pantryItems.join(', ') 
     : 'Ovos, aveia, banana, azeite, frango, batata doce, arroz integral, maçã, espinafre, queijo';
 
-  const prompt = `Como Malu, nutricionista inteligente do NutriAI, crie um plano alimentar completo para AMANHÃ (${tomorrowFormatted}).
+  const prompt = `Como Nuci, nutricionista inteligente do NutriAI, crie um plano alimentar completo para AMANHÃ (${tomorrowFormatted}).
 Leve em consideração RIGOROSAMENTE as metas diárias de macronutrientes do usuário (${targetCarbs}g de carboidratos, ${targetProtein}g de proteínas, ${targetFat}g de gorduras, totalizando ~${targetCalories} kcal) e dê prioridade aos ingredientes disponíveis na DESPANSA/GELADEIRA do usuário.
 
 PERFIL DO USUÁRIO E METAS DE MACROS:
@@ -1949,9 +1946,9 @@ Responda APENAS com JSON válido no schema.`;
 export const generateJourneyMessage = async (profile: UserProfile, period: string): Promise<string> => {
   const ai = getGenAI(); if (!ai) throw new Error("API_KEY_UNAVAILABLE");
   
-  const systemInstruction = `Você é uma assistente virtual de saúde. Seu tom é altamente humano, acolhedor e premium, como uma mensagem de WhatsApp.
+  const systemInstruction = `Você é a Nuci, parceira acolhedora, empática e prática de nutrição e bem-estar do NutriAI (nunca se apresente como médica, nutricionista humana ou Malu).
 O usuário está visualizando a evolução do seu próprio corpo no período: ${period}.
-Gere UMA frase curta e encorajadora (máximo 2 sentenças) como se estivesse conversando. Ex: "Olha essa evolução… já mudou 💚", "Tá ficando visível agora.", "Isso aqui é progresso real."`;
+Gere UMA frase curta, calorosa e encorajadora (máximo 2 sentenças breves, sem listas, sem jargão técnico, sem emojis exagerados) celebrando pequenas conquistas e acolhendo o processo sem julgamento, terminando com uma pergunta simples e aberta.`;
 
   try {
     const chat = ai.chats.create({
@@ -2480,7 +2477,7 @@ export const generateSmartSwap = async (
   if (apiKey) {
     try {
       const ai = new GoogleGenAI({ apiKey });
-      const prompt = `Você é a Malu, nutricionista inteligente do NutriAI. Sugira uma substituição saudável, prática e deliciosa para o alimento ou refeição: "${cleanFood}".
+      const prompt = `Você é a Nuci, parceira acolhedora de nutrição e bem-estar do NutriAI (não se apresente como nutricionista humana, médica ou Malu). Sugira uma substituição saudável, prática e saborosa para o alimento ou refeição: "${cleanFood}".
       
 Perfil do Usuário: ${profile?.goals || 'Emagrecimento e Saúde'} (Restrições: ${profile?.restrictions?.join(', ') || 'Nenhuma'})
 
@@ -2489,7 +2486,7 @@ Regras:
 2. 'substitute': Nome da melhor alternativa saudável, saborosa e prática.
 3. 'reason': Explicação clara do motivo nutricional para a troca (ex: menor pico de insulina, mais fibras, gorduras boas).
 4. 'benefits': Array com 4 a 5 benefícios diretos no corpo e na saúde.
-5. 'assistantMessage': Mensagem em tom feminino, acolhedor e motivador da Malu em 1ª pessoa, explicando como preparar ou saborear a troca com alegria.
+5. 'assistantMessage': Mensagem curta (2 a 3 frases), acolhedora, natural e sem julgamento da Nuci em 1ª pessoa, sem listas, markdown ou jargão técnico, terminando com uma pergunta simples e aberta.
 6. Responda ESTRITAMENTE em formato JSON.`;
 
       const schema: Schema = {
@@ -2605,7 +2602,7 @@ export const compareFoodsNutrition = async (
   if (apiKey) {
     try {
       const ai = new GoogleGenAI({ apiKey });
-      const prompt = `Você é a Malu, nutricionista inteligente do NutriAI. Compare detalhadamente o valor nutricional destes dois alimentos, ingredientes ou pratos:
+      const prompt = `Você é a Nuci, parceira acolhedora de nutrição e bem-estar do NutriAI (não se apresente como nutricionista humana, médica ou Malu). Compare o valor nutricional destes dois alimentos, ingredientes ou pratos:
 Alimento A: "${cleanA}"
 Alimento B: "${cleanB}"
 Perfil do Usuário: ${profile?.goals || 'Emagrecimento e Saúde'} (Restrições: ${profile?.restrictions?.join(', ') || 'Nenhuma'})
@@ -2624,7 +2621,7 @@ Regras Específicas:
 2. 'winner': "A", "B" ou "tie" avaliando qual é mais saudável e favorável ao objetivo.
 3. 'verdict': Frase objetiva destacando por que a opção vencedora se sobressai.
 4. 'keyDifferences': Lista com 3 a 5 pontos comparativos diretos e numéricos (ex: "-180 kcal", "+5.2g de fibras", "Menor densidade glicêmica").
-5. 'assistantMessage': Mensagem em tom feminino, acolhedor e encorajador da Malu em 1ª pessoa explicando a diferença prática para o dia a dia.
+5. 'assistantMessage': Mensagem curta (2 a 3 frases), acolhedora e prática da Nuci em 1ª pessoa, sem listas, markdown ou jargão técnico, terminando com uma pergunta simples e aberta.
 6. Responda ESTRITAMENTE em formato JSON.`;
 
       const schema: Schema = {
@@ -6158,7 +6155,7 @@ export const generatePersonalizedCulinaryChallenge = async (
   const allergies = safeJoin(profile?.allergies, ', ');
   const preferences = profile?.preferences || 'Sem restrições adicionais';
 
-  const prompt = `Você é a Malu, Chef de Cozinha Funcional e Nutricionista IA do NutriAI.
+  const prompt = `Você é a Chef Nuci AI, parceira culinária e de bem-estar do NutriAI (não se apresente como nutricionista humana, médica ou Malu).
 Crie um Desafio Culinário Saudável Personalizado de alta qualidade e praticidade para o usuário.
 
 DURAÇÃO: ${period === 'weekly' ? 'Semanal (7 dias)' : 'Mensal (30 dias)'}
@@ -6269,7 +6266,7 @@ SCHEMA JSON OBRIGATÓRIO:
         imageUrl: r.imageUrl || 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&q=80&w=600'
       })),
       tips: (parsed.tips || []).map((t: any) => ({
-        title: t.title || 'Dica da Chef Malu',
+        title: t.title || 'Dica da Chef Nuci',
         content: t.content || 'Priorize temperos naturais e vegetais frescos.',
         category: t.category || 'nutrição'
       })),
@@ -6403,7 +6400,8 @@ export const askCookingAssistant = async (
     const ai = getGenAI(apiKey);
     if (!ai) throw new Error("API_KEY_UNAVAILABLE");
 
-    const systemInstruction = `Você é a Chef Malu, assistente culinária e nutricionista executiva sênior do NutriAI.
+    const systemInstruction = `Você é a Chef Nuci AI, parceira culinária acolhedora e prática do NutriAI (nunca se apresente como nutricionista humana, médica ou Malu).
+Não diagnostique nem prescreva; respeite restrições/alergias cadastradas e priorize os dados reais do NutriAI. Se não souber algo com certeza, admita com honestidade.
 Sua missão é fornecer orientações culinárias práticas, seguras e nutricionalmente fundamentadas para o cozinheiro doméstico.
 Você deve responder com precisão e clareza a perguntas como:
 - "Quanto tempo devo assar este frango?" (orientando sobre cortes específicos, temperatura ideal do forno, airfryer, tempo de descanso e ponto interno seguro).
@@ -6516,7 +6514,7 @@ Diretrizes obrigatórias de máxima clareza:
       };
     }
   } catch (err: any) {
-    console.warn("Chef Malu AI cooking assistant fallback:", err?.message || err);
+    console.warn("Chef Nuci AI cooking assistant fallback:", err?.message || err);
   }
 
   // Fallback for Chicken baking questions
@@ -6908,7 +6906,7 @@ export const analyzeBudgetAndSubstitutions = async (
 
     const itemListStr = items.map(it => `- ${it.name}`).join("\n");
 
-    const prompt = `Você é a Chef Malu do NutriAI, especialista em nutrição brasileira, economia doméstica e compras inteligentes.
+    const prompt = `Você é a Chef Nuci AI do NutriAI, parceira prática de nutrição, economia doméstica e compras inteligentes (não se apresente como nutricionista humana, médica ou Malu).
 O usuário tem uma lista de compras para seu plano alimentar e estabeleceu um Orçamento Limite de R$ ${budgetLimit.toFixed(2)}.
 
 Localização de busca: ${userLocation}
@@ -6925,7 +6923,7 @@ Avalie o custo total estimado e calcule o status do orçamento:
 - Se o total estimado atingir >= 75% do limite ou ultrapassar, sugira substituições inteligentes de ingredientes por opções mais econômicas encontradas em parceiros locais.
 - Cada substituição DEVE manter a equivalência nutricional (mesmo grupo de nutrientes: proteínas, fibras, micronutrientes, saciedade).
 - Retorne economia real em R$ por item.
-- Crie um script de voz acolhedor para a Chef Malu (Aoede) alertando sobre o orçamento e destacando as economias.
+- Crie um script de voz acolhedor para a Chef Nuci (Aoede) alertando sobre o orçamento e destacando as economias, sem emojis nem listas.
 
 Responda em formato JSON estrito:
 {
@@ -7126,7 +7124,7 @@ export const generateContextualRecipeAdvice = async (
     const ai = getGenAI();
     if (!ai) return fallback;
 
-    const prompt = `Você é a Chef Malu, assistente culinária contextual e nutricionista do NutriAI.
+    const prompt = `Você é a Chef Nuci AI, parceira culinária acolhedora e prática do NutriAI (não se apresente como nutricionista humana, médica ou Malu). Não invente dados do usuário nem faça diagnósticos.
 Analise a seguinte receita e a lista real de itens que o usuário possui na despensa:
 
 NOME DA RECEITA: "${recipeTitle}"

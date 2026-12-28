@@ -137,16 +137,16 @@ export const AVATAR_SPECIAL_POSES: AvatarPoseItem[] = [
   },
   {
     id: 'pose-wave',
-    name: 'Aceno Amigável da Malu',
-    nameEn: "Malu's Friendly Wave",
+    name: 'Aceno Amigável da Nuci',
+    nameEn: "Nuci's Friendly Wave",
     category: 'pose',
     icon: '👋',
     targetMuscles: ['Deltóides', 'Antebraço'],
     targetMusclesEn: ['Deltoids', 'Forearms'],
     description: 'Aceno amigável da assistente virtual com movimento biomecânico natural do membro superior.',
     descriptionEn: 'Friendly wave from your virtual assistant with natural upper-limb biomechanical motion.',
-    maluTip: 'Olá! Sou a Malu, sua nutricionista e treinadora inteligente. Estou aqui para guiar cada movimento seu!',
-    maluTipEn: 'Hi! I am Malu, your smart nutritionist and coach. I am here to guide every move you make!'
+    maluTip: 'Oi! Eu sou a Nuci, sua parceira de nutrição e bem-estar no NutriAI. Como você está se sentindo hoje?',
+    maluTipEn: 'Hi! I am Nuci, your nutrition and wellness partner at NutriAI. How are you feeling today?'
   }
 ];
 
@@ -494,7 +494,7 @@ export function InteractiveAvatarStudioModal({
                   ? 'bg-emerald-500 text-white border-emerald-400 animate-pulse'
                   : 'bg-slate-900/90 text-slate-300 border-slate-700/80 hover:bg-slate-800'
               }`}
-              title={isEn ? 'Listen to voice guidance with Malu (Aoede Voice)' : 'Ouvir instrução de voz com a Malu (Voz Aoede)'}
+              title={isEn ? 'Listen to voice guidance with Nuci (Aoede Voice)' : 'Ouvir instrução de voz com a Nuci (Voz Aoede)'}
             >
               {isSpeaking ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4 text-emerald-400" />}
             </button>

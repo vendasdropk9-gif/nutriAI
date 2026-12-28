@@ -380,8 +380,8 @@ export function WorkoutCalendarComponent({ profile, onUpdateProfile, onStartWork
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 {isEn
-                  ? 'Scheduled times on the cards below trigger notifications and voice alerts with Malu.'
-                  : 'Os horários agendados nos cards abaixo disparam notificações e áudio com a voz da Malu.'}
+                  ? 'Scheduled times on the cards below trigger notifications and voice alerts with Nuci.'
+                  : 'Os horários agendados nos cards abaixo disparam notificações e áudio com a voz da Nuci.'}
               </p>
             </div>
           </div>
@@ -565,7 +565,7 @@ export function WorkoutCalendarComponent({ profile, onUpdateProfile, onStartWork
                                 handleTestReminderSpeech(day, dayReminderTime);
                               }}
                               className="p-1 rounded-md text-slate-400 hover:text-purple-500 transition cursor-pointer"
-                              title={isEn ? "Listen to Malu's reminder" : 'Ouvir lembrete da Malu'}
+                              title={isEn ? "Listen to Nuci's reminder" : 'Ouvir lembrete da Nuci'}
                             >
                               <Volume2 className="w-3.5 h-3.5" />
                             </button>

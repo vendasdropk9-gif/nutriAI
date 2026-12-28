@@ -531,7 +531,7 @@ export function ExpertTips({
               <VoicePlayButton
                 text={`${currentTip.title}. ${currentTip.message}`}
                 size="sm"
-                title="Ouvir dica com a voz da Malu"
+                title="Ouvir dica com a voz da Nuci"
               />
             </div>
 

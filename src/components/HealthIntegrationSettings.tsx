@@ -767,7 +767,7 @@ export const HealthIntegrationSettings: React.FC<HealthIntegrationSettingsProps>
                 className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 hover:bg-emerald-200 transition-colors w-full sm:w-auto text-center shrink-0"
               >
                 <Volume2 className={`w-3.5 h-3.5 ${isSpeaking ? 'animate-pulse text-emerald-600' : ''}`} />
-                <span>{isEn ? 'Listen to Chef Malu' : 'Ouvir Chef Malu'}</span>
+                <span>{isEn ? 'Listen to Chef Nuci' : 'Ouvir Chef Nuci'}</span>
               </button>
             </div>
           </motion.div>

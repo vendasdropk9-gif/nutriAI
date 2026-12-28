@@ -276,7 +276,7 @@ export function SmartShoppingScheduler({
                     ? 'bg-rose-600 text-white border-rose-500 animate-pulse'
                     : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40 hover:bg-emerald-500/30'
                 }`}
-                title="Ouvir resumo do agendamento com a voz da Malu"
+                title="Ouvir resumo do agendamento com a voz da Nuci"
               >
                 <Volume2 className="w-5 h-5" />
                 <span className="hidden sm:inline">Ouvir Resumo</span>

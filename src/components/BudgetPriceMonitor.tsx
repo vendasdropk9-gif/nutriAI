@@ -245,10 +245,10 @@ export function BudgetPriceMonitor({
                 ? 'bg-amber-100 border-amber-300 text-amber-700 dark:bg-amber-950/40 animate-pulse'
                 : 'bg-slate-50 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-emerald-600'
             }`}
-            title="Ouvir análise por voz com a Chef Malu"
+            title="Ouvir análise por voz com a Chef Nuci"
           >
             {isSpeaking ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4 text-emerald-500" />}
-            <span className="hidden sm:inline">{isSpeaking ? 'Pausar Voz' : 'Ouvir Malu'}</span>
+            <span className="hidden sm:inline">{isSpeaking ? 'Pausar Voz' : 'Ouvir Nuci'}</span>
           </button>
 
           <button
@@ -425,7 +425,7 @@ export function BudgetPriceMonitor({
               <Info className="w-4 h-4 text-rose-500 shrink-0" />
               <span>
                 {activeAnalysis.substitutions.length > 0 
-                  ? `Dica da Chef Malu: Aplicando as ${activeAnalysis.substitutions.length} trocas sugeridas abaixo, sua compra cairá para R$ ${activeAnalysis.projectedTotalAfterSubstitutions.toFixed(2)}, recuperando o equilíbrio sem perder nutrientes!`
+                  ? `Dica da Chef Nuci: Aplicando as ${activeAnalysis.substitutions.length} trocas sugeridas abaixo, sua compra cairá para R$ ${activeAnalysis.projectedTotalAfterSubstitutions.toFixed(2)}, recuperando o equilíbrio sem perder nutrientes!`
                   : 'Dica: Aumente o teto com o controle deslizante ou remova itens não essenciais para manter o orçamento.'}
               </span>
             </div>

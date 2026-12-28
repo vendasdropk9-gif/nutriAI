@@ -25,7 +25,7 @@ export function VoiceShortcutsModal({ isOpen, onClose, activeTab = 'assistant360
       case 'trainer': return language?.startsWith('pt') ? 'Treino Personalizado' : 'Personal Trainer';
       case 'profile': return language?.startsWith('pt') ? 'Perfil de Saúde' : 'Health Profile';
       case 'plan': return language?.startsWith('pt') ? 'Plano Nutricional' : 'Nutrition Plan';
-      case 'coach': return language?.startsWith('pt') ? 'Treinadora (Malu)' : 'Coach (Malu)';
+      case 'coach': return language?.startsWith('pt') ? 'Treinadora (Nuci)' : 'Coach (Nuci)';
       default: return language?.startsWith('pt') ? 'Painel Principal' : 'Main Dashboard';
     }
   };
@@ -50,7 +50,7 @@ export function VoiceShortcutsModal({ isOpen, onClose, activeTab = 'assistant360
         { id: 'trainer', phrase: language?.startsWith('pt') ? '"Treino" / "Exercício"' : '"Workout" / "Fitness"', desc: language?.startsWith('pt') ? 'Inicia o modo de Treino Personalizado' : 'Starts Personalized Workout mode', icon: <Dumbbell className="w-4 h-4 text-teal-500" /> },
         { id: 'glucose', phrase: language?.startsWith('pt') ? '"Monitor de Glicose" / "Açúcar"' : '"Glucose monitor" / "Sugar"', desc: language?.startsWith('pt') ? 'Abre o registro e histórico glicêmico' : 'Opens glucose tracker and history', icon: <Activity className="w-4 h-4 text-red-400" /> },
         { id: 'habits', phrase: language?.startsWith('pt') ? '"Água" / "Hidratação"' : '"Water" / "Hydration"', desc: language?.startsWith('pt') ? 'Abre o painel de hidratação e hábitos' : 'Opens hydration and habits panel', icon: <Droplets className="w-4 h-4 text-blue-400" /> },
-        { id: 'coach', phrase: language?.startsWith('pt') ? '"Treinadora" / "Malu" / "Conversa"' : '"Coach" / "Malu" / "Chat"', desc: language?.startsWith('pt') ? 'Inicia conversa com a assistente Malu' : 'Starts conversation with assistant Malu', icon: <MessageCircle className="w-4 h-4 text-emerald-400" /> },
+        { id: 'coach', phrase: language?.startsWith('pt') ? '"Treinadora" / "Nuci" / "Conversa"' : '"Coach" / "Nuci" / "Chat"', desc: language?.startsWith('pt') ? 'Inicia conversa com a assistente Nuci' : 'Starts conversation with assistant Nuci', icon: <MessageCircle className="w-4 h-4 text-emerald-400" /> },
       ]
     },
     {
@@ -106,7 +106,7 @@ export function VoiceShortcutsModal({ isOpen, onClose, activeTab = 'assistant360
               <div>
                 <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 text-[10px] font-bold uppercase tracking-wider mb-1">
                   <Sparkles className="w-3 h-3" />
-                  <span>Malu / Aoede Voice Assistant</span>
+                  <span>Nuci / Aoede Voice Assistant</span>
                 </div>
                 <h3 className="text-xl font-display font-bold text-white">
                   {t('voice_shortcuts_title', 'Atalhos de Voz Disponíveis')}

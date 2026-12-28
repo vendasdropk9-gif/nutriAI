@@ -132,10 +132,10 @@ export function PantryDepletionPredictor({
                 ? 'bg-amber-100 border-amber-300 text-amber-700 dark:bg-amber-950/40 animate-pulse'
                 : 'bg-white dark:bg-slate-800 border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50'
             }`}
-            title="Ouvir diagnóstico da despensa com a Chef Malu"
+            title="Ouvir diagnóstico da despensa com a Chef Nuci"
           >
             {isSpeaking ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4 text-indigo-600" />}
-            <span className="hidden sm:inline">{isSpeaking ? 'Pausar Voz' : 'Ouvir Malu'}</span>
+            <span className="hidden sm:inline">{isSpeaking ? 'Pausar Voz' : 'Ouvir Nuci'}</span>
           </button>
 
           {criticalAffordableItems.length > 0 && (

@@ -133,10 +133,10 @@ export function DailyWorkoutTipCard({ profile, onNavigate }: DailyWorkoutTipCard
               ? 'bg-red-500 text-white border-red-500 animate-pulse'
               : 'bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border-emerald-500/40'
           }`}
-          title={isEn ? 'Listen with Malu (Aoede)' : 'Ouvir com Malu (Aoede)'}
+          title={isEn ? 'Listen with Nuci (Aoede)' : 'Ouvir com Nuci (Aoede)'}
         >
           <Volume2 className="w-4 h-4" />
-          <span>{isSpeaking ? (isEn ? 'Stop Voice' : 'Parar Voz') : (isEn ? 'Listen with Malu' : 'Ouvir com Malu')}</span>
+          <span>{isSpeaking ? (isEn ? 'Stop Voice' : 'Parar Voz') : (isEn ? 'Listen with Nuci' : 'Ouvir com Nuci')}</span>
         </motion.button>
       </div>
 

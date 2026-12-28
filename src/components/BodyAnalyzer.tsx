@@ -785,7 +785,7 @@ export function BodyAnalyzer({ profile, onUpdateProfile, onAwardPoints }: BodyAn
                     <VoicePlayButton
                       text={analysisResult.assistantMessage}
                       size="md"
-                      title="Ouvir análise com a voz da Malu"
+                      title="Ouvir análise com a voz da Nuci"
                     />
                   )}
                   <div className="pt-1 flex-1">

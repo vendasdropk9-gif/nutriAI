@@ -638,8 +638,8 @@ export function NutritionalDashboard({ profile, onUpdateProfile }: NutritionalDa
           ? 'Great job staying consistent with logging your meals! Continuous tracking boosts medium- and long-term nutritional goal success by 80%.'
           : 'Parabéns pela disciplina em registrar suas refeições! O registro contínuo eleva em 80% a taxa de sucesso nas metas nutricionais a médio e longo prazo.',
         recommendedAction: isEn
-          ? 'Keep logging your snacks so Malu can fine-tune your upcoming meals.'
-          : 'Continue registrando seus lanches para que a Malu ajuste as próximas refeições.'
+          ? 'Keep logging your snacks so Nuci can fine-tune your upcoming meals.'
+          : 'Continue registrando seus lanches para que a Nuci ajuste as próximas refeições.'
       });
     } else {
       tips.push({

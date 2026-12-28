@@ -502,7 +502,7 @@ export async function exportRecipeToPdf(
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(8.5);
     doc.setTextColor(6, 95, 70);
-    doc.text(isEn ? "CHEF MALU'S TIP" : 'DICA DA CHEF MALU', marginX + 4, y + 5.5);
+    doc.text(isEn ? "CHEF NUCI'S TIP" : 'DICA DA CHEF NUCI', marginX + 4, y + 5.5);
 
     doc.setFont('helvetica', 'italic');
     doc.setFontSize(9);

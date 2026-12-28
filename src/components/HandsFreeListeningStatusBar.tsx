@@ -104,7 +104,7 @@ export const HandsFreeListeningStatusBar: React.FC<HandsFreeListeningStatusBarPr
                   {isPaused
                     ? (isEn ? '⏸️ Reading Paused' : '⏸️ Leitura Pausada')
                     : isSpeaking
-                    ? (isEn ? '🔊 Malu Speaking' : '🔊 Malu Falando')
+                    ? (isEn ? '🔊 Nuci Speaking' : '🔊 Nuci Falando')
                     : isListening
                     ? (isEn ? 'Actively Listening' : 'Ouvindo Ativamente')
                     : (isEn ? 'Mic on Standby' : 'Microfone em Espera')}

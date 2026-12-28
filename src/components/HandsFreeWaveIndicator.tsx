@@ -177,9 +177,9 @@ export const HandsFreeWaveIndicator: React.FC<HandsFreeWaveIndicatorProps> = ({
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping inline-block" />
                     <span>
                       {isEn ? (
-                        <>Malu is narrating the step. Say <strong>"PAUSE"</strong> or wave ✋ to stop</>
+                        <>Nuci is narrating the step. Say <strong>"PAUSE"</strong> or wave ✋ to stop</>
                       ) : (
-                        <>Malu está narrando o passo. Fale <strong>"PAUSA"</strong> ou acene ✋ para interromper</>
+                        <>Nuci está narrando o passo. Fale <strong>"PAUSA"</strong> ou acene ✋ para interromper</>
                       )}
                     </span>
                   </>

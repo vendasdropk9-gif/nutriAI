@@ -326,7 +326,7 @@ export function NutritionalReportPDF({ profile, isOpen = true, onClose }: Nutrit
       doc.setTextColor(15, 118, 110);
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(12);
-      doc.text(isEn ? '4. AI ASSISTANT RECOMMENDATIONS (MALU)' : '4. RECOMENDAÇÕES DA ASSISTENTE IA (MALU)', 18, 184);
+      doc.text(isEn ? '4. AI ASSISTANT RECOMMENDATIONS (NUCI)' : '4. RECOMENDAÇÕES DA ASSISTENTE IA (NUCI)', 18, 184);
 
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(9);

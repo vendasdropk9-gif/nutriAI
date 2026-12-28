@@ -754,7 +754,7 @@ export const DailyNutritionProgressCard: React.FC<DailyNutritionProgressCardProp
                     onNavigate('coach');
                   }}
                   className="flex-1 sm:flex-initial px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-300 font-bold text-xs flex items-center justify-center gap-1.5 border border-slate-200 dark:border-slate-700 transition-all cursor-pointer active:scale-95"
-                  title={isEn ? 'Talk to Chef Malu AI about your macronutrients' : 'Falar com a Chef Malu IA sobre seus macronutrientes'}
+                  title={isEn ? 'Talk to Chef Nuci AI about your macronutrients' : 'Falar com a Chef Nuci IA sobre seus macronutrientes'}
                 >
                   <Utensils className="w-3.5 h-3.5" />
                   <span>{isEn ? 'Adjust Goals' : 'Ajustar Metas'}</span>

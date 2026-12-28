@@ -565,7 +565,7 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
           setIsVoiceActive(false);
           recognition.stop();
         } else if (lower.includes('coach') || lower.includes('malu') || lower.includes('chat')) {
-          speak(language?.startsWith('pt') ? "Abrindo chat com Malu." : "Opening chat with Malu.", { voice: 'Aoede', lang: language });
+          speak(language?.startsWith('pt') ? "Abrindo chat com Nuci." : "Opening chat with Nuci.", { voice: 'Aoede', lang: language });
           onNavigate('coach');
           setIsVoiceActive(false);
           recognition.stop();
@@ -806,7 +806,7 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
   const features = [
     { id: 'quickdishes', labelKey: 'feature_quickdishes', descKey: 'desc_quickdishes', defaultLabel: 'Pratos Rápidos IA', defaultDesc: '3 opções em 1 toque', icon: <Flame className="w-5 h-5 text-orange-500" /> },
     { id: 'generator', labelKey: 'feature_generator', descKey: 'desc_generator', defaultLabel: 'Receitas com IA', defaultDesc: 'Geradas sob medida', icon: <Utensils className="w-5 h-5 text-emerald-500" /> },
-    { id: 'coach', labelKey: 'feature_coach', descKey: 'desc_coach', defaultLabel: 'Chef Malu IA', defaultDesc: 'Análise de dieta 24/7', icon: <Zap className="w-5 h-5 text-emerald-400" /> },
+    { id: 'coach', labelKey: 'feature_coach', descKey: 'desc_coach', defaultLabel: 'Chef Nuci IA', defaultDesc: 'Análise de dieta 24/7', icon: <Zap className="w-5 h-5 text-emerald-400" /> },
     { id: 'analyzer', labelKey: 'feature_analyzer', descKey: 'desc_analyzer', defaultLabel: 'Analisador de Prato', defaultDesc: 'Fotografe e analise', icon: <Camera className="w-5 h-5 text-emerald-500" /> },
     { id: 'smartplate', labelKey: 'feature_smartplate', descKey: 'desc_smartplate', defaultLabel: 'Restaurante Inteligente', defaultDesc: 'Combine opções de fora', icon: <Camera className="w-5 h-5 text-emerald-400" /> },
     { id: 'trainer', labelKey: 'feature_trainer', descKey: 'desc_trainer', defaultLabel: 'Treino Personalizado', defaultDesc: 'Exercícios guiados', icon: <Dumbbell className="w-5 h-5 text-emerald-500" /> },
@@ -862,7 +862,7 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
                   }
                   onNavigate('coach');
                 }}
-                title={isEn ? 'Chat with Malu' : 'Conversar com a Malu'}
+                title={isEn ? 'Chat with Nuci' : 'Conversar com a Nuci'}
               >
                 {/* Breathing Glow Outer Ring */}
                 <div className={`absolute inset-0 rounded-full blur-md transition-all duration-1000 pointer-events-none ${
@@ -928,7 +928,7 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
                 <div className="flex items-center gap-2">
                   <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
                   <span className="text-xs font-bold uppercase tracking-wider text-emerald-400">
-                    {isEn ? "Malu's Current Mood:" : 'Humor Atual da Malu:'}
+                    {isEn ? "Nuci's Current Mood:" : 'Humor Atual da Nuci:'}
                   </span>
                   <span className="text-[11px] text-slate-400 hidden sm:inline">
                     {isEn ? '(responds in real time with voice & tone)' : '(responde em tempo real com voz e humor)'}
@@ -1048,7 +1048,7 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
             }`}
           >
             <MessageCircle className="w-4 h-4" />
-            <span>{t('btn_talk_malu', 'Falar com a Chef Malu')}</span>
+            <span>{t('btn_talk_nuci', 'Falar com a Chef Nuci')}</span>
           </motion.button>
         </div>
       </motion.div>
@@ -1069,10 +1069,10 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
           <div className="flex flex-col items-center sm:items-start">
             <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-[10px] font-bold uppercase tracking-wider mb-1">
               <Sparkles className="w-3 h-3" />
-              <span>{t('hands_free_voice_nav', 'Navegação Mãos Livres por Voz (Malu / Aoede)')}</span>
+              <span>{t('hands_free_voice_nav', 'Navegação Mãos Livres por Voz (Nuci / Aoede)')}</span>
             </div>
             <h4 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white leading-snug">
-              {isVoiceActive ? t('listening_commands', 'Ouvindo comandos (Início, Receitas, Metas, Próximo)...') : t('voice_control_prompt', 'Fale com a Malu para navegar sem as mãos')}
+              {isVoiceActive ? t('listening_commands', 'Ouvindo comandos (Início, Receitas, Metas, Próximo)...') : t('voice_control_prompt', 'Fale com a Nuci para navegar sem as mãos')}
             </h4>
             {lastTranscript && (
               <p className="text-xs text-emerald-600 dark:text-emerald-400 font-mono mt-0.5">
@@ -1371,7 +1371,7 @@ export function Assistant360({ profile, onNavigate, onLogIntake, onUpdateProfile
                   data-malu-voice-id="Aoede"
                   onClick={handleTriggerWorkoutNotification}
                   className="p-2 rounded-xl bg-purple-500/20 hover:bg-purple-500/30 text-purple-600 dark:text-purple-300 border border-purple-500/30 hover:border-purple-500/60 transition-all cursor-pointer shadow-sm flex items-center justify-center shrink-0"
-                  title={isEn ? 'Test system notification and hear Malu reminder' : 'Testar notificação no sistema e ouvir lembrete da Malu'}
+                  title={isEn ? 'Test system notification and hear Nuci reminder' : 'Testar notificação no sistema e ouvir lembrete da Nuci'}
                 >
                   <Volume2 className="w-4 h-4 text-purple-400" />
                 </button>

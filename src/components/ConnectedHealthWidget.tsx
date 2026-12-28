@@ -198,7 +198,7 @@ export const ConnectedHealthWidget: React.FC<ConnectedHealthWidgetProps> = ({
             type="button"
             data-malu-voice-id="Aoede"
             onClick={handleVoiceSummary}
-            title={isSpeaking ? (isEn ? "Stop Malu's narration" : "Parar narração da Malu") : (isEn ? "Listen to Chef Malu's summary (Aoede Voice)" : "Ouvir resumo da Chef Malu (Voz Aoede)")}
+            title={isSpeaking ? (isEn ? "Stop Nuci's narration" : "Parar narração da Nuci") : (isEn ? "Listen to Chef Nuci's summary (Aoede Voice)" : "Ouvir resumo da Chef Nuci (Voz Aoede)")}
             className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all ${
               isSpeaking
                 ? 'bg-purple-600 text-white animate-pulse shadow-md shadow-purple-500/30'
@@ -206,7 +206,7 @@ export const ConnectedHealthWidget: React.FC<ConnectedHealthWidgetProps> = ({
             }`}
           >
             {isSpeaking ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
-            <span className="hidden sm:inline">{isSpeaking ? (isEn ? 'Stop Voice' : 'Parar Voz') : (isEn ? 'Hear Malu' : 'Ouvir Malu')}</span>
+            <span className="hidden sm:inline">{isSpeaking ? (isEn ? 'Stop Voice' : 'Parar Voz') : (isEn ? 'Hear Nuci' : 'Ouvir Nuci')}</span>
           </button>
 
           {/* Sync Button with Framer-Motion Spinning Animation */}

@@ -270,7 +270,7 @@ export function Evolution3DTimelapseModal({
                   ? 'bg-rose-500/20 border-rose-500/40 text-rose-300 animate-pulse'
                   : 'bg-slate-900/90 border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/20'
               }`}
-              title={isEn ? 'Malu reads the body recomposition analysis' : 'Malu lê a análise de recomposição corporal'}
+              title={isEn ? 'Nuci reads the body recomposition analysis' : 'Nuci lê a análise de recomposição corporal'}
             >
               {isSpeaking ? (
                 <>
@@ -280,7 +280,7 @@ export function Evolution3DTimelapseModal({
               ) : (
                 <>
                   <Volume2 className="w-3.5 h-3.5 text-emerald-400" />
-                  <span className="hidden sm:inline">{isEn ? 'Listen to Malu Analysis' : 'Ouvir Análise Malu'}</span>
+                  <span className="hidden sm:inline">{isEn ? 'Listen to Nuci Analysis' : 'Ouvir Análise Nuci'}</span>
                 </>
               )}
             </button>

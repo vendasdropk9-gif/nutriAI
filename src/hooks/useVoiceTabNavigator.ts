@@ -141,8 +141,8 @@ const VOICE_TAB_RULES: VoiceTabRule[] = [
   },
   {
     tab: 'cooking_advisor',
-    targetNamePt: 'Chef Malu • Cozinha IA',
-    targetNameEn: 'Chef Malu • AI Cooking',
+    targetNamePt: 'Chef Nuci • Cozinha IA',
+    targetNameEn: 'Chef Nuci • AI Cooking',
     keywords: ['chef malu', 'cozinha orientada', 'cooking advisor', 'dicas culinarias'],
   },
   {

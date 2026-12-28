@@ -287,7 +287,7 @@ export function SmartSwaps({
                   <VoicePlayButton
                     text={swap.assistantMessage}
                     size="lg"
-                    title="Ouvir sugestão com a voz da Malu"
+                    title="Ouvir sugestão com a voz da Nuci"
                   />
                 )}
                 <div className="space-y-2">

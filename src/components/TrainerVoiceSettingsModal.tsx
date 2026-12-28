@@ -166,7 +166,7 @@ export const TrainerVoiceSettingsModal: React.FC<TrainerVoiceSettingsModalProps>
                     : 'bg-slate-900/80 text-slate-300 border-slate-800 hover:bg-slate-800'
                 }`}
               >
-                <span>Treinadora (Malu / Aoede)</span>
+                <span>Treinadora (Nuci / Aoede)</span>
               </button>
               <button
                 type="button"

@@ -232,7 +232,7 @@ export function SplashScreen({ onComplete }: SplashScreenProps) {
                   className="mt-5 mx-auto inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 text-xs font-medium cursor-pointer shadow-lg transition-all"
                 >
                   <Volume2 className="w-3.5 h-3.5 animate-pulse text-emerald-400" />
-                  <span>{isEn ? 'Tap to hear Malu' : 'Toque para ouvir a Malu'}</span>
+                  <span>{isEn ? 'Tap to hear Nuci' : 'Toque para ouvir a Nuci'}</span>
                 </motion.button>
               )}
             </motion.div>

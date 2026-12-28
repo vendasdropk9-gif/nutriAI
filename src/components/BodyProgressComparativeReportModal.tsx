@@ -340,10 +340,10 @@ ${report.keyAchievements.map((c) => `- ${c}`).join('\n')}
                   ? 'bg-rose-500 text-white border-rose-400 animate-pulse'
                   : 'bg-slate-800 text-slate-300 border-slate-700 hover:text-white hover:bg-slate-700'
               }`}
-              title="Ouvir Resumo com Voz da Malu"
+              title="Ouvir Resumo com Voz da Nuci"
             >
               {isPlayingAudio ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4 text-emerald-400" />}
-              <span className="hidden md:inline">Malu Voz</span>
+              <span className="hidden md:inline">Nuci Voz</span>
             </button>
 
             <button

@@ -22,6 +22,8 @@ import {
   Zap,
   Crown,
   Layers,
+  Gift,
+  Clock,
 } from 'lucide-react';
 import { speak } from '../lib/speech';
 import { PWAInstallButton } from './PWAInstallButton';
@@ -106,18 +108,18 @@ export const PLANS: PlanSpec[] = [
       { label: 'Plano de treino integrado', labelEn: 'Integrated workout plan', included: true },
       { label: 'Registro diário de peso e água', labelEn: 'Daily weight & water tracking', included: true },
       { label: 'Ajustes do plano com IA (até 4 por mês)', labelEn: 'AI plan adjustments (up to 4/month)', included: true },
-      { label: 'Chef Malu IA', labelEn: 'Chef Malu AI', included: false },
+      { label: 'Chef Nuci IA', labelEn: 'Chef Nuci AI', included: false },
       { label: 'Analisador de prato por foto', labelEn: 'Photo Plate Analyzer', included: false },
     ],
     aiLimits: [
       { label: 'Ajustes do plano com IA', labelEn: 'AI plan adjustments', value: 'até 4 por mês', valueEn: 'up to 4/month', included: true },
-      { label: 'Chef Malu IA', labelEn: 'Chef Malu AI', value: 'Não incluso', valueEn: 'Not included', included: false },
+      { label: 'Chef Nuci IA', labelEn: 'Chef Nuci AI', value: 'Não incluso', valueEn: 'Not included', included: false },
       { label: 'Analisador de prato', labelEn: 'Plate Analyzer', value: 'Não incluso', valueEn: 'Not included', included: false },
     ],
     voiceSummary:
-      'Plano Essencial: plano alimentar, treino, registro de peso e água, e até 4 ajustes do plano com inteligência artificial por mês. Não inclui Chef Malu IA nem analisador de prato.',
+      'Plano Essencial: plano alimentar, treino, registro de peso e água, e até 4 ajustes do plano com inteligência artificial por mês. Não inclui Chef Nuci IA nem analisador de prato.',
     voiceSummaryEn:
-      'Essential plan: structured meal plan, workouts, daily weight and water tracking, and up to 4 AI plan adjustments per month. Does not include Chef Malu AI or the Plate Analyzer.',
+      'Essential plan: structured meal plan, workouts, daily weight and water tracking, and up to 4 AI plan adjustments per month. Does not include Chef Nuci AI or the Plate Analyzer.',
   },
   {
     id: 'pro',
@@ -138,23 +140,23 @@ export const PLANS: PlanSpec[] = [
     recommendedBadgeEn: 'RECOMMENDED FOR YOUR GOAL',
     icon: Zap,
     accent: 'emerald',
-    summary: 'Tudo do Essencial + Chef Malu IA, analisador de prato, ajustes semanais e desafios.',
-    summaryEn: 'Everything in Essential + Chef Malu AI, Plate Analyzer, weekly adjustments, and challenges.',
+    summary: 'Tudo do Essencial + Chef Nuci IA, analisador de prato, ajustes semanais e desafios.',
+    summaryEn: 'Everything in Essential + Chef Nuci AI, Plate Analyzer, weekly adjustments, and challenges.',
     features: [
       { label: 'Tudo do plano Essencial', labelEn: 'Everything in Essential', included: true },
-      { label: 'Chef Malu IA (até 100 mensagens/mês)', labelEn: 'Chef Malu AI (up to 100 messages/month)', included: true },
+      { label: 'Chef Nuci IA (até 100 mensagens/mês)', labelEn: 'Chef Nuci AI (up to 100 messages/month)', included: true },
       { label: 'Analisador de prato por foto (até 60 fotos/mês)', labelEn: 'Photo Plate Analyzer (up to 60 photos/month)', included: true },
       { label: 'Ajustes semanais do plano', labelEn: 'Weekly plan adjustments', included: true },
       { label: 'Desafios e metas de hábitos', labelEn: 'Habit challenges & goals', included: true },
     ],
     aiLimits: [
-      { label: 'Chef Malu IA', labelEn: 'Chef Malu AI', value: 'até 100 mensagens/mês', valueEn: 'up to 100 messages/month', included: true },
+      { label: 'Chef Nuci IA', labelEn: 'Chef Nuci AI', value: 'até 100 mensagens/mês', valueEn: 'up to 100 messages/month', included: true },
       { label: 'Analisador de prato', labelEn: 'Plate Analyzer', value: 'até 60 fotos/mês', valueEn: 'up to 60 photos/month', included: true },
     ],
     voiceSummary:
-      'Plano Pro, recomendado para o seu objetivo: inclui tudo do Essencial, Chef Malu IA com até 100 mensagens por mês, analisador de prato com até 60 fotos por mês, ajustes semanais e desafios.',
+      'Plano Pro, recomendado para o seu objetivo: inclui tudo do Essencial, Chef Nuci IA com até 100 mensagens por mês, analisador de prato com até 60 fotos por mês, ajustes semanais e desafios.',
     voiceSummaryEn:
-      'Pro plan, recommended for your goal: includes everything in Essential, Chef Malu AI with up to 100 messages per month, Plate Analyzer with up to 60 photos per month, weekly adjustments, and challenges.',
+      'Pro plan, recommended for your goal: includes everything in Essential, Chef Nuci AI with up to 100 messages per month, Plate Analyzer with up to 60 photos per month, weekly adjustments, and challenges.',
   },
   {
     id: 'elite',
@@ -177,19 +179,19 @@ export const PLANS: PlanSpec[] = [
     summaryEn: 'Everything in Pro + higher AI limits, progress reports, and priority support.',
     features: [
       { label: 'Tudo do plano Pro', labelEn: 'Everything in Pro', included: true },
-      { label: 'Chef Malu IA (até 300 mensagens/mês)', labelEn: 'Chef Malu AI (up to 300 messages/month)', included: true },
+      { label: 'Chef Nuci IA (até 300 mensagens/mês)', labelEn: 'Chef Nuci AI (up to 300 messages/month)', included: true },
       { label: 'Analisador de prato por foto (até 200 fotos/mês)', labelEn: 'Photo Plate Analyzer (up to 200 photos/month)', included: true },
       { label: 'Relatórios de evolução', labelEn: 'Progress reports', included: true },
       { label: 'Suporte prioritário', labelEn: 'Priority support', included: true },
     ],
     aiLimits: [
-      { label: 'Chef Malu IA', labelEn: 'Chef Malu AI', value: 'até 300 mensagens/mês', valueEn: 'up to 300 messages/month', included: true },
+      { label: 'Chef Nuci IA', labelEn: 'Chef Nuci AI', value: 'até 300 mensagens/mês', valueEn: 'up to 300 messages/month', included: true },
       { label: 'Analisador de prato', labelEn: 'Plate Analyzer', value: 'até 200 fotos/mês', valueEn: 'up to 200 photos/month', included: true },
     ],
     voiceSummary:
-      'Plano Elite: inclui tudo do Pro com até 300 mensagens por mês na Chef Malu IA, até 200 fotos por mês no analisador de prato, relatórios de evolução e suporte prioritário.',
+      'Plano Elite: inclui tudo do Pro com até 300 mensagens por mês na Chef Nuci IA, até 200 fotos por mês no analisador de prato, relatórios de evolução e suporte prioritário.',
     voiceSummaryEn:
-      'Elite plan: includes everything in Pro with up to 300 messages per month on Chef Malu AI, up to 200 photos per month on the Plate Analyzer, progress reports, and priority support.',
+      'Elite plan: includes everything in Pro with up to 300 messages per month on Chef Nuci AI, up to 200 photos per month on the Plate Analyzer, progress reports, and priority support.',
   },
 ];
 
@@ -205,20 +207,20 @@ function resolvePlanId(level: unknown): PlanId | null {
 function getGoalRecommendationText(goalType: GoalTypeKey, isEn: boolean): string {
   if (isEn) {
     if (goalType === 'ganhar') {
-      return 'Combines meal planning, workouts, Chef Malu AI, and weekly adjustments to organize your daily intake.';
+      return 'Combines meal planning, workouts, Chef Nuci AI, and weekly adjustments to organize your daily intake.';
     }
     if (goalType === 'manter') {
       return 'Brings together meal plans, daily logging, Plate Analyzer, and weekly adjustments to support consistent habits.';
     }
-    return 'Integrates meal planning, daily logging, Chef Malu AI, and Plate Analyzer to help you stay on track every day.';
+    return 'Integrates meal planning, daily logging, Chef Nuci AI, and Plate Analyzer to help you stay on track every day.';
   }
   if (goalType === 'ganhar') {
-    return 'Combina plano alimentar, treino, Chef Malu IA e ajustes semanais para organizar sua ingestão diária.';
+    return 'Combina plano alimentar, treino, Chef Nuci IA e ajustes semanais para organizar sua ingestão diária.';
   }
   if (goalType === 'manter') {
     return 'Reúne cardápio, registro diário, analisador de prato e ajustes semanais para apoiar a consistência da rotina.';
   }
-  return 'Integra plano alimentar, registro diário, Chef Malu IA e analisador de prato para acompanhar suas refeições no dia a dia.';
+  return 'Integra plano alimentar, registro diário, Chef Nuci IA e analisador de prato para acompanhar suas refeições no dia a dia.';
 }
 
 function getGoalLabelLocalized(goalType: GoalTypeKey, isEn: boolean): string {
@@ -1184,6 +1186,105 @@ export function Pricing({ profile, effectiveEntitlement, onRefreshEntitlement }:
               </motion.div>
             );
           })}
+        </div>
+      </section>
+
+      {/* Referral & Free Trial Card (honest pending backend state) */}
+      <section className="pt-6 border-t border-[#232C39]" id="referral-trial-section">
+        <div className="rounded-3xl bg-[#151B23] border border-[#232C39] p-5 sm:p-6 space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+            <div className="space-y-1.5">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#16C784]/10 border border-[#16C784]/30 text-[#16C784] text-[11px] font-bold uppercase tracking-wider">
+                <Gift className="w-3.5 h-3.5" />
+                <span>{isEn ? 'Refer & Earn' : 'Indique e ganhe'}</span>
+              </div>
+              <h3 className="text-lg sm:text-xl font-black text-white">
+                {isEn ? 'Loyalty card & Free trial' : 'Cartão de fidelidade e teste grátis'}
+              </h3>
+              <p className="text-xs sm:text-sm text-[#B5BDC9] leading-relaxed max-w-2xl">
+                {isEn
+                  ? 'Each validated install fills one stage on your loyalty card. When completed, both the inviter and the invited friend earn 1 free month — credit is granted only after backend validation, which is still pending.'
+                  : 'Cada instalação validada preenche uma etapa do cartão. Ao completar, quem convidou e o convidado ganham 1 mês grátis — o crédito só vale após validação no backend, ainda pendente.'}
+              </p>
+            </div>
+
+            <button
+              type="button"
+              disabled
+              aria-disabled="true"
+              className="shrink-0 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#232C39] border border-[#324054] text-[#B5BDC9] text-xs font-bold cursor-not-allowed opacity-85"
+            >
+              <Gift className="w-4 h-4 text-[#D8B14A]" />
+              <span>
+                {isEn ? 'Refer a friend (validation pending — soon)' : 'Indicar amigo (validação pendente — em breve)'}
+              </span>
+            </button>
+          </div>
+
+          {/* Loyalty progress bar — honestly showing 0 validated stages */}
+          <div className="rounded-2xl bg-[#0F141B] border border-[#232C39] p-4 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="font-bold text-white">
+                {isEn ? 'Loyalty card progress' : 'Progresso do cartão de fidelidade'}
+              </span>
+              <span className="text-[#D8B14A] font-semibold">
+                {isEn ? '0 validated stages • pending validation' : '0 etapas validadas • validação pendente'}
+              </span>
+            </div>
+            <div
+              role="progressbar"
+              aria-valuenow={0}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-label={isEn ? '0 validated referral stages' : '0 etapas validadas de indicação'}
+              className="w-full h-2.5 rounded-full bg-[#232C39] overflow-hidden"
+            >
+              <div className="h-full w-0 bg-[#16C784] rounded-full transition-all" />
+            </div>
+            <p className="text-[11px] text-[#B5BDC9] leading-relaxed">
+              {isEn
+                ? 'Nuci can tell you how many invites remain once backend tracking is live. Right now, no invite count or credit is being simulated.'
+                : 'A Nuci pode informar quantos convites faltam com base nos dados reais quando a validação do backend estiver ativa. No momento, nenhum número de convites ou crédito é simulado.'}
+            </p>
+          </div>
+
+          {/* Free Trial Transparency */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div className="rounded-2xl bg-[#0F141B] border border-[#232C39] p-4 space-y-1">
+              <div className="flex items-center gap-2 text-xs font-bold text-white">
+                <Clock className="w-4 h-4 text-[#16C784]" />
+                <span>{isEn ? 'New user: 7-day free trial' : 'Novo usuário: 7 dias grátis'}</span>
+              </div>
+              <p className="text-xs text-[#B5BDC9] leading-relaxed">
+                {isEn
+                  ? 'Clear view of trial status and included benefits, with no surprise charges.'
+                  : 'Transparência sobre andamento do teste e benefícios incluídos, sem cobrança surpresa.'}
+              </p>
+            </div>
+
+            <div className="rounded-2xl bg-[#0F141B] border border-[#232C39] p-4 space-y-1">
+              <div className="flex items-center gap-2 text-xs font-bold text-white">
+                <Sparkles className="w-4 h-4 text-[#D8B14A]" />
+                <span>{isEn ? 'Via referral: 14-day free trial' : 'Por indicação: 14 dias grátis'}</span>
+              </div>
+              <p className="text-xs text-[#B5BDC9] leading-relaxed">
+                {isEn
+                  ? 'Extended trial for referred users once referral verification is active.'
+                  : 'Período ampliado para quem chegou por indicação assim que a validação estiver ativa.'}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#D8B14A] bg-[#D8B14A]/10 border border-[#D8B14A]/25 rounded-xl px-3.5 py-2">
+            <span className="font-semibold">
+              {isEn ? 'Timeline tracking under validation' : 'Controle de prazos em validação'}
+            </span>
+            <span className="text-[#B5BDC9]">
+              {isEn
+                ? 'Backend validation pending — no simulated countdown or active charge.'
+                : 'Validação de backend pendente — sem contagem simulada nem cobrança automática.'}
+            </span>
+          </div>
         </div>
       </section>
 

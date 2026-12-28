@@ -318,7 +318,7 @@ export function HealthReportExportModal({ profile, isOpen, onClose }: HealthRepo
       // Section: Fotos de Evolução
       if (includePhotos) {
         rows.push(['--- REGISTRO DE FOTOS DE EVOLUÇÃO CORPORAL ---'].map(escape).join(';'));
-        rows.push(['Data/Hora', 'ID do Registro', 'Foto Armazenada', 'Análise Biométrica da IA (Malu)'].map(escape).join(';'));
+        rows.push(['Data/Hora', 'ID do Registro', 'Foto Armazenada', 'Análise Biométrica da IA (Nuci)'].map(escape).join(';'));
         if (filteredPhotos.length === 0) {
           rows.push(['Nenhuma foto de evolução no período selecionado', '', '', ''].map(escape).join(';'));
         } else {

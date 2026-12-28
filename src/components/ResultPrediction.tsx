@@ -158,7 +158,7 @@ export function ResultPrediction({ profile, onUpdatePrediction }: ResultPredicti
                       <VoicePlayButton
                         text={prediction.motivationalMessage}
                         size="lg"
-                        title="Ouvir mensagem com a voz da Malu"
+                        title="Ouvir mensagem com a voz da Nuci"
                       />
                     )}
                     <div className="space-y-2">

@@ -51,11 +51,11 @@ function getTimeGreeting(profile?: UserProfile | null, lang: string = 'pt-BR'): 
   const isGb = normalizedLang.includes('gb') || normalizedLang.includes('uk');
 
   let timeGreeting = 'Boa noite';
-  let question = 'O que você deseja?';
+  let question = 'Como você está se sentindo hoje?';
 
   if (isEn) {
     if (isAu) {
-      question = 'How can I help you today?';
+      question = 'How are you feeling today?';
       if (currentHour >= 5 && currentHour < 12) {
         timeGreeting = 'Good morning';
       } else if (currentHour >= 12 && currentHour < 18) {
@@ -64,7 +64,7 @@ function getTimeGreeting(profile?: UserProfile | null, lang: string = 'pt-BR'): 
         timeGreeting = 'Good evening';
       }
     } else if (isGb) {
-      question = 'How may I help you today?';
+      question = 'How are you feeling today?';
       if (currentHour >= 5 && currentHour < 12) {
         timeGreeting = 'Good morning';
       } else if (currentHour >= 12 && currentHour < 18) {
@@ -73,7 +73,7 @@ function getTimeGreeting(profile?: UserProfile | null, lang: string = 'pt-BR'): 
         timeGreeting = 'Good evening';
       }
     } else {
-      question = 'How can I help you today?';
+      question = 'How are you feeling today?';
       if (currentHour >= 5 && currentHour < 12) {
         timeGreeting = 'Good morning';
       } else if (currentHour >= 12 && currentHour < 18) {
@@ -92,7 +92,8 @@ function getTimeGreeting(profile?: UserProfile | null, lang: string = 'pt-BR'): 
 
   const firstName = sanitizeValidFirstName(profile?.name, profile?.email);
   const nameGreeting = firstName ? `, ${firstName}` : '';
-  const cleanText = `${timeGreeting}${nameGreeting}! ${question}`;
+  const intro = isEn ? 'This is Nuci.' : 'Aqui é a Nuci.';
+  const cleanText = `${timeGreeting}${nameGreeting}! ${intro} ${question}`;
 
   return { spoken: cleanText, display: cleanText };
 }
@@ -137,7 +138,7 @@ function getLocalizedAssistantStrings(lang: string = 'pt-BR') {
         goodbye: "I'll be right here whenever you need me. Cheers!",
         tryAgain: "Please try again.",
         micError: "Could not access microphone. Please check browser permissions.",
-        noMic: "No microphone found on this device. Please connect a microphone to talk with Malu.",
+        noMic: "No microphone found on this device. Please connect a microphone to talk with Nuci.",
         unsupported: "Speech recognition is not available on this browser."
       };
     }
@@ -149,7 +150,7 @@ function getLocalizedAssistantStrings(lang: string = 'pt-BR') {
         goodbye: "I'll be right here whenever you need me. Catch you later!",
         tryAgain: "Please try again.",
         micError: "Could not access microphone. Please check browser permissions.",
-        noMic: "No microphone found on this device. Please connect a microphone to talk with Malu.",
+        noMic: "No microphone found on this device. Please connect a microphone to talk with Nuci.",
         unsupported: "Speech recognition is not available on this browser."
       };
     }
@@ -160,7 +161,7 @@ function getLocalizedAssistantStrings(lang: string = 'pt-BR') {
       goodbye: "I'll be right here whenever you need me. Just tap to talk!",
       tryAgain: "Please try again.",
       micError: "Could not access microphone. Please check browser permissions.",
-      noMic: "No microphone found on this device. Please connect a microphone to talk with Malu.",
+      noMic: "No microphone found on this device. Please connect a microphone to talk with Nuci.",
       unsupported: "Speech recognition is not available on this browser."
     };
   }
@@ -173,7 +174,7 @@ function getLocalizedAssistantStrings(lang: string = 'pt-BR') {
     goodbye: "Vou ficar por aqui. Quando precisar, é só me chamar.",
     tryAgain: "Tente novamente.",
     micError: "Não consegui acessar seu microfone. Verifique a permissão do navegador.",
-    noMic: "Nenhum microfone encontrado neste dispositivo. Conecte um microfone para falar com a Malu.",
+    noMic: "Nenhum microfone encontrado neste dispositivo. Conecte um microfone para falar com a Nuci.",
     unsupported: "Reconhecimento de voz indisponível neste navegador."
   };
 }
@@ -929,36 +930,36 @@ export function LiveAssistant({
         let appFaq: string | null = null;
         if (/(cancel|unsubscribe|encerrar.*assinatura)/.test(appQ))
           appFaq = en
-            ? 'To cancel, open Profile, then Subscription, and confirm cancellation. You keep access until the end of the paid cycle. Support: vendasdropk9@gmail.com.'
-            : 'Para cancelar, abra Perfil, depois Assinatura e confirme o cancelamento. Você mantém o acesso até o fim do ciclo já pago.';
+            ? 'To cancel, open Profile, then Subscription, and confirm cancellation. You keep access until the end of the paid cycle. How else can I help with your routine today?'
+            : 'Para cancelar, abra Perfil, depois Assinatura e confirme o cancelamento. Você mantém o acesso até o fim do ciclo pago. Como posso te ajudar na sua rotina hoje?';
         else if (
           /(quanto custa|preco|valor|price|cost|how much)/.test(appQ) ||
           (/(plano|plan|assinatura|subscription)/.test(appQ) &&
             /(pro|essencial|elite|mensal|anual|monthly|annual|assinar|subscribe)/.test(appQ))
         )
           appFaq = en
-            ? 'Plans: Essential R$ 19.90/month, Pro R$ 34.90/month and Elite R$ 54.90/month, first month R$ 5.90. Annual: R$ 199, R$ 349 and R$ 549. Monthly limits: Pro, up to 100 Chef Malu messages and 60 plate photos; Elite, up to 300 messages and 200 photos; Essential, 4 plan adjustments per month.'
-            : 'Os planos são: Essencial, 19 reais e 90 por mês; Pro, 34 reais e 90 por mês; e Elite, 54 reais e 90 por mês, com o primeiro mês por 5 reais e 90. No anual: 199, 349 e 549 reais. Limites mensais: Pro, até 100 mensagens da Chef Malu e 60 fotos do analisador; Elite, até 300 mensagens e 200 fotos; Essencial, 4 ajustes de plano por mês.';
+            ? 'Plans are Essential at 19.90, Pro at 34.90, and Elite at 54.90 reais per month, with Chef Nuci AI included from Pro onward. Which goal would you like to focus on today?'
+            : 'Os planos são Essencial por 19 reais e 90, Pro por 34 reais e 90 e Elite por 54 reais e 90 ao mês, com a Chef Nuci IA a partir do Pro. Qual objetivo você quer focar hoje?';
         else if (/(prato|plate|foto da comida|meal photo|analis.*foto|scan.*meal)/.test(appQ))
           appFaq = en
-            ? 'Open the Plate Analyzer tab at the top, take or upload a photo of your plate, and I will estimate calories and macros.'
-            : 'Abra a aba Analisador de prato, no topo do app, tire ou envie a foto do seu prato e eu estimo calorias e macros.';
+            ? 'Open the Plate Analyzer tab at the top and upload a photo of your meal so I can estimate calories and macros. What are you having for your next meal?'
+            : 'Abra a aba Analisador de prato no topo e envie a foto do seu prato para eu estimar calorias e macros. O que você pretende comer na próxima refeição?';
         else if (/(avatar|evolui|evolve|level up)/.test(appQ))
           appFaq = en
-            ? 'Your avatar, man or woman and customizable, evolves in Workout and Evolution as you train, log meals and keep your streak: it gains levels and changes appearance with your progress.'
-            : 'Seu avatar, homem ou mulher e personalizável, evolui nas abas Treino e Evolução conforme você treina, registra refeições e mantém a sequência: ele ganha níveis e muda de aparência com o seu progresso.';
+            ? 'Your customizable avatar evolves in Workout and Evolution as you train, log meals, and stay consistent. How has your energy felt during your workouts?'
+            : 'Seu avatar personalizável evolui em Treino e Evolução conforme você treina, registra refeições e mantém sua sequência. Como tem sido sua energia nos treinos?';
         else if (/(garantia|reembolso|refund|guarantee|suporte|support|nao liberou|liberar|unlock)/.test(appQ))
           appFaq = en
-            ? 'You have a 7-day guarantee. Buy with the same email as your account so access unlocks automatically. Support: vendasdropk9@gmail.com.'
-            : 'Você tem 7 dias de garantia. Compre com o mesmo e-mail da sua conta para liberar automaticamente. Suporte: vendasdropk9@gmail.com.';
+            ? 'You have a 7-day guarantee, and buying with your account email unlocks access automatically. How can I support your nutrition plan today?'
+            : 'Você tem 7 dias de garantia, e comprando com o mesmo e-mail da conta o acesso libera automaticamente. Como posso ajudar na sua alimentação hoje?';
         else if (/(medico|nutricionista|doctor|dietitian)/.test(appQ))
           appFaq = en
-            ? 'I help with recipes and habits, but AI does not replace a doctor or registered dietitian.'
-            : 'Eu ajudo com receitas e hábitos, mas a IA não substitui médico nem nutricionista.';
+            ? 'I help you with daily nutrition, recipes, and healthy habits, though AI never replaces a doctor or dietitian. What healthy habit would you like to work on today?'
+            : 'Eu te ajudo com receitas, nutrição e hábitos saudáveis, mas a IA não substitui médico nem nutricionista. Qual hábito saudável você quer cuidar hoje?';
         else if (/(abas|tabs|recursos|features|o que.*app|what.*app|desafios|challenges)/.test(appQ))
           appFaq = en
-            ? 'The app has Plan, Chef Malu AI, Plate Analyzer, Workout with a customizable evolving avatar, Evolution, Challenges and More. Ask me about prices, cancellation or any tab.'
-            : 'O app tem Plano, Chef Malu IA, Analisador de prato, Treino com avatar personalizável e evolutivo, Evolução, Desafios e Mais. Pode me perguntar preços, cancelamento ou qualquer aba.';
+            ? 'The app brings together Plan, Chef Nuci AI, Plate Analyzer, Workout, Evolution, Challenges, and More. Which part of your routine would you like to explore first?'
+            : 'O app reúne Plano, Chef Nuci IA, Analisador de prato, Treino, Evolução, Desafios e Mais. Qual parte da sua rotina você quer cuidar primeiro?';
 
         const localMatch: any = appFaq
           ? { text: appFaq, action: 'NONE', actionData: undefined }
@@ -972,7 +973,10 @@ export function LiveAssistant({
         let geminiRes: any = null;
 
         if (localMatch) {
-          replyText = localMatch.text;
+          const baseLocal = String(localMatch.text || '').trim();
+          replyText = /\?$/.test(baseLocal)
+            ? baseLocal
+            : `${baseLocal} Como posso te apoiar nesse passo agora?`;
           actionToRun = localMatch.action;
           actionDataToRun = localMatch.actionData;
         } else {
@@ -1005,7 +1009,7 @@ export function LiveAssistant({
           geminiRes = await chatWithAssistant(
             effectiveProfile,
             conversationHistory,
-            'CONTEXTO MODO VOZ: responda curto e direto (2 a 4 frases naturais para fala, sem emojis, sem markdown e sem risadas). NUNCA fale username, apelido técnico, e-mail ou ID do perfil na resposta. Responda no idioma escolhido (pt-BR ou inglês). Você também responde sobre o app NutriAI: abas Plano, Chef Malu IA, Analisador de prato, Treino com avatar Homem/Mulher personalizável e evolutivo, Evolução, Desafios e Mais. Planos: Essencial R$ 19,90/mês, Pro R$ 34,90/mês, Elite R$ 54,90/mês, primeiro mês R$ 5,90, anual R$ 199/349/549, limites mensais de IA: Essencial 4 ajustes de plano/mês; Pro até 100 mensagens Chef Malu e 60 fotos do analisador/mês; Elite até 300 mensagens e 200 fotos/mês. Comprar com o mesmo e-mail da conta libera automático. Cancelar mantém acesso até o fim do ciclo pago. Garantia de 7 dias. Suporte vendasdropk9@gmail.com. IA não substitui médico/nutricionista. Pergunta do usuário: ' +
+            'CONTEXTO MODO VOZ (Nuci): responda curto, direto e fluido (2 a 3 frases breves, linguagem falada natural, sem listas, sem markdown, sem emojis e sem risadas). Foco estrito em nutrição, saúde, bem-estar e metas do usuário — se sair do tema, redirecione gentilmente em 1 frase. Tom caloroso, acolhedor e sem julgamentos. Termine SEMPRE com UMA pergunta simples e aberta que continue a conversa. NUNCA fale username, apelido técnico, e-mail ou ID do perfil na resposta. Responda no idioma escolhido (pt-BR ou inglês). Recursos do NutriAI: abas Plano, Chef Nuci IA, Analisador de prato, Treino com avatar Homem/Mulher personalizável e evolutivo, Evolução, Desafios e Mais. Planos: Essencial R$ 19,90/mês, Pro R$ 34,90/mês, Elite R$ 54,90/mês, primeiro mês R$ 5,90, anual R$ 199/349/549, limites mensais de IA: Essencial 4 ajustes de plano/mês; Pro até 100 mensagens Chef Nuci e 60 fotos do analisador/mês; Elite até 300 mensagens e 200 fotos/mês. Comprar com o mesmo e-mail da conta libera automático. Cancelar mantém acesso até o fim do ciclo pago. Garantia de 7 dias. Suporte vendasdropk9@gmail.com. IA não substitui médico/nutricionista. Pergunta do usuário: ' +
               cleanQuery
           );
 
@@ -1064,13 +1068,13 @@ export function LiveAssistant({
             }, 250);
           },
           onError: (err) => {
-            console.warn('[Malu voz] Falha ao reproduzir resposta falada:', err);
+            console.warn('[Nuci voz] Falha ao reproduzir resposta falada:', err);
             if (sessionTokenRef.current !== token) return;
             setVoiceStage('idle');
             showStatus(
               isEn
-                ? 'Tap the microphone to continue talking with Malu.'
-                : 'Toque no microfone para continuar falando com a Malu.',
+                ? 'Tap the microphone to continue talking with Nuci.'
+                : 'Toque no microfone para continuar falando com a Nuci.',
               'notice',
               5000
             );
@@ -1316,8 +1320,8 @@ export function LiveAssistant({
         setVoiceStage('idle');
         showStatus(
           isEn
-            ? 'Allow microphone access to talk with Malu'
-            : 'Permita o microfone para falar com a Malu',
+            ? 'Allow microphone access to talk with Nuci'
+            : 'Permita o microfone para falar com a Nuci',
           'notice',
           6000
         );
@@ -1330,15 +1334,15 @@ export function LiveAssistant({
           audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
         });
       } catch (err: any) {
-        console.warn('[Malu voz] Microfone bloqueado/indisponível:', err?.name || err);
+        console.warn('[Nuci voz] Microfone bloqueado/indisponível:', err?.name || err);
         isRecordingActiveRef.current = false;
         if (sessionTokenRef.current !== token) return;
         preserveNoticeUntilRef.current = 0;
         setVoiceStage('idle');
         showStatus(
           isEn
-            ? 'Allow microphone access to talk with Malu'
-            : 'Permita o microfone para falar com a Malu',
+            ? 'Allow microphone access to talk with Nuci'
+            : 'Permita o microfone para falar com a Nuci',
           'notice',
           6000
         );
@@ -1651,7 +1655,7 @@ export function LiveAssistant({
     setVoiceStage('saudando');
 
     const { spoken, display } = getTimeGreeting(profile, currentLanguage);
-    showStatus(isEn ? `Malu speaking… ${display}` : `Malu falando… ${display}`, 'speaking', 0);
+    showStatus(isEn ? `Nuci speaking… ${display}` : `Nuci falando… ${display}`, 'speaking', 0);
     playSfx('crystal');
     vibrate([20, 40, 20]);
 
@@ -1815,23 +1819,23 @@ export function LiveAssistant({
   const isActive = isSessionActive;
   const stageAriaLabel = isEn
     ? stage === 'saudando' || stage === 'falando'
-      ? 'Malu speaking…'
+      ? 'Nuci speaking…'
       : stage === 'ouvindo'
       ? 'Listening… you can speak'
       : stage === 'transcrevendo'
       ? 'Transcribing…'
       : stage === 'pensando'
       ? 'Thinking…'
-      : 'Activate Malu'
+      : 'Activate Nuci'
     : stage === 'saudando' || stage === 'falando'
-    ? 'Malu falando…'
+    ? 'Nuci falando…'
     : stage === 'ouvindo'
     ? 'Ouvindo… pode falar'
     : stage === 'transcrevendo'
     ? 'Transcrevendo…'
     : stage === 'pensando'
     ? 'Pensando…'
-    : 'Ativar Malu';
+    : 'Ativar Nuci';
 
   const floatingMaluContent = (
     <div 
@@ -2089,11 +2093,11 @@ export function LiveAssistant({
           title={
             isEn
               ? (isActive
-                  ? 'Tap to stop Malu'
-                  : 'Tap to talk with Malu (Voice Assistant)')
+                  ? 'Tap to stop Nuci'
+                  : 'Tap to talk with Nuci (Voice Assistant)')
               : (isActive
-                  ? 'Toque para encerrar a Malu'
-                  : 'Toque para falar com a Malu (Assistente de Voz)')
+                  ? 'Toque para encerrar a Nuci'
+                  : 'Toque para falar com a Nuci (Assistente de Voz)')
           }
         >
           {isProcessing ? (

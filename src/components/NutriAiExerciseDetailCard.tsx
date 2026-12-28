@@ -864,7 +864,7 @@ export function NutriAiExerciseDetailCard({
               ? 'bg-orange-500/25 border-orange-500 text-orange-300 shadow-[0_0_12px_rgba(249,115,22,0.4)] animate-pulse'
               : 'bg-[#09152e]/85 border-sky-500/40 text-sky-200 hover:border-sky-400 hover:text-white'
           }`}
-          title={isEn ? "Watch demo and listen to Malu's explanation (Aoede voice)" : "Ver demonstração e ouvir explicação com a voz Aoede da Malu"}
+          title={isEn ? "Watch demo and listen to Nuci's explanation (Aoede voice)" : "Ver demonstração e ouvir explicação com a voz Aoede da Nuci"}
         >
           {isSpeaking ? (
             <VolumeX className="w-3.5 h-3.5 text-orange-400" />

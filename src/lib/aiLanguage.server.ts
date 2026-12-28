@@ -28,7 +28,7 @@ export function getCentralizedLanguageDirective(lang?: string): string {
       'CURRENT_APPLICATION_LANGUAGE: en-US',
       'STRICT LANGUAGE DIRECTIVE: Respond ONLY in fluent, natural American English.',
       'Translate all dish names, recipe titles, ingredients, preparation steps, tips, labels, workout instructions, and explanations into natural English.',
-      'Do NOT include Portuguese words or sentences anywhere in your output (except brand/proper names such as NutriAI or Malu).',
+      'Do NOT include Portuguese words or sentences anywhere in your output (except brand/proper names such as NutriAI or Nuci).',
       'Keep JSON keys exactly as requested by the schema, translating ONLY human-readable string values.',
     ].join('\n');
   }

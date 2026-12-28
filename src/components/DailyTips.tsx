@@ -210,7 +210,7 @@ export function DailyTips({ profile }: DailyTipsProps) {
                     <VoicePlayButton
                       text={`Dica sobre ${tip.category}: ${tip.title}. ${tip.content} Recomendação: ${tip.recommendation}`}
                       size="sm"
-                      title="Ouvir dica com a voz da Malu"
+                      title="Ouvir dica com a voz da Nuci"
                     />
                   </div>
 

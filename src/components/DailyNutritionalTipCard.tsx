@@ -369,10 +369,10 @@ export function DailyNutritionalTipCard({ profile, onNavigate, onOpenReminderMod
                 ? 'bg-amber-500 text-slate-950 border-amber-400 shadow-amber-500/30'
                 : 'bg-slate-800 hover:bg-slate-700 text-amber-300 border-slate-700'
             }`}
-            title={isEn ? "Listen to today's Nutrition Tip with Malu" : 'Ouvir Dica Nutricional do Dia com a voz da Malu'}
+            title={isEn ? "Listen to today's Nutrition Tip with Nuci" : 'Ouvir Dica Nutricional do Dia com a voz da Nuci'}
           >
             <Volume2 className={`w-3.5 h-3.5 ${isSpeaking ? 'animate-bounce text-slate-950' : 'text-amber-400'}`} />
-            <span>{isEn ? 'Hear Malu' : 'Ouvir Malu'}</span>
+            <span>{isEn ? 'Hear Nuci' : 'Ouvir Nuci'}</span>
           </button>
 
           {/* Refresh Tip from Firestore */}

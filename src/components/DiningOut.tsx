@@ -282,7 +282,7 @@ export function DiningOut({ profile, onAwardPoints }: DiningOutProps) {
                       <VoicePlayButton
                         text={analysis.assistantMessage}
                         size="md"
-                        title="Ouvir dica com a voz da Malu"
+                        title="Ouvir dica com a voz da Nuci"
                       />
                     )}
                     <div>

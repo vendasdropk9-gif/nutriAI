@@ -495,8 +495,8 @@ export const AiCoachTipsCard: React.FC<AiCoachTipsCardProps> = ({
     vibrate(15);
     try {
       const prompt = isEn
-        ? 'As Malu (AI Personal Trainer and Nutritionist at NutriAI), provide a warm and caring emotional support message of 3 to 4 sentences in English. The user logged low mood and energy over the last 3 days in their Emotional Journal. Offer self-care, acceptance, and comforting advice without pressuring them to train hard. Use a warm, human, and empathetic tone.'
-        : 'Como Malu (Personal Trainer e Nutricionista IA do NutriAI), dê uma mensagem de apoio emocional acolhedora e carinhosa de 3 a 4 frases. O usuário registrou humor e energia baixos nos últimos 3 dias no Diário Emocional. Ofereça conselhos de autocuidado, aceitação e acolhimento sem pressioná-lo a treinar pesado. Use tom acolhedor, humano e empático.';
+        ? 'As Nuci (AI Personal Trainer and Nutritionist at NutriAI), provide a warm and caring emotional support message of 3 to 4 sentences in English. The user logged low mood and energy over the last 3 days in their Emotional Journal. Offer self-care, acceptance, and comforting advice without pressuring them to train hard. Use a warm, human, and empathetic tone.'
+        : 'Como Nuci (Personal Trainer e Nutricionista IA do NutriAI), dê uma mensagem de apoio emocional acolhedora e carinhosa de 3 a 4 frases. O usuário registrou humor e energia baixos nos últimos 3 dias no Diário Emocional. Ofereça conselhos de autocuidado, aceitação e acolhimento sem pressioná-lo a treinar pesado. Use tom acolhedor, humano e empático.';
 
       const res = await chatWithAssistant(profile!, [], prompt);
       if (res && res.text) {
@@ -620,13 +620,13 @@ export const AiCoachTipsCard: React.FC<AiCoachTipsCardProps> = ({
     vibrate(15);
     try {
       const prompt = isEn
-        ? `As Malu (AI Personal Trainer and Nutritionist at NutriAI), provide a quick personalized tip of 3 to 4 sentences in English for today's workout.
+        ? `As Nuci (AI Personal Trainer and Nutritionist at NutriAI), provide a quick personalized tip of 3 to 4 sentences in English for today's workout.
 User context:
 - Recent emotional fatigue score: ${fatigueData.score}% (${fatigueData.level}).
 - Fatigue reasons: ${fatigueData.reasons.join(', ')}.
 - Calorie intake today: ${intakeData.consumed} kcal out of a ${intakeData.target} kcal goal (${intakeData.status}).
 Suggest the best focus and adjustment for today's workout. Be empathetic, encouraging, and technical.`
-        : `Como Malu (Personal Trainer e Nutricionista IA do NutriAI), dê uma dica rápida e personalizada de 3 a 4 frases para o treino de hoje. 
+        : `Como Nuci (Personal Trainer e Nutricionista IA do NutriAI), dê uma dica rápida e personalizada de 3 a 4 frases para o treino de hoje. 
 Contexto do usuário:
 - Pontuação de fadiga emocional recente: ${fatigueData.score}% (${fatigueData.level}).
 - Motivos de fadiga: ${fatigueData.reasons.join(', ')}.
@@ -839,14 +839,14 @@ Sugira o melhor foco e ajuste para o treino do dia. Seja empática, encorajadora
               className="px-4 py-2.5 bg-indigo-950/80 hover:bg-indigo-900 text-indigo-200 font-bold text-xs sm:text-sm rounded-xl border border-indigo-500/30 transition-all active:scale-95 flex items-center gap-2 cursor-pointer disabled:opacity-50"
             >
               <MessageCircle className="w-4 h-4 text-indigo-400" />
-              {isEn ? 'Talk to Malu (Emotional Support)' : 'Falar com Malu (Apoio Emocional)'}
+              {isEn ? 'Talk to Nuci (Emotional Support)' : 'Falar com Nuci (Apoio Emocional)'}
             </button>
 
             <button
               data-malu-voice-id="Aoede"
               onClick={handleSpeakWellnessSupport}
               className="p-2.5 bg-indigo-900/50 hover:bg-indigo-800/80 text-indigo-300 border border-indigo-500/30 rounded-xl transition-all flex items-center gap-1.5 text-xs font-bold cursor-pointer"
-              title={isEn ? "Listen to Malu's support message" : 'Ouvir mensagem de apoio da Malu'}
+              title={isEn ? "Listen to Nuci's support message" : 'Ouvir mensagem de apoio da Nuci'}
             >
               <Volume2 className="w-4 h-4 text-indigo-300" />
               <span>{isEn ? 'Listen to Support' : 'Ouvir Apoio'}</span>
@@ -993,7 +993,7 @@ Sugira o melhor foco e ajuste para o treino do dia. Seja empática, encorajadora
                   ) : (
                     <Sparkles className="w-4 h-4 text-emerald-400" />
                   )}
-                  {isEn ? 'Ask Malu AI' : 'Consultar Malu IA'}
+                  {isEn ? 'Ask Nuci AI' : 'Consultar Nuci IA'}
                 </button>
               </div>
 
@@ -1005,10 +1005,10 @@ Sugira o melhor foco e ajuste para o treino do dia. Seja empática, encorajadora
                     ? 'bg-rose-500/20 text-rose-300 border-rose-500/40 animate-pulse' 
                     : 'bg-slate-800/80 text-slate-300 border-slate-700 hover:text-white'
                 }`}
-                title={isEn ? "Listen to Malu's guidance" : 'Ouvir orientações com a voz da Malu'}
+                title={isEn ? "Listen to Nuci's guidance" : 'Ouvir orientações com a voz da Nuci'}
               >
                 <Volume2 className="w-4 h-4 text-emerald-400" />
-                <span>{isSpeaking ? (isEn ? 'Stop Audio' : 'Parar Áudio') : (isEn ? 'Listen to Malu' : 'Ouvir Malu')}</span>
+                <span>{isSpeaking ? (isEn ? 'Stop Audio' : 'Parar Áudio') : (isEn ? 'Listen to Nuci' : 'Ouvir Nuci')}</span>
               </button>
             </div>
           </motion.div>

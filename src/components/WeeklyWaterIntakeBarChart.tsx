@@ -317,10 +317,10 @@ export function WeeklyWaterIntakeBarChart({
                 ? 'bg-sky-500 text-white border-sky-400 shadow-sky-500/30' 
                 : 'bg-slate-800 hover:bg-slate-700 text-sky-300 border-slate-700'
             }`}
-            title={isEn ? "Hear Malu's hydration summary (Aoede voice)" : "Ouvir análise de hidratação com a voz da Malu (Aoede)"}
+            title={isEn ? "Hear Nuci's hydration summary (Aoede voice)" : "Ouvir análise de hidratação com a voz da Nuci (Aoede)"}
           >
             <Volume2 className={`w-4 h-4 ${isMaluSpeaking ? 'animate-bounce text-white' : 'text-sky-400'}`} />
-            <span>{isEn ? 'Hear Malu' : 'Ouvir Malu'}</span>
+            <span>{isEn ? 'Hear Nuci' : 'Ouvir Nuci'}</span>
           </button>
 
           <button

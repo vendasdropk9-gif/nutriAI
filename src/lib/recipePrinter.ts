@@ -481,7 +481,7 @@ export function generatePrintableRecipeContentHtml(
 
         ${showChefTip && chefTip ? `
           <div class="chef-tip-box nutri-print-tip-box">
-            <div class="chef-tip-title nutri-print-tip-title">${isEn ? "👨‍🍳 Chef Malu's Tip" : '👨‍🍳 Dica do Chef Malu'}</div>
+            <div class="chef-tip-title nutri-print-tip-title">${isEn ? "👨‍🍳 Chef Nuci's Tip" : '👨‍🍳 Dica do Chef Nuci'}</div>
             <div class="chef-tip-text nutri-print-tip-text">${chefTip}</div>
           </div>
         ` : ''}

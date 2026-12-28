@@ -143,7 +143,7 @@ export function JuiceGenerator({ profile, onAwardPoints }: { profile: any; onAwa
                 <VoicePlayButton
                   text={generatedJuice.assistantMessage}
                   size="md"
-                  title="Ouvir assistente com a voz da Malu"
+                  title="Ouvir assistente com a voz da Nuci"
                 />
                 <div>
                   <h4 className="font-serif text-xl text-emerald-800 dark:text-emerald-400 font-medium mb-1">Assistente NutriAI diz:</h4>
@@ -209,7 +209,7 @@ export function JuiceGenerator({ profile, onAwardPoints }: { profile: any; onAwa
                     <VoicePlayButton
                       text={`Receita do ${generatedJuice.name}. ${generatedJuice.assistantMessage || ''}. Ingredientes: ${(generatedJuice.ingredients || []).join(', ')}. Modo de preparo: ${(generatedJuice.instructions || []).join('. ')}.`}
                       size="lg"
-                      title="Ouvir receita completa com a voz da Malu"
+                      title="Ouvir receita completa com a voz da Nuci"
                     />
                   </div>
 

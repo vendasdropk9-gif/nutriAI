@@ -32,9 +32,9 @@ export const STATIC_APP_PHRASES: Record<string, Record<string, string>> = {
     es: "Coach IA", fr: "Coach IA", de: "KI-Coach", it: "Coach IA",
     ja: "AIコーチ", ko: "AI 코치", zh: "AI教练", ru: "ИИ-Тренер", ar: "مدرب الذكاء الاصطناعي"
   },
-  "malu ai coach": {
-    en: "Malu AI Coach", es: "Malu Coach IA", fr: "Malu Coach IA", de: "Malu KI-Coach", it: "Malu Coach IA",
-    ja: "Malu AIコーチ", ko: "Malu AI 코치", zh: "Malu AI教练", ru: "Malu ИИ-Тренер", ar: "Malu مدرب الذكاء الاصطناعي"
+  "nuci ai coach": {
+    en: "Nuci AI Coach", es: "Nuci Coach IA", fr: "Nuci Coach IA", de: "Nuci KI-Coach", it: "Nuci Coach IA",
+    ja: "Nuci AIコーチ", ko: "Nuci AI 코치", zh: "Nuci AI教练", ru: "Nuci ИИ-Тренер", ar: "Nuci مدرب الذكاء الاصطناعي"
   },
   "receitas": {
     en: "Recipes", es: "Recetas", fr: "Recettes", de: "Rezepte", it: "Ricette",
@@ -298,7 +298,7 @@ export const STATIC_APP_PHRASES: Record<string, Record<string, string>> = {
   "tirar foto": { en: "Take Photo", es: "Tomar Foto", fr: "Prendre une photo" },
   "escolher da galeria": { en: "Choose from Gallery", es: "Elegir de la Galería", fr: "Choisir dans la galerie" },
   "ouvir resposta": { en: "Listen", es: "Escuchar", fr: "Écouter" },
-  "falar com a malu": { en: "Talk to Malu", es: "Hablar con Malu", fr: "Parler à Malu" },
+  "falar com a nuci": { en: "Talk to Nuci", es: "Hablar con Nuci", fr: "Parler à Nuci" },
 
   // Goals & Objectives
   "quero emagrecer": { en: "I want to lose weight", es: "Quiero perder peso", fr: "Je veux perdre du poids" },
@@ -491,7 +491,7 @@ export const STATIC_APP_PHRASES: Record<string, Record<string, string>> = {
   "faça uma pergunta...": { en: "Ask a question..." },
   "procure uma erva": { en: "Search for a herb" },
   "o que você mais gostou ou o que podemos melhorar no nutriai?": { en: "What did you enjoy most or how can we improve NutriAI?" },
-  "pergunte algo para a malu...": { en: "Ask Malu anything..." },
+  "pergunte algo para a nuci...": { en: "Ask Nuci anything..." },
   "escreva uma mensagem...": { en: "Type a message..." },
   "o que tem na sua geladeira?": { en: "What's in your fridge?" },
   "nome do ingrediente": { en: "Ingredient name" },
@@ -575,7 +575,7 @@ export const STATIC_APP_PHRASES: Record<string, Record<string, string>> = {
   "clima: indisponível": { en: "WEATHER: UNAVAILABLE" },
   "localização não obtida": { en: "Location unavailable" },
   "progresso diário": { en: "Daily Progress" },
-  "humor atual da malu": { en: "MALU'S CURRENT MOOD" },
+  "humor atual da nuci": { en: "NUCI'S CURRENT MOOD" },
   "plano alimentar de amanhã": { en: "Tomorrow's Meal Plan" },
   "📋 plano alimentar de amanhã": { en: "📋 Tomorrow's Meal Plan" },
   "gerar plano para amanhã": { en: "GENERATE PLAN FOR TOMORROW" },
@@ -585,7 +585,7 @@ export const STATIC_APP_PHRASES: Record<string, Record<string, string>> = {
   "monitor de sono & tendência semanal": { en: "Sleep Monitor & Weekly Trend" },
   "qualidade do sono (últimos 30 dias)": { en: "Sleep Quality (Last 30 Days)" },
   "registro manual de sono": { en: "Manual Sleep Log" },
-  "chef malu ia": { en: "Chef Malu AI" },
+  "chef nuci ia": { en: "Chef Nuci AI" },
   "analisador de prato": { en: "Plate Analyzer" },
   "treino": { en: "Workout" },
   "mais": { en: "More" },

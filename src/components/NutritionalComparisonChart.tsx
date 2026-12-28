@@ -462,14 +462,14 @@ export function NutritionalComparisonChart({ comparison, className = '' }: Nutri
             <div className="flex items-center gap-2">
               <Trophy className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
               <h5 className="text-xs font-bold text-emerald-700 dark:text-emerald-400 uppercase tracking-widest">
-                {isEn ? "Malu's Nutritional Verdict:" : 'Veredito Nutricional da Malu:'}
+                {isEn ? "Nuci's Nutritional Verdict:" : 'Veredito Nutricional da Nuci:'}
               </h5>
             </div>
             {assistantMessage && (
               <VoicePlayButton
                 text={assistantMessage}
                 size="sm"
-                title={isEn ? "Listen to nutritionist Malu's analysis" : "Ouvir análise da nutricionista Malu"}
+                title={isEn ? "Listen to nutritionist Nuci's analysis" : "Ouvir análise da nutricionista Nuci"}
               />
             )}
           </div>

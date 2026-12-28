@@ -1064,19 +1064,19 @@ export const RUNTIME_DICTIONARY: Record<string, Record<string, string>> = {
     "tr": "Akıllı özellikler",
     "hi": "स्मार्ट सुविधाएं"
   },
-  "conversar com a malu": {
-    "en": "Talk to Malu",
-    "es": "Hablar con Malu",
-    "fr": "Parler avec Malu",
-    "it": "Parla con Malu",
-    "de": "Mit Malu sprechen",
-    "ja": "Maluと話す",
-    "ko": "Malu와 대화하기",
-    "zh": "与 Malu 对话",
-    "ar": "تحدث مع مالو",
-    "ru": "Поговорить с Малу",
-    "tr": "Malu ile konuş",
-    "hi": "मालू से बात करें"
+  "conversar com a nuci": {
+    "en": "Talk to Nuci",
+    "es": "Hablar con Nuci",
+    "fr": "Parler avec Nuci",
+    "it": "Parla con Nuci",
+    "de": "Mit Nuci sprechen",
+    "ja": "Nuciと話す",
+    "ko": "Nuci와 대화하기",
+    "zh": "与 Nuci 对话",
+    "ar": "تحدث مع نوتشي",
+    "ru": "Поговорить с Нучи",
+    "tr": "Nuci ile konuş",
+    "hi": "नुची से बात करें"
   },
   "ia por voz ativa": {
     "en": "Active Voice AI",

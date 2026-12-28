@@ -234,14 +234,14 @@ export function startIntroJsTour(options: TourOptions = {}) {
         },
         {
           element: () => getEl('#header-feedback-trigger-btn', '#nav-item-assistant360'),
-          title: '🎙️ Chef Malu Assistant & Natural Aoede Voice',
+          title: '🎙️ Chef Nuci Assistant & Natural Aoede Voice',
           intro: `
             <div class="space-y-2 py-1">
               <p class="text-sm leading-relaxed text-slate-700 dark:text-slate-200">
                 Chat using natural, expressive voice guidance:
               </p>
               <ul class="text-xs space-y-1.5 text-slate-600 dark:text-slate-300">
-                <li>🗣️ <strong>Hands-Free Instructions:</strong> Malu reads recipe steps aloud while you cook.</li>
+                <li>🗣️ <strong>Hands-Free Instructions:</strong> Nuci reads recipe steps aloud while you cook.</li>
                 <li>🔊 <strong>Independent Volume Control:</strong> adjust AI voice volume without affecting other media.</li>
                 <li>💬 <strong>24/7 Nutrition Coaching:</strong> ask about calories, seasoning swaps, and meal prep.</li>
               </ul>
@@ -414,14 +414,14 @@ export function startIntroJsTour(options: TourOptions = {}) {
     },
     {
       element: () => getEl('#header-feedback-trigger-btn', '#nav-item-assistant360'),
-      title: '🎙️ Assistente Chef Malu & Voz Natural Aoede',
+      title: '🎙️ Assistente Chef Nuci & Voz Natural Aoede',
       intro: `
         <div class="space-y-2 py-1">
           <p class="text-sm leading-relaxed text-slate-700 dark:text-slate-200">
             Converse por voz natural com pronúncia brasileira humanizada:
           </p>
           <ul class="text-xs space-y-1.5 text-slate-600 dark:text-slate-300">
-            <li>🗣️ <strong>Instruções de Mãos-Livres:</strong> a Malu dita o passo a passo da receita enquanto você cozinha.</li>
+            <li>🗣️ <strong>Instruções de Mãos-Livres:</strong> a Nuci dita o passo a passo da receita enquanto você cozinha.</li>
             <li>🔊 <strong>Controle de Volume Independente:</strong> ajuste o volume da voz da IA sem alterar outras mídias.</li>
             <li>💬 <strong>Consultoria Nutricional 24/7:</strong> tire dúvidas de calorias, trocas de temperos e preparos.</li>
           </ul>

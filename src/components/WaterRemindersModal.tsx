@@ -180,7 +180,7 @@ export const WaterRemindersModal: React.FC<WaterRemindersModalProps> = ({
             {savedToast && (
               <div className="p-3 bg-emerald-500/15 border border-emerald-500/30 rounded-2xl text-emerald-700 dark:text-emerald-300 text-xs font-bold flex items-center gap-2 animate-fadeIn">
                 <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-                <span>{isEn ? 'Test notification triggered successfully with Malu voice!' : 'Notificação de teste disparada com sucesso com a voz da Malu!'}</span>
+                <span>{isEn ? 'Test notification triggered successfully with Nuci voice!' : 'Notificação de teste disparada com sucesso com a voz da Nuci!'}</span>
               </div>
             )}
 

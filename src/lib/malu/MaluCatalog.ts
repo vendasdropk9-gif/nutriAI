@@ -206,7 +206,7 @@ export const MALU_APP_CATALOG: MaluFeature[] = [
   },
   {
     featureId: 'cooking_advisor',
-    name: { 'pt-BR': 'Chef Malu • Cozinha Orientada', 'en-US': 'Chef Malu Cooking Advisor', 'en-GB': 'Chef Malu Cooking Advisor', 'en-AU': 'Chef Malu Cooking Advisor' },
+    name: { 'pt-BR': 'Chef Nuci • Cozinha Orientada', 'en-US': 'Chef Nuci Cooking Advisor', 'en-GB': 'Chef Nuci Cooking Advisor', 'en-AU': 'Chef Nuci Cooking Advisor' },
     description: { 'pt-BR': 'Assistente de voz para cozinhar mãos livres, tirar dúvidas térmicas e substituições.', 'en-US': 'Voice assistant for hands-free cooking and thermal tips.', 'en-GB': 'Voice assistant for hands-free cooking and thermal tips.', 'en-AU': 'Voice assistant for hands-free cooking and thermal tips.' },
     category: 'intelligence',
     route: 'cooking_advisor',

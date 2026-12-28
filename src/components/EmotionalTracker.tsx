@@ -511,7 +511,7 @@ export function EmotionalTracker({
                     <VoicePlayButton
                       text={faceAnalysisResult.assistantMessage}
                       size="sm"
-                      title="Ouvir análise com a voz da Malu"
+                      title="Ouvir análise com a voz da Nuci"
                     />
                   )}
                 </div>
@@ -698,7 +698,7 @@ export function EmotionalTracker({
               <VoicePlayButton
                 text={analysis.assistantMessage}
                 size="md"
-                title="Ouvir análise com a voz da Malu"
+                title="Ouvir análise com a voz da Nuci"
               />
             )}
             <div>

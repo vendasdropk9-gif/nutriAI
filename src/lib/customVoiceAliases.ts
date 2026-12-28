@@ -68,8 +68,8 @@ export const CORE_COMMANDS_META: CommandMetadata[] = [
     labelEn: 'REPEAT INGREDIENTS',
     defaultKeywords: ['ingrediente', 'ingredientes', 'repetir ingrediente', 'quais ingredientes', 'ler ingredientes', 'listar ingredientes', 'ingredient', 'ingredients', 'repeat ingredients', 'list ingredients'],
     defaultKeywordsEn: ['ingredients', 'repeat ingredients', 'list ingredients', 'read ingredients'],
-    description: 'Malu lê em voz alta a lista completa de ingredientes.',
-    descriptionEn: 'Malu reads the full list of ingredients aloud.',
+    description: 'Nuci lê em voz alta a lista completa de ingredientes.',
+    descriptionEn: 'Nuci reads the full list of ingredients aloud.',
     badgeColor: 'bg-teal-500/20 text-teal-300 border-teal-500/40'
   },
   {

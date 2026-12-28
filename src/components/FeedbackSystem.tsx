@@ -439,7 +439,7 @@ export function FeedbackSystem({ profile, isOpen, onClose, addNotification }: Fe
                   >
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-bold text-slate-700 dark:text-slate-200">
-                        Configurações de Áudio da Malu (IA)
+                        Configurações de Áudio da Nuci (IA)
                       </span>
                       <span className="text-[11px] font-mono font-bold text-emerald-600 dark:text-emerald-400">
                         {voiceVolume === 0 ? 'Mudo (0%)' : `${Math.round(voiceVolume * 100)}%`}

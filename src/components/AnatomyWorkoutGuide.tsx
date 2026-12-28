@@ -903,7 +903,7 @@ export function AnatomyWorkoutGuide() {
         </h2>
         
         <p className="font-sans text-slate-600 dark:text-slate-300 max-w-2xl mx-auto text-sm sm:text-base leading-relaxed">
-          Selecione o grupo muscular para visualizar a anatomia, o movimento 3D biomecânico em tempo real com iluminação muscular e as orientações da Malu.
+          Selecione o grupo muscular para visualizar a anatomia, o movimento 3D biomecânico em tempo real com iluminação muscular e as orientações da Nuci.
         </p>
       </div>
 
@@ -1254,7 +1254,7 @@ export function AnatomyWorkoutGuide() {
               }`}
             >
               <Volume2 className="w-4 h-4" />
-              <span>Voz Malu</span>
+              <span>Voz Nuci</span>
             </motion.button>
           </div>
         </div>

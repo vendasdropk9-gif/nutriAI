@@ -2409,11 +2409,11 @@ export function PersonalTrainer({ profile, onAwardPoints, onUpdateProfile }: Per
               <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
                 {isEn ? (
                   <>
-                    Your heart rate reached <strong className="text-rose-400 font-mono text-base">{heartRateAlert.bpm} BPM</strong> (above your target of <strong className="text-white">{heartRateAlert.maxZone} BPM</strong>). Malu paused the demo and recommends taking a deep breath and resting for a moment.
+                    Your heart rate reached <strong className="text-rose-400 font-mono text-base">{heartRateAlert.bpm} BPM</strong> (above your target of <strong className="text-white">{heartRateAlert.maxZone} BPM</strong>). Nuci paused the demo and recommends taking a deep breath and resting for a moment.
                   </>
                 ) : (
                   <>
-                    Seus batimentos atingiram <strong className="text-rose-400 font-mono text-base">{heartRateAlert.bpm} BPM</strong> (acima da meta de <strong className="text-white">{heartRateAlert.maxZone} BPM</strong>). A Malu pausou a demonstração e sugere que você respire fundo e descanse por alguns instantes.
+                    Seus batimentos atingiram <strong className="text-rose-400 font-mono text-base">{heartRateAlert.bpm} BPM</strong> (acima da meta de <strong className="text-white">{heartRateAlert.maxZone} BPM</strong>). A Nuci pausou a demonstração e sugere que você respire fundo e descanse por alguns instantes.
                   </>
                 )}
               </p>

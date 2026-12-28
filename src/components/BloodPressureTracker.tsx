@@ -737,7 +737,7 @@ export function BloodPressureTracker({ profile, onUpdateProfile, onAwardPoints }
                     <Sparkles className="w-5 h-5 text-emerald-500" />
                     Laudo Preventivo Cardiologico da IA
                   </h4>
-                  <p className="text-xs text-slate-400 dark:text-slate-500">Malu analisa suas tendências, padrões e traz conselhos específicos de estilo de vida.</p>
+                  <p className="text-xs text-slate-400 dark:text-slate-500">Nuci analisa suas tendências, padrões e traz conselhos específicos de estilo de vida.</p>
                 </div>
                 <button
                   disabled={logs.length === 0 || isAnalyzing}
@@ -772,7 +772,7 @@ export function BloodPressureTracker({ profile, onUpdateProfile, onAwardPoints }
                     <Heart className="w-16 h-16 text-rose-500 animate-[ping_1.5s_infinite] opacity-35" />
                     <Cpu className="w-8 h-8 text-emerald-500 absolute animate-pulse" />
                   </div>
-                  <p className="text-xs text-slate-500 font-bold uppercase tracking-widest animate-pulse">A IA Malu está estudando o seu histórico...</p>
+                  <p className="text-xs text-slate-500 font-bold uppercase tracking-widest animate-pulse">A IA Nuci está estudando o seu histórico...</p>
                 </div>
               )}
 

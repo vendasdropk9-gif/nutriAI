@@ -175,10 +175,10 @@ ${report.aiKeyInsights.map((ins, idx) => `${idx + 1}. ${ins}`).join('\n')}
                 data-malu-voice-id="Aoede"
                 onClick={handleSpeakReport}
                 className="px-3 py-2.5 rounded-xl bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-800 dark:text-zinc-200 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer"
-                title="Ouvir resumo do relatório com a voz de Malu (Aoede)"
+                title="Ouvir resumo do relatório com a voz de Nuci (Aoede)"
               >
                 <Volume2 className="w-3.5 h-3.5 text-amber-500" />
-                <span>Ouvir com Malu</span>
+                <span>Ouvir com Nuci</span>
               </button>
 
               <button

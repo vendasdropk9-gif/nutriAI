@@ -18,7 +18,7 @@ const FEATURES = [
     icon: HeartPulse,
   },
   {
-    title: 'Chef Malu AI',
+    title: 'Chef Nuci AI',
     description: 'Ideias e orientação culinária para o seu dia a dia.',
     descriptionEn: 'Cooking ideas and guidance for your everyday meals.',
     icon: Sparkles,
@@ -48,8 +48,8 @@ export function PublicLandingPage({ onLogin }: PublicLandingPageProps) {
   const isEn = language.startsWith('en');
   const [annual, setAnnual] = useState(false);
   const heroFeatures = isEn
-    ? ['Meal plan', 'Chef Malu AI', 'Plate analyzer', 'Workout']
-    : ['Plano alimentar', 'Chef Malu AI', 'Analisador de prato', 'Treino'];
+    ? ['Meal plan', 'Chef Nuci AI', 'Plate analyzer', 'Workout']
+    : ['Plano alimentar', 'Chef Nuci AI', 'Analisador de prato', 'Treino'];
 
   const setNextLanguage = () => {
     void changeLanguage(isEn ? 'pt-BR' : 'en-US');
@@ -92,8 +92,8 @@ export function PublicLandingPage({ onLogin }: PublicLandingPageProps) {
           </h1>
           <p className="mt-6 max-w-xl text-lg leading-relaxed text-slate-600">
             {isEn
-              ? 'Plan meals, explore recipes with Chef Malu, analyze your plate, move with guided workouts and follow your progress in one app.'
-              : 'Planeje refeições, descubra receitas com a Chef Malu, analise seu prato, treine com orientação e acompanhe sua evolução em um só app.'}
+              ? 'Plan meals, explore recipes with Chef Nuci, analyze your plate, move with guided workouts and follow your progress in one app.'
+              : 'Planeje refeições, descubra receitas com a Chef Nuci, analise seu prato, treine com orientação e acompanhe sua evolução em um só app.'}
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <button type="button" onClick={onLogin} className="inline-flex min-h-12 items-center gap-2 rounded-full bg-emerald-700 px-6 font-extrabold text-white hover:bg-emerald-800">
@@ -132,7 +132,7 @@ export function PublicLandingPage({ onLogin }: PublicLandingPageProps) {
             {FEATURES.map(({ title, description, descriptionEn, icon: Icon }) => (
               <article key={title} className="rounded-3xl border border-slate-100 bg-[#f8fbf9] p-5">
                 <Icon className="h-6 w-6 text-emerald-700" />
-                <h3 className="mt-4 font-extrabold">{isEn ? title === 'Plano alimentar' ? 'Meal plan' : title === 'Treino' ? 'Workout' : title === 'Evolução' ? 'Progress' : title === 'Analisador de prato' ? 'Plate analyzer' : 'Chef Malu AI' : title}</h3>
+                <h3 className="mt-4 font-extrabold">{isEn ? title === 'Plano alimentar' ? 'Meal plan' : title === 'Treino' ? 'Workout' : title === 'Evolução' ? 'Progress' : title === 'Analisador de prato' ? 'Plate analyzer' : 'Chef Nuci AI' : title}</h3>
                 <p className="mt-2 text-sm leading-relaxed text-slate-600">{isEn ? descriptionEn : description}</p>
               </article>
             ))}
@@ -184,7 +184,7 @@ export function PublicLandingPage({ onLogin }: PublicLandingPageProps) {
           <h2 className="text-3xl font-black">{isEn ? 'Frequently asked questions' : 'Dúvidas frequentes'}</h2>
           <div className="mt-6 space-y-5">
             <div><h3 className="font-extrabold">{isEn ? 'Can I subscribe now?' : 'Posso assinar agora?'}</h3><p className="mt-1 text-sm text-slate-600">{isEn ? 'Subscriptions are paused; plan buttons do not open checkout.' : 'As assinaturas estão pausadas; os botões de planos não abrem checkout.'}</p></div>
-            <div><h3 className="font-extrabold">{isEn ? 'What does NutriAI include?' : 'O que encontro no NutriAI?'}</h3><p className="mt-1 text-sm text-slate-600">{isEn ? 'Meal planning, Chef Malu AI, plate analysis, workouts and progress tracking.' : 'Plano alimentar, Chef Malu AI, analisador de prato, treino e acompanhamento da evolução.'}</p></div>
+            <div><h3 className="font-extrabold">{isEn ? 'What does NutriAI include?' : 'O que encontro no NutriAI?'}</h3><p className="mt-1 text-sm text-slate-600">{isEn ? 'Meal planning, Chef Nuci AI, plate analysis, workouts and progress tracking.' : 'Plano alimentar, Chef Nuci AI, analisador de prato, treino e acompanhamento da evolução.'}</p></div>
             <div><h3 className="font-extrabold">{isEn ? 'How do I access the app?' : 'Como acesso o aplicativo?'}</h3><p className="mt-1 text-sm text-slate-600">{isEn ? 'Sign in or create an account to continue.' : 'Entre ou crie uma conta para continuar.'}</p></div>
           </div>
         </div>

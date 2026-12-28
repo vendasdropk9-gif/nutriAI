@@ -679,7 +679,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
       elevenLabsVoiceId: nextVoice
     };
     onSaveProfile(updatedProfile);
-    showInAppToast('Malu AI Customizada!', 'Aparência, tom de voz e velocidade de fala salvos com sucesso.');
+    showInAppToast('Nuci AI Customizada!', 'Aparência, tom de voz e velocidade de fala salvos com sucesso.');
   };
 
   useEffect(() => {
@@ -2030,12 +2030,12 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
             <div>
               <h3 className="font-serif text-xl sm:text-2xl font-bold text-white flex items-center gap-2.5">
                 <Sparkles className="w-6 h-6 text-teal-400 shrink-0" />
-                <span>{isEn ? 'Malu AI Avatar & Voice Customization' : 'Personalização do Avatar & Voz da IA Malu'}</span>
+                <span>{isEn ? 'Nuci AI Avatar & Voice Customization' : 'Personalização do Avatar & Voz da IA Nuci'}</span>
               </h3>
               <p className="text-xs sm:text-sm text-slate-300 font-sans mt-1">
                 {isEn
-                  ? 'Customize Malu’s visual appearance, integrated voice tone (ElevenLabs / Aoede), and speech speed.'
-                  : 'Personalize a aparência visual da Malu (estilo artístico, foto ou cyber), o tom de voz integrado (via ElevenLabs / Aoede) e a velocidade de fala.'}
+                  ? 'Customize Nuci’s visual appearance, integrated voice tone (ElevenLabs / Aoede), and speech speed.'
+                  : 'Personalize a aparência visual da Nuci (estilo artístico, foto ou cyber), o tom de voz integrado (via ElevenLabs / Aoede) e a velocidade de fala.'}
               </p>
             </div>
             <span className="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-teal-500/20 text-teal-300 text-xs font-bold border border-teal-500/40 shadow-sm">
@@ -2050,10 +2050,10 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
               <div className="flex items-center justify-between">
                 <label className="block text-xs font-bold uppercase tracking-wider text-teal-400 flex items-center gap-1.5">
                   <ImageIcon className="w-4 h-4" />
-                  <span>{isEn ? 'Malu Visual Appearance' : 'Aparência Visual da Malu'}</span>
+                  <span>{isEn ? 'Nuci Visual Appearance' : 'Aparência Visual da Nuci'}</span>
                 </label>
                 <div className="w-10 h-10 rounded-full overflow-hidden border-2 border-teal-500 shadow-md">
-                  <img src={maluAvatarUrl} alt={isEn ? 'Malu Avatar Preview' : 'Prévia do Avatar da Malu'} className="w-full h-full object-cover object-[50%_18%]" />
+                  <img src={maluAvatarUrl} alt={isEn ? 'Nuci Avatar Preview' : 'Prévia do Avatar da Nuci'} className="w-full h-full object-cover object-[50%_18%]" />
                 </div>
               </div>
 
@@ -2190,7 +2190,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
             <div className="space-y-3 p-4 rounded-2xl bg-slate-950/85 border border-slate-800">
               <label className="block text-xs font-bold uppercase tracking-wider text-teal-400 flex items-center gap-1.5">
                 <Sliders className="w-4 h-4" />
-                <span>{isEn ? "Malu's Speech Speed" : 'Velocidade de Fala da Malu'}</span>
+                <span>{isEn ? "Nuci's Speech Speed" : 'Velocidade de Fala da Nuci'}</span>
               </label>
               <div className="grid grid-cols-4 gap-1.5 pt-1">
                 {[0.75, 1.0, 1.25, 1.5].map((speed) => {
@@ -3254,7 +3254,7 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
               {/* ElevenLabs Voice Selection */}
               <div className="space-y-2">
                 <label className="block font-sans text-xs font-bold tracking-wide uppercase text-slate-500 dark:text-slate-400">
-                  {isEn ? 'Malu Assistant Voice Selection (ElevenLabs)' : 'Seleção de Voz da Assistente Malu (ElevenLabs)'}
+                  {isEn ? 'Nuci Assistant Voice Selection (ElevenLabs)' : 'Seleção de Voz da Assistente Nuci (ElevenLabs)'}
                 </label>
                 <select
                   value={selectedVoice}
@@ -3874,8 +3874,8 @@ export function Profile({ profile, onSaveProfile, addNotification }: ProfileProp
                   </div>
                   <p className="text-xs opacity-90 mt-2 leading-relaxed">
                     {isEn
-                      ? 'Access to personalized meal plans, calorie analyzers, smart swaps, Malu voice assistant, fitness roulette, workouts, and delivery routes.'
-                      : 'Acesso a planos de refeições personalizados, analisadores calóricos, trocas inteligentes, assistente de voz Malu, roleta de exercícios, treinos e rotas de entrega.'}
+                      ? 'Access to personalized meal plans, calorie analyzers, smart swaps, Nuci voice assistant, fitness roulette, workouts, and delivery routes.'
+                      : 'Acesso a planos de refeições personalizados, analisadores calóricos, trocas inteligentes, assistente de voz Nuci, roleta de exercícios, treinos e rotas de entrega.'}
                   </p>
                 </button>
 

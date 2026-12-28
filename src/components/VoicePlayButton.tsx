@@ -30,8 +30,8 @@ export function VoicePlayButton({
   const [isPlaying, setIsPlaying] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
 
-  const defaultTitle = isEn ? "Listen with Malu's voice" : 'Ouvir com a voz da Malu';
-  const effectiveTitle = title && title !== 'Ouvir com a voz da Malu' ? title : defaultTitle;
+  const defaultTitle = isEn ? "Listen with Nuci's voice" : 'Ouvir com a voz da Nuci';
+  const effectiveTitle = title && title !== 'Ouvir com a voz da Nuci' ? title : defaultTitle;
 
   const activeLang =
     lang ||
