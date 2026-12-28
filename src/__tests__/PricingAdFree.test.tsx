@@ -255,25 +255,40 @@ describe('Pricing Ad-Free Experience & AdPlacement Suppression', () => {
   });
 
   it('shows the active plan and does not offer a new subscription for it', () => {
-    render(
+    const activeUntil = new Date(Date.now() + 45 * 24 * 60 * 60 * 1000);
+    const activeUntilLabel = activeUntil.toLocaleDateString('pt-BR', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+    });
+    const profile = {
+      id: 'user-pricing-123',
+      name: 'Lucas Mendes',
+      restrictions: [],
+      allergies: [],
+      goals: 'Manter peso',
+      equipment: [],
+    };
+    const { rerender } = render(<Pricing profile={profile} />);
+    fireEvent.click(screen.getByTestId('plan-card-essencial'));
+
+    rerender(
       <Pricing
         profile={{
-          id: 'user-pricing-123',
-          name: 'Lucas Mendes',
-          restrictions: [],
-          allergies: [],
-          goals: 'Manter peso',
-          equipment: [],
-          planLevel: 'pro',
+          ...profile,
+          planLevel: 'Pro' as UserProfile['planLevel'],
           entitlementStatus: 'active',
-          accessUntil: '2099-01-22T00:00:00.000Z',
+          accessUntil: activeUntil.toISOString(),
         }}
       />
     );
 
     expect(screen.getByTestId('current-plan-pro').textContent).toContain('Seu plano atual');
-    expect(screen.getByTestId('current-plan-pro').textContent).toContain('22/01/2099');
+    expect(screen.getByTestId('current-plan-pro').textContent).toContain(activeUntilLabel);
     expect(screen.getByTestId('cta-plan-pro').hasAttribute('disabled')).toBe(true);
+    expect(screen.getByTestId('cta-plan-pro').textContent).toContain(`ativo até ${activeUntilLabel}`);
+    expect(screen.getByTestId('plan-card-pro').getAttribute('data-selected')).toBe('true');
+    expect(screen.getByTestId('plan-card-essencial').getAttribute('data-selected')).toBe('false');
   });
 
   it('shows monthly introductory and renewal amounts with the monthly period selected', () => {
@@ -281,7 +296,16 @@ describe('Pricing Ad-Free Experience & AdPlacement Suppression', () => {
 
     fireEvent.click(screen.getByTestId('cycle-monthly-btn'));
 
+    expect(screen.getByTestId('cycle-monthly-btn').getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByTestId('cycle-annual-btn').getAttribute('aria-pressed')).toBe('false');
     expect(screen.getByTestId('pricing-screen').textContent).toContain('1º mês por R$ 5,90; depois R$ 34,90/mês');
+    expect(screen.getByTestId('pricing-screen').textContent).toContain('19,90/mês');
+    expect(screen.getByTestId('pricing-screen').textContent).toContain('54,90/mês');
     expect(screen.getByTestId('pricing-screen').textContent).not.toContain('Cobrança anual de R$ 5,90');
+
+    fireEvent.click(screen.getByTestId('cycle-annual-btn'));
+    expect(screen.getByTestId('cycle-monthly-btn').getAttribute('aria-pressed')).toBe('false');
+    expect(screen.getByTestId('cycle-annual-btn').getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByTestId('pricing-screen').textContent).toContain('349/ano');
   });
 });

@@ -212,20 +212,38 @@ export function isOnboardingCompleted(profile?: UserProfile | null): boolean {
 }
 
 export function hasConfiguredPersonalization(
-  profile?: Pick<UserProfile, 'personalizationCompleted' | 'masterPlan' | 'mealPlan' | 'bodyType' | 'metabolism'> | null
+  profile?: Pick<
+    UserProfile,
+    | 'personalizationCompleted'
+    | 'onboardingCompleted'
+    | 'masterPlan'
+    | 'mealPlan'
+    | 'bodyType'
+    | 'metabolism'
+    | 'dailyGoals'
+    | 'planLevel'
+  > | null
 ): boolean {
   if (!profile) return false;
 
-  const hasConfiguredMasterPlan =
-    Number.isFinite(profile.masterPlan?.dailyCalories) &&
-    (profile.masterPlan?.dailyCalories ?? 0) > 0;
+  const masterPlanCalories = Number(profile.masterPlan?.dailyCalories);
+  const hasConfiguredMasterPlan = Number.isFinite(masterPlanCalories) && masterPlanCalories > 0;
   const hasConfiguredMealPlan = Object.values(profile.mealPlan || {}).some(
     (day) => Boolean(day?.meals && Object.values(day.meals).some(Boolean))
   );
+  const dailyCalories = Number(profile.dailyGoals?.kcal);
+  const dailyProtein = Number(profile.dailyGoals?.proteinG);
+  const hasConfiguredDailyGoals =
+    Number.isFinite(dailyCalories) && dailyCalories > 0 &&
+    Number.isFinite(dailyProtein) && dailyProtein > 0;
+  const hasPaidPlan = profile.planLevel === 'essencial' || profile.planLevel === 'pro' || profile.planLevel === 'elite';
 
   return Boolean(profile.personalizationCompleted) ||
+    Boolean(profile.onboardingCompleted) ||
+    hasPaidPlan ||
     hasConfiguredMasterPlan ||
     hasConfiguredMealPlan ||
+    hasConfiguredDailyGoals ||
     Boolean(profile.bodyType && profile.metabolism);
 }
 
