@@ -3,8 +3,8 @@ import { initializeApp, getApps, getApp } from "firebase/app";
 import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, updateProfile as updateAuthProfile } from "firebase/auth";
 import { getFirestore, doc, setDoc, updateDoc, collection, getDocs, getDoc, query, where } from "firebase/firestore";
 import * as geminiServer from "../src/lib/gemini.server.js";
-import firebaseConfig from "../firebase-applet-config.json";
-import { DEFAULT_MEDICINAL_HERBS } from "../src/data/medicinalHerbsData.js";
+import firebaseConfig from "../firebase-applet-config.json" with { type: "json" };
+ import { DEFAULT_MEDICINAL_HERBS } from "../src/data/medicinalHerbsData.js";
 
 const firebaseApp = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
 const db = getFirestore(firebaseApp, firebaseConfig.firestoreDatabaseId);
