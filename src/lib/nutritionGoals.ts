@@ -1,5 +1,5 @@
 import { UserProfile, MasterPlanStrategy, MacroTargets } from '../types.js';
-import { isValidAge, isValidHeight, isValidWeight } from './profileValidation';
+import { isValidAge, isValidHeight, isValidWeight } from './profileValidation.js';
 
 export type ActivityLevelKey = 'sedentario' | 'leve' | 'moderado' | 'intenso';
 export type GoalTypeKey = 'perder' | 'manter' | 'ganhar';
