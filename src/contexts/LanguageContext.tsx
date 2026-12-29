@@ -191,6 +191,7 @@ const LanguageProviderInner: React.FC<LanguageProviderProps> = ({ children, init
     try {
       if (typeof localStorage !== 'undefined') {
         localStorage.setItem('nutriai_locale_explicit', '1');
+        localStorage.setItem('nutriai_locale_user_selected', '1');
       }
     } catch (e) {}
 

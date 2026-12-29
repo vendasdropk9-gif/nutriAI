@@ -671,7 +671,7 @@ function classifyLocalIntent(query: string, profile?: UserProfile | null): {
 
 export type MaluVoiceStage = 'idle' | 'saudando' | 'ouvindo' | 'transcrevendo' | 'pensando' | 'falando';
 
-const MAX_AUTO_TRANSCRIBE_RETRIES = 2;
+const MAX_AUTO_TRANSCRIBE_RETRIES = 3;
 
 function normalizeForEchoCheck(text: string): string {
   return String(text || '')
@@ -687,7 +687,7 @@ function isLikelyEcho(candidate: string, lastSpokenNormalized: string, lastSpoke
   if (!lastSpokenNormalized) return false;
   if (Date.now() - lastSpokenAt > 4000) return false;
   const norm = normalizeForEchoCheck(candidate);
-  if (norm.length < 3) return false;
+  if (norm.length < 2) return false;
   if (norm === lastSpokenNormalized) return true;
   if (norm.length >= 10 && lastSpokenNormalized.includes(norm)) return true;
   return false;
@@ -926,7 +926,8 @@ export function LiveAssistant({
 
       try {
         const stream = await navigator.mediaDevices.getUserMedia({
-          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+          // Mobile-friendly constraints: keep anti-echo & AGC on, disable aggressive noiseSuppression that clips soft/short speech
+          audio: { echoCancellation: true, autoGainControl: true, noiseSuppression: false }
         });
         if (sessionTokenRef.current !== token) {
           stream.getTracks().forEach((track) => {
@@ -1607,7 +1608,7 @@ export function LiveAssistant({
           const actualMime = recorder.mimeType || preferredMime || chunks[0]?.type || 'audio/webm';
           const blob = new Blob(chunks, { type: actualMime });
 
-          if (mode === 'no-speech' || !speechDetected || blob.size < 1800 || elapsedMs < 420) {
+          if (mode === 'no-speech' || !speechDetected || blob.size < 1200 || elapsedMs < 260) {
             handleRetryableCaptureFailure(token, 'no-speech');
             return;
           }
@@ -1716,19 +1717,19 @@ export function LiveAssistant({
               baselineSum += rms;
               baselineCount += 1;
             }
-            const baseline = baselineCount > 0 ? Math.min(0.011, baselineSum / baselineCount) : 0.004;
-            const threshold = Math.max(0.006, Math.min(0.018, baseline * 1.65));
+            const baseline = baselineCount > 0 ? Math.min(0.011, baselineSum / baselineCount) : 0.003;
+            const threshold = Math.max(0.0045, Math.min(0.016, baseline * 1.55));
 
             if (rms > threshold) {
               loudFrameCount += 1;
               speechDurationMs += 90;
               lastLoudAt = now;
-              if (loudFrameCount >= 2 || rms > threshold * 1.5) {
+              if (loudFrameCount >= 1 || rms > threshold * 1.35) {
                 speechDetected = true;
               }
             }
 
-            if (speechDetected && now - lastLoudAt >= 1200 && elapsed >= 650 && speechDurationMs >= 320) {
+            if (speechDetected && now - lastLoudAt >= 1200 && elapsed >= 500 && speechDurationMs >= 180) {
               if (!tailSendTimer) {
                 clearInterval(vadTimer);
                 vadTimer = null;
@@ -1737,16 +1738,16 @@ export function LiveAssistant({
             } else if (!speechDetected && elapsed >= 2800 && nonZeroFrames === 0 && !fallbackScheduled) {
               fallbackScheduled = true;
               speechDetected = true;
-              vadTimeoutTimer = setTimeout(() => finish('send'), 5000);
-            } else if (!speechDetected && elapsed >= 9000) {
+              vadTimeoutTimer = setTimeout(() => finish('send'), 6000);
+            } else if (!speechDetected && elapsed >= 14000) {
               finish('no-speech');
-            } else if (elapsed >= 20000) {
+            } else if (elapsed >= 22000) {
               finish('send');
             }
           }, 90);
         } else {
           speechDetected = true;
-          vadTimeoutTimer = setTimeout(() => finish('send'), 7000);
+          vadTimeoutTimer = setTimeout(() => finish('send'), 12000);
         }
       } catch {
         speechDetected = true;
@@ -1799,7 +1800,74 @@ export function LiveAssistant({
       recognition.lang = isEn ? 'en-US' : 'pt-BR';
       recognition.interimResults = true;
       recognition.continuous = false;
-      recognition.maxAlternatives = 1;
+      recognition.maxAlternatives = 3;
+
+      // Parallel MediaRecorder backup so if mobile SpeechRecognition returns empty/no-speech,
+      // the recorded audio is automatically sent to server transcription (/api/gemini transcribeAudio)
+      let parallelRecorder: MediaRecorder | null = null;
+      const parallelChunks: Blob[] = [];
+      let parallelMime = 'audio/webm';
+      let parallelStopPromise: Promise<Blob | null> | null = null;
+
+      if (typeof MediaRecorder !== 'undefined' && hasLiveMicStream() && activeStreamRef.current) {
+        try {
+          const pickedMime = [
+            'audio/webm;codecs=opus',
+            'audio/webm',
+            'audio/mp4',
+            'audio/mp4;codecs=mp4a.40.2',
+            'audio/ogg;codecs=opus',
+            'audio/aac'
+          ].find((m) => {
+            try {
+              return typeof MediaRecorder.isTypeSupported === 'function' && MediaRecorder.isTypeSupported(m);
+            } catch {
+              return false;
+            }
+          });
+          parallelMime = pickedMime || 'audio/mp4';
+          parallelRecorder = pickedMime
+            ? new MediaRecorder(activeStreamRef.current, { mimeType: pickedMime })
+            : new MediaRecorder(activeStreamRef.current);
+          parallelRecorder.ondataavailable = (ev: BlobEvent) => {
+            if (ev.data && ev.data.size > 0) parallelChunks.push(ev.data);
+          };
+          parallelRecorder.start(250);
+        } catch {
+          parallelRecorder = null;
+        }
+      }
+
+      const stopParallelRecorder = (discard: boolean): Promise<Blob | null> => {
+        if (!parallelRecorder) return Promise.resolve(null);
+        const rec = parallelRecorder;
+        parallelRecorder = null;
+        if (parallelStopPromise) return parallelStopPromise;
+
+        parallelStopPromise = new Promise<Blob | null>((resolve) => {
+          const finalize = () => {
+            if (discard || parallelChunks.length === 0) {
+              resolve(null);
+              return;
+            }
+            const actualType = rec.mimeType || parallelMime || parallelChunks[0]?.type || 'audio/mp4';
+            resolve(new Blob(parallelChunks, { type: actualType }));
+          };
+          try {
+            if (rec.state !== 'inactive') {
+              rec.onstop = finalize;
+              rec.onerror = finalize;
+              rec.stop();
+              setTimeout(finalize, 600);
+            } else {
+              finalize();
+            }
+          } catch {
+            finalize();
+          }
+        });
+        return parallelStopPromise;
+      };
 
       let settled = false;
       let abortedByUser = false;
@@ -1807,6 +1875,7 @@ export function LiveAssistant({
       let maxListenTimer: any = null;
       let finalAccumulated = '';
       let latestCombined = '';
+      const listenStartedAt = Date.now();
 
       const clearTimers = () => {
         if (silenceCommitTimer) {
@@ -1816,6 +1885,23 @@ export function LiveAssistant({
         if (maxListenTimer) {
           clearTimeout(maxListenTimer);
           maxListenTimer = null;
+        }
+      };
+
+      const tryServerAudioFallback = async (reason: 'no-speech' | 'fallback-recorder') => {
+        const blob = await stopParallelRecorder(false);
+        if (sessionTokenRef.current !== token || abortedByUser) return;
+        const elapsedMs = Date.now() - listenStartedAt;
+
+        if (blob && blob.size >= 1200 && elapsedMs >= 280) {
+          const actualType = blob.type || parallelMime || 'audio/mp4';
+          await transcribeAndHandle(blob, actualType, token);
+          return;
+        }
+        if (reason === 'fallback-recorder') {
+          void startMediaRecorderListening(token);
+        } else {
+          handleRetryableCaptureFailure(token, 'no-speech');
         }
       };
 
@@ -1833,10 +1919,12 @@ export function LiveAssistant({
         setAudioVolume(0);
 
         if (!clean || isLikelyEcho(clean, lastSpokenTextRef.current, lastSpokenAtRef.current)) {
-          handleRetryableCaptureFailure(token, 'no-speech');
+          void tryServerAudioFallback('no-speech');
           return;
         }
 
+        // Discard parallel backup recording since browser recognition succeeded
+        void stopParallelRecorder(true);
         retryCountRef.current = 0;
         speechRecNetworkErrorCountRef.current = 0;
         setTranscript(clean);
@@ -1853,7 +1941,7 @@ export function LiveAssistant({
           recognitionRef.current = null;
         }
         try { recognition.abort(); } catch {}
-        void startMediaRecorderListening(token);
+        void tryServerAudioFallback('fallback-recorder');
       };
 
       recognitionRef.current = {
@@ -1862,7 +1950,14 @@ export function LiveAssistant({
           if (latestCombined.trim()) {
             submitTranscript(latestCombined);
           } else {
-            try { recognition.stop(); } catch { submitTranscript(''); }
+            settled = true;
+            clearTimers();
+            isRecordingActiveRef.current = false;
+            recognitionRef.current = null;
+            try { recognition.abort(); } catch {}
+            setMicTracksEnabled(false);
+            setAudioVolume(0);
+            void tryServerAudioFallback('no-speech');
           }
         },
         cancel: () => {
@@ -1872,6 +1967,7 @@ export function LiveAssistant({
           isRecordingActiveRef.current = false;
           recognitionRef.current = null;
           try { recognition.abort(); } catch {}
+          void stopParallelRecorder(true);
           setMicTracksEnabled(false);
           setAudioVolume(0);
           if (sessionTokenRef.current === token) {
@@ -1893,6 +1989,7 @@ export function LiveAssistant({
           clearTimers();
           isRecordingActiveRef.current = false;
           try { recognition.abort(); } catch {}
+          void stopParallelRecorder(true);
           setMicTracksEnabled(false);
           setAudioVolume(0);
         }
@@ -1909,7 +2006,14 @@ export function LiveAssistant({
         let finalPart = '';
         for (let i = event.resultIndex; i < event.results.length; i++) {
           const res = event.results[i];
-          const text = String(res?.[0]?.transcript || '');
+          let text = '';
+          for (let a = 0; a < res.length; a++) {
+            const candidate = String(res[a]?.transcript || '').trim();
+            if (candidate) {
+              text = candidate;
+              break;
+            }
+          }
           if (res.isFinal) {
             finalPart += text + ' ';
           } else {
@@ -1943,7 +2047,7 @@ export function LiveAssistant({
             if (!settled && latestCombined.trim()) {
               submitTranscript(latestCombined);
             }
-          }, 1400);
+          }, 1250);
         }
       };
 
@@ -1960,6 +2064,7 @@ export function LiveAssistant({
           clearTimers();
           isRecordingActiveRef.current = false;
           recognitionRef.current = null;
+          void stopParallelRecorder(true);
           setMicTracksEnabled(false);
           setVoiceStage('idle');
           showStatus(getMicErrorMessage({ name: 'NotAllowedError' }, isEn), 'notice', 0, { showRetry: true });
@@ -1979,12 +2084,13 @@ export function LiveAssistant({
           return;
         }
         if (errCode === 'no-speech') {
+          // Wait briefly in case parallel MediaRecorder captured low/short speech
           settled = true;
           clearTimers();
           isRecordingActiveRef.current = false;
           if (recognitionRef.current?.isCurrent) recognitionRef.current = null;
           setMicTracksEnabled(false);
-          handleRetryableCaptureFailure(token, 'no-speech');
+          void tryServerAudioFallback('no-speech');
           return;
         }
 
@@ -1997,13 +2103,12 @@ export function LiveAssistant({
           submitTranscript(latestCombined);
           return;
         }
-        // If ended without any audio result, fall back cleanly or retry within bounds
         settled = true;
         clearTimers();
         isRecordingActiveRef.current = false;
         if (recognitionRef.current?.isCurrent) recognitionRef.current = null;
         setMicTracksEnabled(false);
-        handleRetryableCaptureFailure(token, 'no-speech');
+        void tryServerAudioFallback('no-speech');
       };
 
       setTranscript('');
@@ -2030,13 +2135,13 @@ export function LiveAssistant({
           if (latestCombined.trim()) {
             submitTranscript(latestCombined);
           } else {
-            try { recognition.stop(); } catch {
-              settled = true;
-              clearTimers();
-              isRecordingActiveRef.current = false;
-              setMicTracksEnabled(false);
-              handleRetryableCaptureFailure(token, 'no-speech');
-            }
+            settled = true;
+            clearTimers();
+            isRecordingActiveRef.current = false;
+            if (recognitionRef.current?.isCurrent) recognitionRef.current = null;
+            try { recognition.stop(); } catch {}
+            setMicTracksEnabled(false);
+            void tryServerAudioFallback('no-speech');
           }
         }
       }, 15000);

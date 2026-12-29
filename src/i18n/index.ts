@@ -1,6 +1,5 @@
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
-import LanguageDetector from 'i18next-browser-languagedetector';
 import { localesMap, SupportedLocale, SUPPORTED_LOCALES } from './locales';
 import { RUNTIME_DICTIONARY } from './runtimeDictionary';
 import { STATIC_APP_PHRASES } from './staticPhrases';
@@ -86,7 +85,8 @@ export const normalizeToSupportedLocale = (input?: string | null): SupportedLoca
   return 'pt-BR';
 };
 
-const LOCALE_MIGRATION_FLAG = 'nutriai_locale_migrated_v2';
+const LOCALE_MIGRATION_FLAG = 'nutriai_locale_migrated_v3';
+export const USER_SELECTED_LOCALE_KEY = 'nutriai_locale_user_selected';
 
 // Parse valid explicit ?lang= or ?locale= URL param (returns null if absent or unrecognized)
 export const getUrlLanguage = (): SupportedLocale | null => {
@@ -115,6 +115,7 @@ export const persistLocaleSync = (locale: SupportedLocale, markExplicit = false)
       localStorage.setItem('language', locale);
       if (markExplicit) {
         localStorage.setItem('nutriai_locale_explicit', '1');
+        localStorage.setItem(USER_SELECTED_LOCALE_KEY, '1');
       }
     }
     if (typeof document !== 'undefined') {
@@ -125,18 +126,17 @@ export const persistLocaleSync = (locale: SupportedLocale, markExplicit = false)
   }
 };
 
-// Migrate stale English values saved by older browser-detector versions so the app opens in pt-BR by default
+// Migrate stale English values saved without explicit user selection in the app selector so pt-BR is always the default
 function runOneTimeLocaleMigration(): void {
   try {
     if (typeof localStorage === 'undefined') return;
     if (localStorage.getItem(LOCALE_MIGRATION_FLAG) === '1') return;
 
     const urlLang = getUrlLanguage();
-    if (!urlLang) {
-      const currentSaved = localStorage.getItem('nutriai_language') || localStorage.getItem('i18nextLng') || '';
-      if (!currentSaved || currentSaved.toLowerCase().startsWith('en')) {
-        persistLocaleSync('pt-BR', false);
-      }
+    const userSelected = localStorage.getItem(USER_SELECTED_LOCALE_KEY) === '1';
+    if (!urlLang && !userSelected) {
+      persistLocaleSync('pt-BR', false);
+      localStorage.removeItem('nutriai_locale_explicit');
     }
     localStorage.setItem(LOCALE_MIGRATION_FLAG, '1');
   } catch (e) {
@@ -147,20 +147,23 @@ function runOneTimeLocaleMigration(): void {
 runOneTimeLocaleMigration();
 
 // Safe single source of truth for active locale:
-// 1. Valid explicit URL param (?lang=... or ?locale=...) -> synchronously persisted
-// 2. Saved localStorage 'nutriai_language' / 'i18nextLng' / 'language'
-// 3. Default strictly to pt-BR
+// 1. Valid explicit URL param (?lang=... or ?locale=...)
+// 2. Saved localStorage ONLY when explicitly selected by the user in the app selector
+// 3. Default strictly to pt-BR (both logged-out and logged-in)
 export const resolveActiveLocale = (): SupportedLocale => {
   const urlLang = getUrlLanguage();
   if (urlLang) return urlLang;
   try {
     if (typeof localStorage !== 'undefined') {
-      const saved =
-        localStorage.getItem('nutriai_language') ||
-        localStorage.getItem('i18nextLng') ||
-        localStorage.getItem('language');
-      if (saved && saved.trim()) {
-        return normalizeToSupportedLocale(saved);
+      const userSelected = localStorage.getItem(USER_SELECTED_LOCALE_KEY) === '1';
+      if (userSelected) {
+        const saved =
+          localStorage.getItem('nutriai_language') ||
+          localStorage.getItem('i18nextLng') ||
+          localStorage.getItem('language');
+        if (saved && saved.trim()) {
+          return normalizeToSupportedLocale(saved);
+        }
       }
     }
   } catch (e) {
@@ -172,7 +175,7 @@ export const resolveActiveLocale = (): SupportedLocale => {
 export const getInitialLanguage = (): SupportedLocale => {
   const urlLang = getUrlLanguage();
   if (urlLang) {
-    persistLocaleSync(urlLang, true);
+    persistLocaleSync(urlLang, false);
     return urlLang;
   }
   return resolveActiveLocale();
@@ -182,7 +185,6 @@ const initialLanguage = getInitialLanguage();
 
 // Initialize i18n synchronously with all bundled resources
 i18n
-  .use(LanguageDetector)
   .use(initReactI18next)
   .init({
     resources,
@@ -204,11 +206,6 @@ i18n
       bindI18n: 'languageChanged loaded',
       bindI18nStore: 'added removed',
     },
-    detection: {
-      order: ['localStorage'],
-      caches: ['localStorage'],
-      lookupLocalStorage: 'nutriai_language',
-    }
   });
 
 // Apply document attributes for initial language

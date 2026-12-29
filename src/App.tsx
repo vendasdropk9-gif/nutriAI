@@ -486,14 +486,14 @@ function AppContent() {  const [quickRecipeIngredient, setQuickRecipeIngredient]
       return;
     }
     const rawProfileLang = profile?.preferred_language || profile?.language;
-    const hasExplicitLocale = typeof localStorage !== 'undefined' && localStorage.getItem('nutriai_locale_explicit') === '1';
-    if (rawProfileLang && rawProfileLang !== 'pt-BR' && hasExplicitLocale) {
+    const hasUserSelectedLocale = typeof localStorage !== 'undefined' && localStorage.getItem('nutriai_locale_user_selected') === '1';
+    if (rawProfileLang && rawProfileLang !== 'pt-BR' && hasUserSelectedLocale) {
       hasInitProfileLangRef.current = true;
       const targetLng = normalizeToSupportedLocale(rawProfileLang);
       if (targetLng !== language) {
         changeLanguage(targetLng);
       }
-    } else if (rawProfileLang && rawProfileLang !== 'pt-BR' && !hasExplicitLocale) {
+    } else if (rawProfileLang && rawProfileLang !== 'pt-BR' && !hasUserSelectedLocale) {
       hasInitProfileLangRef.current = true;
     }
   }, [profile?.preferred_language, profile?.language, language, changeLanguage]);

@@ -29,12 +29,15 @@ export function getActiveLocale(): string {
   } catch {}
   if (typeof localStorage !== 'undefined') {
     try {
-      const saved =
-        localStorage.getItem('nutriai_language') ||
-        localStorage.getItem('i18nextLng') ||
-        localStorage.getItem('language');
-      if (saved && saved.trim()) {
-        return saved.toLowerCase().startsWith('en') ? 'en-US' : 'pt-BR';
+      const userSelected = localStorage.getItem('nutriai_locale_user_selected') === '1';
+      if (userSelected) {
+        const saved =
+          localStorage.getItem('nutriai_language') ||
+          localStorage.getItem('i18nextLng') ||
+          localStorage.getItem('language');
+        if (saved && saved.trim()) {
+          return saved.toLowerCase().startsWith('en') ? 'en-US' : 'pt-BR';
+        }
       }
     } catch {}
   }

@@ -44,11 +44,15 @@
             localStorage.setItem('nutriai_language', resolved);
             localStorage.setItem('i18nextLng', resolved);
             localStorage.setItem('language', resolved);
-            localStorage.setItem('nutriai_locale_explicit', '1');
             document.cookie = 'nutriai_language=' + resolved + ';path=/;max-age=31536000;SameSite=Lax';
           } else {
+            var userSelected = localStorage.getItem('nutriai_locale_user_selected') === '1';
             var saved = localStorage.getItem('nutriai_language') || localStorage.getItem('i18nextLng') || '';
-            resolved = saved.toLowerCase().indexOf('en') === 0 ? 'en-US' : 'pt-BR';
+            if (userSelected && saved.toLowerCase().indexOf('en') === 0) {
+              resolved = 'en-US';
+            } else {
+              resolved = 'pt-BR';
+            }
           }
           document.documentElement.lang = resolved;
           window.__NUTRI_INITIAL_LOCALE__ = resolved;
